@@ -8,11 +8,13 @@
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="../../common/lw.css">
 <style>
-.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:2px;background:var(--line);border:2px solid var(--line);margin-top:14px}
-.mode{background:var(--bg);padding:16px;cursor:pointer;display:flex;flex-direction:column;gap:6px;border:0;text-align:left;font:inherit;color:inherit}
-.mode b{font-size:20px;font-weight:500}.mode span{font-size:14px;color:var(--mute)}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:2px;background:var(--line);border:2px solid var(--line);margin-top:14px}
+.mode{background:var(--bg);padding:14px 16px;cursor:pointer;display:flex;flex-direction:column;gap:4px;border:0;text-align:left;font:inherit;color:inherit}
+.mode b{font-size:19px;font-weight:500}.mode span{font-size:14px;color:var(--mute)}
 .mode[aria-pressed=true]{background:var(--y);color:#111}.mode[aria-pressed=true] span{color:#333}
 .opts{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px;align-items:end}.opts>div{flex:1 1 200px}
+.check{display:flex;gap:10px;align-items:flex-start;margin-top:12px;cursor:pointer}.check input{width:20px;height:20px;margin-top:2px;flex:none;accent-color:light-dark(#111,#ececea)}
+.again{margin-top:14px;padding:12px 14px;border-left:4px solid var(--y);background:var(--bg)}
 .run{border:2px solid var(--line);background:var(--bg)}
 .run .head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--plane)}
 .clock{font-size:clamp(44px,8vw,84px);font-weight:500;line-height:1;font-variant-numeric:tabular-nums}
@@ -25,11 +27,32 @@
 @media (max-width:560px){.phases{padding:0 8px 12px}.phases div{font-size:11px;padding:5px}}
 .prompt{padding:18px 16px;border-top:1px solid var(--plane)}
 .prompt .q{font-size:clamp(20px,2.6vw,28px);line-height:1.3}
+.prompt pre,.code-out pre{background:var(--soft);padding:12px 14px;overflow-x:auto;font:14px/1.5 ui-monospace,"JetBrains Mono",monospace;margin:10px 0 0}
+.spec{margin-top:10px;font-size:14px;color:var(--mute)}.spec code{font:13.5px ui-monospace,monospace;color:var(--ink)}
 .coach{padding:14px 16px;background:var(--soft);border-top:1px solid var(--plane)}
-.coach b{font-weight:500}
+.coach b,.fu b,.hints b{font-weight:500}
+.tools{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px;border-top:1px solid var(--plane)}
+.fu{padding:14px 16px;border-top:1px solid var(--plane);background:var(--y);color:#111}.fu p{margin:4px 0 0;font-size:clamp(18px,2.2vw,22px);line-height:1.35;max-width:none}
+.hints{padding:12px 16px;border-top:1px solid var(--plane)}.hints ol{margin:6px 0 0;padding-left:22px}
+.iv{padding:14px 16px;border-top:2px solid var(--line);background:var(--soft)}.iv h3{font-size:18px}.iv ul{margin:6px 0 10px;padding-left:20px}
+.iv .rub label{padding:5px 0}
+.codebox{padding:14px 16px;border-top:1px solid var(--plane)}
+.codebox .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}.codebox select{width:auto}
+.codebox textarea{min-height:280px;font:14px/1.5 ui-monospace,"JetBrains Mono",monospace;tab-size:4;white-space:pre;overflow-x:auto}
+.code-out{margin-top:10px}.code-out .t{display:flex;gap:8px;align-items:baseline;padding:4px 0;border-top:1px solid var(--plane);font-size:14px}
+.code-out .ok{color:var(--good);font-weight:500}.code-out .no{color:var(--bad);font-weight:500}
+.code-out code{font:13px ui-monospace,monospace;overflow-wrap:anywhere}
 .rub label{display:flex;gap:10px;align-items:flex-start;padding:7px 0;cursor:pointer}
 .rub input{width:20px;height:20px;margin-top:2px;flex:none;accent-color:light-dark(#111,#ececea)}
 .reveal{margin-top:10px;padding:12px 14px;border-left:4px solid var(--y);background:var(--soft)}
+.pace{width:100%;margin-top:10px;font-size:14px}.pace td,.pace th{padding:6px 8px;border-top:1px solid var(--plane);text-align:left}.pace td.n{text-align:right;font-variant-numeric:tabular-nums}
+.over{color:var(--bad)}
+.bars{margin-top:10px}.bar{display:grid;grid-template-columns:minmax(0,1fr) 120px 44px;gap:10px;align-items:center;padding:5px 0;font-size:14px}
+.bar .tr{height:12px;background:var(--plane);position:relative}.bar .tr i{position:absolute;inset:0 auto 0 0;background:var(--ink);border-radius:0 4px 4px 0}
+.bar .tr s{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--y);outline:1px solid #111}
+.bar .v{text-align:right;font-variant-numeric:tabular-nums}
+.insights{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:24px;margin-top:22px}
+.insights h3{font-size:19px}
 </style>
 </head>
 <body>
@@ -38,7 +61,7 @@
 <header class="band">
  <div class="wrap">
   <h1>Mock interview</h1>
-  <p class="mute">Run a timed round with the same phases a real interviewer expects. Talk out loud, use paper or a whiteboard, and record yourself. Score honestly at the end: the history shows whether you're improving.</p>
+  <p class="mute">Run a timed round with the same phases a real interviewer expects. Talk out loud, use paper or a whiteboard, and record yourself. The interviewer interrupts with follow-ups, hints cost points, and the history shows what you keep missing and where your time goes.</p>
   <nav class="subnav" aria-label="Practice tools"><a href="../">Flashcards</a><a href="./" aria-current="page">Mock interview</a><a href="../log/">Problem log</a></nav>
  </div>
 </header>
@@ -51,9 +74,12 @@
   <div class="opts">
    <div><label class="f" for="co">Company</label><select id="co"><option value="">Any company</option></select></div>
    <div id="lvWrap"><label class="f" for="lv">Design level</label><select id="lv"><option value="">Any level</option></select></div>
+   <div><label class="f" for="pickBy">Questions</label><select id="pickBy"><option value="weak">For my weak spots</option><option value="any">Any, at random</option></select></div>
    <div><button class="btn pri" type="button" id="go" style="width:100%">Start round</button></div>
   </div>
+  <label class="check"><input type="checkbox" id="ivMode"> <span>Someone is interviewing me. They hold this screen: it shows them the answer, hints to give, follow-ups to ask and the rubric to tick. You answer on paper or a whiteboard.</span></label>
   <p class="small mute" id="modeNote"></p>
+  <div id="againNote"></div>
  </div>
 </section>
 
@@ -66,7 +92,17 @@
    </div>
    <div class="phases" id="phases"></div>
    <div class="prompt"><div class="small mute" id="qMeta"></div><div class="q" id="qText"></div><div id="qMore"></div></div>
+   <div class="fu" id="fu" hidden aria-live="assertive"></div>
    <div class="coach" id="coach" aria-live="polite"></div>
+   <div class="tools" id="tools"><button class="btn" type="button" id="hintBtn">Hint (costs 1 point)</button><button class="btn" type="button" id="fuBtn">Ask me a follow-up</button></div>
+   <div class="hints" id="hintsBox" hidden></div>
+   <div class="codebox" id="codeBox" hidden>
+    <div class="row"><label for="lang" class="small">Your code</label><select id="lang"><option value="cpp">C++</option><option value="js">JavaScript (can run tests)</option><option value="py">Python</option><option value="other">Other</option></select>
+     <button class="btn" type="button" id="runTests" hidden>Run tests</button></div>
+    <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Your code"></textarea>
+    <div class="code-out" id="codeOut" aria-live="polite"></div>
+   </div>
+   <div class="iv" id="ivPanel" hidden></div>
   </div>
  </div>
 </section>
@@ -76,7 +112,9 @@
   <h2>Score this round</h2>
   <p class="mute small">Tick what you actually did. Listen to the recording if you made one.</p>
   <div class="rub" id="rub"></div>
+  <p id="hintCost" class="small"></p>
   <div id="answer"></div>
+  <div id="pacing"></div>
   <label class="f" for="notes">What to do differently next time</label>
   <textarea id="notes"></textarea>
   <div class="acts"><button class="btn pri" type="button" id="saveR">Save to history</button><button class="btn" type="button" id="skipR">Discard</button></div>
@@ -87,116 +125,384 @@
  <div class="wrap">
   <h2>History</h2>
   <div class="stats" id="hStats"></div>
-  <div class="scroll" style="margin-top:14px"><table class="stack"><thead><tr><th>Date</th><th>Round</th><th>Question</th><th>Score</th><th>Next time</th></tr></thead><tbody id="hist"></tbody></table></div>
+  <div class="insights" id="insights"></div>
+  <div class="scroll" style="margin-top:22px"><table class="stack"><thead><tr><th>Date</th><th>Round</th><th>Question</th><th>Score</th><th>Next time</th></tr></thead><tbody id="hist"></tbody></table></div>
  </div>
 </section>
 </main>
 <div class="toast" id="toast" role="status"></div>
 
 <script src="../../data/bank.js"></script>
+<script src="../../data/mock.js"></script>
+<script src="../../data/mock-tests.js"></script>
 <script src="../../common/lw.js"></script>
 <script>
 {
-const $=id=>document.getElementById(id),{esc}=LW,B=LW_BANK,KEY='lw-mock-v1';
+const $=id=>document.getElementById(id),{esc}=LW,B=LW_BANK,M=window.LW_MOCK,TESTS=window.LW_MOCK_TESTS||{},KEY='lw-mock-v1';
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-const patName=Object.fromEntries(B.dsa.patterns.map(p=>[p.id,p.name]));
+const patName=Object.fromEntries(B.dsa.patterns.map(p=>[p.id,p.name])),patWhen=Object.fromEntries(B.dsa.patterns.map(p=>[p.id,p.when]));
+const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+const emit=(type,detail={})=>dispatchEvent(new CustomEvent('lw-mock',{detail:{type,...detail}}));
 
+// ---- round types ----
+// phases: [name, minutes, tip]. section: which question a phase is about (loop rounds mix them).
+// fuPhases: phases where the interviewer interrupts with a follow-up partway through.
 const MODES={
- coding:{name:'Coding',mins:45,note:'A problem described in plain words, like most real interviews: no pattern name given. You find the pattern, code it in C++, test it.',
+ coding:{name:'Coding',mins:45,note:'A problem described in plain words, like most real interviews: no pattern name given. Find the pattern, code it, test it. Write JavaScript to run the tests.',
   phases:[['Clarify and examples',5,'Restate the problem. Ask about input size, duplicates, negatives, empty input. Work one small example by hand.'],
    ['Approach and complexity',8,'Say the brute force and its complexity first. Find the bottleneck, name the pattern that removes it, state the new complexity. Get agreement before coding.'],
    ['Code',22,'Write clean code with good names. Talk as you go. Handle edge cases in code, not later.'],
    ['Test',7,'Walk through your example line by line. Then empty, single element, duplicates, extremes. Fix bugs calmly.'],
    ['Wrap-up',3,'State final complexity. Mention one follow-up: what if the input streamed, or did not fit in memory?']],
+  fuPhases:['Approach and complexity','Code','Wrap-up'],
   rubric:['Clarified input size and edge cases before coding','Stated a brute force and its complexity','Named the right pattern and explained why it fits','Code compiled in my head first time: no big rewrites','Tested with my own example and at least two edge cases','Finished within 45 minutes','Kept talking: the interviewer always knew what I was doing']},
- design:{name:'System design',mins:45,note:'A classic design question from the course bank. Draw boxes and arrows on paper; spend most time on the deep dive.',
+ design:{name:'System design',mins:45,note:'A classic design question from the course bank. Draw boxes and arrows; spend most time on the deep dive.',
   phases:[['Requirements',5,'Functional: the 3 core features. Non-functional: scale, latency, availability, consistency. Write them down.'],
    ['Estimation',5,'Users → QPS (÷10⁵ per day), peak ×2–3, storage per year. Only the numbers that change the design.'],
    ['API and data model',7,'The main endpoints with parameters. Tables or key-value schemas; how data is partitioned.'],
    ['High-level design',10,'Client → load balancer → services → data stores, caches and queues. Walk one request end to end.'],
    ['Deep dives',15,'Pick the hardest part (hot keys, consistency, fan-out, failure). Give two options and choose with trade-offs.'],
    ['Wrap-up',3,'Bottlenecks left, monitoring and alerts, what you would build next.']],
+  fuPhases:['High-level design','Deep dives','Wrap-up'],
   rubric:['Wrote functional and non-functional requirements','Estimated scale and used the numbers in a decision','Defined the API and data model','Drew a complete high-level design and walked a request through it','Went deep on the hardest part with at least two options and trade-offs','Covered failures: what happens when a node, cache or region dies','Kept to time and reached a wrap-up']},
- behavioural:{name:'Behavioural',mins:30,note:'Five questions for the company you pick, 3 minutes each plus follow-ups. Use stories from your story bank.',
+ behavioural:{name:'Behavioural',mins:30,note:'Five questions for the company you pick, 3 minutes each, then the follow-ups that pop up. Use stories from your story bank.',
   phases:[1,2,3,4,5].map(n=>['Question '+n,6,'Answer in under 3 minutes: one line of stakes, then what you did and why, a number, what you learned. Then answer the follow-ups out loud.']),
+  fuPhases:'all',
   rubric:['Opened each answer with one sentence of stakes','Spent most of each answer on my own actions, said "I"','Named a decision and the alternative I rejected','Ended with a number or concrete outcome','Reflections were specific, not platitudes','Answers stayed under 3 minutes','Survived follow-ups without contradicting myself']},
+ dig:{name:'Dig deeper',mins:20,note:'One behavioural question, then four rounds of "why?" and "what else?", the way strong interviewers test whether a story is really yours.',
+  phases:[['Your answer',4,'One line of stakes, what you did, a number, the lesson. Under 3 minutes.'],...[1,2,3,4].map(n=>['Follow-up '+n,4,'Answer the follow-up in under a minute, with a new specific detail. Stay consistent with what you said before.'])],
+  fuPhases:/^Follow-up/,fuAt:0.02,
+  rubric:['Gave a specific story, not a general habit','Every follow-up answer added a new detail','Stayed consistent with my first answer','Admitted a real mistake or trade-off','Ended with a number or concrete outcome','Kept follow-up answers under a minute']},
+ estimation:{name:'Estimation',mins:15,note:'Three back-of-envelope questions, five minutes each. Say your assumptions, round hard, and say what the number means for the design.',
+  phases:[1,2,3].map(n=>['Question '+n,5,'Assumptions first. Daily count ÷ 10⁵ seconds = per second. Peak ×2–3. Bytes × count × days. Then: what does this number change?']),
+  fuPhases:'all',
+  rubric:['Stated assumptions before calculating','Rounded aggressively (powers of ten, 10⁵ seconds a day)','Got within a factor of 10 of the reference','Said what each number means for the design','Sanity-checked the result','Kept each answer under 5 minutes']},
+ deepdive:{name:'Deep dive',mins:20,note:'Two "what happens when…" questions, ten minutes each, like the second half of a design round.',
+  phases:[['Question 1',10,'Step by step: what happens first, what fails next. Then two fixes, pick one, name the trade-off.'],['Question 2',10,'Same structure: walk the failure, two options, a choice, how you would detect it.']],
+  fuPhases:'all',
+  rubric:['Walked through what happens step by step','Named at least two fixes and chose one with trade-offs','Said how I would detect it in production','Considered what else could fail','Kept a structure the interviewer could follow']},
+ debug:{name:'Debugging',mins:25,note:'A short C++ function with a bug. Find it, show an input that triggers it, fix it, check for a second one.',
+  phases:[['Read',5,'Read the whole function before guessing. Say what it is supposed to do.'],['Find the bug',8,'Trace a small input by hand. Find an input that makes it fail.'],['Fix',7,'Fix it in the code box. Say why the fix is right, not only where.'],['Test',5,'Run your failing input again, then edge cases. Is there a second bug?']],
+  fuPhases:['Fix','Test'],
+  rubric:['Read the whole function before guessing','Found an input that shows the bug','Explained why it fails, not just where','Fixed it without breaking other cases','Checked for a second bug','Talked through my reasoning']},
+ ood:{name:'Low-level design',mins:45,note:'Object-oriented design: classes, interfaces and the flows between them. Sketch class boxes on the whiteboard or paper.',
+  phases:[['Requirements',5,'Who uses it, the core use cases, what is out of scope.'],['Core objects',10,'The nouns become classes. One job each. Which ones hold state?'],['Interfaces and relationships',12,'Methods on each class, who owns whom, where a pattern helps (state, strategy, observer).'],['Key flows',10,'Walk the main use case through the classes, call by call.'],['Extensions',8,'Take a follow-up change and show which classes change.']],
+  fuPhases:['Key flows','Extensions'],
+  rubric:['Clarified requirements and scope','Picked clear classes with one job each','Defined the main interfaces and relationships','Walked a key flow through the classes','Handled concurrency or failure where it matters','Extended the design for a follow-up without a rewrite']},
+ practical:{name:'Practical coding',mins:60,note:'A practical, multi-level coding task like the ones Stripe, OpenAI and Anthropic use. Get each level working and tested before the next.',
+  phases:[['Read and plan',8,'Read every level you can see. Plan data structures that will survive the later levels.'],['Build level by level',42,'Level 1 working and tested, then the next. Keep the code readable as it grows.'],['Test',7,'Run the edge cases: empty input, repeats, large input, errors.'],['Wrap-up',3,'What would you change with more time? What are the trade-offs?']],
+  fuPhases:['Build level by level','Wrap-up'],
+  rubric:['Clarified the spec before coding','Wrote tests or checks early','Got each level working before starting the next','Code stayed readable as it grew','Handled edge cases and errors','Explained trade-offs at the end']},
  loop:{name:'Full loop',mins:120,note:'Coding, then system design, then behavioural, back to back like an onsite. Take the 5-minute breaks.',
   phases:[['Coding',45,'Clarify → approach and complexity → code → test. Say the brute force before optimising.'],['Break',5,'Stand up, drink water, reset.'],['System design',45,'Requirements → estimation → API and data → high-level design → deep dive → wrap-up.'],['Break',5,'Short break. Next is behavioural.'],['Behavioural',20,'Three questions, about 6 minutes each including follow-ups. One line of stakes, your actions, a number, a lesson.']],
+  fuPhases:['Coding','System design','Behavioural'],
   rubric:['Coding round: reached working, tested code','Design round: went deep on one part with trade-offs','Behavioural round: specific stories with numbers','Kept energy up in the third round','Managed time in every round']}
 };
 let mode='coding';
 $('modes').innerHTML=Object.entries(MODES).map(([k,m])=>`<button type="button" class="mode" data-m="${k}" aria-pressed="${k===mode}"><b>${m.name}</b><span>${m.mins} minutes · ${m.phases.filter(p=>p[0]!=='Break').length} ${k==='loop'?'rounds':'phases'}</span></button>`).join('');
 $('co').innerHTML+=B.behavioural.companies.map(c=>`<option>${c}</option>`).join('');
 $('lv').innerHTML+=[...new Set(B.design.questions.map(q=>q.level))].map(l=>`<option>${esc(l)}</option>`).join('');
-function setMode(m){mode=m;$('modes').querySelectorAll('.mode').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));$('modeNote').textContent=MODES[m].note;$('lvWrap').hidden=!['design','loop'].includes(m)}
-$('modes').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b)setMode(b.dataset.m)});setMode(mode);
+function setMode(m){mode=m;$('modes').querySelectorAll('.mode').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));$('modeNote').textContent=MODES[m].note;$('lvWrap').hidden=!['design','loop'].includes(m);drawAgain()}
+$('modes').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b)setMode(b.dataset.m)});
 
-// ---- choose questions ----
-function chooseDesign(co,lv){let a=B.design.questions.filter(q=>(!co||q.companies.includes(co))&&(!lv||q.level===lv));if(!a.length)a=B.design.questions;return pick(a)}
-function chooseCoding(){return pick(B.dsa.drills)}
-function chooseBeh(co,n){let a=B.behavioural.questions.filter(q=>!co||q.companies.includes(co));
- const byComp={};shuffle(a).forEach(q=>{(byComp[q.comp]??=[]).push(q)});   // spread across competencies
+// ---- history helpers ----
+const hist=()=>LW.read(KEY,[]);
+const recentKeys=(n=12)=>new Set(hist().slice(0,n).flatMap(h=>h.keys||[]));
+const everKeys=()=>{const m=new Map();hist().forEach(h=>(h.keys||[]).forEach(k=>{if(!m.has(k))m.set(k,h.date)}));return m};
+// Rounds scored under 60% come back three days later until you pass them.
+const dueAgain=m=>hist().filter(h=>h.mode===m&&h.again&&h.again<=LW.iso()&&h.items);
+
+// ---- choosing questions ----
+// Weak spots: patterns with the lowest clean rate in the problem log and in past coding
+// rounds; questions you haven't done; never one from your last dozen rounds.
+function patternWeakness(){
+ const by={};const add=(p,ok,w=1)=>{const s=by[p]??={n:0,ok:0};s.n+=w;s.ok+=ok*w};
+ LW.logEntries().forEach(e=>e.history.forEach(h=>add(e.pattern,h.result==='clean'?1:h.result==='hint'?.5:0)));
+ hist().forEach(h=>{if(h.pattern)add(h.pattern,h.score/h.of,2)});
+ return id=>{const s=by[id];return s?1-s.ok/s.n:.6};   // untried patterns rank above ones you're good at
+}
+function chooseCoding(weak){
+ const recent=recentKeys(),idx=[...B.dsa.drills.keys()].filter(i=>!recent.has('c'+i)),pool=idx.length?idx:[...B.dsa.drills.keys()];
+ if(!weak)return pick(pool);
+ const w=patternWeakness();return pool.map(i=>[i,w(B.dsa.drills[i].pattern)+Math.random()*.25]).sort((a,b)=>b[1]-a[1])[0][0];
+}
+function freshFirst(list,key,weak){   // never done, then least recently done
+ if(!weak)return pick(list);const ever=everKeys();
+ return list.map((x,i)=>[x,ever.get(key(x,i))||'0000',Math.random()]).sort((a,b)=>a[1]<b[1]?-1:a[1]>b[1]?1:a[2]-b[2])[0][0];
+}
+function chooseDesign(co,lv,weak){let a=B.design.questions.filter(q=>(!co||q.companies.includes(co))&&(!lv||q.level===lv));if(!a.length)a=B.design.questions;return freshFirst(a,q=>'d'+q.name,weak)}
+function chooseBeh(co,n,weak){let a=B.behavioural.questions.filter(q=>!co||q.companies.includes(co));
+ if(weak){const ever=everKeys();a=shuffle(a).sort((x,y)=>(ever.has('b'+LW.hash(x.q))?1:0)-(ever.has('b'+LW.hash(y.q))?1:0))}
+ const byComp={};(weak?a:shuffle(a)).forEach(q=>{(byComp[q.comp]??=[]).push(q)});   // spread across competencies
  const out=[];const comps=shuffle(Object.keys(byComp));while(out.length<n&&comps.some(c=>byComp[c].length))for(const c of comps){if(byComp[c].length&&out.length<n)out.push(byComp[c].shift())}return out}
+const pickN=(n,len,key,weak)=>{const out=[],left=[...Array(len).keys()];while(out.length<n&&left.length){const c=freshFirst(left,i=>key(i),weak);out.push(c);left.splice(left.indexOf(c),1)}return out};
 
+function chooseItems(m,co,lv,weak){
+ const it={};
+ if(m==='coding'||m==='loop')it.coding=chooseCoding(weak);
+ if(m==='design'||m==='loop')it.design=chooseDesign(co,lv,weak);
+ if(m==='behavioural'||m==='loop')it.beh=chooseBeh(co,m==='loop'?3:5,weak);
+ if(m==='dig')it.beh=chooseBeh(co,1,weak);
+ if(m==='estimation')it.est=pickN(3,B.design.estimation.length,i=>'e'+i,weak);
+ if(m==='deepdive')it.dd=pickN(2,B.design.deepDives.length,i=>'q'+i,weak);
+ if(m==='debug')it.debug=freshFirst([...M.debug.keys()],i=>'g'+i,weak);
+ if(m==='ood')it.ood=freshFirst([...M.ood.keys()],i=>'o'+i,weak);
+ if(m==='practical')it.prac=freshFirst([...B.dsa.exercises.keys()],i=>'p'+i,weak);
+ return it;
+}
+// Stored with each round so the question can come back, and so it isn't repeated soon.
+function itemKeys(it){return[it.coding!=null&&'c'+it.coding,it.design&&'d'+it.design.name,...(it.beh||[]).map(q=>'b'+LW.hash(q.q)),...(it.est||[]).map(i=>'e'+i),...(it.dd||[]).map(i=>'q'+i),it.debug!=null&&'g'+it.debug,it.ood!=null&&'o'+it.ood,it.prac!=null&&'p'+it.prac].filter(Boolean)}
+// Saved items are plain (indexes and names), so they survive a reload of the bank.
+const saveItems=it=>({...it,design:it.design?.name,beh:it.beh?.map(q=>q.q)});
+const loadItems=s=>({...s,design:s.design?B.design.questions.find(q=>q.name===s.design):undefined,beh:s.beh?.map(t=>B.behavioural.questions.find(q=>q.q===t)).filter(Boolean)});
+
+function drawAgain(){
+ const due=dueAgain(mode)[0];
+ $('againNote').innerHTML=due?`<div class="again"><b>Back again:</b> you scored ${due.score} of ${due.of} on “${esc(due.q)}” on ${esc(due.date)}. With “For my weak spots”, this round brings it back. <button type="button" class="btn" id="skipAgain" style="margin-left:6px">Not now</button></div>`:'';
+ const s=$('skipAgain');if(s)s.onclick=()=>{const h=hist();const x=h.find(y=>y.id===due.id);if(x){x.again=LW.iso(LW.addDays(new Date(),2));LW.write(KEY,h)}drawAgain()};
+}
+
+// ---- the round ----
 let run=null;
+const sectionOf=p=>run.mode==='loop'?(p.name.startsWith('Coding')?'coding':p.name.startsWith('System')?'design':p.name.startsWith('Behav')?'beh':'break')
+ :({behavioural:'beh',dig:'beh'}[run.mode]||run.mode);
 $('go').onclick=()=>{
- const co=$('co').value,lv=$('lv').value,M=MODES[mode];
- run={mode,co,phases:M.phases.map(p=>({name:p[0],mins:p[1],tip:p[2]})),i:0,elapsed:0,phaseStart:0,paused:false,t0:Date.now(),items:{}};
- if(mode==='coding'||mode==='loop')run.items.coding=chooseCoding();
- if(mode==='design'||mode==='loop')run.items.design=chooseDesign(co,lv);
- if(mode==='behavioural'||mode==='loop')run.items.beh=chooseBeh(co,mode==='loop'?3:5);
+ const co=$('co').value,lv=$('lv').value,MO=MODES[mode],weak=$('pickBy').value==='weak';
+ const back=weak?dueAgain(mode)[0]:null;
+ const items=back?loadItems(back.items):chooseItems(mode,co,lv,weak);
+ let phases=MO.phases.map(p=>({name:p[0],mins:p[1],tip:p[2]}));
+ if(mode==='practical'){const mins=+(B.dsa.exercises[items.prac].meta.match(/(\d+)\s*min/)||[,60])[1];phases[1].mins=Math.max(15,mins-18)}
+ run={mode,co,phases,i:0,elapsed:0,paused:false,t0:Date.now(),items,againOf:back?.id||null,iv:$('ivMode').checked,
+  marks:[0],hints:[],fus:[],fuShown:{},liveTicks:new Set()};
  $('setup').hidden=true;$('runSec').hidden=false;$('scoreSec').hidden=true;
- $('rTitle').textContent=`${M.name}${co?' · '+co:''}`;
- $('phases').innerHTML=run.phases.map((p,i)=>`<div style="--w:${p.mins}"><i></i><span>${esc(p.name)}<br>${p.mins} min</span></div>`).join('');
- clearInterval(run.tick);run.tick=setInterval(tick,250);paintPrompt();tick();$('runSec').scrollIntoView({behavior:'smooth'});LW.markActive();
+ $('rTitle').textContent=`${MO.name}${co?' · '+co:''}${back?' · back again':''}`;
+ $('phases').innerHTML=run.phases.map(p=>`<div style="--w:${p.mins}"><i></i><span>${esc(p.name)}<br>${p.mins} min</span></div>`).join('');
+ $('fu').hidden=true;$('hintsBox').hidden=true;$('codeOut').innerHTML='';
+ setupCode();paintPrompt();drawIv();
+ clearInterval(run.tick);run.tick=setInterval(tick,250);tick();$('runSec').scrollIntoView({behavior:'smooth'});LW.markActive();
+ emit('start',{mode,title:$('rTitle').textContent,interviewer:run.iv});
 };
 function now(){return run.paused?run.elapsed:run.elapsed+(Date.now()-run.t0)/1000}
-function tick(){if(!run)return;const t=now(),fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+function goPhase(i){run.i=i;run.marks[i]=now();paintPrompt();drawIv();emit('phase',{i,name:run.phases[i].name})}
+function tick(){if(!run)return;const t=now();
  const total=run.phases.reduce((a,p)=>a+p.mins*60,0);
  $('clock').textContent=fmt(t);$('clock').classList.toggle('over',t>total);
- // auto-advance when a phase's time is used up
+ // auto-advance when a phase's planned time is used up
  let acc=0,auto=0;for(let i=0;i<run.phases.length;i++){acc+=run.phases[i].mins*60;if(t>=acc)auto=i+1}
- if(auto>run.i&&auto<run.phases.length){run.i=auto;beep();paintPrompt()}
- const st=run.phases.slice(0,run.i).reduce((a,p)=>a+p.mins*60,0);
- [...$('phases').children].forEach((d,i)=>{d.className=i<run.i?'past':i===run.i?'now':'';d.querySelector('i').style.width=i===run.i?Math.max(0,Math.min(100,(t-st)/(run.phases[i].mins*60)*100))+'%':'0'});
+ if(auto>run.i&&auto<run.phases.length){beep();goPhase(auto)}
+ const st=run.marks[run.i]??0,p=run.phases[run.i],frac=(t-st)/(p.mins*60);
+ [...$('phases').children].forEach((d,i)=>{d.className=i<run.i?'past':i===run.i?'now':'';d.querySelector('i').style.width=i===run.i?Math.max(0,Math.min(100,frac*100))+'%':'0'});
+ // The interviewer interrupts partway through some phases.
+ const MO=MODES[run.mode],fp=MO.fuPhases,ok=fp==='all'||(fp instanceof RegExp?fp.test(p.name):(fp||[]).includes(p.name));
+ if(ok&&!run.fuShown[run.i]&&!run.paused){const at=run.fuAt??=(MO.fuAt??(.45+Math.random()*.25));if(frac>=at){run.fuShown[run.i]=true;run.fuAt=null;askFollowup(true)}}
 }
 function paintPrompt(){
- const p=run.phases[run.i],it=run.items;let meta='',q='',more='';
- const section=run.mode==='loop'?(p.name.startsWith('Coding')?'coding':p.name.startsWith('System')?'design':p.name.startsWith('Behav')?'beh':'break'):(run.mode==='behavioural'?'beh':run.mode);
- if(section==='coding'){meta='Coding problem';q=esc(it.coding.prompt)}
- else if(section==='design'){meta=`Design question · ${esc(it.design.level)} · asked at ${esc(it.design.companies.join(', '))}`;q='Design: '+esc(it.design.name)}
- else if(section==='beh'){const bi=run.mode==='loop'?0:run.i;const list=it.beh;
+ const p=run.phases[run.i],it=run.items,sec=sectionOf(p);let meta='',q='',more='';
+ if(sec==='coding'){const d=B.dsa.drills[it.coding],t=TESTS[it.coding];meta='Coding problem';q=esc(d.prompt);
+  if(t)more=`<div class="spec">To run the tests, write JavaScript: <code>${esc(t.sig)}</code>. ${esc(t.spec)}</div>`}
+ else if(sec==='design'){meta=`Design question · ${esc(it.design.level)} · asked at ${esc(it.design.companies.join(', '))}`;q='Design: '+esc(it.design.name)}
+ else if(sec==='beh'){const list=it.beh;
   if(run.mode==='loop'){meta='Behavioural · answer all three, then take follow-ups';q=list.map((x,k)=>`${k+1}. ${esc(x.q)}`).join('<br>')}
-  else{const x=list[bi];meta=`${esc(B.behavioural.competencies[x.comp])} · asked at ${esc(x.companies.length>=10?'most companies':x.companies.join(', '))}`;q=esc(x.q);
-   more=`<p class="small mute">Follow-ups to answer after: What exactly did you do? Why that and not another option? What would you do differently?</p>`}}
+  else{const x=list[run.mode==='dig'?0:Math.min(run.i,list.length-1)];meta=`${esc(B.behavioural.competencies[x.comp])} · asked at ${esc(x.companies.length>=10?'most companies':x.companies.join(', '))}`;q=esc(x.q)}}
+ else if(sec==='estimation'){const k=it.est[Math.min(run.i,it.est.length-1)];meta=`Estimation · question ${Math.min(run.i,it.est.length-1)+1} of ${it.est.length}`;q=B.design.estimation[k][0]}
+ else if(sec==='deepdive'){const k=it.dd[Math.min(run.i,it.dd.length-1)];meta=`Deep dive · question ${Math.min(run.i,it.dd.length-1)+1} of ${it.dd.length}`;q=esc(B.design.deepDives[k][0])}
+ else if(sec==='debug'){const g=M.debug[it.debug];meta='Debugging · C++ · this function has a bug';q=esc(g.title);more=`<pre>${esc(g.code)}</pre>`}
+ else if(sec==='ood'){const o=M.ood[it.ood];meta='Low-level design';q='Design the classes for: '+esc(o.name)}
+ else if(sec==='practical'){const x=B.dsa.exercises[it.prac];meta=`Practical coding · ${esc(x.meta)}`;q=esc(x.name);more=`<p>${esc(x.task)}</p>`}
  else{meta='Break';q='Take five minutes.'}
  $('qMeta').innerHTML=meta;$('qText').innerHTML=q;$('qMore').innerHTML=more;
- const tip=p.tip||(section==='coding'?MODES.coding.phases.map(x=>x[0]).join(' → '):section==='design'?MODES.design.phases.map(x=>x[0]).join(' → '):'');
- $('coach').innerHTML=`<b>${esc(p.name)}:</b> ${esc(tip)}`;
+ $('coach').innerHTML=`<b>${esc(p.name)}:</b> ${esc(p.tip||'')}`;
+ $('tools').hidden=sec==='break';
 }
 function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.value=.08;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.18)}catch(e){}}
 $('pause').onclick=()=>{if(!run)return;if(run.paused){run.paused=false;run.t0=Date.now();$('pause').textContent='Pause'}else{run.elapsed=now();run.paused=true;$('pause').textContent='Resume'}};
 // Moving on early keeps the real clock running; the phase bar just starts sooner.
-$('next').onclick=()=>{if(!run||run.i>=run.phases.length-1)return;run.i++;paintPrompt();tick()};
-$('end').onclick=()=>{if(!run)return;clearInterval(run.tick);run.elapsed=now();run.paused=true;
- const M=MODES[run.mode];$('rub').innerHTML=M.rubric.map((r,i)=>`<label><input type="checkbox" data-r="${i}"> ${esc(r)}</label>`).join('');
- const it=run.items;let ans='';
- if(it.coding)ans+=`<div class="reveal"><b>Coding problem:</b> the intended pattern was <b>${esc(patName[it.coding.pattern]||it.coding.pattern)}</b>. ${esc(it.coding.why)}${it.coding.trap?`<br><span class="trap">Common trap: ${esc(it.coding.trap)}</span>`:''}</div>`;
- if(it.design)ans+=`<div class="reveal"><b>${esc(it.design.name)}:</b> strong answers cover ${esc(it.design.focus)}.</div>`;
- $('answer').innerHTML=ans;$('notes').value='';
- $('runSec').hidden=true;$('scoreSec').hidden=false;$('scoreSec').scrollIntoView({behavior:'smooth'})};
-$('saveR').onclick=()=>{const M=MODES[run.mode],got=[...$('rub').querySelectorAll('input:checked')].length;
- const it=run.items,q=[it.coding&&('Coding: '+it.coding.prompt.slice(0,70)+'…'),it.design&&('Design: '+it.design.name),it.beh&&(`Behavioural: ${it.beh.length} questions`)].filter(Boolean).join(' · ');
- const h=LW.read(KEY,[]);h.unshift({date:LW.iso(),mode:run.mode,company:run.co,q,score:got,of:M.rubric.length,mins:Math.round(run.elapsed/60),notes:$('notes').value.trim()});LW.write(KEY,h);LW.markActive();
- run=null;$('scoreSec').hidden=true;$('setup').hidden=false;drawHist();toast('Saved to history');$('setup').scrollIntoView({behavior:'smooth'})};
-$('skipR').onclick=()=>{run=null;$('scoreSec').hidden=true;$('setup').hidden=false};
-function drawHist(){const h=LW.read(KEY,[]);
+$('next').onclick=()=>{if(!run||run.i>=run.phases.length-1)return;goPhase(run.i+1);tick()};
+
+// ---- follow-ups ----
+function followupPool(){
+ const p=run.phases[run.i],sec=sectionOf(p),it=run.items,F=M.followups;
+ if(sec==='coding'){const pat=B.dsa.drills[it.coding].pattern,own=F.byPattern[pat]||[];return[...own,...own,...F.coding]}
+ if(sec==='design'){const t=F.designByTopic.filter(([re])=>new RegExp(re,'i').test(it.design.name+' '+it.design.focus)).flatMap(x=>x[1]);return[...t,...t,...F.design]}
+ if(sec==='beh')return F.behavioural;
+ if(sec==='estimation')return F.estimation;
+ if(sec==='deepdive')return F.deepdive;
+ if(sec==='debug')return F.debug;
+ if(sec==='ood'){const own=M.ood[it.ood].followups;return[...own,...own,...F.deepdive]}
+ if(sec==='practical')return F.practical;
+ return[];
+}
+// A tool around the page can supply follow-ups (window.LWMock.source: state → Promise of text);
+// the built-in list is the fallback.
+async function askFollowup(auto,text){
+ if(!run)return;
+ const r=run,src=window.LWMock.source;
+ if(!text&&typeof src==='function'){
+  $('fu').innerHTML='<b>The interviewer is thinking of a follow-up…</b>';$('fu').hidden=false;
+  try{text=String(await src(window.LWMock.state())||'').trim()}catch(e){text=''}
+  if(run!==r)return;
+ }
+ if(!text){const pool=followupPool().filter(x=>!run.fus.includes(x));if(!pool.length){$('fu').hidden=!run.fus.length;return}text=pick(pool)}
+ run.fus.push(text);
+ $('fu').innerHTML=`<b>${run.iv?'Ask the candidate:':'The interviewer asks:'}</b><p>${esc(text)}</p>`;$('fu').hidden=false;
+ if(auto)beep();emit('followup',{text});drawIv();
+}
+$('fuBtn').onclick=()=>askFollowup(false);
+
+// ---- hints: each one costs a point ----
+function hintLadder(){
+ const p=run.phases[run.i],sec=sectionOf(p),it=run.items;
+ if(sec==='coding'){const d=B.dsa.drills[it.coding];return['Look at the clues in the wording. This kind of problem: '+patWhen[d.pattern],'Try '+patName[d.pattern]+'.',d.why]}
+ if(sec==='design')return['Start from the requirement that is hardest at scale, and design around it.','Strong answers cover: '+it.design.focus+'.'];
+ if(sec==='beh')return['One line of stakes, then what you did (say "I"), a number, the lesson. Pick a story from your bank that has a number in it.'];
+ if(sec==='estimation'){const k=it.est[Math.min(run.i,it.est.length-1)];return['Write the daily count, divide by 10⁵ seconds a day, multiply by 2 to 3 for peak.','Reference answer: '+B.design.estimation[k][1].replace(/<[^>]+>/g,'')]}
+ if(sec==='deepdive'){const k=it.dd[Math.min(run.i,it.dd.length-1)];return['Walk it step by step: what fails first, then what does everyone do next?','Reference answer: '+B.design.deepDives[k][1]]}
+ if(sec==='debug'){const g=M.debug[it.debug];return[`Look closely at lines ${Math.max(1,g.line-1)} to ${g.line+1}.`,`Try this input: ${g.expose}`,`The bug is on line ${g.line}: ${g.bug}`]}
+ if(sec==='ood'){const o=M.ood[it.ood];return['Start with the nouns in the problem: each is a candidate class.','Strong answers cover: '+o.focus+'.']}
+ if(sec==='practical')return['Get level 1 working and tested before you read on. Pick data structures that make the later levels easy.','Write the tests for the next level first, then make them pass.'];
+ return[];
+}
+// Hints are counted per question: a new estimation or deep-dive question starts a new ladder.
+const hintKey=()=>{const p=run.phases[run.i],sec=sectionOf(p);return['estimation','deepdive'].includes(sec)?sec+run.i:sec};
+function giveHint(){
+ if(!run)return;const ladder=hintLadder(),k=hintKey(),used=run.hints.filter(h=>h.key===k).length;
+ if(used>=ladder.length){toast('No more hints for this question');return}
+ run.hints.push({key:k,text:ladder[used]});drawHints();emit('hint',{text:ladder[used]});drawIv();
+}
+function drawHints(){$('hintsBox').hidden=!run.hints.length;$('hintsBox').innerHTML=`<b>Hints (${run.hints.length}, −${run.hints.length} ${run.hints.length===1?'point':'points'})</b><ol>${run.hints.map(h=>`<li>${esc(h.text)}</li>`).join('')}</ol>`}
+$('hintBtn').onclick=giveHint;
+
+// ---- interviewer view ----
+function answerKey(){
+ const it=run.items,out=[];
+ if(it.coding!=null){const d=B.dsa.drills[it.coding];out.push(`<b>Coding:</b> the pattern is <b>${esc(patName[d.pattern]||d.pattern)}</b>. ${esc(d.why)}${d.trap?` <span class="trap">Trap: ${esc(d.trap)}</span>`:''}`)}
+ if(it.design)out.push(`<b>${esc(it.design.name)}:</b> strong answers cover ${esc(it.design.focus)}.`);
+ (it.est||[]).forEach((k,n)=>out.push(`<b>Estimation ${n+1}:</b> ${B.design.estimation[k][1]}`));
+ (it.dd||[]).forEach((k,n)=>out.push(`<b>Deep dive ${n+1}:</b> ${esc(B.design.deepDives[k][1])}`));
+ if(it.debug!=null){const g=M.debug[it.debug];out.push(`<b>The bug (line ${g.line}):</b> ${esc(g.bug)} <b>Fix:</b> <code>${esc(g.fix)}</code> <b>Shows up with:</b> ${esc(g.expose)}`)}
+ if(it.ood!=null){const o=M.ood[it.ood];out.push(`<b>${esc(o.name)}:</b> strong answers cover ${esc(o.focus)}.`)}
+ if(it.prac!=null)out.push(`<b>${esc(B.dsa.exercises[it.prac].name)}:</b> watch for tests written early, each level finished before the next, and readable code.`);
+ return out;
+}
+function drawIv(){
+ const box=$('ivPanel');box.hidden=!run.iv;if(!run.iv)return;
+ const ladder=hintLadder(),k=hintKey(),used=run.hints.filter(h=>h.key===k).length;
+ box.innerHTML=`<h3>For the interviewer</h3><p class="small mute" style="margin:0">Don't show this to the candidate. Give hints only when they are stuck: each one costs a point.</p>
+  ${answerKey().map(x=>`<div class="reveal">${x}</div>`).join('')}
+  <h3 style="margin-top:14px">Hints to give, in order</h3><ol>${ladder.map((h,i)=>`<li${i<used?' class="mute"':''}>${esc(h)}${i===used?` <button type="button" class="btn" data-give>Give this hint</button>`:''}</li>`).join('')||'<li class="mute">None for this part.</li>'}</ol>
+  <h3>Follow-ups to ask</h3><ul>${shuffle(followupPool().filter(x=>!run.fus.includes(x))).filter((x,i,a)=>a.indexOf(x)===i).slice(0,4).map(f=>`<li>${esc(f)} <button type="button" class="btn" data-ask="${esc(f)}">Asked</button></li>`).join('')}</ul>
+  <h3>Rubric: tick as you see it</h3><div class="rub">${MODES[run.mode].rubric.map((r,i)=>`<label><input type="checkbox" data-live="${i}"${run.liveTicks.has(i)?' checked':''}> ${esc(r)}</label>`).join('')}</div>`;
+}
+$('ivPanel').addEventListener('click',e=>{if(e.target.closest('[data-give]'))giveHint();const a=e.target.closest('[data-ask]');if(a)askFollowup(false,a.dataset.ask)});
+$('ivPanel').addEventListener('change',e=>{const c=e.target.closest('[data-live]');if(c){c.checked?run.liveTicks.add(+c.dataset.live):run.liveTicks.delete(+c.dataset.live)}});
+
+// ---- code box and test runner ----
+function setupCode(){
+ const it=run.items,show=it.coding!=null||it.debug!=null||it.prac!=null;$('codeBox').hidden=!show;
+ const saved=localStorage.getItem('lw-mock-lang');
+ if(it.debug!=null){$('lang').value='cpp';$('code').value=M.debug[it.debug].code}
+ else{$('lang').value=saved||'cpp';$('code').value=''}
+ paintCode();
+}
+function paintCode(){
+ const it=run.items,t=it.coding!=null&&TESTS[it.coding],js=$('lang').value==='js';
+ $('runTests').hidden=!(t&&js);
+ if(t&&js&&!$('code').value.trim())$('code').value=t.check==='ops'?`class ${t.fn} {\n    constructor(capacity) {\n    }\n    get(key) {\n    }\n    put(key, value) {\n    }\n}\n`:`function ${t.sig} {\n    \n}\n`;
+ $('code').placeholder=js?'// JavaScript':'// Write your solution here';
+}
+$('lang').onchange=()=>{localStorage.setItem('lw-mock-lang',$('lang').value);paintCode()};
+$('code').addEventListener('keydown',e=>{if(e.key!=='Tab')return;e.preventDefault();const t=e.target,s=t.selectionStart;t.setRangeText('    ',s,t.selectionEnd,'end')});
+// Runs in a worker so an infinite loop can be stopped; 4 seconds for all the tests.
+const WORKER=`onmessage=e=>{const{code,fn,tests,check}=e.data,logs=[];const out=[];
+ const console={log:(...a)=>logs.length<50&&logs.push(a.map(x=>typeof x==='string'?x:JSON.stringify(x)).join(' '))};
+ let f;try{f=new Function('console',code+'\\n;return typeof '+fn+'!=="undefined"?'+fn+':undefined')(console)}catch(err){postMessage({error:'Your code does not compile: '+err.message,logs});return}
+ if(typeof f!=='function'){postMessage({error:'Could not find '+(check==='ops'?'class ':'function ')+fn+'.',logs});return}
+ for(const t of tests){const args=JSON.parse(JSON.stringify(t.args));let got,calls=0,t0=Date.now(),err=null;
+  try{if(check==='ops'){got=[];let o;for(const [op,...a] of args[0]){if(op===fn){o=new f(...a);got.push(null)}else{const r=o[op](...a);got.push(r===undefined?null:r)}}}
+   else if(check==='bad'){const[n,bad]=args;got=f(n,i=>{calls++;return i>=bad})}
+   else got=f(...args);
+   if(typeof got==='bigint')got=got.toString()}catch(x){err=String(x&&x.message||x)}
+  out.push({got:err?undefined:JSON.parse(JSON.stringify(got===undefined?null:got)),err,calls,ms:Date.now()-t0})}
+ postMessage({out,logs})}`;
+function same(t,test,got,calls){
+ const exp=test.out,J=JSON.stringify;
+ if(t.check==='unordered')return Array.isArray(got)&&J(got.slice().sort())===J(exp.slice().sort());
+ if(t.check==='sets'){const norm=a=>Array.isArray(a)?a.map(x=>Array.isArray(x)?J(x.slice().sort()):'').sort():null;return J(norm(got))===J(norm(exp))}
+ if(t.check==='topo'){if(exp===null)return got===null;const[n,deps]=test.args;if(!Array.isArray(got)||got.length!==n||new Set(got).size!==n)return false;const at=new Map(got.map((x,i)=>[x,i]));return deps.every(([a,b])=>at.get(b)<at.get(a))}
+ if(t.check==='bad')return got===exp&&calls<=Math.ceil(Math.log2(test.args[0]))+1;
+ return J(got)===J(exp);
+}
+$('runTests').onclick=()=>{
+ const t=TESTS[run.items.coding];if(!t)return;
+ const out=$('codeOut');out.innerHTML='<p class="small mute">Running…</p>';
+ let w;try{w=new Worker(URL.createObjectURL(new Blob([WORKER],{type:'text/javascript'})))}catch(e){out.innerHTML='<p class="small">This browser cannot run code here.</p>';return}
+ const stop=setTimeout(()=>{w.terminate();out.innerHTML='<p class="no">Stopped after 4 seconds: is there an infinite loop, or is it too slow?</p>'},4000);
+ w.onmessage=e=>{clearTimeout(stop);w.terminate();const r=e.data,logs=r.logs?.length?`<pre>${esc(r.logs.join('\n'))}</pre>`:'';
+  if(r.error){out.innerHTML=`<p class="no">${esc(r.error)}</p>${logs}`;return}
+  const res=r.out.map((x,i)=>({i,x,ok:!x.err&&same(t,t.tests[i],x.got,x.calls)})),pass=res.filter(x=>x.ok).length;
+  run.tests={pass,of:res.length};
+  out.innerHTML=`<p><b class="${pass===res.length?'ok':'no'}">${pass} of ${res.length} tests pass</b></p>`+res.map(({i,x,ok})=>{const te=t.tests[i];
+   return `<div class="t"><span class="${ok?'ok':'no'}">${ok?'✓':'✗'}</span><div><code>${esc(t.fn)}(${esc(te.args.map(a=>JSON.stringify(a)).join(', ').slice(0,300))})</code>${ok?'':`<br>expected <code>${esc(JSON.stringify(te.out))}</code>, got <code>${esc(x.err?'error: '+x.err:JSON.stringify(x.got))}</code>${t.check==='bad'&&!x.err&&x.got===te.out?` with ${x.calls} calls (limit ${Math.ceil(Math.log2(te.args[0]))+1})`:''}`}</div></div>`}).join('')+logs;
+  emit('tests',{pass,of:res.length});
+ };
+ w.postMessage({code:$('code').value,fn:t.fn,tests:t.tests,check:t.check});
+};
+
+// ---- end, score, save ----
+$('end').onclick=()=>{if(!run)return;clearInterval(run.tick);run.elapsed=now();run.paused=true;run.marks[run.i+1]=run.elapsed;
+ const MO=MODES[run.mode];$('rub').innerHTML=MO.rubric.map((r,i)=>`<label><input type="checkbox" data-r="${i}"${run.liveTicks.has(i)?' checked':''}> ${esc(r)}</label>`).join('');
+ const h=run.hints.length;$('hintCost').innerHTML=h?`<b>Hints used: ${h}.</b> Your score is what you tick minus ${h} ${h===1?'point':'points'}.`:'';
+ $('answer').innerHTML=answerKey().map(x=>`<div class="reveal">${x}</div>`).join('')+(run.fus.length?`<div class="reveal"><b>Follow-ups you were asked:</b><ul style="margin:4px 0 0">${run.fus.map(f=>`<li>${esc(f)}</li>`).join('')}</ul></div>`:'')+(run.tests?`<div class="reveal"><b>Tests:</b> ${run.tests.pass} of ${run.tests.of} passed on your last run.</div>`:'');
+ $('pacing').innerHTML=paceTable(phaseTimes());$('notes').value='';
+ $('runSec').hidden=true;$('scoreSec').hidden=false;$('scoreSec').scrollIntoView({behavior:'smooth'});emit('end',{elapsed:run.elapsed});};
+// How long each phase really took, from when it started to when the next one did.
+function phaseTimes(){return run.phases.map((p,i)=>{const a=run.marks[i],b=run.marks.slice(i+1).find(x=>x!=null);return{n:p.name,plan:p.mins,act:a==null||b==null?null:Math.round((b-a)/6)/10}}).filter(p=>p.n!=='Break')}
+function paceTable(ph){const done=ph.filter(p=>p.act!=null);if(!done.length)return'';
+ return `<h3 style="margin-top:18px">Pacing</h3><table class="pace"><thead><tr><th>Phase</th><th>Planned</th><th>Took</th></tr></thead><tbody>${ph.map(p=>`<tr><td>${esc(p.n)}</td><td class="n">${p.plan} min</td><td class="n${p.act!=null&&p.act>p.plan*1.25?' over':''}">${p.act==null?'–':p.act+' min'}</td></tr>`).join('')}</tbody></table>`}
+$('saveR').onclick=()=>{const MO=MODES[run.mode],ticks=[...$('rub').querySelectorAll('input:checked')].map(x=>+x.dataset.r),raw=ticks.length,score=Math.max(0,raw-run.hints.length);
+ const it=run.items,q=[it.coding!=null&&('Coding: '+B.dsa.drills[it.coding].prompt.slice(0,70)+'…'),it.design&&('Design: '+it.design.name),it.beh&&(it.beh.length===1?'Behavioural: '+it.beh[0].q:`Behavioural: ${it.beh.length} questions`),
+  it.est&&`Estimation: ${it.est.length} questions`,it.dd&&'Deep dive: '+B.design.deepDives[it.dd[0]][0].slice(0,60)+'…',it.debug!=null&&'Debugging: '+M.debug[it.debug].title,it.ood!=null&&'Low-level design: '+M.ood[it.ood].name,it.prac!=null&&'Practical: '+B.dsa.exercises[it.prac].name].filter(Boolean).join(' · ');
+ const low=score/MO.rubric.length<.6;
+ const h=hist();
+ if(run.againOf){const old=h.find(x=>x.id===run.againOf);if(old)old.again=null}
+ const entry={id:Date.now(),date:LW.iso(),mode:run.mode,company:run.co,q,score,of:MO.rubric.length,raw,hints:run.hints.length,ticks,mins:Math.round(run.elapsed/60),notes:$('notes').value.trim(),
+  phases:phaseTimes(),keys:itemKeys(it),items:saveItems(it),pattern:it.coding!=null?B.dsa.drills[it.coding].pattern:undefined,again:low?LW.iso(LW.addDays(new Date(),3)):null,
+  followups:run.fus.length,tests:run.tests||undefined,interviewer:run.iv||undefined};
+ h.unshift(entry);LW.write(KEY,h);LW.markActive();emit('saved',{entry});
+ run=null;$('scoreSec').hidden=true;$('setup').hidden=false;drawHist();drawAgain();toast(low?'Saved. This one comes back in 3 days.':'Saved to history');$('setup').scrollIntoView({behavior:'smooth'})};
+$('skipR').onclick=()=>{run=null;$('scoreSec').hidden=true;$('setup').hidden=false;emit('discarded')};
+
+// ---- history and what it shows ----
+function bars(rows){return `<div class="bars">${rows.map(r=>`<div class="bar"><span>${esc(r.label)}</span><span class="tr" title="${esc(r.title||'')}"><i style="width:${Math.max(0,Math.min(100,r.v*100))}%"></i>${r.mark!=null?`<s style="left:calc(${Math.min(100,r.mark*100)}% - 1px)"></s>`:''}</span><span class="v">${esc(r.text)}</span></div>`).join('')}</div>`}
+function drawHist(){const h=hist();
  const by=m=>h.filter(x=>x.mode===m),avg=a=>a.length?Math.round(a.reduce((s,x)=>s+x.score/x.of,0)/a.length*100)+'%':'–';
- $('hStats').innerHTML=[['Rounds done',h.length],['Coding average',avg(by('coding'))],['Design average',avg(by('design'))],['Behavioural average',avg(by('behavioural'))]].map(([l,v],i)=>`<div class="stat${i?'':' hi'}"><b>${v}</b><span>${l}</span></div>`).join('');
- $('hist').innerHTML=h.slice(0,30).map(x=>`<tr><td>${x.date}</td><td>${esc(MODES[x.mode]?.name||x.mode)}${x.company?' · '+esc(x.company):''}</td><td class="small">${esc(x.q)}</td><td>${x.score} of ${x.of}</td><td class="small">${esc(x.notes)}</td></tr>`).join('')||'<tr><td colspan="5" class="mute">No rounds yet. Your first mock is the hardest one.</td></tr>'}
-const toast=m=>{const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',1800)};
-drawHist();
+ $('hStats').innerHTML=[['Rounds done',h.length],['Coding average',avg(by('coding'))],['Design average',avg(by('design'))],['Behavioural average',avg([...by('behavioural'),...by('dig')])]].map(([l,v],i)=>`<div class="stat${i?'':' hi'}"><b>${v}</b><span>${l}</span></div>`).join('');
+ // What you keep missing: each rubric item's hit rate over your last 10 rounds of a type.
+ const miss=Object.keys(MODES).map(m=>{const r=by(m).filter(x=>x.ticks).slice(0,10);if(r.length<2)return'';
+  const rows=MODES[m].rubric.map((t,i)=>({label:t,v:r.filter(x=>x.ticks.includes(i)).length/r.length})).sort((a,b)=>a.v-b.v).slice(0,3).map(x=>({...x,text:Math.round(x.v*100)+'%',title:`Ticked in ${Math.round(x.v*r.length)} of the last ${r.length} rounds`}));
+  return `<div><h3>${esc(MODES[m].name)}: what you keep missing</h3><p class="small mute" style="margin:0">How often you ticked each item in your last ${r.length} rounds, lowest first.</p>${bars(rows)}</div>`}).join('');
+ // Pacing: average time per phase against the plan (the yellow mark).
+ const pace=Object.keys(MODES).filter(m=>m!=='loop').map(m=>{const r=by(m).filter(x=>x.phases&&x.phases.some(p=>p.act!=null)).slice(0,10);if(r.length<2)return'';
+  const rows=MODES[m].phases.map(([n,plan])=>{const a=r.map(x=>x.phases.find(p=>p.n===n)?.act).filter(x=>x!=null);if(!a.length)return null;const v=a.reduce((s,x)=>s+x,0)/a.length,top=Math.max(plan*2,v);
+   return{label:n,v:v/top,mark:plan/top,text:(Math.round(v*10)/10)+'m',title:`Average ${Math.round(v*10)/10} min against ${plan} planned`}}).filter(Boolean);
+  return `<div><h3>${esc(MODES[m].name)}: where your time goes</h3><p class="small mute" style="margin:0">Average minutes per phase over your last ${r.length} rounds; the yellow mark is the plan.</p>${bars(rows)}</div>`}).join('');
+ const due=h.filter(x=>x.again);
+ const back=due.length?`<div><h3>Coming back</h3><p class="small mute" style="margin:0">Rounds you scored under 60% return three days later until you pass them.</p><ul class="small" style="padding-left:18px">${due.slice(0,8).map(x=>`<li>${esc(MODES[x.mode]?.name||x.mode)}: ${esc(x.q)} · ${x.again<=LW.iso()?'<b>due now</b>':'from '+esc(x.again)}</li>`).join('')}</ul></div>`:'';
+ $('insights').innerHTML=miss+pace+back;
+ $('hist').innerHTML=h.slice(0,30).map(x=>`<tr><td>${x.date}</td><td>${esc(MODES[x.mode]?.name||x.mode)}${x.company?' · '+esc(x.company):''}${x.interviewer?' · with interviewer':''}</td><td class="small">${esc(x.q)}</td><td>${x.score} of ${x.of}${x.hints?`<br><span class="small mute">${x.hints} ${x.hints===1?'hint':'hints'}</span>`:''}</td><td class="small">${esc(x.notes||'')}</td></tr>`).join('')||'<tr><td colspan="5" class="mute">No rounds yet. Your first mock is the hardest one.</td></tr>'}
+const toast=m=>{const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2200)};
+
+// For tools around the page (the Android app's recorder, transcript and AI interviewer).
+window.LWMock={
+ state(){if(!run)return null;const p=run.phases[run.i];
+  return{mode:run.mode,modeName:MODES[run.mode].name,phase:p.name,phaseIndex:run.i,phases:run.phases.map(x=>x.name),elapsed:Math.round(now()),
+   question:$('qText').innerText,details:$('qMore').innerText,answerKey:answerKey().map(x=>x.replace(/<[^>]+>/g,'')).join('\n'),rubric:MODES[run.mode].rubric,
+   followups:run.fus.slice(),hints:run.hints.map(h=>h.text),code:$('codeBox').hidden?'':$('code').value,lang:$('lang').value,tests:run.tests||null}},
+ followup(text){askFollowup(true,text)},
+ lastEntry(){return hist()[0]||null},
+};
+setMode(mode);drawHist();
 }
 </script>
 <script src="../../app/extras.js" defer></script>

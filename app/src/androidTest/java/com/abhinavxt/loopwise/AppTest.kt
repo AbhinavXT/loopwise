@@ -90,6 +90,40 @@ class AppTest {
         }
     }
 
+    @Test fun mockPageLoadsItsDataAndTheAppTools() {
+        launch(Intent(Intent.ACTION_VIEW, Uri.parse(MainActivity.HOME + "practice/mock/"))).use {
+            val ready = "!!window.LWMock && !!window.LWApp?.rec && !!document.getElementById('wbTool') && !!document.getElementById('aiSet')" +
+                " && Object.keys(LW_MOCK_TESTS).length === LW_BANK.dsa.drills.length && LW_MOCK.debug.length > 0 && document.querySelectorAll('.mode').length === 10"
+            assertEquals("true", it.waitFor(ready, "true"))
+        }
+    }
+
+    @Test fun transcriberMeasuresTalkingAndSilences() {
+        // 1 s of tone, 4 s of silence, 1 s of tone: a stand-in for speech with a long pause.
+        val rate = 16000
+        val pcm = ShortArray(rate * 6) { i -> if (i < rate || i >= rate * 5) (8000 * Math.sin(2 * Math.PI * 220 * i / rate)).toInt().toShort() else 0 }
+        val f = File(ctx.cacheDir, "transcriber-test.wav")
+        f.outputStream().use { o ->
+            val b = java.nio.ByteBuffer.allocate(44 + pcm.size * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            b.put("RIFF".toByteArray()).putInt(36 + pcm.size * 2).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(1)
+                .putInt(rate).putInt(rate * 2).putShort(2).putShort(16).put("data".toByteArray()).putInt(pcm.size * 2)
+            pcm.forEach { b.putShort(it) }
+            o.write(b.array())
+        }
+        val latch = CountDownLatch(1)
+        var result: JSONObject? = null
+        Transcriber.run(ctx, f) { result = it; latch.countDown() }
+        assertTrue("transcriber finished", latch.await(150, TimeUnit.SECONDS))
+        f.delete()
+        val r = result!!
+        assertEquals(6.0, r.getDouble("secs"), 0.1)
+        assertEquals(2.0, r.getDouble("speechSecs"), 0.5)
+        val silences = r.getJSONArray("silences")
+        assertEquals(1, silences.length())
+        assertEquals(1.0, silences.getJSONArray(0).getDouble(0), 0.4)   // starts after the first second
+        assertEquals(4.0, silences.getJSONArray(0).getDouble(1), 0.5)   // and lasts about four
+    }
+
     @Test fun autoBackupKeepsLatestAndDailyCopies() {
         val json = JSONObject().put("app", "loopwise-auto").put("v", 2).put("saved", "test")
             .put("data", JSONObject().put("lw-test", "1")).toString()

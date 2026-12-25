@@ -13,8 +13,8 @@ android {
         applicationId = "com.abhinavxt.loopwise"
         minSdk = 30
         targetSdk = 37
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -33,9 +33,16 @@ android {
         }
     }
 
+    packaging {
+        // GraalVM native-image config from the Claude SDK: Android never reads it.
+        resources.excludes += "META-INF/native-image/**"
+        // Compress the code in the APK: the Claude SDK makes it large, and the APK is a download.
+        dex.useLegacyPackaging = true
+    }
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName(if (releaseKeystore != null) "release" else "debug")
+            proguardFiles("proguard-rules.pro")
             optimization {
                 enable = true
             }
@@ -61,6 +68,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.webkit)
     implementation(libs.androidx.browser)
+    implementation(libs.anthropic.java)
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)

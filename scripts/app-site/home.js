@@ -94,7 +94,17 @@
         items.push({ k: p.name, h: `<a href="${url}">LC ${x.n} · ${esc(x.slug.replace(/-/g, ' '))}</a>`, n: `<a href="practice/log/?add=${encodeURIComponent(url)}">Log it when you're done</a>` }); });
     } else {
       why = `Final stretch for ${esc(next.name)}: no new problems. Re-solves, one mock round, and keep your answers sharp.`;
-      items.push({ k: 'Mock round', h: '<a href="practice/mock/">Run a timed round</a>', n: 'Every other day until the interview.' });
+      // Every other day: done today, due today, or tomorrow. Suggest the round that needs it most.
+      const mocks = readJSON('lw-mock-v1', []), last = mocks[0]?.date, ago = last ? Math.round((new Date(iso()) - new Date(last)) / 864e5) : null;
+      const NAMES = { coding: 'coding', design: 'system design', behavioural: 'behavioural', dig: 'dig-deeper', estimation: 'estimation', deepdive: 'deep dive', debug: 'debugging', ood: 'low-level design', practical: 'practical coding', loop: 'full loop' };
+      const back = mocks.find(m => m.again && m.again <= iso());
+      const avg = m => { const a = mocks.filter(x => x.mode === m).slice(0, 5); return a.length ? a.reduce((s, x) => s + x.score / x.of, 0) / a.length : -1; };
+      const weakest = ['coding', 'design', 'behavioural'].sort((a, b) => avg(a) - avg(b))[0];
+      const kind = back ? `the ${NAMES[back.mode] || back.mode} round you scored low on` : `a ${NAMES[weakest]} round${avg(weakest) >= 0 ? ', your weakest' : ''}`;
+      const status = ago === 0 ? `Done today (${mocks.filter(m => m.date === iso()).length}). Next one the day after tomorrow.`
+        : ago === 1 ? 'You did one yesterday: rest from mocks today, next one tomorrow.'
+        : ago == null ? `No mock rounds yet: start with ${kind}.` : `Last one ${plural(ago, 'day')} ago: run ${kind} today.`;
+      items.push({ k: 'Mock round', h: ago === 0 || ago === 1 ? `<a href="practice/mock/">Mock interview</a> · ${ago === 0 ? 'done' : 'rest day'}` : `<a href="practice/mock/"><b>Run a timed round today</b></a>`, n: status });
     }
     const dq = B.design.questions.filter(q => !f || q.companies.includes(f));
     const d = pick(dq.length ? dq : B.design.questions);

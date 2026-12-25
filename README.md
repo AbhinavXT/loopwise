@@ -122,14 +122,43 @@ To release: bump `versionCode` and `versionName`, commit, then
 
 App-only web code is in `scripts/app-site/`: `extras.js` (backup, sync, numbers for the
 widget and notifications, sharing) loads on every page and loads `home.js` or
-`practice.js` where needed. Note: in this WebView CSS `vh` units resolve to 0; use
+`practice.js` where needed; `practice.js` (recordings, transcripts) loads `mock.js` on the
+mock interview page. Note: in this WebView CSS `vh` units resolve to 0; use
 `top`/`bottom` instead.
+
+## Version 1.3
+
+Mock interviews (the page itself lives in the interview-prep repo; see its README for
+the new round types, follow-ups, hints, interviewer mode, test runner, weak-spot picking
+and history views). In the app:
+
+- Recordings are marked with phase changes, follow-ups and hints: tap a chip to jump there.
+- Transcript and speaking habits, for any recording: the phone decodes the recording and
+  measures talking time and silences over 3 seconds from the audio; with on-device speech
+  recognition (Android 13+), it also transcribes it (fed at 4x real time) for words a
+  minute and filler words. No audio leaves the phone (`Transcriber.kt`).
+- Whiteboard: text, ready-made components (client, load balancer, service, cache,
+  database, queue, CDN, object storage), move and rename, and save as a PNG.
+- AI interviewer (`AiInterviewer.kt`, using the official Java SDK `anthropic-java`):
+  with your own Claude API key, Claude asks the follow-ups during a round (from the
+  question, your code and your sketch) and writes feedback afterwards (adding the
+  transcript, rubric ticks and pacing). Model `claude-opus-5-6`, which needs 30-day data
+  retention on the key's organization; server-side refusal fallbacks are on. The key is
+  in the app's private `ai` preferences, which backups leave out, and is never given to
+  the pages.
+- Final stretch: the home plan says whether today's mock round is done, a rest day, or
+  due, and suggests the round type that is weakest or due back.
+
+The SDK adds under 1 MB to the release APK (18.3 MB, from 17.5 MB). `app/proguard-rules.pro` silences R8 about AutoValue
+(referenced by OpenTelemetry); the SDK's GraalVM config is excluded, and code is stored
+compressed in the APK.
 
 ## Tests
 
 - `./gradlew testDebugUnitTest`: version comparison for the update check.
 - Instrumented tests (`app/src/androidTest`): deep links, sharing a LeetCode link, the app
-  scripts loading, automatic backup files, widget numbers and the weekly summary.
+  scripts loading, the mock page and its data, the transcriber's talking time and silences,
+  automatic backup files, widget numbers and the weekly summary.
   `./gradlew connectedDebugAndroidTest` **uninstalls the app afterwards, deleting its
   progress**, so don't run it on a phone you use. To keep the app installed:
 

@@ -150,6 +150,22 @@ class MainActivity : ComponentActivity() {
             }.onSuccess { toast("Backup saved") }.onFailure { toast("Could not save the backup") }
         }
 
+    // Whiteboard sketches: the page hands over a PNG, and the user picks where it goes.
+    private var pendingImage: ByteArray? = null
+    private val createImage =
+        registerForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
+            val bytes = pendingImage
+            pendingImage = null
+            if (uri == null || bytes == null) return@registerForActivityResult
+            runCatching {
+                contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+            }.onSuccess { toast("Sketch saved") }.onFailure { toast("Could not save the sketch") }
+        }
+
+    private fun js(fn: String, vararg args: String) = runOnUiThread {
+        webView?.evaluateJavascript("window.$fn && window.$fn(${args.joinToString(",")})", null)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Reminders.schedule(this) // re-arm after a force stop, which clears alarms
@@ -339,6 +355,11 @@ class MainActivity : ComponentActivity() {
     private fun needsNotifyPermission() = Build.VERSION.SDK_INT >= 33 &&
         ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
 
+    private fun transcriptFile(id: String): java.io.File? {
+        if (!Regex("[A-Za-z0-9_-]{1,40}").matches(id)) return null
+        return java.io.File(cacheDir, "transcribe").apply { mkdirs() }.resolve("$id.webm")
+    }
+
     /** Called from the pages as window.LoopwiseApp. Only bundled pages are ever loaded here. */
     private inner class Bridge {
         @JavascriptInterface
@@ -500,6 +521,51 @@ class MainActivity : ComponentActivity() {
                 return@runOnUiThread
             }
             MockTimer.update(this@MainActivity, json)
+        }
+
+        // ---- mock interview: sketches, transcripts, AI interviewer ----
+
+        @JavascriptInterface
+        fun saveImage(name: String, base64: String) {
+            val bytes = runCatching { Base64.decode(base64, Base64.DEFAULT) }.getOrNull() ?: return
+            runOnUiThread {
+                pendingImage = bytes
+                createImage.launch(name)
+            }
+        }
+
+        /** The recording arrives in base64 pieces (a long round is several MB); piece 0 starts a new file. */
+        @JavascriptInterface
+        fun transcribeChunk(id: String, index: Int, base64: String): Boolean {
+            val f = transcriptFile(id) ?: return false
+            val bytes = runCatching { Base64.decode(base64, Base64.DEFAULT) }.getOrNull() ?: return false
+            return runCatching { java.io.FileOutputStream(f, index > 0).use { it.write(bytes) } }.isSuccess
+        }
+
+        /** Answers with window.onLoopwiseTranscript(id, json). */
+        @JavascriptInterface
+        fun transcribe(id: String) {
+            val f = transcriptFile(id)
+            if (f == null || !f.exists()) return js("onLoopwiseTranscript", JSONObject.quote(id), JSONObject.quote("{\"error\":\"No recording\"}"))
+            Transcriber.run(this@MainActivity, f) { result ->
+                f.delete()
+                js("onLoopwiseTranscript", JSONObject.quote(id), JSONObject.quote(result.toString()))
+            }
+        }
+
+        @JavascriptInterface
+        fun aiConfigured(): Boolean = AiInterviewer.configured(this@MainActivity)
+
+        @JavascriptInterface
+        fun setAiKey(key: String) {
+            AiInterviewer.setKey(this@MainActivity, key)
+            runOnUiThread { toast(if (key.isBlank()) "API key removed" else "API key saved on this phone") }
+        }
+
+        /** payload: {system, user, image?, effort}. Answers with window.onLoopwiseAI(id, ok, text). */
+        @JavascriptInterface
+        fun aiAsk(id: String, payload: String) = AiInterviewer.ask(this@MainActivity, payload) { ok, text ->
+            js("onLoopwiseAI", JSONObject.quote(id), ok.toString(), JSONObject.quote(text))
         }
 
         // ---- updates ----
