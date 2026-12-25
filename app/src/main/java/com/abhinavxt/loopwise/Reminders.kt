@@ -8,22 +8,39 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import org.json.JSONObject
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import java.util.Calendar
 
+/** What is due today, from the numbers the pages last sent. */
+data class DueToday(val cards: Int, val resolves: Int, val streak: Int, val known: Boolean)
+
+/** The nearest interview the user entered, and the days until it (0 = today). */
+data class NextInterview(val name: String, val days: Long)
+
 /**
- * Daily study reminder. The time and the latest "due today" numbers live in
- * SharedPreferences; the home page sends fresh numbers whenever it is opened.
- * Uses an inexact daily alarm, so no exact-alarm permission is needed.
+ * Daily study reminder. The time and the latest "due" numbers live in
+ * SharedPreferences; the pages send fresh numbers whenever they are opened, with a
+ * forecast for the next days so the reminder and the widget stay right when the app
+ * has not been opened today. Uses inexact alarms, so no exact-alarm permission is needed.
  */
 object Reminders {
     private const val PREFS = "reminders"
     private const val CHANNEL = "daily"
     private const val REQUEST = 7
+    private const val REQUEST_SNOOZE = 8
+    const val ACTION_SNOOZE = "com.abhinavxt.loopwise.SNOOZE"
+    private const val ACTION_SHOW = "com.abhinavxt.loopwise.REMIND"
+    const val ACTION_WEEKLY = "com.abhinavxt.loopwise.WEEKLY"
+    private const val REQUEST_WEEKLY = 9
+    private const val NOTIFICATION_ID = 1
+    private const val WEEKLY_ID = 3
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -37,15 +54,55 @@ object Reminders {
 
     fun clear(ctx: Context) {
         prefs(ctx).edit().remove("time").apply()
-        ctx.getSystemService(AlarmManager::class.java).cancel(alarmIntent(ctx))
+        cancelLegacy(ctx)
+        val am = ctx.getSystemService(AlarmManager::class.java)
+        am.cancel(alarmIntent(ctx, ACTION_SHOW, REQUEST))
+        am.cancel(alarmIntent(ctx, ACTION_SHOW, REQUEST_SNOOZE))
     }
 
     fun saveStats(ctx: Context, json: String) {
         prefs(ctx).edit().putString("stats", json).apply()
+        LoopwiseWidget.refresh(ctx)
+    }
+
+    private fun stats(ctx: Context): JSONObject =
+        runCatching { JSONObject(prefs(ctx).getString("stats", "{}") ?: "{}") }.getOrDefault(JSONObject())
+
+    /** The nearest interview today or later, from the dates entered on the home page. */
+    fun nextInterview(ctx: Context): NextInterview? {
+        val n = stats(ctx).optJSONObject("next") ?: return null
+        val date = runCatching { LocalDate.parse(n.optString("date")) }.getOrNull() ?: return null
+        val days = ChronoUnit.DAYS.between(LocalDate.now(), date)
+        return if (days < 0) null else NextInterview(n.optString("name").ifEmpty { "your interview" }, days)
+    }
+
+    /**
+     * Today's numbers. The pages send `days`: one entry per day for the coming week, so
+     * the counts are right even if the app was last opened a few days ago.
+     */
+    fun dueToday(ctx: Context): DueToday {
+        val s = stats(ctx)
+        val today = LocalDate.now()
+        val todayIso = today.toString()
+        // Streak: still alive if the last study day was today or yesterday.
+        val last = s.optString("lastActive").takeIf { it.isNotEmpty() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        val streak = if (last != null && !last.isBefore(today.minusDays(1))) s.optInt("streak") else 0
+        val days = s.optJSONArray("days")
+        if (days != null) {
+            for (i in 0 until days.length()) {
+                val d = days.optJSONObject(i) ?: continue
+                if (d.optString("d") == todayIso) return DueToday(d.optInt("cards"), d.optInt("resolves"), streak, true)
+            }
+            return DueToday(0, 0, streak, false)
+        }
+        // Numbers from version 1.1 pages: only valid on the day they were sent.
+        return DueToday(s.optInt("cards"), s.optInt("resolves"), s.optInt("streak"), s.has("cards"))
     }
 
     /** (Re)arm the alarm from the saved time. Called after setting it and after a reboot. */
     fun schedule(ctx: Context) {
+        cancelLegacy(ctx)
+        scheduleWeekly(ctx)
         val t = time(ctx).split(":").mapNotNull { it.toIntOrNull() }
         if (t.size != 2) return
         val next = Calendar.getInstance().apply {
@@ -53,12 +110,102 @@ object Reminders {
             if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1)
         }
         ctx.getSystemService(AlarmManager::class.java).setInexactRepeating(
-            AlarmManager.RTC_WAKEUP, next.timeInMillis, AlarmManager.INTERVAL_DAY, alarmIntent(ctx),
+            AlarmManager.RTC_WAKEUP, next.timeInMillis, AlarmManager.INTERVAL_DAY, alarmIntent(ctx, ACTION_SHOW, REQUEST),
         )
     }
 
-    private fun alarmIntent(ctx: Context): PendingIntent = PendingIntent.getBroadcast(
-        ctx, REQUEST, Intent(ctx, ReminderReceiver::class.java),
+    /** Version 1.1 armed the alarm with an intent without an action; drop it so it can't fire twice. */
+    private fun cancelLegacy(ctx: Context) {
+        val old = PendingIntent.getBroadcast(
+            ctx, REQUEST, Intent(ctx, ReminderReceiver::class.java),
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+        ) ?: return
+        ctx.getSystemService(AlarmManager::class.java).cancel(old)
+        old.cancel()
+    }
+
+    // ---- weekly summary (Sundays at 18:00, or at the daily reminder's time) ----
+
+    fun weeklyOn(ctx: Context) = prefs(ctx).getBoolean("weekly", false)
+
+    fun setWeekly(ctx: Context, on: Boolean) {
+        prefs(ctx).edit().putBoolean("weekly", on).apply()
+        if (on) scheduleWeekly(ctx)
+        else ctx.getSystemService(AlarmManager::class.java).cancel(alarmIntent(ctx, ACTION_WEEKLY, REQUEST_WEEKLY))
+    }
+
+    /**
+     * One alarm at a time, each arming the next when it fires: a weekly repeating alarm
+     * may come up to five days late, which would make a "Sunday" summary arrive any day.
+     */
+    fun scheduleWeekly(ctx: Context) {
+        if (!weeklyOn(ctx)) return
+        val t = time(ctx).split(":").mapNotNull { it.toIntOrNull() }.takeIf { it.size == 2 } ?: listOf(18, 0)
+        val next = Calendar.getInstance().apply {
+            set(Calendar.DAY_OF_WEEK, Calendar.SUNDAY)
+            set(Calendar.HOUR_OF_DAY, t[0]); set(Calendar.MINUTE, t[1]); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            while (timeInMillis <= System.currentTimeMillis()) add(Calendar.WEEK_OF_YEAR, 1)
+        }
+        ctx.getSystemService(AlarmManager::class.java).setWindow(
+            AlarmManager.RTC_WAKEUP, next.timeInMillis, AlarmManager.INTERVAL_HOUR, alarmIntent(ctx, ACTION_WEEKLY, REQUEST_WEEKLY),
+        )
+    }
+
+    fun showWeekly(ctx: Context) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return
+        ctx.getSystemService(NotificationManager::class.java)
+            .createNotificationChannel(NotificationChannel("weekly", "Weekly summary", NotificationManager.IMPORTANCE_DEFAULT))
+        val w = stats(ctx).optJSONObject("week")
+        val at = w?.optString("at")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        val fresh = w != null && at != null && !at.isBefore(LocalDate.now().minusDays(7))
+        val plural = { n: Int, one: String -> "$n $one${if (n == 1) "" else "s"}" }
+        val title: String
+        val text: String
+        if (fresh && w != null) {
+            val days = w.optInt("days")
+            title = if (days > 0) "Your week: ${plural(days, "study day")} of 7" else "No study days this week"
+            text = buildList {
+                add("${plural(w.optInt("reviews"), "card")} reviewed, ${plural(w.optInt("logged"), "problem")} logged, ${plural(w.optInt("mocks"), "mock round")}.")
+                w.optString("weakest").takeIf { it.isNotEmpty() }?.let { add("Weakest pattern: $it.") }
+                nextInterview(ctx)?.let { add("${plural(it.days.toInt(), "day")} to ${it.name}.") }
+                w.optString("next").takeIf { it.isNotEmpty() }?.let { add("Next week: $it") }
+            }.joinToString(" ")
+        } else {
+            title = "Your week in Loopwise"
+            text = "Open Loopwise to see this week's progress and plan the next one."
+        }
+        val n = NotificationCompat.Builder(ctx, "weekly")
+            .setSmallIcon(R.drawable.ic_stat_loop)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(openPage(ctx, "app/stats/", 14))
+            .setAutoCancel(true)
+            .build()
+        NotificationManagerCompat.from(ctx).notify(WEEKLY_ID, n)
+    }
+
+    /** Remind again in an hour (from the notification's Snooze button). */
+    fun snooze(ctx: Context) {
+        NotificationManagerCompat.from(ctx).cancel(NOTIFICATION_ID)
+        // A 10-minute window keeps "1 hour" close to an hour without the exact-alarm permission.
+        ctx.getSystemService(AlarmManager::class.java).setWindow(
+            AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 60 * 60 * 1000L, 10 * 60 * 1000L,
+            alarmIntent(ctx, ACTION_SHOW, REQUEST_SNOOZE),
+        )
+    }
+
+    private fun alarmIntent(ctx: Context, action: String, request: Int): PendingIntent = PendingIntent.getBroadcast(
+        ctx, request, Intent(ctx, ReminderReceiver::class.java).setAction(action),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    /** Opens a page of the app, e.g. "practice/". */
+    fun openPage(ctx: Context, page: String, request: Int): PendingIntent = PendingIntent.getActivity(
+        ctx, request,
+        Intent(ctx, MainActivity::class.java).setData(Uri.parse(MainActivity.HOME + page)).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
@@ -69,27 +216,40 @@ object Reminders {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Daily study reminder", NotificationManager.IMPORTANCE_DEFAULT))
 
-        val s = runCatching { JSONObject(prefs(ctx).getString("stats", "{}") ?: "{}") }.getOrDefault(JSONObject())
-        val cards = s.optInt("cards"); val resolves = s.optInt("resolves"); val streak = s.optInt("streak")
+        val (cards, resolves, streak, known) = dueToday(ctx)
         val parts = buildList {
             if (cards > 0) add("$cards flashcard${if (cards == 1) "" else "s"}")
             if (resolves > 0) add("$resolves re-solve${if (resolves == 1) "" else "s"}")
         }
         val title = if (streak > 0) "Keep your $streak-day streak going" else "Time for today's interview prep"
-        val text = if (parts.isEmpty()) "Open Loopwise for this week's plan." else parts.joinToString(" and ") + " due today."
+        val text = when {
+            parts.isNotEmpty() -> parts.joinToString(" and ") + " due today."
+            known -> "Nothing due. A new problem or a mock round is a good use of today."
+            else -> "Open Loopwise for this week's plan."
+        }
+        // Tapping goes straight to the work that is due.
+        val target = when {
+            cards > 0 -> "practice/"
+            resolves > 0 -> "practice/log/"
+            else -> ""
+        }
 
-        val open = PendingIntent.getActivity(
-            ctx, 0, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_IMMUTABLE,
-        )
-        val n = NotificationCompat.Builder(ctx, CHANNEL)
+        val b = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_loop)
             .setContentTitle(title)
             .setContentText(text)
-            .setContentIntent(open)
+            .setContentIntent(openPage(ctx, target, 10))
             .setAutoCancel(true)
-            .build()
-        NotificationManagerCompat.from(ctx).notify(1, n)
+        if (cards > 0) b.addAction(0, "Review cards", openPage(ctx, "practice/", 11))
+        if (resolves > 0) b.addAction(0, "Re-solve", openPage(ctx, "practice/log/", 12))
+        b.addAction(
+            0, "Snooze 1 hour",
+            PendingIntent.getBroadcast(
+                ctx, 13, Intent(ctx, ReminderReceiver::class.java).setAction(ACTION_SNOOZE),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            ),
+        )
+        NotificationManagerCompat.from(ctx).notify(NOTIFICATION_ID, b.build())
     }
 }
 
@@ -97,6 +257,8 @@ class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         when (intent.action) {
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> Reminders.schedule(ctx)
+            Reminders.ACTION_SNOOZE -> Reminders.snooze(ctx)
+            Reminders.ACTION_WEEKLY -> { Reminders.showWeekly(ctx); Reminders.scheduleWeekly(ctx) }
             else -> Reminders.show(ctx)
         }
     }

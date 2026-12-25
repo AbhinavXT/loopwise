@@ -2,14 +2,15 @@
 """Build the in-app reading library from local Markdown sources.
 
 Writes app/src/main/assets/site/library/: one HTML page per Markdown file, in the
-courses' style, plus images converted to WebP (max 1400 px wide). Images that are
+courses' style, plus images converted to WebP (max 1400 px wide), search.js (full
+text), cards.js (a flashcard per chapter-notes section) and pages.js (page list). Images that are
 already converted are kept, so re-runs are quick.
 
 Usage: scripts/build-library.py [SOURCE_ROOT]
 SOURCE_ROOT defaults to ~/abh/codehall/learn/sysdesign and must contain
 system-design-notes/, system-design-primer/ and dsa/patterns/.
 """
-import html, json, os, pathlib, re, shutil, subprocess, sys, urllib.parse, urllib.request
+import html, html.parser, json, os, pathlib, re, shutil, subprocess, sys, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 import markdown
@@ -226,6 +227,7 @@ PAGE = """<!DOCTYPE html>
 <div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="{key}">Mark as read</button></div>
 <nav class="band pn">{prev}{next}</nav>
 <script src="{root}lib.js"></script>
+<script src="{root}../app/extras.js" defer></script>
 </body></html>
 """
 
@@ -258,6 +260,25 @@ input[type=search]{display:block;font:inherit;width:100%;padding:10px 12px;borde
 .cont{display:block;border:2px solid var(--ink);padding:12px 14px;margin:8px 0;text-decoration:none;font-weight:500}.cont .note{display:block;font-weight:400}
 .hits .hit{display:grid;gap:2px;padding:12px 0;border-bottom:1px solid var(--plane);text-decoration:none}.hits b{font-weight:500}
 mark{background:var(--y);color:#111}
+html[data-width=narrow] .band{max-width:640px}html[data-width=wide] .band{max-width:1200px}
+.tools{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 0}.tools button,.aa button{font:inherit;font-size:14px;min-height:40px;padding:4px 12px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+.tools button[aria-pressed=true]{background:var(--y);color:#111;border-color:#111}
+.aa{display:grid;gap:8px;margin-top:10px;padding:10px 12px;background:var(--soft);font-size:14px}.aa div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.aa span{min-width:4.5em;text-align:center}
+.aa button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.notes{padding-block:8px 4px}.notes textarea{display:block;width:100%;min-height:110px;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);margin-top:4px;resize:vertical}
+.resume{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:5;max-width:min(92vw,560px);font:inherit;font-size:15px;padding:10px 16px;border:2px solid #111;background:var(--y);color:#111;cursor:pointer;box-shadow:0 2px 10px #0004}
+.doc img{cursor:zoom-in}
+.zoom{position:fixed;inset:0;z-index:20;background:#111;touch-action:none;overflow:hidden}.zoom img{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;background:#fff;user-select:none;-webkit-user-drag:none}
+.zoom .zx{position:absolute;top:10px;right:10px;width:48px;height:48px;font-size:22px;border:2px solid #ececea;background:#111;color:#ececea;cursor:pointer}
+.zoom .zh{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);margin:0;padding:4px 10px;background:#111d;color:#ececea;font-size:13px;white-space:nowrap;pointer-events:none}
+mark.hl{background:light-dark(#fff3a0,#5c5200);color:inherit;padding:0 1px;cursor:pointer}
+.hlbtn{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:6;font:inherit;font-size:15px;padding:10px 18px;border:2px solid #111;background:var(--y);color:#111;cursor:pointer;box-shadow:0 2px 10px #0004}
+.speaking{background:light-dark(#fff8c4,#3a3500);outline:4px solid light-dark(#fff8c4,#3a3500)}
+.toc{display:none}
+@media (min-width:1320px){html:not([data-width=wide]) .toc{display:block;position:fixed;top:72px;bottom:16px;left:16px;width:calc((100vw - 860px)/2 - 48px);overflow:auto;font-size:14px;line-height:1.35}
+.toc a{display:block;padding:5px 8px;text-decoration:none;color:var(--mute);border-left:3px solid transparent}.toc a.sub{padding-left:20px}.toc a.on{color:var(--ink);border-left-color:var(--y)}}
+@media (min-width:1000px){.lib{columns:2;column-gap:40px}.lib h2{column-span:all}.lib details{break-inside:avoid}}
+.mine h2{font-size:22px;margin:24px 0 6px}.mine ul{list-style:none;padding:0;margin:0}.mine li a{display:block;padding:8px 0;border-bottom:1px solid var(--soft);text-decoration:none}.mine li .note{display:block}
 """
 
 
@@ -266,11 +287,14 @@ def build_page(i, p):
     root = "" if root == "./" else root
     if p["kind"] == "md":
         text = p["src"].read_text(encoding="utf-8", errors="replace")
+        text = re.sub(r"\A\ufeff?---\s*\n.*?\n---\s*\n", "", text, count=1, flags=re.S)  # YAML front matter: blog metadata, not text
         text = re.sub(r"\A\s*#\s+.+\n", "", text, count=1)  # the title is shown in the header
         body = render_md(text)
     else:
         body = render_ipynb(p["src"])
     body = fix_urls(body, p)
+    if p["section"] == "System design notes":
+        section_cards(p, body)
     same = [q for q in pages if q["section"] == p["section"]]
     k = same.index(p)
 
@@ -301,54 +325,384 @@ def build_search():
     (OUT / "search.js").write_text("window.LIB_SEARCH=" + json.dumps(docs, ensure_ascii=False) + ";", encoding="utf-8")
 
 
-LIBJS = r"""// Library: read marks, continue reading, full-text search (search.js loads on first use).
+class CardText(html.parser.HTMLParser):
+    """The start of a section as flashcard-sized HTML: paragraphs and lists only, no
+    images, tables or code, links reduced to their text, cut after about LIMIT chars."""
+    KEEP = {"p", "ul", "ol", "li", "b", "strong", "em", "i", "code", "br"}
+    SKIP = {"pre", "table", "script", "style", "figure", "img", "svg"}
+    LIMIT = 480
+
+    def __init__(self):
+        super().__init__()
+        self.out, self.open, self.skip, self.text, self.done = [], [], 0, 0, False
+
+    def handle_starttag(self, tag, attrs):
+        if self.done:
+            return
+        if tag in self.SKIP:
+            self.skip += tag != "img"
+            return
+        if self.skip:
+            return
+        # Stop at a block boundary once there is enough.
+        if tag in ("p", "li", "ul", "ol") and self.text >= self.LIMIT:
+            self.done = True
+            return
+        if tag in self.KEEP:
+            self.out.append(f"<{tag}>")
+            if tag != "br":
+                self.open.append(tag)
+
+    def handle_endtag(self, tag):
+        if tag in self.SKIP and tag != "img":
+            self.skip = max(0, self.skip - 1)
+            return
+        if self.done or self.skip or tag not in self.KEEP or tag not in self.open:
+            return
+        while self.open:
+            t = self.open.pop()
+            self.out.append(f"</{t}>")
+            if t == tag:
+                break
+
+    def handle_data(self, data):
+        if self.done or self.skip:
+            return
+        if self.text + len(data) > self.LIMIT + 250:
+            data = data[: max(0, self.LIMIT + 250 - self.text)].rsplit(" ", 1)[0] + "…"
+            self.done = True
+        self.out.append(html.escape(data, quote=False))
+        self.text += len(data.strip())
+
+    def result(self):
+        return "".join(self.out) + "".join(f"</{t}>" for t in reversed(self.open))
+
+
+cards = []   # (page out, front, back)
+
+
+def section_cards(p, body):
+    """One flashcard per section of a chapter: "Chapter: heading" → its key points."""
+    chapter = re.sub(r"^\d+\.\s*", "", p["title"])
+    parts = re.split(r"(<h[2-4][^>]*>.*?</h[2-4]>)", body, flags=re.S)
+    seen = set()
+    for i in range(1, len(parts), 2):
+        head = html.unescape(re.sub(r"<[^>]+>", "", parts[i])).strip()
+        head = re.sub(r"^(Step \d+\s*[:.-]\s*|\d+[.)]\s+)", "", head).strip()
+        if not head or head.lower() in seen:
+            continue
+        ct = CardText()
+        ct.feed(parts[i + 1] if i + 1 < len(parts) else "")
+        back = re.sub(r"\s+", " ", ct.result()).strip()
+        back = re.sub(r"<(p|li|ul|ol)>\s*</\1>", "", back)
+        if len(re.sub(r"<[^>]+>", "", back)) < 60:
+            continue  # a heading that only introduces subsections
+        seen.add(head.lower())
+        cards.append((p["out"], f"{html.escape(chapter)}: <b>{html.escape(head)}</b>. What are the key points?", back))
+
+
+def build_cards():
+    """cards.js: loaded on the practice pages after data/cards.js. Adds one deck with the
+    cards of every chapter the user has marked as read in the library."""
+    data = json.dumps([[o, f, b] for o, f, b in cards], ensure_ascii=False, separators=(",", ":"))
+    js = f"""// Generated by build-library.py: one flashcard per section of the system design chapter notes.
+// Loaded after data/cards.js; the deck holds the chapters you have marked as read in the Library.
+(() => {{
+  const C = {data};
+  let read = {{}};
+  try {{ read = (JSON.parse(localStorage.getItem('lw-lib-v1')) || {{}}).read || {{}}; }} catch (e) {{}}
+  const mine = C.filter(c => read[c[0]]), n = new Set(mine.map(c => c[0])).size;
+  (window.LW_CARDS = window.LW_CARDS || []).push({{ id: 'library', area: 'design', cards: mine.map(c => [c[1], c[2]]),
+    name: n ? `Library: the ${{n}} chapter${{n === 1 ? '' : 's'}} you've read` : 'Library chapters (mark a chapter as read to add its cards)' }});
+}})();
+"""
+    (OUT / "cards.js").write_text(js, encoding="utf-8")
+
+
+def build_pages_list():
+    """pages.js: every page's path and section, for the app's stats page."""
+    (OUT / "pages.js").write_text("window.LIB_PAGES=" + json.dumps([{"u": p["out"], "s": p["section"]} for p in pages], ensure_ascii=False, separators=(",", ":")) + ";", encoding="utf-8")
+
+
+LIBJS = r"""// Library: read marks, bookmarks, notes, highlights, reading position, read aloud,
+// diagram zoom, text size and width, contents sidebar on wide screens, continue reading,
+// full-text search (search.js loads on first use).
 (() => {
   const K = 'lw-lib-v1';
-  const st = (() => { try { return JSON.parse(localStorage.getItem(K)) || { read: {}, last: null }; } catch (e) { return { read: {}, last: null }; } })();
+  const st = (() => { try { return JSON.parse(localStorage.getItem(K)) || {}; } catch (e) { return {}; } })();
+  for (const f of ['read', 'marks', 'notes', 'pos', 'prefs', 'hl']) st[f] = st[f] || {};
   const save = () => { try { localStorage.setItem(K, JSON.stringify(st)); } catch (e) {} };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const app = window.LoopwiseApp;
+  document.documentElement.dataset.width = st.prefs.width || 'normal';
   const btn = document.getElementById('readbtn');
-  if (btn) {
-    const key = btn.dataset.page;
-    st.last = { page: key, title: document.title, at: Date.now() }; save();
+  if (btn) article(); else index();
+
+  function article() {
+    const key = btn.dataset.page, title = document.title, doc = document.querySelector('main.doc');
+    const prev = st.pos[key];
+    st.last = { page: key, title, at: Date.now(), anchor: (prev && prev.a) || '' }; save();
     const paint = () => { const r = !!st.read[key]; btn.textContent = r ? 'Read ✓  (tap to unmark)' : 'Mark as read'; btn.classList.toggle('on', r); };
     btn.onclick = () => { if (st.read[key]) delete st.read[key]; else st.read[key] = new Date().toISOString().slice(0, 10); save(); paint(); };
     paint();
-    return;
-  }
-  // index page
-  document.querySelectorAll('#lib a[data-page]').forEach(a => { if (st.read[a.dataset.page]) a.classList.add('read'); });
-  document.querySelectorAll('#lib details').forEach(d => {
-    const all = d.querySelectorAll('a[data-page]').length, read = d.querySelectorAll('a.read').length;
-    d.querySelector('[data-count]').textContent = `· ${read} of ${all} read`;
-  });
-  const total = document.querySelectorAll('#lib a[data-page]').length, read = document.querySelectorAll('#lib a.read').length;
-  const cont = document.getElementById('cont');
-  if (cont) cont.innerHTML = (st.last ? `<a class="cont" href="${esc(st.last.page)}"><span class="note">Continue reading</span>${esc(st.last.title)}</a>` : '') +
-    `<p class="note">${read} of ${total} pages read.</p>`;
-  const q = document.getElementById('q'), hits = document.getElementById('hits');
-  let loading = null;
-  const load = () => loading || (loading = new Promise(r => { const s = document.createElement('script'); s.src = 'search.js'; s.onload = r; document.head.append(s); }));
-  q.addEventListener('input', async () => {
-    const s = q.value.trim().toLowerCase();
-    if (s.length < 3) { hits.innerHTML = ''; document.getElementById('lib').hidden = false; return; }
-    await load();
-    const words = s.split(/\s+/).filter(Boolean);
-    const res = [];
-    for (const d of window.LIB_SEARCH) {
-      const t = d.t.toLowerCase(), x = d.x.toLowerCase();
-      if (!words.every(w => t.includes(w) || x.includes(w))) continue;
-      const score = words.reduce((a, w) => a + (t.includes(w) ? 50 : 0) + Math.min(20, x.split(w).length - 1), 0);
-      const i = x.indexOf(words[0]);
-      const snip = d.x.slice(Math.max(0, i - 70), i + 130);
-      res.push({ d, score, snip });
+
+    // Tools under the title: bookmark, notes, text size and width.
+    document.querySelector('header.band').insertAdjacentHTML('beforeend',
+      `<div class="tools"><button type="button" id="markbtn"></button><button type="button" id="notesbtn">Notes</button><button type="button" id="aabtn" aria-expanded="false" aria-controls="aa">Aa</button>${app ? '<button type="button" id="listen" aria-pressed="false">Listen</button>' : ''}</div>
+      <div class="aa" id="aa" hidden>${app ? '<div>Text size <button type="button" data-z="-10" aria-label="Smaller text">A−</button><span id="zv"></span><button type="button" data-z="10" aria-label="Larger text">A+</button></div>' : ''}
+      <div>Width <button type="button" data-w="narrow">Narrow</button><button type="button" data-w="normal">Normal</button><button type="button" data-w="wide">Wide</button></div>
+      ${app ? '<div>Listening speed <button type="button" data-r="0.8">0.8×</button><button type="button" data-r="1">1×</button><button type="button" data-r="1.25">1.25×</button><button type="button" data-r="1.5">1.5×</button></div>' : ''}</div>`);
+    const mark = document.getElementById('markbtn');
+    const paintMark = () => { const m = !!st.marks[key]; mark.textContent = m ? '★ Bookmarked' : '☆ Bookmark'; mark.setAttribute('aria-pressed', m); };
+    mark.onclick = () => { if (st.marks[key]) delete st.marks[key]; else st.marks[key] = { title, at: Date.now() }; save(); paintMark(); };
+    paintMark();
+    const aa = document.getElementById('aa'), aab = document.getElementById('aabtn');
+    aab.onclick = () => { aa.hidden = !aa.hidden; aab.setAttribute('aria-expanded', !aa.hidden); };
+    const paintAa = () => {
+      aa.querySelectorAll('[data-w]').forEach(b => b.setAttribute('aria-pressed', b.dataset.w === (st.prefs.width || 'normal')));
+      aa.querySelectorAll('[data-r]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.r === (st.prefs.rate || 1)));
+      const zv = document.getElementById('zv'); if (zv) zv.textContent = app.getTextZoom() + '%';
+    };
+    aa.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.w) { st.prefs.width = b.dataset.w; document.documentElement.dataset.width = b.dataset.w; save(); }
+      if (b.dataset.r) { st.prefs.rate = +b.dataset.r; save(); }
+      if (b.dataset.z) app.setTextZoom(Math.max(70, Math.min(200, app.getTextZoom() + +b.dataset.z)));
+      setTimeout(paintAa, 50);
+    });
+    paintAa();
+
+    // Notes on this page, saved as you type.
+    document.querySelector('.readbar').insertAdjacentHTML('afterend',
+      `<div class="band notes"><label for="note" class="note">Your notes on this page</label><textarea id="note" placeholder="Key points, questions, what to revisit"></textarea><span class="note" id="noteSaved"></span></div>`);
+    const note = document.getElementById('note'), saved = document.getElementById('noteSaved');
+    note.value = (st.notes[key] && st.notes[key].t) || '';
+    let nt = null;
+    note.addEventListener('input', () => { clearTimeout(nt); saved.textContent = ''; nt = setTimeout(() => {
+      const t = note.value.trim();
+      if (t) st.notes[key] = { t: note.value, title, at: Date.now() }; else delete st.notes[key];
+      save(); saved.textContent = 'Saved';
+    }, 600); });
+    document.getElementById('notesbtn').onclick = () => { note.scrollIntoView({ behavior: 'smooth', block: 'center' }); note.focus({ preventScroll: true }); };
+
+    // Reading position: the last heading above the top of the screen.
+    const heads = [...doc.querySelectorAll('h1[id],h2[id],h3[id],h4[id]')];
+    // Contents beside the page on wide screens (tablets in landscape); hidden by CSS otherwise.
+    const tocHeads = heads.filter(h => /^H[23]$/.test(h.tagName));
+    const toc = tocHeads.length >= 3 ? document.body.appendChild(Object.assign(document.createElement('nav'), { className: 'toc', ariaLabel: 'On this page' })) : null;
+    if (toc) toc.innerHTML = '<p class="note">On this page</p>' + tocHeads.map(h => `<a href="#${esc(h.id)}" class="${h.tagName === 'H3' ? 'sub' : ''}">${esc(h.textContent.trim())}</a>`).join('');
+    let pt = null;
+    addEventListener('scroll', () => {
+      if (pt) return;
+      pt = setTimeout(() => {
+        pt = null;
+        const old = st.pos[key];
+        if (scrollY < 300) { if (!old) return; delete st.pos[key]; st.last.anchor = ''; save(); return; }
+        let h = null;
+        for (const x of heads) { if (x.getBoundingClientRect().top <= 90) h = x; else break; }
+        const a = h ? h.id : '';
+        toc?.querySelectorAll('a').forEach(l => l.classList.toggle('on', l.hash === '#' + a));
+        if (old && old.a === a && (a || Math.abs(old.y - scrollY) < 500)) return;
+        st.pos[key] = { a, y: Math.round(scrollY), t: h ? h.textContent.trim().slice(0, 80) : '' };
+        st.last.anchor = a; save();
+      }, 800);
+    }, { passive: true });
+    if (prev && !location.hash) {
+      const chip = Object.assign(document.createElement('button'), { type: 'button', className: 'resume' });
+      chip.textContent = `Continue from “${prev.t || 'where you stopped'}” ↓`;
+      chip.onclick = () => { const t = prev.a && document.getElementById(prev.a); if (t) t.scrollIntoView(); else scrollTo(0, prev.y); chip.remove(); };
+      setTimeout(() => { if (scrollY > 300) return; document.body.append(chip); setTimeout(() => chip.remove(), 12000); }, 400);
     }
-    res.sort((a, b) => b.score - a.score);
-    const mark = t => esc(t).replace(new RegExp('(' + words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gi'), '<mark>$1</mark>');
-    document.getElementById('lib').hidden = true;
-    hits.innerHTML = `<p class="note">${res.length === 1 ? '1 page mentions' : res.length + ' pages mention'} “${esc(q.value.trim())}”.</p>` +
-      res.slice(0, 40).map(r => `<a class="hit" href="${esc(r.d.u)}"><b>${esc(r.d.t)}</b><span class="note">${esc(r.d.s)}</span><span>…${mark(r.snip)}…</span></a>`).join('');
-  });
+
+    // Diagrams: tap to view full screen; pinch, drag and double-tap to zoom; Back closes.
+    doc.addEventListener('click', e => { const img = e.target.closest('img'); if (img && !img.closest('a')) zoom(img); });
+
+    highlights(key, title, doc);
+    if (app) readAloud(doc);
+  }
+
+  // Highlights: select text, tap Highlight. Each is saved as its text with a little context
+  // either side, and found again when the page opens; tap one to remove it.
+  function highlights(key, title, doc) {
+    const list = () => (st.hl[key] && st.hl[key].list) || [];
+    const setList = l => { if (l.length) st.hl[key] = { title, at: Date.now(), list: l }; else delete st.hl[key]; save(); };
+    const nodes = () => { const w = document.createTreeWalker(doc, NodeFilter.SHOW_TEXT), out = []; let n, pos = 0; while ((n = w.nextNode())) { out.push([n, pos]); pos += n.data.length; } return out; };
+    const textOf = ns => ns.map(([n]) => n.data).join('');
+    function wrap(start, end, id) {
+      for (const [n, pos] of nodes()) {
+        const a = Math.max(start, pos), b = Math.min(end, pos + n.data.length);
+        if (a >= b || !n.data.slice(a - pos, b - pos).trim()) continue;
+        const r = document.createRange(); r.setStart(n, a - pos); r.setEnd(n, b - pos);
+        const m = Object.assign(document.createElement('mark'), { className: 'hl' }); m.dataset.hl = id;
+        r.surroundContents(m);
+      }
+    }
+    function apply(h) {
+      const text = textOf(nodes());
+      let best = -1, i = text.indexOf(h.t);
+      while (i >= 0) { if (best < 0 || text.slice(Math.max(0, i - h.p.length), i) === h.p) { best = i; if (text.slice(Math.max(0, i - h.p.length), i) === h.p) break; } i = text.indexOf(h.t, i + 1); }
+      if (best >= 0) wrap(best, best + h.t.length, h.id);
+    }
+    list().forEach(apply);
+    const btn = Object.assign(document.createElement('button'), { type: 'button', className: 'hlbtn', hidden: true });
+    document.body.append(btn);
+    let pending = null;
+    document.addEventListener('selectionchange', () => { clearTimeout(pending); pending = setTimeout(() => {
+      const sel = getSelection(), r = sel.rangeCount && sel.getRangeAt(0);
+      if (!r || r.collapsed || !doc.contains(r.commonAncestorContainer) || sel.toString().trim().length < 3) { if (btn.dataset.mode === 'add') btn.hidden = true; return; }
+      btn.dataset.mode = 'add'; btn.textContent = 'Highlight'; btn.hidden = false;
+    }, 250); });
+    btn.addEventListener('mousedown', e => e.preventDefault());   // keep the selection
+    btn.onclick = () => {
+      if (btn.dataset.mode === 'remove') {
+        const id = btn.dataset.id;
+        doc.querySelectorAll(`mark.hl[data-hl="${id}"]`).forEach(m => m.replaceWith(...m.childNodes));
+        doc.normalize(); setList(list().filter(h => h.id !== id)); btn.hidden = true; return;
+      }
+      const sel = getSelection(); if (!sel.rangeCount) return;
+      const r = sel.getRangeAt(0), pre = document.createRange();
+      pre.setStart(doc, 0); pre.setEnd(r.startContainer, r.startOffset);
+      const text = textOf(nodes()), start = pre.toString().length, end = start + r.toString().length;
+      const h = { id: 'h' + Date.now(), t: text.slice(start, end), p: text.slice(Math.max(0, start - 30), start), s: text.slice(end, end + 30), at: Date.now() };
+      sel.removeAllRanges(); btn.hidden = true;
+      if (!h.t.trim()) return;
+      wrap(start, end, h.id); setList([...list(), h]);
+    };
+    doc.addEventListener('click', e => {
+      const m = e.target.closest('mark.hl');
+      if (!m) { if (btn.dataset.mode === 'remove') btn.hidden = true; return; }
+      btn.dataset.mode = 'remove'; btn.dataset.id = m.dataset.hl; btn.textContent = 'Remove highlight'; btn.hidden = false;
+    });
+  }
+
+  // Read aloud with Android's text-to-speech, a paragraph at a time from where you are.
+  function readAloud(doc) {
+    const btn = document.getElementById('listen');
+    const blocks = [...doc.querySelectorAll('p,h1,h2,h3,h4,li,blockquote')].filter(el => !el.closest('pre,table') && !el.querySelector('p,li') && el.innerText.trim());
+    let i = -1, on = false;
+    const mark = () => blocks.forEach((b, k) => b.classList.toggle('speaking', on && k === i));
+    const next = () => {
+      i++;
+      if (!on || i >= blocks.length) return stop();
+      mark();
+      const r = blocks[i].getBoundingClientRect();
+      if (r.top < 0 || r.bottom > innerHeight) blocks[i].scrollIntoView({ block: 'center', behavior: 'smooth' });
+      app.speak(blocks[i].innerText.replace(/\s+/g, ' ').trim(), 'lib-' + i, st.prefs.rate || 1);
+    };
+    const stop = () => { on = false; app.stopSpeaking(); mark(); btn.textContent = 'Listen'; btn.setAttribute('aria-pressed', 'false'); };
+    window.onLoopwiseSpeech = (ev, id) => { if (!on || id !== 'lib-' + i) return; if (ev === 'done') next(); if (ev === 'error') stop(); };
+    btn.onclick = () => {
+      if (on) return stop();
+      on = true; btn.textContent = 'Stop'; btn.setAttribute('aria-pressed', 'true');
+      const first = blocks.findIndex(b => b.getBoundingClientRect().bottom > 80);
+      i = (first < 0 ? 0 : first) - 1; next();
+    };
+    addEventListener('pagehide', () => { if (on) app.stopSpeaking(); });
+  }
+
+  function zoom(src) {
+    const z = document.createElement('div');
+    z.className = 'zoom';
+    z.innerHTML = '<img alt=""><button type="button" class="zx" aria-label="Close">✕</button><p class="zh">Pinch or double-tap to zoom · Back to close</p>';
+    const im = z.querySelector('img');
+    im.alt = src.alt; im.src = src.currentSrc || src.src;
+    document.body.append(z); document.body.style.overflow = 'hidden';
+    // Cover what is actually on screen: the visual viewport can sit below the layout one.
+    const vv = window.visualViewport;
+    const place = () => { if (vv) Object.assign(z.style, { inset: 'auto', top: vv.offsetTop + 'px', left: vv.offsetLeft + 'px', width: vv.width + 'px', height: vv.height + 'px' }); };
+    place();
+    history.pushState({ zoom: 1 }, '');
+    let s = 1, x = 0, y = 0, fit = 1, base = null, lastTap = 0;
+    const pts = new Map();
+    const at = e => { const r = z.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    const apply = () => { im.style.transform = `translate(${x}px,${y}px) scale(${s})`; };
+    const reset = () => {
+      const W = z.clientWidth, H = z.clientHeight, w = im.naturalWidth || 1, h = im.naturalHeight || 1;
+      im.style.width = w + 'px'; fit = Math.min(W / w, H / h); s = fit; x = (W - w * s) / 2; y = (H - h * s) / 2; apply();
+    };
+    im.complete ? reset() : (im.onload = reset);
+    const rebase = () => {
+      const p = [...pts.values()];
+      base = { s, x, y, p: p.map(q => ({ ...q })), d: p.length > 1 ? Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) : 0,
+        c: p.length > 1 ? { x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2 } : p[0] };
+    };
+    const scaleAt = (ns, cx, cy, from) => { ns = Math.max(fit * 0.8, Math.min(fit * 10, ns)); x = cx - (cx - from.x) * ns / from.s; y = cy - (cy - from.y) * ns / from.s; s = ns; };
+    z.addEventListener('pointerdown', e => {
+      if (e.target.closest('.zx')) return;
+      z.setPointerCapture(e.pointerId); pts.set(e.pointerId, at(e)); rebase();
+      if (pts.size === 1) {
+        if (Date.now() - lastTap < 300) { const t = at(e); scaleAt(s > fit * 1.5 ? fit : fit * 2.5, t.x, t.y, { s, x, y }); if (s === fit) reset(); apply(); lastTap = 0; }
+        else lastTap = Date.now();
+      }
+    });
+    z.addEventListener('pointermove', e => {
+      if (!pts.has(e.pointerId) || !base) return;
+      pts.set(e.pointerId, at(e));
+      const p = [...pts.values()];
+      if (p.length > 1 && base.d) {
+        const c = { x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2 };
+        scaleAt(base.s * Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) / base.d, base.c.x, base.c.y, base);
+        x += c.x - base.c.x; y += c.y - base.c.y;
+      } else if (p.length === 1 && base.p.length === 1) {
+        x = base.x + p[0].x - base.p[0].x; y = base.y + p[0].y - base.p[0].y;
+      }
+      apply();
+    });
+    const up = e => { pts.delete(e.pointerId); if (s < fit) reset(); rebase(); };
+    z.addEventListener('pointerup', up); z.addEventListener('pointercancel', up);
+    vv?.addEventListener('resize', place);
+    const close = () => { vv?.removeEventListener('resize', place); removeEventListener('popstate', close); removeEventListener('keydown', key); z.remove(); document.body.style.overflow = ''; };
+    const key = e => { if (e.key === 'Escape') history.back(); };
+    addEventListener('popstate', close); addEventListener('keydown', key);
+    z.querySelector('.zx').onclick = () => history.back();
+  }
+
+  function index() {
+    const params = new URLSearchParams(location.search);
+    // Launcher shortcut "Continue reading".
+    if (params.has('continue') && st.last) { location.replace(st.last.page + (st.last.anchor ? '#' + st.last.anchor : '')); return; }
+    document.querySelectorAll('#lib a[data-page]').forEach(a => { if (st.read[a.dataset.page]) a.classList.add('read'); });
+    document.querySelectorAll('#lib details').forEach(d => {
+      const all = d.querySelectorAll('a[data-page]').length, read = d.querySelectorAll('a.read').length;
+      d.querySelector('[data-count]').textContent = `· ${read} of ${all} read`;
+    });
+    const total = document.querySelectorAll('#lib a[data-page]').length, read = document.querySelectorAll('#lib a.read').length;
+    const marks = Object.entries(st.marks).sort((a, b) => b[1].at - a[1].at);
+    const notes = Object.entries(st.notes).sort((a, b) => b[1].at - a[1].at);
+    const hls = Object.entries(st.hl).filter(([, h]) => h.list && h.list.length).sort((a, b) => b[1].at - a[1].at);
+    const cont = document.getElementById('cont');
+    if (cont) cont.innerHTML = (st.last ? `<a class="cont" href="${esc(st.last.page + (st.last.anchor ? '#' + st.last.anchor : ''))}"><span class="note">Continue reading</span>${esc(st.last.title)}</a>` : '') +
+      `<p class="note">${read} of ${total} pages read.</p>` +
+      (marks.length || notes.length || hls.length ? `<div class="mine">` +
+        (marks.length ? `<h2>Bookmarks</h2><ul>${marks.map(([k, m]) => `<li><a href="${esc(k)}">${esc(m.title)}</a></li>`).join('')}</ul>` : '') +
+        (notes.length ? `<h2>Your notes</h2><ul>${notes.map(([k, n]) => `<li><a href="${esc(k)}">${esc(n.title)}<span class="note">${esc(n.t.trim().replace(/\s+/g, ' ').slice(0, 140))}${n.t.trim().length > 140 ? '…' : ''}</span></a></li>`).join('')}</ul>` : '') +
+        (hls.length ? `<h2>Highlights</h2><ul>${hls.map(([k, h]) => `<li><a href="${esc(k)}">${esc(h.title)}${h.list.slice(0, 3).map(x => `<span class="note">“${esc(x.t.trim().slice(0, 160))}”</span>`).join('')}${h.list.length > 3 ? `<span class="note">and ${h.list.length - 3} more</span>` : ''}</a></li>`).join('')}</ul>` : '') +
+        `</div>` : '');
+    const q = document.getElementById('q'), hits = document.getElementById('hits');
+    if (params.has('search')) { q.scrollIntoView({ block: 'center' }); q.focus(); }
+    let loading = null;
+    const load = () => loading || (loading = new Promise(r => { const s = document.createElement('script'); s.src = 'search.js'; s.onload = r; document.head.append(s); }));
+    q.addEventListener('input', async () => {
+      const s = q.value.trim().toLowerCase();
+      if (s.length < 3) { hits.innerHTML = ''; document.getElementById('lib').hidden = false; return; }
+      await load();
+      const words = s.split(/\s+/).filter(Boolean);
+      const res = [];
+      for (const d of window.LIB_SEARCH) {
+        const t = d.t.toLowerCase(), x = d.x.toLowerCase();
+        if (!words.every(w => t.includes(w) || x.includes(w))) continue;
+        const score = words.reduce((a, w) => a + (t.includes(w) ? 50 : 0) + Math.min(20, x.split(w).length - 1), 0);
+        const i = x.indexOf(words[0]);
+        const snip = d.x.slice(Math.max(0, i - 70), i + 130);
+        res.push({ d, score, snip });
+      }
+      res.sort((a, b) => b.score - a.score);
+      const mark = t => esc(t).replace(new RegExp('(' + words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gi'), '<mark>$1</mark>');
+      document.getElementById('lib').hidden = true;
+      hits.innerHTML = `<p class="note">${res.length === 1 ? '1 page mentions' : res.length + ' pages mention'} “${esc(q.value.trim())}”.</p>` +
+        res.slice(0, 40).map(r => `<a class="hit" href="${esc(r.d.u)}"><b>${esc(r.d.t)}</b><span class="note">${esc(r.d.s)}</span><span>…${mark(r.snip)}…</span></a>`).join('');
+    });
+  }
 })();
 """
 
@@ -387,6 +741,8 @@ def main():
         build_page(i, p)
     build_index()
     build_search()
+    build_cards()
+    build_pages_list()
     wanted = {dest for _, dest in jobs}
     with ThreadPoolExecutor(8) as ex:
         list(ex.map(convert, {d: (s, d) for s, d in jobs}.values()))

@@ -15,6 +15,7 @@ for d in system-design dsa behavioural practice common data; do
 done
 find "$DEST" -name '*.cpp' -delete   # the C++ template sources are for the repo, not the app
 cp "$HERE/app-links.js" "$DEST/"
+cp -R "$HERE/app-site" "$DEST/app"   # app-only scripts and pages (extras.js, stats/)
 
 find "$DEST" -name '*.html' ! -path "$DEST/library/*" | while read -r f; do
   perl -0pi -e '
@@ -29,6 +30,15 @@ find "$DEST" -name '*.html' ! -path "$DEST/library/*" -exec perl -0pi -e 's{(<a 
 perl -0pi -e 's{</body>}{<script src="app-links.js" defer></script>\n</body>}' "$DEST/index.html"
 for d in system-design dsa behavioural; do
   perl -0pi -e 's{</body>}{<script src="../app-links.js" defer></script>\n</body>}' "$DEST/$d/index.html"
+done
+# Every page loads the app-only extras (backup, widget numbers, recording, ...), and pages
+# with flashcards also load the Library's deck right after data/cards.js.
+find "$DEST" -name '*.html' ! -path "$DEST/library/*" ! -path "$DEST/app/*" | while read -r f; do
+  rel=$(dirname "${f#"$DEST"/}" | awk -F/ '$0=="."{print "";next}{s="";for(i=1;i<=NF;i++)s=s"../";print s}')
+  REL="$rel" perl -0pi -e '
+    s{(<script src="$ENV{REL}data/cards\.js"></script>)}{$1\n<script src="$ENV{REL}library/cards.js"></script>};
+    s{</body>}{<script src="$ENV{REL}app/extras.js" defer></script>\n</body>};
+  ' "$f"
 done
 echo "Copied site from $SRC"
 

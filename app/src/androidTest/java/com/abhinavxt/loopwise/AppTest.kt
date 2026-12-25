@@ -1,0 +1,145 @@
+package com.abhinavxt.loopwise
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.time.LocalDate
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/**
+ * Runs on a device against the installed debug app: `./gradlew connectedDebugAndroidTest`.
+ * The tests share the app's data with normal use, so whatever they change is put back.
+ */
+@RunWith(AndroidJUnit4::class)
+class AppTest {
+    private val ctx: Context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val reminders get() = ctx.getSharedPreferences("reminders", Context.MODE_PRIVATE)
+    private var savedStats: String? = null
+    private var savedProgress: String? = null
+
+    @Before fun keep() {
+        savedStats = reminders.getString("stats", null)
+        savedProgress = File(ctx.filesDir, "progress.json").takeIf { it.exists() }?.readText()
+    }
+
+    @After fun putBack() {
+        reminders.edit().apply { if (savedStats == null) remove("stats") else putString("stats", savedStats) }.commit()
+        val f = File(ctx.filesDir, "progress.json")
+        if (savedProgress == null) f.delete() else f.writeText(savedProgress!!)
+    }
+
+    private fun launch(intent: Intent): ActivityScenario<MainActivity> =
+        ActivityScenario.launch(intent.setClass(ctx, MainActivity::class.java))
+
+    /** Polls a JavaScript expression until it returns [expected] or 15 s pass; returns the last value. */
+    private fun ActivityScenario<MainActivity>.waitFor(js: String, expected: String): String? {
+        var last: String? = null
+        repeat(60) {
+            val latch = CountDownLatch(1)
+            onActivity { it.evaluate("(() => { try { return $js } catch (e) { return null } })()") { r -> last = r; latch.countDown() } }
+            latch.await(5, TimeUnit.SECONDS)
+            if (last == expected) return last
+            Thread.sleep(250)
+        }
+        return last
+    }
+
+    @Test fun deepLinkOpensThatPage() {
+        launch(Intent(Intent.ACTION_VIEW, Uri.parse(MainActivity.HOME + "library/"))).use {
+            assertEquals("\"/site/library/\"", it.waitFor("location.pathname", "\"/site/library/\""))
+        }
+    }
+
+    @Test fun linksOutsideTheAppAreIgnored() {
+        launch(Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com/site/practice/"))).use {
+            assertEquals("\"/site/\"", it.waitFor("location.pathname", "\"/site/\""))
+        }
+    }
+
+    @Test fun sharedLeetCodeLinkFillsInTheProblemLog() {
+        val share = Intent(Intent.ACTION_SEND).setType("text/plain")
+            .putExtra(Intent.EXTRA_TEXT, "Two Sum - LeetCode https://leetcode.com/problems/two-sum/")
+        launch(share).use {
+            val url = "\"https://leetcode.com/problems/two-sum/\""
+            assertEquals(url, it.waitFor("document.getElementById('p').value", url))
+            // The course files Two Sum under a pattern: it is picked for you.
+            val pattern = it.waitFor("LW_BANK.dsa.patterns.find(p => p.problems.some(x => x.slug === 'two-sum')).id === document.getElementById('pat').value", "true")
+            assertEquals("true", pattern)
+            // The query string is dropped, so a reload doesn't fill it in again.
+            assertEquals("\"\"", it.waitFor("location.search", "\"\""))
+        }
+    }
+
+    @Test fun pagesLoadTheAppScripts() {
+        launch(Intent(Intent.ACTION_VIEW, Uri.parse(MainActivity.HOME))).use {
+            assertEquals("true", it.waitFor("!!window.LWApp && !!document.getElementById('autob') && !!document.getElementById('plan')", "true"))
+        }
+    }
+
+    @Test fun autoBackupKeepsLatestAndDailyCopies() {
+        val json = JSONObject().put("app", "loopwise-auto").put("v", 2).put("saved", "test")
+            .put("data", JSONObject().put("lw-test", "1")).toString()
+        AutoBackup.save(ctx, json)
+        val daily = File(ctx.filesDir, "backups/${LocalDate.now()}.json")
+        repeat(40) { if (AutoBackup.latest(ctx) == json && daily.exists() && daily.readText() == json) return@repeat; Thread.sleep(100) }
+        assertEquals(json, AutoBackup.latest(ctx))
+        assertEquals(json, daily.readText())
+        // Too big for a backup: refused rather than half-written.
+        AutoBackup.save(ctx, "x".repeat(9 * 1024 * 1024))
+        Thread.sleep(500)
+        assertEquals(json, AutoBackup.latest(ctx))
+        if (savedProgress != null) AutoBackup.save(ctx, savedProgress!!)
+    }
+
+    @Test fun weeklySummaryShowsTheWeek() {
+        val today = LocalDate.now()
+        val week = JSONObject().put("at", today.toString()).put("days", 4).put("reviews", 31).put("logged", 6).put("mocks", 1)
+            .put("weakest", "Sliding window").put("next", "more Sliding window problems, and a mock round.")
+        Reminders.saveStats(ctx, JSONObject().put("v", 2).put("week", week).toString())
+        val nm = ctx.getSystemService(android.app.NotificationManager::class.java)
+        if (!nm.areNotificationsEnabled()) return   // nothing to check without the permission
+        Reminders.showWeekly(ctx)
+        val n = nm.activeNotifications.firstOrNull { it.id == 3 }?.notification
+        assertTrue("weekly notification shown", n != null)
+        assertEquals("Your week: 4 study days of 7", n!!.extras.getString(android.app.Notification.EXTRA_TITLE))
+        val text = n.extras.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT).toString()
+        assertTrue(text, text.startsWith("31 cards reviewed, 6 problems logged, 1 mock round.") && text.contains("Weakest pattern: Sliding window."))
+        nm.cancel(3)
+    }
+
+    @Test fun widgetNumbersComeFromTodaysEntry() {
+        val today = LocalDate.now()
+        val days = JSONArray()
+        for (i in 0..7) days.put(JSONObject().put("d", today.plusDays(i.toLong()).toString()).put("cards", 10 + i).put("resolves", i))
+        val stats = JSONObject().put("v", 2).put("streak", 5).put("lastActive", today.minusDays(1).toString()).put("days", days)
+            .put("next", JSONObject().put("name", "Google").put("date", today.plusDays(12).toString()))
+        Reminders.saveStats(ctx, stats.toString())
+        assertEquals(DueToday(10, 0, 5, true), Reminders.dueToday(ctx))
+        assertEquals(NextInterview("Google", 12), Reminders.nextInterview(ctx))
+
+        // A streak whose last day was before yesterday has ended; a past interview is gone.
+        stats.put("lastActive", today.minusDays(2).toString()).put("next", JSONObject().put("name", "Old").put("date", today.minusDays(1).toString()))
+        Reminders.saveStats(ctx, stats.toString())
+        assertEquals(0, Reminders.dueToday(ctx).streak)
+        assertNull(Reminders.nextInterview(ctx))
+
+        // Numbers sent a week ago don't cover today: unknown, not zero.
+        val old = JSONArray().put(JSONObject().put("d", today.minusDays(9).toString()).put("cards", 3).put("resolves", 1))
+        Reminders.saveStats(ctx, JSONObject().put("v", 2).put("days", old).toString())
+        assertTrue(!Reminders.dueToday(ctx).known)
+    }
+}

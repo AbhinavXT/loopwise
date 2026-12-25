@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="page_bg">#FF1A1A19</color>
+    <color name="widget_bg">#FF1A1A19</color>
+    <color name="widget_ink">#FFECECEA</color>
+    <color name="widget_mute">#FFA5A5A0</color>
+    <color name="widget_line">#FF3A3A38</color>
+    <color name="widget_hot">#FFFFE600</color>
 </resources>

@@ -6,15 +6,7 @@
 <body>
 <div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
 <header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Graphs</p><h1>Graph Algorithms Mastery Guide — Part 2: Core Traversals</h1></header>
-<main class="band doc"><hr>
-<p>date: 2026-08-02
-type: guide
-topic: dsa
-tags: []
-blog: "Blog/dsa-series/graphs/part-02"</p>
-<hr>
-<h1 id="graph-algorithms-mastery-guide-part-2-core-traversals">Graph Algorithms Mastery Guide — Part 2: Core Traversals</h1>
-<h2 id="introduction-why-traversals-are-everything">Introduction: Why Traversals Are Everything</h2>
+<main class="band doc"><h2 id="introduction-why-traversals-are-everything">Introduction: Why Traversals Are Everything</h2>
 <p>There are exactly two ways to walk a graph: <strong>breadth-first (BFS)</strong> and <strong>depth-first (DFS)</strong>. Nearly every graph algorithm is one of these two with extra bookkeeping bolted on. Topological sort is DFS (or BFS) tracking in-degrees. Dijkstra is BFS with a priority queue. Connected components, cycle detection, bipartite checking, flood fill — all traversals. Master BFS and DFS until your hands type them without thought, and the rest of this guide becomes recombination.</p>
 <p>This part is the single highest-leverage reading in the guide. Every problem here follows the same skeleton: a <strong>visited</strong> marker, a <strong>frontier</strong> (queue for BFS, stack/recursion for DFS), and a loop that pulls a node, processes it, and pushes its unvisited neighbors. Internalize that skeleton.</p>
 <hr>
@@ -286,4 +278,5 @@ int bfsGrid(vector&lt;vector&lt;int&gt;&gt;&amp; grid, int sr, int sc) {
 <div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/graphs/part2.html">Mark as read</button></div>
 <nav class="band pn"><a href="part1.html"><span>Previous</span>Graph Algorithms Mastery Guide — Part 1: Foundations</a><a href="part3.html"><span>Next</span>Graph Algorithms Mastery Guide — Part 3: Easy Problems</a></nav>
 <script src="../../lib.js"></script>
+<script src="../../../app/extras.js" defer></script>
 </body></html>

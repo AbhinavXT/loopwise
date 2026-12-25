@@ -8,4 +8,9 @@
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
     <color name="page_bg">#FFFFFFFF</color>
+    <color name="widget_bg">#FFFFFFFF</color>
+    <color name="widget_ink">#FF111111</color>
+    <color name="widget_mute">#FF5A5A57</color>
+    <color name="widget_line">#FF111111</color>
+    <color name="widget_hot">#FFFFE600</color>
 </resources>

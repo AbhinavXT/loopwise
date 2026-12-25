@@ -1,18 +1,22 @@
 package com.abhinavxt.loopwise
 
+import android.Manifest
 import android.annotation.SuppressLint
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
-import android.os.Build
-import androidx.core.content.ContextCompat
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.util.Base64
+import android.view.WindowManager
 import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -21,6 +25,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.annotation.VisibleForTesting
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -37,18 +42,25 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import androidx.webkit.WebViewAssetLoader
+import org.json.JSONObject
 
 /**
  * Shows the bundled Loopwise site (app/src/main/assets/site) in a WebView.
  *
  * Pages are served from https://appassets.androidplatform.net/site/ so they get a
  * normal https origin: localStorage keeps progress, and relative links between the
- * courses work. Links to any other site open in the user's browser.
+ * courses work. Links to any other site open in an in-app browser tab.
+ *
+ * The activity is single-task: launcher shortcuts, notifications, the widget and
+ * "Share to Loopwise" all arrive as an intent naming a page, which loads in the
+ * existing WebView.
  */
 class MainActivity : ComponentActivity() {
 
     private var webView: WebView? = null
+    private var speech: Speech? = null
 
     // Restore: the page's <input type="file"> asks for a file through onShowFileChooser.
     private var fileCallback: ValueCallback<Array<Uri>>? = null
@@ -70,6 +82,46 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+    // Mock interview timer notification: asked once, the first time a round starts.
+    private var lastMockState: String? = null
+    private val mockNotifyPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) lastMockState?.let { MockTimer.update(this, it) }
+        }
+
+    // Recording answers: the page's getUserMedia asks for the microphone.
+    private var pendingMic: PermissionRequest? = null
+    private val micPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            val req = pendingMic ?: return@registerForActivityResult
+            pendingMic = null
+            if (granted) req.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) else {
+                req.deny()
+                toast("Microphone access is off for Loopwise. Turn it on in Settings to record answers.")
+            }
+        }
+
+    // Weekly summary: needs notifications, asked when it is turned on.
+    private var pendingWeekly = false
+    private val weeklyPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (!pendingWeekly) return@registerForActivityResult
+            pendingWeekly = false
+            Reminders.setWeekly(this, granted)
+            toast(if (granted) "Weekly summary on: Sundays" else "Notifications are off for Loopwise. Turn them on in Settings to get the summary.")
+            webView?.evaluateJavascript("window.onLoopwiseWeekly && window.onLoopwiseWeekly()", null)
+        }
+
+    // Automatic backup: an optional folder that keeps a copy outside the app.
+    private val pickFolder =
+        registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            if (uri == null) return@registerForActivityResult
+            runCatching { AutoBackup.setFolder(this, uri) }
+                .onSuccess { toast("Backups will also be saved to ${AutoBackup.folderName(this)}") }
+                .onFailure { toast("Could not use that folder") }
+            backupChanged()
+        }
+
     private fun applyReminder(h: Int, m: Int) {
         Reminders.set(this, h, m)
         toast("Daily reminder set for %02d:%02d".format(h, m))
@@ -80,6 +132,10 @@ class MainActivity : ComponentActivity() {
     private fun reminderChanged() {
         val t = Reminders.time(this)
         webView?.evaluateJavascript("window.onLoopwiseReminder && window.onLoopwiseReminder('$t')", null)
+    }
+
+    private fun backupChanged() {
+        webView?.evaluateJavascript("window.onLoopwiseBackup && window.onLoopwiseBackup()", null)
     }
 
     // Backup: the page hands the JSON to LoopwiseApp.saveFile, and the user picks where it goes.
@@ -99,6 +155,8 @@ class MainActivity : ComponentActivity() {
         Reminders.schedule(this) // re-arm after a force stop, which clears alarms
         enableEdgeToEdge()
         val webState = savedInstanceState?.getBundle(KEY_WEB_STATE)
+        // A shortcut, notification or share names a page; otherwise open the home page.
+        val start = if (savedInstanceState == null) pageFor(intent) else null
         // Back walks the WebView's history first, then leaves the app.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -125,14 +183,48 @@ class MainActivity : ComponentActivity() {
                     factory = { ctx ->
                         createWebView(ctx).also { wv ->
                             webView = wv
-                            if (webState == null || wv.restoreState(webState) == null) {
-                                wv.loadUrl(HOME)
-                            }
+                            if (start != null) wv.loadUrl(start)
+                            else if (webState == null || wv.restoreState(webState) == null) wv.loadUrl(HOME)
                         }
                     },
                 )
             }
         }
+        UpdateCheck.check(this, manual = false) { r, _ -> if (r != null) runOnUiThread { showUpdate(r) } }
+    }
+
+    /** For the instrumented tests: run JavaScript in the page and get its JSON result. */
+    @VisibleForTesting
+    internal fun evaluate(js: String, done: (String?) -> Unit) = runOnUiThread {
+        val wv = webView
+        if (wv == null) done(null) else wv.evaluateJavascript(js) { done(it) }
+    }
+
+    /** The pages check for other devices' progress (sync) whenever the app comes back. */
+    override fun onResume() {
+        super.onResume()
+        webView?.evaluateJavascript("window.onLoopwiseResume && window.onLoopwiseResume()", null)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        pageFor(intent)?.let { webView?.loadUrl(it) }
+    }
+
+    /** The bundled page an intent asks for, or null. Only this app's own pages are accepted. */
+    private fun pageFor(intent: Intent?): String? {
+        intent ?: return null
+        if (intent.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
+            val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
+            if (text.isEmpty()) return null
+            // Browsers share "Title https://…"; keep just the link when there is one.
+            val shared = Regex("""https?://\S+""").find(text)?.value ?: text.lineSequence().first()
+            return HOME + "practice/log/?add=" + Uri.encode(shared.take(300))
+        }
+        val data = intent.data ?: return null
+        return if (data.scheme == "https" && data.host == ASSET_HOST && data.path?.startsWith("/site/") == true) {
+            data.toString()
+        } else null
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -151,6 +243,9 @@ class MainActivity : ComponentActivity() {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.allowFileAccess = false
+            settings.textZoom = textZoom()
+            // Recording starts from the Record button, which is a user gesture anyway.
+            settings.mediaPlaybackRequiresUserGesture = false
             addJavascriptInterface(Bridge(), "LoopwiseApp")
 
             webViewClient = object : WebViewClient() {
@@ -180,6 +275,26 @@ class MainActivity : ComponentActivity() {
                         false
                     }
                 }
+
+                // Only the bundled pages may use the microphone, and only for audio.
+                override fun onPermissionRequest(request: PermissionRequest) {
+                    if (request.origin.host != ASSET_HOST ||
+                        request.resources.toList() != listOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
+                    ) return request.deny()
+                    if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) ==
+                        PackageManager.PERMISSION_GRANTED
+                    ) {
+                        request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                    } else {
+                        pendingMic?.deny()
+                        pendingMic = request
+                        micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                    }
+                }
+
+                override fun onPermissionRequestCanceled(request: PermissionRequest) {
+                    if (pendingMic == request) pendingMic = null
+                }
             }
         }
     }
@@ -201,7 +316,28 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun showUpdate(r: Release) {
+        if (isFinishing || isDestroyed) return
+        val notes = r.notes.lineSequence()
+            .map { it.replace(Regex("""^#+\s*|\*\*|`"""), "").trim() }
+            .filter { it.isNotEmpty() }
+            .take(8).joinToString("\n")
+        AlertDialog.Builder(this)
+            .setTitle("Loopwise ${r.version} is available")
+            .setMessage("You have ${UpdateCheck.currentVersion(this)}." + if (notes.isNotEmpty()) "\n\n$notes" else "")
+            .setPositiveButton("Download") { _, _ -> openExternally(Uri.parse(r.apkUrl ?: r.pageUrl)) }
+            .setNegativeButton("Later", null)
+            .setNeutralButton("Skip this version") { _, _ -> UpdateCheck.skip(this, r.version) }
+            .show()
+    }
+
+    private fun settings() = getSharedPreferences(SETTINGS, MODE_PRIVATE)
+    private fun textZoom() = settings().getInt("textZoom", 100)
+
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+
+    private fun needsNotifyPermission() = Build.VERSION.SDK_INT >= 33 &&
+        ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
 
     /** Called from the pages as window.LoopwiseApp. Only bundled pages are ever loaded here. */
     private inner class Bridge {
@@ -217,10 +353,7 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun setReminder(hour: Int, minute: Int) = runOnUiThread {
             if (hour !in 0..23 || minute !in 0..59) return@runOnUiThread
-            val needsAsk = Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
-                this@MainActivity, Manifest.permission.POST_NOTIFICATIONS,
-            ) != PackageManager.PERMISSION_GRANTED
-            if (needsAsk) {
+            if (needsNotifyPermission()) {
                 pendingReminder = hour to minute
                 notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
             } else {
@@ -235,16 +368,154 @@ class MainActivity : ComponentActivity() {
             reminderChanged()
         }
 
-        /** Latest due counts from the home page, used in the reminder's text. */
+        /** Due counts and the week's forecast, used by the reminder and the widget. */
         @JavascriptInterface
         fun updateStats(json: String) {
-            if (json.length < 500) Reminders.saveStats(this@MainActivity, json)
+            if (json.length < 4000) Reminders.saveStats(this@MainActivity, json)
         }
 
         @JavascriptInterface
         fun copyText(text: String) = runOnUiThread {
             getSystemService(ClipboardManager::class.java)
                 .setPrimaryClip(ClipData.newPlainText("Loopwise", text))
+        }
+
+        // ---- automatic backup ----
+
+        @JavascriptInterface
+        fun autoBackup(json: String) = AutoBackup.save(this@MainActivity, json)
+
+        @JavascriptInterface
+        fun getAutoBackup(): String = AutoBackup.latest(this@MainActivity)
+
+        /** {savedAt: ms or 0, folder: name or "", sync: bool, device: id, deviceName} */
+        @JavascriptInterface
+        fun autoBackupInfo(): String = JSONObject()
+            .put("savedAt", AutoBackup.savedAt(this@MainActivity))
+            .put("folder", AutoBackup.folderName(this@MainActivity))
+            .put("sync", AutoBackup.syncOn(this@MainActivity))
+            .put("device", AutoBackup.deviceId(this@MainActivity))
+            .put("deviceName", AutoBackup.deviceName())
+            .toString()
+
+        @JavascriptInterface
+        fun setSync(on: Boolean) = runOnUiThread {
+            AutoBackup.setSync(this@MainActivity, on)
+            toast(if (on) "Syncing through ${AutoBackup.folderName(this@MainActivity)}" else "Sync off")
+            backupChanged()
+        }
+
+        /** Other devices' snapshots from the sync folder, as a JSON array of strings. */
+        @JavascriptInterface
+        fun otherDevices(): String = AutoBackup.otherDevices(this@MainActivity)
+
+        /** A recording, base64-encoded, copied into the backup folder if there is one. */
+        @JavascriptInterface
+        fun saveRecordingCopy(name: String, base64: String) {
+            if (!name.startsWith(AutoBackup.RECORDING_PREFIX) || name.contains('/')) return
+            val bytes = runCatching { Base64.decode(base64, Base64.DEFAULT) }.getOrNull() ?: return
+            AutoBackup.saveRecording(this@MainActivity, name, bytes)
+        }
+
+        @JavascriptInterface
+        fun deleteRecordingCopy(name: String) {
+            if (name.startsWith(AutoBackup.RECORDING_PREFIX) && !name.contains('/')) AutoBackup.deleteRecording(this@MainActivity, name)
+        }
+
+        // ---- weekly summary ----
+
+        @JavascriptInterface
+        fun getWeeklySummary(): Boolean = Reminders.weeklyOn(this@MainActivity)
+
+        @JavascriptInterface
+        fun setWeeklySummary(on: Boolean) = runOnUiThread {
+            if (on && needsNotifyPermission()) {
+                pendingWeekly = true
+                weeklyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                return@runOnUiThread
+            }
+            Reminders.setWeekly(this@MainActivity, on)
+            toast(if (on) "Weekly summary on: Sundays" else "Weekly summary off")
+        }
+
+        // ---- read aloud ----
+
+        @JavascriptInterface
+        fun speak(text: String, id: String, rate: Float) {
+            val s = speech ?: Speech(this@MainActivity) { event, uid ->
+                runOnUiThread {
+                    webView?.evaluateJavascript("window.onLoopwiseSpeech && window.onLoopwiseSpeech(${JSONObject.quote(event)}, ${JSONObject.quote(uid)})", null)
+                }
+            }.also { speech = it }
+            s.speak(text, id, rate)
+        }
+
+        @JavascriptInterface
+        fun stopSpeaking() { speech?.stop() }
+
+        @JavascriptInterface
+        fun chooseBackupFolder() = runOnUiThread {
+            try {
+                pickFolder.launch(null)
+            } catch (e: ActivityNotFoundException) {
+                toast("No file manager available to pick a folder")
+            }
+        }
+
+        @JavascriptInterface
+        fun clearBackupFolder() = runOnUiThread {
+            AutoBackup.setFolder(this@MainActivity, null)
+            toast("Backups are kept on this phone only")
+            backupChanged()
+        }
+
+        // ---- reading ----
+
+        @JavascriptInterface
+        fun getTextZoom(): Int = textZoom()
+
+        @JavascriptInterface
+        fun setTextZoom(percent: Int) = runOnUiThread {
+            val z = percent.coerceIn(70, 200)
+            settings().edit().putInt("textZoom", z).apply()
+            webView?.settings?.textZoom = z
+        }
+
+        // ---- mock interview ----
+
+        /** {running, paused, title, phase, next, elapsed (seconds)} */
+        @JavascriptInterface
+        fun mockState(json: String) = runOnUiThread {
+            val running = runCatching { JSONObject(json).optBoolean("running") }.getOrDefault(false)
+            // Keep the screen on for the whole round: you are talking, not touching it.
+            if (running) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            lastMockState = json
+            if (running && needsNotifyPermission()) {
+                val prefs = settings()
+                if (!prefs.getBoolean("askedMockNotify", false)) {
+                    prefs.edit().putBoolean("askedMockNotify", true).apply()
+                    mockNotifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+                return@runOnUiThread
+            }
+            MockTimer.update(this@MainActivity, json)
+        }
+
+        // ---- updates ----
+
+        @JavascriptInterface
+        fun appVersion(): String = UpdateCheck.currentVersion(this@MainActivity)
+
+        @JavascriptInterface
+        fun checkForUpdates() = UpdateCheck.check(this@MainActivity, manual = true) { r, failed ->
+            runOnUiThread {
+                when {
+                    r != null -> showUpdate(r)
+                    failed -> toast("Could not reach GitHub. Try again when you are online.")
+                    else -> toast("Loopwise is up to date (${UpdateCheck.currentVersion(this@MainActivity)})")
+                }
+            }
         }
     }
 
@@ -254,13 +525,19 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        if (isFinishing) MockTimer.stop(this)
+        pendingMic?.deny()
+        pendingMic = null
+        speech?.shutdown()
+        speech = null
         webView = null
         super.onDestroy()
     }
 
-    private companion object {
+    companion object {
         const val ASSET_HOST = "appassets.androidplatform.net"
         const val HOME = "https://$ASSET_HOST/site/"
-        const val KEY_WEB_STATE = "web_state"
+        private const val KEY_WEB_STATE = "web_state"
+        private const val SETTINGS = "settings"
     }
 }

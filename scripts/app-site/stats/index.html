@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice: stats</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../common/lw.css">
+<style>
+/* Loopwise app only (copied by sync-site.sh). Charts use the site's ink on its surfaces:
+   one series each, so marks are ink and text stays in the text colours. */
+.chart{margin-top:14px}
+.chart h3{margin:0 0 2px}.chart .sub{font-size:14px;color:var(--mute);margin:0 0 10px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px 40px}
+/* activity heatmap: 26 weeks × 7 days, one hue from light to dark */
+.heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,auto);grid-auto-columns:minmax(0,1fr);gap:2px;max-width:480px}
+.heat i{aspect-ratio:1;background:var(--plane);border-radius:2px;display:block}
+i[data-l="1"]{background:light-dark(#b9b9b5,#5c5c58)}i[data-l="2"]{background:light-dark(#77776f,#9a9a94)}
+i[data-l="3"]{background:light-dark(#3a3a37,#cfcfca)}i[data-l="4"]{background:var(--ink)}
+.heat i.future{background:transparent}.heat i.today{outline:2px solid var(--y);outline-offset:-1px}
+.heatkey{display:flex;gap:4px;align-items:center;font-size:12.5px;color:var(--mute);margin-top:8px}.heatkey i{width:12px;height:12px;display:inline-block;border-radius:2px}
+/* columns: grow from one baseline, ≤24px wide, 4px rounded top */
+.cols{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-rows:120px;align-items:end;gap:2px;border-bottom:1px solid var(--line);margin-top:28px}
+.cols>div{position:relative;height:100%;display:flex;align-items:flex-end;justify-content:center}
+.cols b{display:block;width:min(24px,100%);background:var(--ink);border-radius:4px 4px 0 0}
+.cols b.hot{background:var(--y);outline:1px solid #111;outline-offset:-1px}
+.cols .v{position:absolute;font-size:12.5px;line-height:1.2;font-variant-numeric:tabular-nums;padding-bottom:2px}
+.xl{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;font-size:12px;color:var(--mute);text-align:center;margin-top:4px}
+/* horizontal bars with the value at the tip */
+.hb{display:grid;grid-template-columns:minmax(7em,34%) minmax(0,1fr);gap:6px 10px;align-items:center;font-size:14px}
+.hb .lab{overflow-wrap:anywhere}.hb .tr{display:flex;align-items:center;gap:6px;min-height:24px}
+.hb .tr b{height:14px;background:var(--ink);border-radius:0 4px 4px 0;min-width:2px}
+.hb .tr span{font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap}
+[data-tip]{cursor:pointer}
+.tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 9px;max-width:260px;display:none}
+details.tv{margin-top:8px;font-size:14px}details.tv summary{cursor:pointer;color:var(--mute)}details.tv table{margin-top:6px}
+.empty{color:var(--mute);font-size:14px;padding:10px 0}
+</style>
+</head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../../library/">Library</a><a href="../../practice/" aria-current="page">Practice</a></div>
+
+<header class="band">
+ <div class="wrap">
+  <h1>Your stats</h1>
+  <p class="mute">Everything you've ticked, reviewed, logged and read, in one place. Tap a bar or a square for its numbers; each chart has a table under it.</p>
+  <nav class="subnav" aria-label="Practice tools"><a href="../../practice/">Flashcards</a><a href="../../practice/mock/">Mock interview</a><a href="../../practice/log/">Problem log</a><a href="./" aria-current="page">Stats</a></nav>
+ </div>
+</header>
+
+<main>
+<section class="band soft">
+ <div class="wrap">
+  <div class="stats" id="tiles"></div>
+  <div class="chart">
+   <h3>Study days</h3>
+   <p class="sub" id="heatSub"></p>
+   <div class="heat" id="heat" role="img"></div>
+   <div class="heatkey">Less <i style="background:var(--plane)"></i><i data-l="1"></i><i data-l="2"></i><i data-l="3"></i><i data-l="4"></i> More</div>
+  </div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap grid2">
+  <div class="chart" id="cFore"></div>
+  <div class="chart" id="cRes"></div>
+ </div>
+</section>
+
+<section class="band plane">
+ <div class="wrap grid2">
+  <div class="chart" id="cCourse"></div>
+  <div class="chart" id="cLib"></div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap grid2">
+  <div class="chart" id="cWeak"></div>
+  <div class="chart" id="cMist"></div>
+ </div>
+</section>
+
+<section class="band soft">
+ <div class="wrap grid2">
+  <div class="chart" id="cDecks"></div>
+  <div class="chart" id="cMock"></div>
+ </div>
+</section>
+</main>
+<div class="tip" id="tip" role="status"></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="../../data/bank.js"></script>
+<script src="../../data/cards.js"></script>
+<script src="../../library/cards.js"></script>
+<script src="../../common/lw.js"></script>
+<script src="../../library/pages.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id),{esc,iso,addDays}=LW,B=window.LW_BANK;
+const pct=(n,d)=>d?Math.round(n/d*100):0;
+const short=d=>new Date(d+'T00:00').toLocaleDateString(undefined,{day:'numeric',month:'short'});
+const wk=d=>new Date(d+'T00:00').toLocaleDateString(undefined,{weekday:'short'});
+
+// A table view under every chart: the same numbers, readable without the marks.
+const table=(head,rows)=>`<details class="tv"><summary>Show as table</summary><div class="scroll"><table><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
+const head=(t,sub)=>`<h3>${esc(t)}</h3><p class="sub">${sub}</p>`;
+// Columns: label the biggest and the highlighted one (today, or the newest round);
+// the tooltip and the table carry the rest.
+function cols(rows,{hot=0}={}){const max=Math.max(1,...rows.map(r=>r.v)),top=rows.findIndex(r=>r.v===max),h=hot<0?rows.length+hot:hot;
+ return `<div class="cols">${rows.map((r,i)=>`<div data-tip="${esc(r.tip)}"><b class="${i===h&&r.v?'hot':''}" style="height:${r.v/max*100}%"></b>${(i===h||i===top)&&r.v?`<span class="v" style="bottom:${r.v/max*100}%">${r.v}</span>`:''}</div>`).join('')}</div>
+  <div class="xl">${rows.map(r=>`<span>${esc(r.x)}</span>`).join('')}</div>`}
+// Horizontal bars, one number at the tip.
+function bars(rows,fmtv){const max=Math.max(1,...rows.map(r=>r.max??r.v));
+ return `<div class="hb">${rows.map(r=>`<span class="lab">${esc(r.label)}</span><span class="tr" data-tip="${esc(r.tip)}"><b style="width:calc(${r.v/max*100}% - 3.5em)"></b><span>${esc(fmtv(r))}</span></span>`).join('')}</div>`}
+
+// ---- tiles and heatmap ----
+const act=LW.read('lw-activity-v1',{}),s=LW.streak();
+const days=Object.keys(act).filter(k=>act[k]).sort();
+let longest=0,run=0,prev=null;
+days.forEach(d=>{run=prev&&iso(addDays(new Date(prev+'T00:00'),1))===d?run+1:1;longest=Math.max(longest,run);prev=d});
+const last30=Array.from({length:30},(_,i)=>iso(addDays(new Date(),-i))).filter(d=>act[d]).length;
+const srs=LW.srsState(),learned=Object.keys(srs.cards).length,solid=Object.values(srs.cards).filter(c=>c.ivl>=21).length;
+$('tiles').innerHTML=[['day study streak'+(s.today?'':' · not yet today'),s.days,1],['longest streak',longest+(longest===1?' day':' days')],['study days in the last 30',last30],['flashcards learned',learned]]
+ .map(([l,v,h])=>`<div class="stat${h?' hi':''}"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+{
+ const today=LW.day(),start=addDays(today,-(7*25)-((today.getDay()+6)%7));  // Monday, 25 weeks back
+ const vals=Object.values(act).filter(Boolean).sort((a,b)=>a-b),q=f=>vals[Math.floor((vals.length-1)*f)]||1;
+ const lv=n=>!n?0:n<=q(.25)?1:n<=q(.5)?2:n<=q(.8)?3:4;
+ let cells='',n=0;
+ for(let i=0;i<26*7;i++){const d=addDays(start,i),k=iso(d),fut=d>today,c=act[k]||0;if(c&&!fut)n++;
+  cells+=`<i ${fut?'class="future"':`data-l="${lv(c)}" data-tip="${esc(short(k)+': '+(c?c+(c===1?' thing':' things')+' done':'no study'))}"${k===iso()?' class="today"':''}`}></i>`}
+ $('heat').innerHTML=cells;$('heat').setAttribute('aria-label',`${n} study days in the last 26 weeks`);
+ $('heatSub').textContent=`${n} study days in the last 26 weeks. Each square is a day (Monday at the top); darker means more ticked, reviewed or logged.`;
+}
+
+// ---- the week ahead (two charts, one measure each) ----
+{
+ const all=LW.decks().flatMap(d=>d.cards),q=LW.queue(null),newLater=Math.min(12,Math.max(0,q.total-q.seen-q.fresh.length)),log=LW.logEntries();
+ const rows=Array.from({length:8},(_,i)=>{const d=iso(addDays(new Date(),i));
+  const due=i===0?q.list.length:all.filter(c=>srs.cards[c.id]&&srs.cards[c.id].due<=d).length+newLater;
+  return {d,x:i===0?'Today':wk(d),v:due,r:log.filter(e=>e.next&&e.next<=d).length}});
+ $('cFore').innerHTML=head('Flashcards due, the week ahead','Cards waiting each day if you study nothing before then, including up to 12 new cards a day. Today is yellow.')+
+  cols(rows.map(r=>({x:r.x,v:r.v,tip:`${r.x==='Today'?'Today':short(r.d)}: ${r.v} cards`})),{hot:0})+
+  table(['Day','Cards due'],rows.map(r=>[short(r.d),r.v]));
+ $('cRes').innerHTML=head('Re-solves due, the week ahead','Problems from your log that come back for a re-solve by each day.')+
+  (log.length?cols(rows.map(r=>({x:r.x,v:r.r,tip:`${r.x==='Today'?'Today':short(r.d)}: ${r.r} re-solves`})),{hot:0})+table(['Day','Re-solves due'],rows.map(r=>[short(r.d),r.r]))
+   :'<p class="empty">Log problems you attempt and their re-solves show here.</p>');
+}
+
+// ---- course plans and the library ----
+{
+ const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'{}')||{}}catch(e){return{}}};
+ const ticks=(k,p)=>{const st=read(k);return Object.keys(st).filter(x=>new RegExp('^'+p+'\\d').test(x)&&st[x]).length};
+ const b=read('beh-course-v1');
+ // Totals as on the home page's progress meters.
+ const rows=[['System design plan tasks',ticks('sd-course-v1','w'),83],['System design questions designed',ticks('sd-course-v1','q'),68],
+  ['DSA plan tasks',ticks('dsa-course-v1','d'),75],['DSA drills attempted',ticks('dsa-course-v1','g'),35],
+  ['Behavioural stories written',(b.stories||[]).filter(x=>!x.sample).length,8],['Behavioural questions practised',Object.keys(b.qdone||{}).length,90]]
+  .map(([label,n,t])=>({label,v:Math.min(100,pct(n,t)),max:100,n,t,tip:`${label}: ${n} of ${t}`}));
+ $('cCourse').innerHTML=head('Course plans','How far through each plan you are.')+bars(rows,r=>r.v+'%')+table(['Plan','Done','Of','%'],rows.map(r=>[r.label,r.n,r.t,r.v+'%']));
+ const lib=LW.read('lw-lib-v1',{}),rd=lib.read||{},P=window.LIB_PAGES||[];
+ const secs=[...new Set(P.map(p=>p.s))].map(sec=>{const all=P.filter(p=>p.s===sec),n=all.filter(p=>rd[p.u]).length;return{label:sec,v:pct(n,all.length),max:100,n,t:all.length,tip:`${sec}: ${n} of ${all.length} pages read`}});
+ const marks=Object.keys(lib.marks||{}).length,notes=Object.keys(lib.notes||{}).length;
+ $('cLib').innerHTML=head('Library read',`Pages marked as read, by part. ${marks} bookmark${marks===1?'':'s'}, notes on ${notes} page${notes===1?'':'s'}.`)+
+  (P.length?bars(secs,r=>r.n+' of '+r.t)+table(['Part','Read','Pages'],secs.map(r=>[r.label,r.n,r.t])):'<p class="empty">Library not found.</p>');
+}
+
+// ---- problem log: weakest patterns and repeated mistakes ----
+{
+ const E=LW.logEntries(),PAT=Object.fromEntries((B?.dsa.patterns||[]).map(p=>[p.id,p.name]));
+ const by={};E.forEach(e=>e.history.forEach(h=>{const x=by[e.pattern]??={n:0,c:0};x.n++;if(h.result==='clean')x.c++}));
+ const rows=Object.entries(by).map(([k,x])=>({label:PAT[k]||k,v:pct(x.c,x.n),max:100,n:x.n,c:x.c,tip:`${PAT[k]||k}: ${x.c} clean of ${x.n} attempts`})).sort((a,b)=>a.v-b.v||b.n-a.n).slice(0,8);
+ $('cWeak').innerHTML=head('Weakest patterns','Clean-solve rate per pattern across attempts and re-solves, lowest first. Practise the top ones next.')+
+  (rows.length?bars(rows,r=>r.v+'%')+table(['Pattern','Attempts','Clean','Clean rate'],rows.map(r=>[r.label,r.n,r.c,r.v+'%'])):'<p class="empty">Log a few problems to see which patterns cost you most.</p>');
+ const MIS={edge:'Edge case',offby1:'Off by one',null:'Null / empty input',overflow:'Overflow',tle:'Too slow (TLE)',pattern:'Wrong pattern',compile:'Compile error',logic:'Logic bug'};
+ const mc={};E.forEach(e=>(e.mistakes||[]).forEach(m=>mc[m]=(mc[m]||0)+1));
+ const ms=Object.entries(mc).sort((a,b)=>b[1]-a[1]).map(([k,n])=>({label:MIS[k]||k,v:n,tip:`${MIS[k]||k}: ${n} times`}));
+ $('cMist').innerHTML=head('Mistakes you repeat','Tags from the problem log, most frequent first.')+
+  (ms.length?bars(ms,r=>String(r.v))+table(['Mistake','Times'],ms.map(r=>[r.label,r.v])):'<p class="empty">Tag mistakes when you log a problem; they add up here.</p>');
+}
+
+// ---- flashcard decks and mock rounds ----
+{
+ const decks=LW.decks().filter(d=>d.cards.length).map(d=>{const seen=d.cards.filter(c=>srs.cards[c.id]).length,sol=d.cards.filter(c=>srs.cards[c.id]&&srs.cards[c.id].ivl>=21).length;
+  return{label:d.name,v:pct(sol,d.cards.length),max:100,seen,sol,t:d.cards.length,tip:`${d.name}: ${sol} solid, ${seen} seen, ${d.cards.length} cards`}}).sort((a,b)=>b.v-a.v);
+ $('cDecks').innerHTML=head('Flashcard decks','Share of each deck that is solid: cards you now see every 3 weeks or less often.')+
+  bars(decks,r=>r.v+'%')+table(['Deck','Cards','Seen','Solid'],decks.map(r=>[r.label,r.t,r.seen,r.sol]));
+ const M={coding:'Coding',design:'Design',behavioural:'Behavioural',loop:'Full loop'};
+ const h=LW.read('lw-mock-v1',[]).slice(0,12).reverse();
+ $('cMock').innerHTML=head('Mock rounds','Your score in each of the last 12 rounds, oldest first. The newest is yellow.')+
+  (h.length?cols(h.map(x=>({x:(M[x.mode]||x.mode).slice(0,3),v:pct(x.score,x.of),tip:`${short(x.date)} · ${M[x.mode]||x.mode}: ${x.score} of ${x.of} (${pct(x.score,x.of)}%)`})),{hot:-1})+
+   table(['Date','Round','Score'],h.map(x=>[x.date,M[x.mode]||x.mode,`${x.score} of ${x.of}`]))
+   :'<p class="empty">Run a mock round; its score shows here.</p>');
+}
+
+// ---- tooltip: hover with a mouse, tap on a phone ----
+const tip=$('tip');
+const show=(el,x,y)=>{tip.textContent=el.dataset.tip;tip.style.display='block';const w=tip.offsetWidth,hh=tip.offsetHeight;
+ tip.style.left=Math.max(8,Math.min(innerWidth-w-8,x-w/2))+'px';tip.style.top=Math.max(8,y-hh-14)+'px'};
+document.addEventListener('pointerover',e=>{const el=e.target.closest('[data-tip]');if(el&&e.pointerType==='mouse')show(el,e.clientX,e.clientY)});
+document.addEventListener('pointermove',e=>{const el=e.target.closest('[data-tip]');if(e.pointerType!=='mouse')return;if(el)show(el,e.clientX,e.clientY);else tip.style.display='none'});
+document.addEventListener('click',e=>{const el=e.target.closest('[data-tip]');if(el){const r=el.getBoundingClientRect();show(el,r.left+r.width/2,r.top)}else tip.style.display='none'});
+addEventListener('scroll',()=>tip.style.display='none',{passive:true});
+}
+</script>
+<script src="../extras.js" defer></script>
+</body>
+</html>

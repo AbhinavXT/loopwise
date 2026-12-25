@@ -1,3 +1,12 @@
 <resources>
     <string name="app_name">Loopwise</string>
+    <string name="widget_description">Flashcards and re-solves due today, and your study streak</string>
+    <string name="shortcut_practice">Practice</string>
+    <string name="shortcut_practice_long">Review today\'s flashcards</string>
+    <string name="shortcut_log">Problem log</string>
+    <string name="shortcut_log_long">Log or re-solve a problem</string>
+    <string name="shortcut_continue">Continue reading</string>
+    <string name="shortcut_continue_long">Open the last Library page you read</string>
+    <string name="shortcut_search">Search library</string>
+    <string name="shortcut_search_long">Search all Library pages</string>
 </resources>

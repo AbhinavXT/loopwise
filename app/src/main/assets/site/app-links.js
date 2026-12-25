@@ -13,11 +13,9 @@
         `<p style="margin:0">All 28 chapter notes with diagrams, the system design primer, your DSA guides and pattern checklists, readable without internet.</p>` +
         `<span class="go">Open library →</span></a>`);
     }
-    // Daily reminder (app only) and the numbers it shows.
+    // Daily reminder (app only). The numbers it shows are sent by app/extras.js.
     const app = window.LoopwiseApp;
     if (app && window.LW) {
-      const send = () => { try { app.updateStats(JSON.stringify({ cards: LW.queue(null).list.length, resolves: LW.resolvesDue().length, streak: LW.streak().days })); } catch (e) {} };
-      send(); addEventListener('pageshow', send); document.addEventListener('visibilitychange', () => { if (!document.hidden) send(); });
       const today = document.getElementById('today');
       if (today && !document.getElementById('remind')) {
         today.insertAdjacentHTML('afterend', `<div id="remind" style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:14px">
