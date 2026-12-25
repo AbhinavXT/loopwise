@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LeetCode Pattern Practice Checklist</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../../practice/">Practice</a><a href="../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / Pattern guides and checklists / Guides</p><h1>LeetCode Pattern Practice Checklist</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: list
+tags: []</p>
+<hr>
+<h2 id="complete-practice-guide-for-all-15-patterns-5-core-algorithms">Complete Practice Guide for All 15 Patterns + 5 Core Algorithms</h2>
+<p>This checklist contains 200+ LeetCode problems organized by pattern. Each pattern section includes easy warm-ups, medium practice problems, and hard challenge problems to build mastery progressively.</p>
+<hr>
+<h2 id="1-two-pointers-opposite-direction-19-problems">1. Two Pointers - Opposite Direction (19 problems)</h2>
+<p><strong>Pattern Recognition:</strong> Sorted array, finding pairs/triplets, comparing elements from both ends</p>
+<h3 id="easy-foundation-building">Easy - Foundation Building</h3>
+<ul>
+<li>[x] <strong><a href="https://leetcode.com/problems/two-sum/">#1 - Two Sum</a></strong> (Learn hash map alternative)</li>
+<li>[x] <strong><a href="https://leetcode.com/problems/two-sum-ii-input-array-is-sorted/">#167 - Two Sum II - Input Array Is Sorted</a></strong> (Classic two pointer template)</li>
+<li>[x] <strong><a href="https://leetcode.com/problems/valid-palindrome/">#125 - Valid Palindrome</a></strong> (String comparison from ends)</li>
+<li>[x] <strong><a href="https://leetcode.com/problems/reverse-string/">#344 - Reverse String</a></strong> (Simple swap from ends)</li>
+<li>[x] <strong><a href="https://leetcode.com/problems/squares-of-a-sorted-array/">#977 - Squares of a Sorted Array</a></strong> (Merge from both ends)</li>
+</ul>
+<h3 id="medium-core-practice">Medium - Core Practice</h3>
+<ul>
+<li>[x] <strong><a href="https://leetcode.com/problems/3sum/">#15 - 3Sum</a></strong> (Essential three pointer problem)</li>
+<li>[x] <strong><a href="https://leetcode.com/problems/3sum-closest/">#16 - 3Sum Closest</a></strong> (Optimization variant)</li>
+<li>[x] <strong><a href="https://leetcode.com/problems/4sum/">#18 - 4Sum</a></strong> (Scaling to four pointers)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/3sum-smaller/">#259 - 3Sum Smaller</a></strong> (Count-based variant)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/container-with-most-water/">#11 - Container With Most Water</a></strong> (Maximize area problem)</li>
+<li>[x] <strong><a href="https://leetcode.com/problems/sort-colors/">#75 - Sort Colors</a></strong> (Three-way partitioning)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/valid-triangle-number/">#611 - Valid Triangle Number</a></strong> (Geometric constraint)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/3sum-with-multiplicity/">#923 - 3Sum With Multiplicity</a></strong> (With duplicates)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/boats-to-save-people/">#881 - Boats to Save People</a></strong> (Pairing optimization)</li>
+</ul>
+<h3 id="hard-advanced-challenges">Hard - Advanced Challenges</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/trapping-rain-water/">#42 - Trapping Rain Water</a></strong> (Classic hard problem)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/number-of-subsequences-that-satisfy-the-given-sum-condition/">#1498 - Number of Subsequences That Satisfy the Given Sum Condition</a></strong> (Counting with pointers)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/maximum-score-of-a-good-subarray/">#1793 - Maximum Score of a Good Subarray</a></strong> (Maintain constraints)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/count-number-of-pairs-with-absolute-difference-k/">#2006 - Count Number of Pairs With Absolute Difference K</a></strong> (Efficient pairing)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/minimum-number-of-operations-to-make-array-continuous/">#2009 - Minimum Number of Operations to Make Array Continuous</a></strong> (Complex optimization)</li>
+</ul>
+<hr>
+<h2 id="2-two-pointers-fast-and-slow-floyds-cycle-detection-15-problems">2. Two Pointers - Fast and Slow (Floyd's Cycle Detection) (15 problems)</h2>
+<p><strong>Pattern Recognition:</strong> Linked lists, cycle detection, finding middle, "k-th from end"</p>
+<h3 id="easy-cycle-detection-basics">Easy - Cycle Detection Basics</h3>
+<ul>
+<li>[x] <strong><a href="https://leetcode.com/problems/linked-list-cycle/">#141 - Linked List Cycle</a></strong> (Basic cycle detection)</li>
+<li>[x] <strong><a href="https://leetcode.com/problems/middle-of-the-linked-list/">#876 - Middle of the Linked List</a></strong> (Fast reaches end when slow at middle)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/palindrome-linked-list/">#234 - Palindrome Linked List</a></strong> (Find middle + reverse)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/happy-number/">#202 - Happy Number</a></strong> (Cycle in digit transformation)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/move-zeroes/">#283 - Move Zeroes</a></strong> (Slow for non-zero position, fast scans)</li>
+</ul>
+<h3 id="medium-floyds-algorithm-applications">Medium - Floyd's Algorithm Applications</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/linked-list-cycle-ii/">#142 - Linked List Cycle II</a></strong> (Find cycle start - classic Floyd's)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/find-the-duplicate-number/">#287 - Find the Duplicate Number</a></strong> (Array as implicit linked list)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/circular-array-loop/">#457 - Circular Array Loop</a></strong> (Cycle with direction constraint)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/remove-nth-node-from-end-of-list/">#19 - Remove Nth Node From End of List</a></strong> (Fast n steps ahead)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/rotate-list/">#61 - Rotate List</a></strong> (Find new tail with fast/slow)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/reorder-list/">#143 - Reorder List</a></strong> (Find middle + reverse + merge)</li>
+</ul>
+<h3 id="hard-complex-pointer-manipulation">Hard - Complex Pointer Manipulation</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/delete-the-middle-node-of-a-linked-list/">#2095 - Delete the Middle Node of a Linked List</a></strong> (Extension of middle finding)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/remove-duplicates-from-an-unsorted-linked-list/">#1836 - Remove Duplicates From an Unsorted Linked List</a></strong> (Efficient removal)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/insert-into-a-sorted-circular-linked-list/">#708 - Insert into a Sorted Circular Linked List</a></strong> (Circular list handling)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/reverse-nodes-in-k-group/">#25 - Reverse Nodes in k-Group</a></strong> (Complex reversal with length checking)</li>
+</ul>
+<hr>
+<h2 id="3-sliding-window-28-problems">3. Sliding Window (28 problems)</h2>
+<p><strong>Pattern Recognition:</strong> Contiguous subarray/substring, "at most K", "minimum/maximum length"</p>
+<h3 id="easy-fixed-window">Easy - Fixed Window</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/maximum-average-subarray-i/">#643 - Maximum Average Subarray I</a></strong> (Fixed size window)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/minimum-value-to-get-positive-step-by-step-sum/">#1413 - Minimum Value to Get Positive Step by Step Sum</a></strong> (Prefix sum window)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/defuse-the-bomb/">#1652 - Defuse the Bomb</a></strong> (Circular array window)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/substrings-of-size-three-with-distinct-characters/">#1876 - Substrings of Size Three with Distinct Characters</a></strong> (Simple distinct check)</li>
+</ul>
+<h3 id="medium-variable-window-core">Medium - Variable Window Core</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/longest-substring-without-repeating-characters/">#3 - Longest Substring Without Repeating Characters</a></strong> (Expand/contract classic)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/fruit-into-baskets/">#904 - Fruit Into Baskets</a></strong> (At most 2 types)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/longest-repeating-character-replacement/">#424 - Longest Repeating Character Replacement</a></strong> (At most K replacements)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/max-consecutive-ones-iii/">#1004 - Max Consecutive Ones III</a></strong> (At most K flips)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/get-equal-substrings-within-budget/">#1208 - Get Equal Substrings Within Budget</a></strong> (Budget constraint)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/minimum-size-subarray-sum/">#209 - Minimum Size Subarray Sum</a></strong> (Minimum window for sum)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/permutation-in-string/">#567 - Permutation in String</a></strong> (Anagram window matching)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/find-all-anagrams-in-a-string/">#438 - Find All Anagrams in a String</a></strong> (All anagram positions)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/longest-substring-with-at-most-k-distinct-characters/">#340 - Longest Substring with At Most K Distinct Characters</a></strong> (K distinct constraint)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/longest-substring-with-at-most-two-distinct-characters/">#159 - Longest Substring with At Most Two Distinct Characters</a></strong> (Two distinct)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/subarrays-with-k-different-integers/">#992 - Subarrays with K Different Integers</a></strong> (Exactly K distinct - hard)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/binary-subarrays-with-sum/">#930 - Binary Subarrays With Sum</a></strong> (Binary array sum target)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/maximum-number-of-occurrences-of-a-substring/">#1297 - Maximum Number of Occurrences of a Substring</a></strong> (Frequency with constraints)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/number-of-substrings-containing-all-three-characters/">#1358 - Number of Substrings Containing All Three Characters</a></strong> (All character types)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/longest-continuous-subarray-with-absolute-diff-less-than-or-equal-to-limit/">#1438 - Longest Continuous Subarray With Absolute Diff Less Than or Equal to Limit</a></strong> (Deque optimization)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/minimum-operations-to-reduce-x-to-zero/">#1658 - Minimum Operations to Reduce X to Zero</a></strong> (Reverse thinking)</li>
+</ul>
+<h3 id="hard-advanced-window-techniques">Hard - Advanced Window Techniques</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/minimum-window-substring/">#76 - Minimum Window Substring</a></strong> (Classic hard problem)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/sliding-window-maximum/">#239 - Sliding Window Maximum</a></strong> (Deque for max in window)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/sliding-window-median/">#480 - Sliding Window Median</a></strong> (Two heaps approach)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/constrained-subsequence-sum/">#1425 - Constrained Subsequence Sum</a></strong> (DP + sliding window)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/max-value-of-equation/">#1499 - Max Value of Equation</a></strong> (Monotonic deque optimization)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/delivering-boxes-from-storage-to-ports/">#1687 - Delivering Boxes from Storage to Ports</a></strong> (Complex state window)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/minimum-number-of-operations-to-make-array-continuous/">#2009 - Minimum Number of Operations to Make Array Continuous</a></strong> (Window with sorting)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/count-subarrays-with-fixed-bounds/">#2444 - Count Subarrays With Fixed Bounds</a></strong> (Two boundaries tracking)</li>
+</ul>
+<hr>
+<h2 id="4-binary-search-32-problems">4. Binary Search (32 problems)</h2>
+<p><strong>Pattern Recognition:</strong> Sorted data, "find first/last", "search in rotated", optimization problems</p>
+<h3 id="easy-standard-binary-search">Easy - Standard Binary Search</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/binary-search/">#704 - Binary Search</a></strong> (Classic implementation)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/search-insert-position/">#35 - Search Insert Position</a></strong> (Find insertion point)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/sqrtx/">#69 - Sqrt(x)</a></strong> (Find largest value where f(x) ≤ target)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/valid-perfect-square/">#367 - Valid Perfect Square</a></strong> (Boolean search)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/guess-number-higher-or-lower/">#374 - Guess Number Higher or Lower</a></strong> (Interactive binary search)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/first-bad-version/">#278 - First Bad Version</a></strong> (Find first occurrence)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/find-smallest-letter-greater-than-target/">#744 - Find Smallest Letter Greater Than Target</a></strong> (Circular search)</li>
+</ul>
+<h3 id="medium-variations-and-applications">Medium - Variations and Applications</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/search-in-rotated-sorted-array/">#33 - Search in Rotated Sorted Array</a></strong> (Classic rotated array)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/search-in-rotated-sorted-array-ii/">#81 - Search in Rotated Sorted Array II</a></strong> (With duplicates)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/find-minimum-in-rotated-sorted-array/">#153 - Find Minimum in Rotated Sorted Array</a></strong> (Find pivot)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/find-minimum-in-rotated-sorted-array-ii/">#154 - Find Minimum in Rotated Sorted Array II</a></strong> (With duplicates)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/find-first-and-last-position-of-element-in-sorted-array/">#34 - Find First and Last Position of Element in Sorted Array</a></strong> (Left/right boundaries)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/find-peak-element/">#162 - Find Peak Element</a></strong> (Local maximum)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/peak-index-in-a-mountain-array/">#852 - Peak Index in a Mountain Array</a></strong> (Mountain peak)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/find-in-mountain-array/">#1095 - Find in Mountain Array</a></strong> (Two binary searches)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/search-a-2d-matrix/">#74 - Search a 2D Matrix</a></strong> (Treat as 1D sorted array)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/search-a-2d-matrix-ii/">#240 - Search a 2D Matrix II</a></strong> (Row and column sorted)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/kth-smallest-element-in-a-sorted-matrix/">#378 - Kth Smallest Element in a Sorted Matrix</a></strong> (Binary search on value)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/koko-eating-bananas/">#875 - Koko Eating Bananas</a></strong> (Binary search on answer)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/capacity-to-ship-packages-within-d-days/">#1011 - Capacity To Ship Packages Within D Days</a></strong> (Minimize maximum)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/find-the-smallest-divisor-given-a-threshold/">#1283 - Find the Smallest Divisor Given a Threshold</a></strong> (Optimization)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/split-array-largest-sum/">#410 - Split Array Largest Sum</a></strong> (Minimize maximum subarray sum)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/find-k-closest-elements/">#658 - Find K Closest Elements</a></strong> (Binary search + expand)</li>
+</ul>
+<h3 id="hard-advanced-binary-search">Hard - Advanced Binary Search</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/median-of-two-sorted-arrays/">#4 - Median of Two Sorted Arrays</a></strong> (Classic hard problem)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/find-k-th-smallest-pair-distance/">#719 - Find K-th Smallest Pair Distance</a></strong> (Binary search on difference)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/minimum-space-wasted-from-packaging/">#1889 - Minimum Space Wasted From Packaging</a></strong> (Complex optimization)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/kth-smallest-product-of-two-sorted-arrays/">#2040 - Kth Smallest Product of Two Sorted Arrays</a></strong> (Product space search)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/number-of-flowers-in-full-bloom/">#2251 - Number of Flowers in Full Bloom</a></strong> (Event + binary search)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/divide-chocolate/">#1231 - Divide Chocolate</a></strong> (Maximize minimum)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/minimize-max-distance-to-gas-station/">#774 - Minimize Max Distance to Gas Station</a></strong> (Float binary search)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/maximum-running-time-of-n-computers/">#2141 - Maximum Running Time of N Computers</a></strong> (Resource allocation)</li>
+</ul>
+<hr>
+<h2 id="5-backtracking-25-problems">5. Backtracking (25 problems)</h2>
+<p><strong>Pattern Recognition:</strong> "Generate all", "find all combinations", combinatorial problems</p>
+<h3 id="easymedium-fundamental-templates">Easy/Medium - Fundamental Templates</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/combinations/">#77 - Combinations</a></strong> (Basic combination generation)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/combination-sum/">#39 - Combination Sum</a></strong> (With repetition allowed)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/combination-sum-ii/">#40 - Combination Sum II</a></strong> (No repetition, handle duplicates)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/combination-sum-iii/">#216 - Combination Sum III</a></strong> (Fixed count constraint)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/subsets/">#78 - Subsets</a></strong> (Power set generation)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/subsets-ii/">#90 - Subsets II</a></strong> (With duplicates)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/permutations/">#46 - Permutations</a></strong> (Basic permutation template)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/permutations-ii/">#47 - Permutations II</a></strong> (Handle duplicates)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/letter-case-permutation/">#784 - Letter Case Permutation</a></strong> (Binary choice per char)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/restore-ip-addresses/">#93 - Restore IP Addresses</a></strong> (Partition with constraints)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/palindrome-partitioning/">#131 - Palindrome Partitioning</a></strong> (Partition with validation)</li>
+</ul>
+<h3 id="medium-complex-state-space">Medium - Complex State Space</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/letter-combinations-of-a-phone-number/">#17 - Letter Combinations of a Phone Number</a></strong> (Multiple choices per position)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/generate-parentheses/">#22 - Generate Parentheses</a></strong> (Constraint satisfaction)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/word-search/">#79 - Word Search</a></strong> (2D grid backtracking)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/word-search-ii/">#212 - Word Search II</a></strong> (Multiple words with Trie)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/word-ladder/">#127 - Word Ladder</a></strong> (Technically BFS but backtracking variant exists)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/the-k-th-lexicographical-string-of-all-happy-strings-of-length-n/">#1415 - The k-th Lexicographical String of All Happy Strings of Length n</a></strong> (Lexicographic generation)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/sum-of-all-subset-xor-totals/">#1863 - Sum of All Subset XOR Totals</a></strong> (Subset generation with operation)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/count-number-of-maximum-bitwise-or-subsets/">#2044 - Count Number of Maximum Bitwise-OR Subsets</a></strong> (Backtrack with optimization)</li>
+</ul>
+<h3 id="hard-classic-problems">Hard - Classic Problems</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/n-queens/">#51 - N-Queens</a></strong> (Classic constraint satisfaction)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/n-queens-ii/">#52 - N-Queens II</a></strong> (Count solutions)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/sudoku-solver/">#37 - Sudoku Solver</a></strong> (Complex constraint checking)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/word-break-ii/">#140 - Word Break II</a></strong> (All possible sentences)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/remove-invalid-parentheses/">#301 - Remove Invalid Parentheses</a></strong> (Minimize removals)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/unique-paths-iii/">#980 - Unique Paths III</a></strong> (Visit all cells once)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/maximum-score-words-formed-by-letters/">#1255 - Maximum Score Words Formed by Letters</a></strong> (Knapsack-like backtracking)</li>
+</ul>
+<hr>
+<h2 id="6-dynamic-programming-linear-dp-15-problems">6. Dynamic Programming - Linear DP (15 problems)</h2>
+<p><strong>Pattern Recognition:</strong> "Maximum/minimum", sequential decisions, optimization</p>
+<h3 id="easy-foundation">Easy - Foundation</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/climbing-stairs/">#70 - Climbing Stairs</a></strong> (Fibonacci pattern)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/min-cost-climbing-stairs/">#746 - Min Cost Climbing Stairs</a></strong> (Cost minimization)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/fibonacci-number/">#509 - Fibonacci Number</a></strong> (Pure recurrence)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/n-th-tribonacci-number/">#1137 - N-th Tribonacci Number</a></strong> (Three-state recurrence)</li>
+</ul>
+<h3 id="medium-house-robber-pattern">Medium - House Robber Pattern</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/house-robber/">#198 - House Robber</a></strong> (Cannot take adjacent)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/house-robber-ii/">#213 - House Robber II</a></strong> (Circular array)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/delete-and-earn/">#740 - Delete and Earn</a></strong> (Transform to house robber)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/paint-house/">#256 - Paint House</a></strong> (Three choices per state)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/paint-house-ii/">#265 - Paint House II</a></strong> (K choices optimization)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/decode-ways/">#91 - Decode Ways</a></strong> (Decision at each position)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/decode-ways-ii/">#639 - Decode Ways II</a></strong> (With wildcards)</li>
+</ul>
+<h3 id="mediumhard-advanced-linear-dp">Medium/Hard - Advanced Linear DP</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/maximum-product-subarray/">#152 - Maximum Product Subarray</a></strong> (Track min and max)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/maximum-sum-circular-subarray/">#918 - Maximum Sum Circular Subarray</a></strong> (Handle circular)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/maximum-subarray-sum-with-one-deletion/">#1186 - Maximum Subarray Sum with One Deletion</a></strong> (Optional deletion)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/solving-questions-with-brainpower/">#2140 - Solving Questions With Brainpower</a></strong> (Jump-based decision)</li>
+</ul>
+<hr>
+<h2 id="7-dynamic-programming-01-knapsack-18-problems">7. Dynamic Programming - 0/1 Knapsack (18 problems)</h2>
+<p><strong>Pattern Recognition:</strong> "Subset with target sum", capacity constraint, include/exclude decisions</p>
+<h3 id="medium-classic-knapsack-variants">Medium - Classic Knapsack Variants</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/partition-equal-subset-sum/">#416 - Partition Equal Subset Sum</a></strong> (Boolean knapsack)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/target-sum/">#494 - Target Sum</a></strong> (Count ways to target)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/last-stone-weight-ii/">#1049 - Last Stone Weight II</a></strong> (Minimize difference)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/partition-to-k-equal-sum-subsets/">#698 - Partition to K Equal Sum Subsets</a></strong> (K-way partition)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/partition-array-into-two-arrays-to-minimize-sum-difference/">#2035 - Partition Array Into Two Arrays to Minimize Sum Difference</a></strong> (Minimize diff)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/ones-and-zeroes/">#474 - Ones and Zeroes</a></strong> (2D knapsack)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/profitable-schemes/">#879 - Profitable Schemes</a></strong> (2D constraint knapsack)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/number-of-dice-rolls-with-target-sum/">#1155 - Number of Dice Rolls With Target Sum</a></strong> (Dice faces as items)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/coin-change/">#322 - Coin Change</a></strong> (Unbounded knapsack - minimum coins)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/coin-change-ii/">#518 - Coin Change II</a></strong> (Unbounded knapsack - count ways)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/combination-sum-iv/">#377 - Combination Sum IV</a></strong> (Order matters)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/word-break/">#139 - Word Break</a></strong> (String partition)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/perfect-squares/">#279 - Perfect Squares</a></strong> (Unbounded with perfect squares)</li>
+</ul>
+<h3 id="hard-complex-knapsack">Hard - Complex Knapsack</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/form-largest-integer-with-digits-that-add-up-to-target/">#1449 - Form Largest Integer With Digits That Add up to Target</a></strong> (Maximize lexicographic)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/tallest-billboard/">#956 - Tallest Billboard</a></strong> (Equal sum partition variant)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/max-dot-product-of-two-subsequences/">#1458 - Max Dot Product of Two Subsequences</a></strong> (2D selection)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/get-the-maximum-score/">#1537 - Get the Maximum Score</a></strong> (Path with switches)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/number-of-ways-to-earn-points/">#2585 - Number of Ways to Earn Points</a></strong> (Multi-dimensional knapsack)</li>
+</ul>
+<hr>
+<h2 id="8-dynamic-programming-2d-dp-grids-lcs-edit-distance-22-problems">8. Dynamic Programming - 2D DP (Grids, LCS, Edit Distance) (22 problems)</h2>
+<p><strong>Pattern Recognition:</strong> Two sequences comparison, grid path problems, string matching</p>
+<h3 id="medium-grid-path-problems">Medium - Grid Path Problems</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/unique-paths/">#62 - Unique Paths</a></strong> (Simple grid DP)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/unique-paths-ii/">#63 - Unique Paths II</a></strong> (With obstacles)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/minimum-path-sum/">#64 - Minimum Path Sum</a></strong> (Minimize cost)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/triangle/">#120 - Triangle</a></strong> (Top-down path)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/minimum-falling-path-sum/">#931 - Minimum Falling Path Sum</a></strong> (Adjacent constraints)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/minimum-falling-path-sum-ii/">#1289 - Minimum Falling Path Sum II</a></strong> (Non-adjacent)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/maximal-square/">#221 - Maximal Square</a></strong> (2D pattern recognition)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/count-square-submatrices-with-all-ones/">#1277 - Count Square Submatrices with All Ones</a></strong> (Count squares)</li>
+</ul>
+<h3 id="medium-string-matching-lcs-family">Medium - String Matching (LCS Family)</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/longest-common-subsequence/">#1143 - Longest Common Subsequence</a></strong> (Classic LCS)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/delete-operation-for-two-strings/">#583 - Delete Operation for Two Strings</a></strong> (LCS application)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/minimum-ascii-delete-sum-for-two-strings/">#712 - Minimum ASCII Delete Sum for Two Strings</a></strong> (Weighted LCS)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/uncrossed-lines/">#1035 - Uncrossed Lines</a></strong> (LCS variant)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/maximum-length-of-repeated-subarray/">#718 - Maximum Length of Repeated Subarray</a></strong> (Contiguous LCS)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/shortest-common-supersequence/">#1092 - Shortest Common Supersequence</a></strong> (Merge sequences)</li>
+</ul>
+<h3 id="mediumhard-edit-distance-family">Medium/Hard - Edit Distance Family</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/edit-distance/">#72 - Edit Distance</a></strong> (Classic Levenshtein)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/interleaving-string/">#97 - Interleaving String</a></strong> (Two sources to one)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/distinct-subsequences/">#115 - Distinct Subsequences</a></strong> (Count matching subsequences)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/wildcard-matching/">#44 - Wildcard Matching</a></strong> (Pattern matching DP)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/regular-expression-matching/">#10 - Regular Expression Matching</a></strong> (Complex pattern DP)</li>
+</ul>
+<h3 id="hard-advanced-2d-dp">Hard - Advanced 2D DP</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/minimum-insertion-steps-to-make-a-string-palindrome/">#1312 - Minimum Insertion Steps to Make a String Palindrome</a></strong> (Palindrome DP)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/max-dot-product-of-two-subsequences/">#1458 - Max Dot Product of Two Subsequences</a></strong> (2D optimization)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/palindrome-partitioning-ii/">#132 - Palindrome Partitioning II</a></strong> (Partition with DP)</li>
+</ul>
+<hr>
+<h2 id="9-bfs-breadth-first-search-20-problems">9. BFS - Breadth-First Search (20 problems)</h2>
+<p><strong>Pattern Recognition:</strong> Shortest path (unweighted), level-order traversal, "minimum steps"</p>
+<h3 id="easy-basic-bfs">Easy - Basic BFS</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/binary-tree-level-order-traversal/">#102 - Binary Tree Level Order Traversal</a></strong> (Classic level order)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/binary-tree-level-order-traversal-ii/">#107 - Binary Tree Level Order Traversal II</a></strong> (Bottom-up)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/average-of-levels-in-binary-tree/">#637 - Average of Levels in Binary Tree</a></strong> (Level statistics)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/minimum-depth-of-binary-tree/">#111 - Minimum Depth of Binary Tree</a></strong> (Shortest path to leaf)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/maximum-depth-of-binary-tree/">#104 - Maximum Depth of Binary Tree</a></strong> (Can use BFS or DFS)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/cousins-in-binary-tree/">#993 - Cousins in Binary Tree</a></strong> (Level relationship)</li>
+</ul>
+<h3 id="medium-graph-bfs-core">Medium - Graph BFS Core</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/number-of-islands/">#200 - Number of Islands</a></strong> (Connected components)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/clone-graph/">#133 - Clone Graph</a></strong> (Graph traversal + cloning)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/word-ladder/">#127 - Word Ladder</a></strong> (Transformation graph shortest path)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/word-ladder-ii/">#126 - Word Ladder II</a></strong> (All shortest paths)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/is-graph-bipartite/">#785 - Is Graph Bipartite?</a></strong> (Graph coloring)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/rotting-oranges/">#994 - Rotting Oranges</a></strong> (Multi-source BFS)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/shortest-path-in-binary-matrix/">#1091 - Shortest Path in Binary Matrix</a></strong> (Grid shortest path)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/01-matrix/">#542 - 01 Matrix</a></strong> (Distance to nearest 0)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/shortest-path-in-a-grid-with-obstacles-elimination/">#1293 - Shortest Path in a Grid with Obstacles Elimination</a></strong> (State-space BFS)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/all-nodes-distance-k-in-binary-tree/">#863 - All Nodes Distance K in Binary Tree</a></strong> (Tree as graph)</li>
+</ul>
+<h3 id="hard-advanced-bfs">Hard - Advanced BFS</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/open-the-lock/">#752 - Open the Lock</a></strong> (State-space search)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/bus-routes/">#815 - Bus Routes</a></strong> (Graph construction)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/shortest-path-visiting-all-nodes/">#847 - Shortest Path Visiting All Nodes</a></strong> (Bitmask BFS)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/jump-game-iv/">#1345 - Jump Game IV</a></strong> (Value-indexed graph)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/minimum-obstacle-removal-to-reach-corner/">#2290 - Minimum Obstacle Removal to Reach Corner</a></strong> (0-1 BFS)</li>
+</ul>
+<hr>
+<h2 id="10-dfs-depth-first-search-18-problems">10. DFS - Depth-First Search (18 problems)</h2>
+<p><strong>Pattern Recognition:</strong> "All paths", explore fully before backtracking, cycle detection</p>
+<h3 id="easymedium-tree-dfs">Easy/Medium - Tree DFS</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/binary-tree-inorder-traversal/">#94 - Binary Tree Inorder Traversal</a></strong> (Left-Root-Right)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/binary-tree-preorder-traversal/">#144 - Binary Tree Preorder Traversal</a></strong> (Root-Left-Right)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/binary-tree-postorder-traversal/">#145 - Binary Tree Postorder Traversal</a></strong> (Left-Right-Root)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/diameter-of-binary-tree/">#543 - Diameter of Binary Tree</a></strong> (DFS with return value)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/binary-tree-maximum-path-sum/">#124 - Binary Tree Maximum Path Sum</a></strong> (DFS optimization)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/longest-univalue-path/">#687 - Longest Univalue Path</a></strong> (Path with constraint)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/binary-tree-paths/">#257 - Binary Tree Paths</a></strong> (All root-to-leaf paths)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/count-good-nodes-in-binary-tree/">#1448 - Count Good Nodes in Binary Tree</a></strong> (Path max tracking)</li>
+</ul>
+<h3 id="medium-graph-dfs">Medium - Graph DFS</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/number-of-islands/">#200 - Number of Islands</a></strong> (DFS alternative to BFS)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/max-area-of-island/">#695 - Max Area of Island</a></strong> (Island size)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/word-search/">#79 - Word Search</a></strong> (Grid DFS with backtracking)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/surrounded-regions/">#130 - Surrounded Regions</a></strong> (Boundary-connected DFS)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/pacific-atlantic-water-flow/">#417 - Pacific Atlantic Water Flow</a></strong> (Two-source DFS)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/number-of-closed-islands/">#1254 - Number of Closed Islands</a></strong> (Boundary handling)</li>
+</ul>
+<h3 id="mediumhard-cycle-and-path-problems">Medium/Hard - Cycle and Path Problems</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/course-schedule/">#207 - Course Schedule</a></strong> (Cycle detection in directed graph)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/course-schedule-ii/">#210 - Course Schedule II</a></strong> (Topological sort with DFS)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/redundant-connection/">#684 - Redundant Connection</a></strong> (Cycle detection in undirected)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/redundant-connection-ii/">#685 - Redundant Connection II</a></strong> (Directed graph cycle)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/critical-connections-in-a-network/">#1192 - Critical Connections in a Network</a></strong> (Tarjan's algorithm)</li>
+</ul>
+<hr>
+<h2 id="11-union-find-disjoint-set-15-problems">11. Union-Find (Disjoint Set) (15 problems)</h2>
+<p><strong>Pattern Recognition:</strong> Connected components, dynamic connectivity, "group elements"</p>
+<h3 id="medium-basic-union-find">Medium - Basic Union-Find</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/number-of-provinces/">#547 - Number of Provinces</a></strong> (Connected components)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/number-of-islands/">#200 - Number of Islands</a></strong> (Union-Find alternative)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/redundant-connection/">#684 - Redundant Connection</a></strong> (Find cycle edge)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/redundant-connection-ii/">#685 - Redundant Connection II</a></strong> (Directed graph variant)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/accounts-merge/">#721 - Accounts Merge</a></strong> (Group by common elements)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/sentence-similarity-ii/">#737 - Sentence Similarity II</a></strong> (Transitive relation)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/satisfiability-of-equality-equations/">#990 - Satisfiability of Equality Equations</a></strong> (Equality constraints)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/the-earliest-moment-when-everyone-become-friends/">#1101 - The Earliest Moment When Everyone Become Friends</a></strong> (Connectivity time)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/smallest-string-with-swaps/">#1202 - Smallest String With Swaps</a></strong> (Grouped swaps)</li>
+</ul>
+<h3 id="mediumhard-advanced-union-find">Medium/Hard - Advanced Union-Find</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/longest-consecutive-sequence/">#128 - Longest Consecutive Sequence</a></strong> (Union-Find approach)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/largest-component-size-by-common-factor/">#952 - Largest Component Size by Common Factor</a></strong> (Factor grouping)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/remove-max-number-of-edges-to-keep-graph-fully-traversable/">#1579 - Remove Max Number of Edges to Keep Graph Fully Traversable</a></strong> (Two-graph union find)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/graph-connectivity-with-threshold/">#1627 - Graph Connectivity With Threshold</a></strong> (Factor-based connectivity)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/similar-string-groups/">#839 - Similar String Groups</a></strong> (Group by similarity)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/number-of-good-paths/">#2421 - Number of Good Paths</a></strong> (Path with constraints)</li>
+</ul>
+<hr>
+<h2 id="12-topological-sort-8-problems">12. Topological Sort (8 problems)</h2>
+<p><strong>Pattern Recognition:</strong> Task dependencies, course prerequisites, "ordering with constraints"</p>
+<h3 id="medium-classic-topological-sort">Medium - Classic Topological Sort</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/course-schedule/">#207 - Course Schedule</a></strong> (Detect cycle / valid order)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/course-schedule-ii/">#210 - Course Schedule II</a></strong> (Return topological order)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/alien-dictionary/">#269 - Alien Dictionary</a></strong> (Build order from comparisons)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/minimum-height-trees/">#310 - Minimum Height Trees</a></strong> (Find tree centers)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/sequence-reconstruction/">#444 - Sequence Reconstruction</a></strong> (Verify unique order)</li>
+</ul>
+<h3 id="hard-complex-ordering">Hard - Complex Ordering</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/sort-items-by-groups-respecting-dependencies/">#1203 - Sort Items by Groups Respecting Dependencies</a></strong> (Two-level topological sort)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/find-all-possible-recipes-from-given-supplies/">#2115 - Find All Possible Recipes from Given Supplies</a></strong> (Ingredient dependencies)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/build-a-matrix-with-conditions/">#2392 - Build a Matrix With Conditions</a></strong> (2D ordering constraints)</li>
+</ul>
+<hr>
+<h2 id="13-shortest-path-dijkstras-algorithm-10-problems">13. Shortest Path - Dijkstra's Algorithm (10 problems)</h2>
+<p><strong>Pattern Recognition:</strong> Weighted graphs, "minimum cost", non-negative weights</p>
+<h3 id="medium-basic-dijkstra">Medium - Basic Dijkstra</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/network-delay-time/">#743 - Network Delay Time</a></strong> (Classic single-source shortest path)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/cheapest-flights-within-k-stops/">#787 - Cheapest Flights Within K Stops</a></strong> (Constraint on edges)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/path-with-minimum-effort/">#1631 - Path With Minimum Effort</a></strong> (Minimize maximum edge)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/path-with-maximum-probability/">#1514 - Path with Maximum Probability</a></strong> (Maximize probability)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/shortest-path-in-binary-matrix/">#1091 - Shortest Path in Binary Matrix</a></strong> (Grid Dijkstra)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/path-with-maximum-minimum-value/">#1102 - Path With Maximum Minimum Value</a></strong> (Maximize minimum edge)</li>
+</ul>
+<h3 id="hard-advanced-shortest-path">Hard - Advanced Shortest Path</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/swim-in-rising-water/">#778 - Swim in Rising Water</a></strong> (Binary search + Dijkstra)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/reachable-nodes-in-subdivided-graph/">#882 - Reachable Nodes In Subdivided Graph</a></strong> (Graph with subdivisions)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/minimum-cost-to-make-at-least-one-valid-path-in-a-grid/">#1368 - Minimum Cost to Make at Least One Valid Path in a Grid</a></strong> (Direction cost)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/minimum-obstacle-removal-to-reach-corner/">#2290 - Minimum Obstacle Removal to Reach Corner</a></strong> (0-1 BFS / Dijkstra)</li>
+</ul>
+<hr>
+<h2 id="14-monotonic-stackqueue-15-problems">14. Monotonic Stack/Queue (15 problems)</h2>
+<p><strong>Pattern Recognition:</strong> "Next greater/smaller element", maintain order while processing</p>
+<h3 id="medium-next-greatersmaller">Medium - Next Greater/Smaller</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/next-greater-element-i/">#496 - Next Greater Element I</a></strong> (Basic template)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/next-greater-element-ii/">#503 - Next Greater Element II</a></strong> (Circular array)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/daily-temperatures/">#739 - Daily Temperatures</a></strong> (Days until warmer)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/online-stock-span/">#901 - Online Stock Span</a></strong> (Monotonic stack application)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/next-greater-node-in-linked-list/">#1019 - Next Greater Node In Linked List</a></strong> (Linked list variant)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/final-prices-with-a-special-discount-in-a-shop/">#1475 - Final Prices With a Special Discount in a Shop</a></strong> (Next smaller)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/maximum-of-minimum-values-in-all-subarrays/">#1950 - Maximum of Minimum Values in All Subarrays</a></strong> (Complex monotonic)</li>
+</ul>
+<h3 id="hard-advanced-monotonic-stack">Hard - Advanced Monotonic Stack</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/trapping-rain-water/">#42 - Trapping Rain Water</a></strong> (Can use monotonic stack)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/largest-rectangle-in-histogram/">#84 - Largest Rectangle in Histogram</a></strong> (Classic monotonic stack)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/maximal-rectangle/">#85 - Maximal Rectangle</a></strong> (2D extension of #84)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/remove-duplicate-letters/">#316 - Remove Duplicate Letters</a></strong> (Lexicographically smallest)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/remove-k-digits/">#402 - Remove K Digits</a></strong> (Smallest number)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/create-maximum-number/">#321 - Create Maximum Number</a></strong> (Two arrays merge)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/longest-well-performing-interval/">#1124 - Longest Well-Performing Interval</a></strong> (Prefix + monotonic)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/maximal-range-that-each-element-is-maximum-in-it/">#2832 - Maximal Range That Each Element Is Maximum in It</a></strong> (Range queries)</li>
+</ul>
+<hr>
+<h2 id="15-prefix-sum-range-queries-12-problems">15. Prefix Sum &amp; Range Queries (12 problems)</h2>
+<p><strong>Pattern Recognition:</strong> "Sum of subarray", range queries, "count subarrays with sum"</p>
+<h3 id="easymedium-basic-prefix-sum">Easy/Medium - Basic Prefix Sum</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/range-sum-query-immutable/">#303 - Range Sum Query - Immutable</a></strong> (1D prefix sum)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/range-sum-query-2d-immutable/">#304 - Range Sum Query 2D - Immutable</a></strong> (2D prefix sum)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/subarray-sum-equals-k/">#560 - Subarray Sum Equals K</a></strong> (Hash map + prefix sum)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/continuous-subarray-sum/">#523 - Continuous Subarray Sum</a></strong> (Multiple of K)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/contiguous-array/">#525 - Contiguous Array</a></strong> (Equal 0s and 1s)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/running-sum-of-1d-array/">#1480 - Running Sum of 1d Array</a></strong> (Simple prefix)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/find-pivot-index/">#724 - Find Pivot Index</a></strong> (Left sum = right sum)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/count-triplets-that-can-form-two-arrays-of-equal-xor/">#1442 - Count Triplets That Can Form Two Arrays of Equal XOR</a></strong> (XOR prefix)</li>
+</ul>
+<h3 id="mediumhard-advanced-prefix-techniques">Medium/Hard - Advanced Prefix Techniques</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/subarray-sums-divisible-by-k/">#974 - Subarray Sums Divisible by K</a></strong> (Modulo arithmetic)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/matrix-block-sum/">#1314 - Matrix Block Sum</a></strong> (2D range query)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/make-sum-divisible-by-p/">#1590 - Make Sum Divisible by P</a></strong> (Remove smallest subarray)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/binary-subarrays-with-sum/">#930 - Binary Subarrays With Sum</a></strong> (Prefix sum counting)</li>
+</ul>
+<hr>
+<h2 id="16-heap-priority-queue-top-k-pattern-16-problems">16. Heap / Priority Queue (Top K Pattern) (16 problems)</h2>
+<p><strong>Pattern Recognition:</strong> "K largest/smallest", "top K frequent", merge K sorted</p>
+<h3 id="easy-heap-basics">Easy - Heap Basics</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/kth-largest-element-in-a-stream/">#703 - Kth Largest Element in a Stream</a></strong> (Min heap of size K)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/last-stone-weight/">#1046 - Last Stone Weight</a></strong> (Max heap simulation)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/smallest-number-in-infinite-set/">#2336 - Smallest Number in Infinite Set</a></strong> (Min heap with removal)</li>
+</ul>
+<h3 id="medium-top-k-problems">Medium - Top K Problems</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/kth-largest-element-in-an-array/">#215 - Kth Largest Element in an Array</a></strong> (Quickselect / heap)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/top-k-frequent-elements/">#347 - Top K Frequent Elements</a></strong> (Frequency heap)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/find-k-pairs-with-smallest-sums/">#373 - Find K Pairs with Smallest Sums</a></strong> (K-way merge)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/kth-smallest-element-in-a-sorted-matrix/">#378 - Kth Smallest Element in a Sorted Matrix</a></strong> (Min heap)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/sort-characters-by-frequency/">#451 - Sort Characters By Frequency</a></strong> (Frequency sorting)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/top-k-frequent-words/">#692 - Top K Frequent Words</a></strong> (Frequency + lexicographic)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/reorganize-string/">#767 - Reorganize String</a></strong> (Greedy with max heap)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/k-closest-points-to-origin/">#973 - K Closest Points to Origin</a></strong> (Distance heap)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/two-city-scheduling/">#1029 - Two City Scheduling</a></strong> (Cost difference sorting)</li>
+</ul>
+<h3 id="hard-advanced-heap">Hard - Advanced Heap</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/merge-k-sorted-lists/">#23 - Merge k Sorted Lists</a></strong> (K-way merge with heap)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/find-median-from-data-stream/">#295 - Find Median from Data Stream</a></strong> (Two heaps)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/ipo/">#502 - IPO</a></strong> (Two heaps for selection)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/course-schedule-iii/">#630 - Course Schedule III</a></strong> (Greedy + max heap)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/smallest-range-covering-elements-from-k-lists/">#632 - Smallest Range Covering Elements from K Lists</a></strong> (Min heap + tracking)</li>
+</ul>
+<hr>
+<h2 id="17-merge-intervals-10-problems">17. Merge Intervals (10 problems)</h2>
+<p><strong>Pattern Recognition:</strong> Overlapping intervals, scheduling, "merge overlapping ranges"</p>
+<h3 id="medium-core-interval-problems">Medium - Core Interval Problems</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/merge-intervals/">#56 - Merge Intervals</a></strong> (Classic merge template)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/insert-interval/">#57 - Insert Interval</a></strong> (Insert and merge)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/meeting-rooms/">#252 - Meeting Rooms</a></strong> (No overlap check)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/meeting-rooms-ii/">#253 - Meeting Rooms II</a></strong> (Minimum rooms needed)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/non-overlapping-intervals/">#435 - Non-overlapping Intervals</a></strong> (Remove minimum to avoid overlap)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/minimum-number-of-arrows-to-burst-balloons/">#452 - Minimum Number of Arrows to Burst Balloons</a></strong> (Greedy interval)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/interval-list-intersections/">#986 - Interval List Intersections</a></strong> (Intersect two lists)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/remove-covered-intervals/">#1288 - Remove Covered Intervals</a></strong> (Remove redundant)</li>
+</ul>
+<h3 id="hard-complex-interval-problems">Hard - Complex Interval Problems</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/range-module/">#715 - Range Module</a></strong> (Dynamic interval tracking)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/my-calendar-iii/">#732 - My Calendar III</a></strong> (Maximum overlapping count)</li>
+</ul>
+<hr>
+<h2 id="18-trie-prefix-tree-12-problems">18. Trie (Prefix Tree) (12 problems)</h2>
+<p><strong>Pattern Recognition:</strong> Prefix operations, autocomplete, word search with prefix</p>
+<h3 id="medium-basic-trie-operations">Medium - Basic Trie Operations</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/implement-trie-prefix-tree/">#208 - Implement Trie (Prefix Tree)</a></strong> (Core implementation)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/design-add-and-search-words-data-structure/">#211 - Design Add and Search Words Data Structure</a></strong> (Wildcard search)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/longest-common-prefix/">#14 - Longest Common Prefix</a></strong> (Can use trie)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/replace-words/">#648 - Replace Words</a></strong> (Dictionary replacement)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/map-sum-pairs/">#677 - Map Sum Pairs</a></strong> (Prefix sum in trie)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/search-suggestions-system/">#1268 - Search Suggestions System</a></strong> (Autocomplete)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/longest-word-in-dictionary/">#720 - Longest Word in Dictionary</a></strong> (Build from shortest)</li>
+</ul>
+<h3 id="mediumhard-advanced-trie">Medium/Hard - Advanced Trie</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/word-search-ii/">#212 - Word Search II</a></strong> (Trie + backtracking)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/maximum-xor-of-two-numbers-in-an-array/">#421 - Maximum XOR of Two Numbers in an Array</a></strong> (Binary trie)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/stream-of-characters/">#1032 - Stream of Characters</a></strong> (Reverse trie)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/maximum-xor-with-an-element-from-array/">#1707 - Maximum XOR With an Element From Array</a></strong> (Binary trie + sorting)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/palindrome-pairs/">#336 - Palindrome Pairs</a></strong> (Trie for reverse matching)</li>
+</ul>
+<hr>
+<h2 id="19-kadanes-algorithm-maximum-subarray-8-problems">19. Kadane's Algorithm (Maximum Subarray) (8 problems)</h2>
+<p><strong>Pattern Recognition:</strong> "Maximum sum subarray", continuous sequence optimization</p>
+<h3 id="easymedium-kadane-variants">Easy/Medium - Kadane Variants</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/maximum-subarray/">#53 - Maximum Subarray</a></strong> (Classic Kadane's)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/best-time-to-buy-and-sell-stock/">#121 - Best Time to Buy and Sell Stock</a></strong> (Kadane variant)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/best-time-to-buy-and-sell-stock-ii/">#122 - Best Time to Buy and Sell Stock II</a></strong> (Multiple transactions)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/maximum-sum-circular-subarray/">#918 - Maximum Sum Circular Subarray</a></strong> (Handle circular array)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/maximum-product-subarray/">#152 - Maximum Product Subarray</a></strong> (Track min and max)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/maximum-absolute-sum-of-any-subarray/">#1749 - Maximum Absolute Sum of Any Subarray</a></strong> (Max of max and min)</li>
+</ul>
+<h3 id="hard-advanced-kadane">Hard - Advanced Kadane</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/maximum-subarray-sum-with-one-deletion/">#1186 - Maximum Subarray Sum with One Deletion</a></strong> (Optional deletion)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/k-concatenation-maximum-sum/">#1191 - K-Concatenation Maximum Sum</a></strong> (Repeated array)</li>
+</ul>
+<hr>
+<h2 id="20-kmp-string-matching-5-problems">20. KMP String Matching (5 problems)</h2>
+<p><strong>Pattern Recognition:</strong> Pattern searching in text, substring matching, avoid redundant comparisons</p>
+<h3 id="medium-kmp-applications">Medium - KMP Applications</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/find-the-index-of-the-first-occurrence-in-a-string/">#28 - Find the Index of the First Occurrence in a String</a></strong> (Classic string matching)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/repeated-substring-pattern/">#459 - Repeated Substring Pattern</a></strong> (Pattern repetition)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/repeated-string-match/">#686 - Repeated String Match</a></strong> (Multiple copies search)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/rotate-string/">#796 - Rotate String</a></strong> (Rotation matching)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/longest-happy-prefix/">#1392 - Longest Happy Prefix</a></strong> (LPS array application)</li>
+</ul>
+<hr>
+<h2 id="bonus-additional-important-patterns">Bonus: Additional Important Patterns</h2>
+<h3 id="bit-manipulation-8-problems">Bit Manipulation (8 problems)</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/number-of-1-bits/">#191 - Number of 1 Bits</a></strong> (Count set bits)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/counting-bits/">#338 - Counting Bits</a></strong> (DP with bits)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/single-number/">#136 - Single Number</a></strong> (XOR property)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/single-number-ii/">#137 - Single Number II</a></strong> (Bit manipulation)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/bitwise-and-of-numbers-range/">#201 - Bitwise AND of Numbers Range</a></strong> (Range AND)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/sum-of-two-integers/">#371 - Sum of Two Integers</a></strong> (Add without +)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/hamming-distance/">#461 - Hamming Distance</a></strong> (Bit difference)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/subsets/">#78 - Subsets</a></strong> (Bit masking approach)</li>
+</ul>
+<h3 id="math-geometry-6-problems">Math &amp; Geometry (6 problems)</h3>
+<ul>
+<li>[ ] <strong><a href="https://leetcode.com/problems/happy-number/">#202 - Happy Number</a></strong> (Digit cycle)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/count-primes/">#204 - Count Primes</a></strong> (Sieve of Eratosthenes)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/power-of-two/">#231 - Power of Two</a></strong> (Bit manipulation)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/powx-n/">#50 - Pow(x, n)</a></strong> (Fast exponentiation)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/max-points-on-a-line/">#149 - Max Points on a Line</a></strong> (Geometry + hash map)</li>
+<li>[ ] <strong><a href="https://leetcode.com/problems/maximum-swap/">#670 - Maximum Swap</a></strong> (Greedy digit swap)</li>
+</ul>
+<hr>
+<h2 id="practice-strategy-recommendations">Practice Strategy Recommendations</h2>
+<h3 id="week-1-2-foundation-patterns-easy-some-medium">Week 1-2: Foundation Patterns (Easy + Some Medium)</h3>
+<p>Focus on Two Pointers, Sliding Window, and Basic Binary Search. Aim to solve 3-4 problems daily from these patterns, starting with Easy difficulty to build confidence and understand the templates thoroughly.</p>
+<h3 id="week-3-4-intermediate-patterns-mostly-medium">Week 3-4: Intermediate Patterns (Mostly Medium)</h3>
+<p>Tackle Backtracking, Linear DP, and BFS/DFS. These patterns require more thinking but follow clear templates. Practice 2-3 problems daily, spending time understanding why each approach works before moving on.</p>
+<h3 id="week-5-6-advanced-dp-medium-to-hard">Week 5-6: Advanced DP (Medium to Hard)</h3>
+<p>Dive into 0/1 Knapsack, 2D DP (LCS, Edit Distance), and grid problems. These are conceptually challenging. Solve 2 problems daily and review multiple approaches. Don't rush - understanding is more important than speed at this stage.</p>
+<h3 id="week-7-8-graph-algorithms-medium-to-hard">Week 7-8: Graph Algorithms (Medium to Hard)</h3>
+<p>Master Union-Find, Topological Sort, and Dijkstra's Algorithm. These patterns appear frequently in system design scenarios. Practice 2-3 problems daily and focus on recognizing when to use each algorithm.</p>
+<h3 id="week-9-10-specialized-patterns-medium-to-hard">Week 9-10: Specialized Patterns (Medium to Hard)</h3>
+<p>Learn Monotonic Stack/Queue, Heap patterns, Tries, and advanced techniques like Kadane's and KMP. These are powerful tools for specific problem types. Solve 2 problems daily and understand the data structure properties that make them efficient.</p>
+<h3 id="daily-practice-tips">Daily Practice Tips:</h3>
+<ol>
+<li><strong>First 30 minutes:</strong> Try solving independently without hints</li>
+<li><strong>If stuck:</strong> Read the approach (not code) and try implementing</li>
+<li><strong>After solving:</strong> Study the optimal solution and understand time/space trade-offs</li>
+<li><strong>Before bed:</strong> Review the pattern template and key insights</li>
+<li><strong>Weekly:</strong> Revisit 5-10 problems you found challenging</li>
+</ol>
+<h3 id="recognition-drill">Recognition Drill:</h3>
+<p>When you see a new problem, ask yourself:</p>
+<ul>
+<li>Is the data sorted? → Binary Search or Two Pointers</li>
+<li>Contiguous subarray/substring? → Sliding Window</li>
+<li>All combinations/permutations? → Backtracking</li>
+<li>Optimization with subproblems? → Dynamic Programming</li>
+<li>Shortest path/levels? → BFS</li>
+<li>Connected components? → Union-Find or DFS</li>
+<li>Task ordering? → Topological Sort</li>
+<li>Top K elements? → Heap</li>
+<li>Prefix matching? → Trie</li>
+</ul>
+<hr>
+<h2 id="progress-tracking">Progress Tracking</h2>
+<p><strong>Total Problems: 250+</strong></p>
+<p><strong>Patterns Mastery Checklist:</strong></p>
+<ul>
+<li>[ ] Two Pointers (Opposite) - 19 problems</li>
+<li>[ ] Two Pointers (Fast/Slow) - 15 problems</li>
+<li>[ ] Sliding Window - 28 problems</li>
+<li>[ ] Binary Search - 32 problems</li>
+<li>[ ] Backtracking - 25 problems</li>
+<li>[ ] Linear DP - 15 problems</li>
+<li>[ ] 0/1 Knapsack DP - 18 problems</li>
+<li>[ ] 2D DP - 22 problems</li>
+<li>[ ] BFS - 20 problems</li>
+<li>[ ] DFS - 18 problems</li>
+<li>[ ] Union-Find - 15 problems</li>
+<li>[ ] Topological Sort - 8 problems</li>
+<li>[ ] Dijkstra - 10 problems</li>
+<li>[ ] Monotonic Stack - 15 problems</li>
+<li>[ ] Prefix Sum - 12 problems</li>
+<li>[ ] Heap/Priority Queue - 16 problems</li>
+<li>[ ] Merge Intervals - 10 problems</li>
+<li>[ ] Trie - 12 problems</li>
+<li>[ ] Kadane's Algorithm - 8 problems</li>
+<li>[ ] KMP - 5 problems</li>
+</ul>
+<p><strong>Bonus:</strong></p>
+<ul>
+<li>[ ] Bit Manipulation - 8 problems</li>
+<li>[ ] Math &amp; Geometry - 6 problems</li>
+</ul>
+<hr>
+<p><em>Check off each problem as you complete it. Revisit unchecked problems from easier patterns before moving to harder ones. The goal is deep understanding of each pattern, not just solving all problems quickly.</em></p>
+<p><em>Remember: Quality over quantity. It's better to fully understand 50 problems across all patterns than to hastily complete 200 without retention.</em></p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="lists/leetcode-pattern-practice-checklist.html">Mark as read</button></div>
+<nav class="band pn"><a href="14-the-complete-guide-to-data-structure-design-problems.html"><span>Previous</span>14. The Complete Guide to Data Structure Design Problems</a><a href="leetcode-problem-checklist.html"><span>Next</span>LeetCode Problem Checklist</a></nav>
+<script src="../lib.js"></script>
+</body></html>

@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dynamic Programming Mastery Guide — Part 3: Easy Problems</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Dynamic programming</p><h1>Dynamic Programming Mastery Guide — Part 3: Easy Problems</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/dynamic_programming/part-03"</p>
+<hr>
+<h1 id="dynamic-programming-mastery-guide-part-3-easy-problems">Dynamic Programming Mastery Guide — Part 3: Easy Problems</h1>
+<h2 id="introduction-building-your-foundation">Introduction: Building Your Foundation</h2>
+<p>These problems cement the five-step framework and introduce <strong>2D grid DP</strong> — the same method now running over two indices. Each problem below states the <strong>State / Recurrence / Base / Answer</strong> explicitly, then gives commented code, a trace where it helps, and complexity. Predict the recurrence before you read the code; that's how the pattern recognition forms.</p>
+<p>The new skill in this part is grid DP: filling a table row by row, initializing the boundaries correctly, and rolling the table down to a single row for O(width) space.</p>
+<hr>
+<h2 id="chapter-1-linear-dp-warm-ups">Chapter 1: Linear DP Warm-Ups</h2>
+<h3 id="problem-1-climbing-stairs-leetcode-70">Problem 1: Climbing Stairs (LeetCode 70)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/climbing-stairs/">LC 70 — Climbing Stairs</a></p>
+<p><strong>Problem</strong>: Count distinct ways to climb <code>n</code> stairs taking 1 or 2 steps at a time.</p>
+<p><strong>State / Recurrence / Base / Answer</strong>: <code>dp[i]</code> = ways to reach step <code>i</code>; <code>dp[i] = dp[i-1] + dp[i-2]</code>; <code>dp[1]=1, dp[2]=2</code>; answer <code>dp[n]</code>. (It's Fibonacci.)</p>
+<pre><code class="language-cpp">int climbStairs(int n) {
+    if (n &lt;= 2) return n;
+    int prev2 = 1, prev1 = 2;
+    for (int i = 3; i &lt;= n; i++) {
+        int curr = prev1 + prev2;
+        prev2 = prev1;
+        prev1 = curr;
+    }
+    return prev1;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n), <strong>Space</strong> O(1).</li>
+</ul>
+<h3 id="problem-2-n-th-tribonacci-number-leetcode-1137">Problem 2: N-th Tribonacci Number (LeetCode 1137)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/n-th-tribonacci-number/">LC 1137 — N-th Tribonacci Number</a></p>
+<p><strong>Problem</strong>: <code>T0=0, T1=1, T2=1</code>, and <code>Tn = Tn-1 + Tn-2 + Tn-3</code>.</p>
+<p><strong>The Core Insight</strong>: A three-term recurrence reaches back three steps, so we roll three variables instead of two.</p>
+<pre><code class="language-cpp">int tribonacci(int n) {
+    if (n == 0) return 0;
+    if (n &lt;= 2) return 1;
+    int a = 0, b = 1, c = 1;
+    for (int i = 3; i &lt;= n; i++) {
+        int d = a + b + c;
+        a = b; b = c; c = d;
+    }
+    return c;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n), <strong>Space</strong> O(1). The number of rolling variables equals how far back the recurrence reaches — internalize that.</li>
+</ul>
+<h3 id="problem-3-counting-bits-leetcode-338">Problem 3: Counting Bits (LeetCode 338)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/counting-bits/">LC 338 — Counting Bits</a></p>
+<p><strong>Problem</strong>: For every <code>i</code> from 0 to <code>n</code>, return the number of set bits in <code>i</code>.</p>
+<p><strong>The Core Insight</strong>: <code>i</code> has the same number of set bits as <code>i &gt;&gt; 1</code>, plus the lowest bit <code>i &amp; 1</code>. That's a DP recurrence: <code>dp[i] = dp[i &gt;&gt; 1] + (i &amp; 1)</code>.</p>
+<pre><code class="language-cpp">vector&lt;int&gt; countBits(int n) {
+    vector&lt;int&gt; dp(n + 1, 0);
+    for (int i = 1; i &lt;= n; i++) {
+        dp[i] = dp[i &gt;&gt; 1] + (i &amp; 1);   // dependency i&gt;&gt;1 &lt; i is already computed
+    }
+    return dp;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n), <strong>Space</strong> O(n) (the output). A clean example of a non-obvious state relationship — DP isn't only about sequences and grids.</li>
+</ul>
+<h3 id="problem-4-divisor-game-leetcode-1025">Problem 4: Divisor Game (LeetCode 1025)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/divisor-game/">LC 1025 — Divisor Game</a></p>
+<p><strong>Problem</strong>: Starting with number <code>n</code>, players alternately replace <code>n</code> with <code>n - x</code> for some <code>0 &lt; x &lt; n</code> dividing <code>n</code>. A player who can't move loses. Does the first player (Alice) win with optimal play?</p>
+<p><strong>State / Recurrence</strong>: <code>dp[k]</code> = can the player to move win when the number is <code>k</code>? You win if <em>some</em> legal move <code>x</code> leaves the opponent in a losing state: <code>dp[k] = OR over divisors x of (not dp[k-x])</code>.</p>
+<pre><code class="language-cpp">bool divisorGame(int n) {
+    vector&lt;bool&gt; dp(n + 1, false);
+    // dp[1] = false (no move). Build up.
+    for (int k = 2; k &lt;= n; k++) {
+        for (int x = 1; x &lt; k; x++) {
+            if (k % x == 0 &amp;&amp; !dp[k - x]) { dp[k] = true; break; }
+        }
+    }
+    return dp[n];
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n²), <strong>Space</strong> O(n). (The slick answer is "Alice wins iff <code>n</code> is even," but the DP is the <em>general</em> game-theory technique — win iff you can hand the opponent a loss.)</li>
+</ul>
+<hr>
+<h2 id="chapter-2-grid-dp-foundations">Chapter 2: Grid DP Foundations</h2>
+<h3 id="problem-5-unique-paths-leetcode-62">Problem 5: Unique Paths (LeetCode 62)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/unique-paths/">LC 62 — Unique Paths</a></p>
+<p><strong>Problem</strong>: A robot at the top-left of an <code>m × n</code> grid moves only right or down. How many paths reach the bottom-right?</p>
+<p><strong>State</strong>: <code>dp[r][c]</code> = number of paths from the start to cell <code>(r, c)</code>.</p>
+<p><strong>Recurrence</strong>: you enter <code>(r,c)</code> from above or from the left: <code>dp[r][c] = dp[r-1][c] + dp[r][c-1]</code>.</p>
+<p><strong>Base</strong>: the entire first row and first column are <code>1</code> (only one straight-line path).</p>
+<p><strong>Answer</strong>: <code>dp[m-1][n-1]</code>.</p>
+<pre><code class="language-cpp">int uniquePaths(int m, int n) {
+    vector&lt;vector&lt;int&gt;&gt; dp(m, vector&lt;int&gt;(n, 1));   // first row/col pre-filled with 1
+    for (int r = 1; r &lt; m; r++)
+        for (int c = 1; c &lt; n; c++)
+            dp[r][c] = dp[r - 1][c] + dp[r][c - 1];
+    return dp[m - 1][n - 1];
+}
+</code></pre>
+<p><strong>Space optimization</strong> — each cell needs only the row above and the cell to the left, so one 1D row suffices:</p>
+<pre><code class="language-cpp">int uniquePaths(int m, int n) {
+    vector&lt;int&gt; dp(n, 1);
+    for (int r = 1; r &lt; m; r++)
+        for (int c = 1; c &lt; n; c++)
+            dp[c] += dp[c - 1];   // dp[c] is &quot;above&quot;, dp[c-1] is &quot;left&quot; (already updated this row)
+    return dp[n - 1];
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(mn), <strong>Space</strong> O(n). The row-rolling trick — <code>dp[c]</code> holds the old (above) value until you overwrite it — is the 2D analog of the two-variable collapse. Master it; it reappears in nearly every grid problem.</li>
+</ul>
+<h3 id="problem-6-unique-paths-ii-leetcode-63">Problem 6: Unique Paths II (LeetCode 63)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/unique-paths-ii/">LC 63 — Unique Paths II</a></p>
+<p><strong>Problem</strong>: Same, but some cells contain obstacles (<code>1</code>) that can't be entered.</p>
+<p><strong>The Core Insight</strong>: An obstacle cell has 0 paths through it. Everything else is identical.</p>
+<pre><code class="language-cpp">int uniquePathsWithObstacles(vector&lt;vector&lt;int&gt;&gt;&amp; grid) {
+    int m = grid.size(), n = grid[0].size();
+    vector&lt;int&gt; dp(n, 0);
+    dp[0] = (grid[0][0] == 0) ? 1 : 0;
+    for (int r = 0; r &lt; m; r++) {
+        for (int c = 0; c &lt; n; c++) {
+            if (grid[r][c] == 1) dp[c] = 0;          // obstacle: no paths here
+            else if (c &gt; 0)      dp[c] += dp[c - 1]; // add the &quot;left&quot; contribution
+            // (r==0,c==0 keeps its initialized value)
+        }
+    }
+    return dp[n - 1];
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(mn), <strong>Space</strong> O(n).</li>
+</ul>
+<h3 id="problem-7-minimum-path-sum-leetcode-64">Problem 7: Minimum Path Sum (LeetCode 64)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/minimum-path-sum/">LC 64 — Minimum Path Sum</a></p>
+<p><strong>Problem</strong>: Each cell has a cost; moving right/down, minimize the total cost from top-left to bottom-right.</p>
+<p><strong>State / Recurrence</strong>: <code>dp[r][c]</code> = min cost to reach <code>(r,c)</code> = <code>grid[r][c] + min(dp[r-1][c], dp[r][c-1])</code>. The first row/column accumulate linearly (only one way in).</p>
+<pre><code class="language-cpp">int minPathSum(vector&lt;vector&lt;int&gt;&gt;&amp; grid) {
+    int m = grid.size(), n = grid[0].size();
+    vector&lt;int&gt; dp(n, 0);
+    dp[0] = grid[0][0];
+    for (int c = 1; c &lt; n; c++) dp[c] = dp[c - 1] + grid[0][c];   // first row
+    for (int r = 1; r &lt; m; r++) {
+        dp[0] += grid[r][0];                                      // first column
+        for (int c = 1; c &lt; n; c++)
+            dp[c] = grid[r][c] + min(dp[c], dp[c - 1]);           // dp[c]=above, dp[c-1]=left
+    }
+    return dp[n - 1];
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(mn), <strong>Space</strong> O(n).</li>
+</ul>
+<h3 id="problem-8-triangle-leetcode-120">Problem 8: Triangle (LeetCode 120)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/triangle/">LC 120 — Triangle</a></p>
+<p><strong>Problem</strong>: Given a triangle of numbers, find the minimum path sum from top to bottom, moving to adjacent numbers on the row below.</p>
+<p><strong>The Core Insight</strong>: Work <strong>bottom-up</strong>. The min path from a cell is its value plus the smaller of the two cells beneath it. Processing from the last row upward lets us overwrite a single 1D array in place.</p>
+<pre><code class="language-cpp">int minimumTotal(vector&lt;vector&lt;int&gt;&gt;&amp; triangle) {
+    int n = triangle.size();
+    vector&lt;int&gt; dp(triangle.back());          // start with the bottom row
+    for (int r = n - 2; r &gt;= 0; r--)
+        for (int c = 0; c &lt;= r; c++)
+            dp[c] = triangle[r][c] + min(dp[c], dp[c + 1]);   // two cells below
+    return dp[0];                             // the apex now holds the answer
+}
+</code></pre>
+<p><strong>Trace</strong> for <code>[[2],[3,4],[6,5,7],[4,1,8,3]]</code>:</p>
+<pre><code>dp = [4,1,8,3]            (bottom row)
+r=2: dp = [6+min(4,1), 5+min(1,8), 7+min(8,3)] = [7, 6, 10]
+r=1: dp = [3+min(7,6), 4+min(6,10)]            = [9, 10]
+r=0: dp = [2+min(9,10)]                         = [11]
+answer = 11
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n²), <strong>Space</strong> O(n). Choosing the bottom-up direction is the trick — it removes all boundary special cases.</li>
+</ul>
+<h3 id="problem-9-minimum-falling-path-sum-leetcode-931">Problem 9: Minimum Falling Path Sum (LeetCode 931)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/minimum-falling-path-sum/">LC 931 — Minimum Falling Path Sum</a></p>
+<p><strong>Problem</strong>: In an <code>n × n</code> grid, find the minimum sum of a path that starts in any cell of the first row and each step moves to the cell directly below or diagonally below-left/right.</p>
+<p><strong>State / Recurrence</strong>: <code>dp[r][c]</code> = min falling-path sum ending at <code>(r,c)</code> = <code>grid[r][c] + min(dp[r-1][c-1], dp[r-1][c], dp[r-1][c+1])</code> (skip out-of-range neighbors).</p>
+<pre><code class="language-cpp">int minFallingPathSum(vector&lt;vector&lt;int&gt;&gt;&amp; grid) {
+    int n = grid.size();
+    vector&lt;int&gt; prev(grid[0]);                 // dp for row 0 is the row itself
+    for (int r = 1; r &lt; n; r++) {
+        vector&lt;int&gt; curr(n);
+        for (int c = 0; c &lt; n; c++) {
+            int best = prev[c];                            // directly above
+            if (c &gt; 0)     best = min(best, prev[c - 1]);  // above-left
+            if (c &lt; n - 1) best = min(best, prev[c + 1]);  // above-right
+            curr[c] = grid[r][c] + best;
+        }
+        prev = move(curr);
+    }
+    return *min_element(prev.begin(), prev.end());   // best ending anywhere in last row
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n²), <strong>Space</strong> O(n). Like Kadane, the answer scans the whole last row because the path can end in any column.</li>
+</ul>
+<hr>
+<h2 id="chapter-3-sequence-prefix-dp">Chapter 3: Sequence &amp; Prefix DP</h2>
+<h3 id="problem-10-pascals-triangle-leetcode-118">Problem 10: Pascal's Triangle (LeetCode 118)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/pascals-triangle/">LC 118 — Pascal's Triangle</a></p>
+<p><strong>Problem</strong>: Generate the first <code>numRows</code> rows of Pascal's triangle.</p>
+<p><strong>The Core Insight</strong>: <code>dp[r][c] = dp[r-1][c-1] + dp[r-1][c]</code> — each entry is the sum of the two above it. Pure 2D recurrence with boundary 1s.</p>
+<pre><code class="language-cpp">vector&lt;vector&lt;int&gt;&gt; generate(int numRows) {
+    vector&lt;vector&lt;int&gt;&gt; tri(numRows);
+    for (int r = 0; r &lt; numRows; r++) {
+        tri[r].assign(r + 1, 1);                 // ends are 1
+        for (int c = 1; c &lt; r; c++)
+            tri[r][c] = tri[r - 1][c - 1] + tri[r - 1][c];
+    }
+    return tri;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(numRows²), <strong>Space</strong> O(numRows²) (output).</li>
+</ul>
+<h3 id="problem-11-is-subsequence-leetcode-392">Problem 11: Is Subsequence (LeetCode 392)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/is-subsequence/">LC 392 — Is Subsequence</a></p>
+<p><strong>Problem</strong>: Is string <code>s</code> a subsequence of string <code>t</code>?</p>
+<p><strong>The Core Insight</strong>: Greedy two-pointer suffices here (advance through <code>t</code>, matching characters of <code>s</code> in order). It's the degenerate case of the LCS DP you'll meet in Part 4 — worth seeing the easy version first.</p>
+<pre><code class="language-cpp">bool isSubsequence(string s, string t) {
+    int i = 0;
+    for (char ch : t) {
+        if (i &lt; (int)s.size() &amp;&amp; s[i] == ch) i++;   // matched one char of s
+    }
+    return i == (int)s.size();
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(|t|), <strong>Space</strong> O(1). <strong>Follow-up to know</strong>: if you must check <em>many</em> <code>s</code> against one <code>t</code>, precompute, for each position and each letter, the next occurrence — a DP table — to answer each query in O(|s| log) or O(|s|) time.</li>
+</ul>
+<h3 id="problem-12-best-time-to-buy-and-sell-stock-leetcode-121">Problem 12: Best Time to Buy and Sell Stock (LeetCode 121)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/best-time-to-buy-and-sell-stock/">LC 121 — Best Time to Buy and Sell Stock</a></p>
+<p><strong>Problem</strong>: One buy and one sell (buy before sell). Maximize profit.</p>
+<p><strong>The Core Insight</strong>: Track the minimum price seen so far; the best profit <em>ending today</em> is today's price minus that minimum. This is Kadane in disguise.</p>
+<pre><code class="language-cpp">int maxProfit(vector&lt;int&gt;&amp; prices) {
+    int minSoFar = INT_MAX;
+    int best = 0;
+    for (int p : prices) {
+        minSoFar = min(minSoFar, p);          // cheapest buy up to today
+        best = max(best, p - minSoFar);       // best sell today
+    }
+    return best;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n), <strong>Space</strong> O(1). The multi-transaction and state-machine versions are in Part 4 — this single-transaction case is the foundation.</li>
+</ul>
+<h3 id="problem-13-range-sum-query-immutable-leetcode-303">Problem 13: Range Sum Query - Immutable (LeetCode 303)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/range-sum-query-immutable/">LC 303 — Range Sum Query - Immutable</a></p>
+<p><strong>Problem</strong>: Answer many <code>sumRange(i, j)</code> queries over a fixed array in O(1) each.</p>
+<p><strong>The Core Insight</strong>: <strong>Prefix sums</strong> are the simplest DP: <code>prefix[i] = prefix[i-1] + nums[i-1]</code>. Then <code>sumRange(i, j) = prefix[j+1] - prefix[i]</code>. Precompute once, query forever.</p>
+<pre><code class="language-cpp">class NumArray {
+    vector&lt;int&gt; prefix;     // prefix[k] = sum of first k elements
+public:
+    NumArray(vector&lt;int&gt;&amp; nums) {
+        prefix.assign(nums.size() + 1, 0);
+        for (int i = 0; i &lt; (int)nums.size(); i++)
+            prefix[i + 1] = prefix[i] + nums[i];
+    }
+    int sumRange(int i, int j) {
+        return prefix[j + 1] - prefix[i];
+    }
+};
+</code></pre>
+<ul>
+<li><strong>Build</strong> O(n), <strong>Query</strong> O(1), <strong>Space</strong> O(n). Prefix sums underpin many harder DPs (subarray counting, 2D region sums, the zero-sum trick from the linked-list guide). Know them cold.</li>
+</ul>
+<hr>
+<h2 id="chapter-4-practice-problems-summary">Chapter 4: Practice Problems Summary</h2>
+<h3 id="must-solve-easy-problems">Must-Solve Easy Problems</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>LeetCode</th>
+<th>Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Climbing Stairs</td>
+<td>70</td>
+<td>linear (Fibonacci)</td>
+</tr>
+<tr>
+<td>2</td>
+<td>N-th Tribonacci</td>
+<td>1137</td>
+<td>linear (3-term)</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Counting Bits</td>
+<td>338</td>
+<td>bit recurrence</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Divisor Game</td>
+<td>1025</td>
+<td>game-theory DP</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Unique Paths</td>
+<td>62</td>
+<td>grid counting</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Unique Paths II</td>
+<td>63</td>
+<td>grid + obstacles</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Minimum Path Sum</td>
+<td>64</td>
+<td>grid optimization</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Triangle</td>
+<td>120</td>
+<td>bottom-up grid</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Min Falling Path Sum</td>
+<td>931</td>
+<td>grid, ends anywhere</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Pascal's Triangle</td>
+<td>118</td>
+<td>2D recurrence</td>
+</tr>
+<tr>
+<td>11</td>
+<td>Is Subsequence</td>
+<td>392</td>
+<td>LCS degenerate case</td>
+</tr>
+<tr>
+<td>12</td>
+<td>Best Time to Buy/Sell Stock</td>
+<td>121</td>
+<td>Kadane variant</td>
+</tr>
+<tr>
+<td>13</td>
+<td>Range Sum Query - Immutable</td>
+<td>303</td>
+<td>prefix sums</td>
+</tr>
+</tbody>
+</table>
+<h3 id="extra-reps">Extra Reps</h3>
+<ul>
+<li>Get Maximum in Generated Array (1646) — trivial recurrence practice</li>
+<li>Fibonacci Number (509) — memo + tab</li>
+<li>Maximum Score From Performing... no — skip; revisit in Part 4</li>
+</ul>
+<hr>
+<h2 id="summary-key-patterns-from-easy-problems">Summary: Key Patterns from Easy Problems</h2>
+<ul>
+<li><strong>Rolling variables</strong> scale to grids as <strong>rolling a single row</strong> (<code>dp[c]</code> holds "above," <code>dp[c-1]</code> holds "left"). This is the most-used DP space optimization there is.</li>
+<li><strong>Grid DP</strong> is the five-step framework with two indices; the work is getting <strong>boundary initialization</strong> (first row/column) and <strong>fill order</strong> right.</li>
+<li><strong>Choosing the iteration direction</strong> can erase special cases (Triangle bottom-up).</li>
+<li><strong>Prefix sums</strong> are DP at its simplest and power countless harder problems.</li>
+<li><strong>The answer scans the whole last row/array</strong> whenever the optimum can end anywhere (Min Falling Path, Kadane, single-transaction stock).</li>
+<li>Several "easy" problems are degenerate cases of harder DPs (Is Subsequence ⊂ LCS; Buy/Sell ⊂ stock state machines). Recognizing the family early pays off in Part 4.</li>
+</ul>
+<hr>
+<h2 id="whats-next-in-part-4">What's Next in Part 4</h2>
+<p>Part 4 is the interview core: <strong>knapsack</strong> (0/1 and unbounded — coin change, subset sum, partition, target sum), <strong>subsequence DP</strong> (Longest Increasing Subsequence two ways, Longest Common Subsequence, Edit Distance), <strong>palindrome DP</strong>, and the <strong>stock state-machine</strong> family. These are the patterns most interviews actually test, and each one is the five-step framework with a cleverly chosen second (or third) state dimension.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/dynamic_programming/part3.html">Mark as read</button></div>
+<nav class="band pn"><a href="part2.html"><span>Previous</span>Dynamic Programming Mastery Guide — Part 2: Core Patterns &amp; 1D Linear DP</a><a href="part4.html"><span>Next</span>Dynamic Programming Mastery Guide — Part 4: Medium Problems</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

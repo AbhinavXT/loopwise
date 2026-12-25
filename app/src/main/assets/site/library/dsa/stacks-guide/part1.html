@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stacks &amp; Monotonic Stacks — Part 1: Foundations</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Stacks</p><h1>Stacks &amp; Monotonic Stacks — Part 1: Foundations</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/stacks-guide/part-01"</p>
+<hr>
+<h1 id="stacks-monotonic-stacks-part-1-foundations">Stacks &amp; Monotonic Stacks — Part 1: Foundations</h1>
+<blockquote>
+<p><strong>The series so far:</strong> trees, linked lists, DP, graphs, arrays/sliding-window, binary search, heaps, backtracking. This is stacks — the smallest data structure with the biggest "aha." Most of a stack guide isn't about the stack; it's about <em>one trick</em> (the monotonic stack) that turns a class of O(n²) problems into O(n). Part 1 builds the mental model. Part 2 builds the templates. Then we grind problems.</p>
+</blockquote>
+<hr>
+<h2 id="11-what-a-stack-actually-is">1.1 What a stack actually is</h2>
+<p>A <strong>stack</strong> is a container with one rule: <strong>the last thing you put in is the first thing you take out.</strong> LIFO — Last In, First Out. That's the entire definition. Everything else is consequence.</p>
+<p>You only ever touch the <strong>top</strong>. You cannot reach into the middle. You cannot see the bottom without removing everything above it. This restriction sounds like a weakness, and it is exactly why stacks are useful: when a problem only ever cares about <em>the most recent unresolved thing</em>, a stack matches the shape of the problem perfectly.</p>
+<pre><code>        push(D)                     pop() -&gt; D
+
+   ┌───┐         ┌───┐                 ┌───┐
+   │   │         │ D │ &lt;- top          │   │
+   ├───┤         ├───┤                 ├───┤
+   │ C │ &lt;- top  │ C │                 │ C │ &lt;- top
+   ├───┤   ==&gt;   ├───┤      ==&gt;        ├───┤
+   │ B │         │ B │                 │ B │
+   ├───┤         ├───┤                 ├───┤
+   │ A │         │ A │                 │ A │
+   └───┘         └───┘                 └───┘
+   bottom        bottom                bottom
+</code></pre>
+<p>Four operations, <strong>all O(1)</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Meaning</th>
+<th>C++ (<code>std::stack</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>push(x)</code></td>
+<td>put <code>x</code> on top</td>
+<td><code>s.push(x)</code></td>
+</tr>
+<tr>
+<td><code>pop()</code></td>
+<td>remove the top element</td>
+<td><code>s.pop()</code></td>
+</tr>
+<tr>
+<td><code>top()</code></td>
+<td>look at the top without removing</td>
+<td><code>s.top()</code></td>
+</tr>
+<tr>
+<td><code>empty()</code></td>
+<td>is the stack empty?</td>
+<td><code>s.empty()</code></td>
+</tr>
+<tr>
+<td><code>size()</code></td>
+<td>how many elements</td>
+<td><code>s.size()</code></td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>Gotcha that bites everyone in C++:</strong> <code>std::stack::pop()</code> returns <strong><code>void</code></strong>. It removes the top but does <em>not</em> hand it back to you. To use the value, you read <code>top()</code> first, <em>then</em> <code>pop()</code>. There is no "pop-and-return" in one call.
+<code>cpp
+int x = s.top();   // read it
+s.pop();           // then remove it</code></p>
+</blockquote>
+<hr>
+<h2 id="12-three-mental-models">1.2 Three mental models</h2>
+<p>Pick whichever sticks. They're the same idea wearing different clothes.</p>
+<p><strong>1. The stack of plates.</strong> You add clean plates to the top; you take from the top. Nobody sane pulls a plate from the middle of the stack. Physical LIFO.</p>
+<p><strong>2. The call stack.</strong> When function <code>A</code> calls <code>B</code> calls <code>C</code>, the computer pushes a frame for each. <code>C</code> must finish and pop before <code>B</code> can resume. The <em>most recently called</em> function is the <em>first</em> to return. Recursion <strong>is</strong> a stack — which is why any recursive algorithm can be rewritten with an explicit stack (this matters in Part 5).</p>
+<p><strong>3. The browser back button.</strong> Every page you visit is pushed. "Back" pops the most recent one. You can't jump back four pages in one click — you pop one at a time. "Most recent unresolved thing" again.</p>
+<p>That phrase — <strong>"the most recent thing that hasn't been resolved yet"</strong> — is the single best trigger for recognizing a stack problem. Keep it.</p>
+<hr>
+<h2 id="13-the-five-situations-that-scream-stack">1.3 The five situations that scream "stack"</h2>
+<p>When you see any of these in a problem, a stack should be the first tool you reach for:</p>
+<ol>
+<li><strong>Matching / nesting</strong> — parentheses, brackets, HTML tags, nested structures. The most recent unmatched open bracket is what a close bracket must match.</li>
+<li><strong>Undo / most-recent-wins</strong> — "remove adjacent duplicates," "collapse the string," text editors, <code>..</code> in file paths. The thing you just added is the thing you might cancel.</li>
+<li><strong>Reversal</strong> — push everything, pop everything, and it comes out backwards. A stack is a reversal engine.</li>
+<li><strong>Expression evaluation / parsing</strong> — calculators, Reverse Polish Notation, decode nested strings. Operators and operands wait on a stack until they can be applied.</li>
+<li><strong>"Next/previous greater or smaller element"</strong> — this is the <strong>monotonic stack</strong>, and it's the highest-value pattern in this entire guide. If a problem asks, for each element, "what's the nearest bigger thing to my right?" — that's a monotonic stack, and it runs in O(n).</li>
+</ol>
+<p>If none of those fit, you probably don't need a stack. If one of them fits, you almost certainly do.</p>
+<hr>
+<h2 id="14-stacks-in-c-three-ways-and-which-to-use">1.4 Stacks in C++ — three ways, and which to use</h2>
+<h3 id="option-a-stdstack-the-obvious-one">Option A: <code>std::stack</code> (the obvious one)</h3>
+<pre><code class="language-cpp">#include &lt;stack&gt;
+
+std::stack&lt;int&gt; s;
+s.push(10);
+s.push(20);
+int t = s.top();   // 20
+s.pop();           // removes 20
+bool e = s.empty();// false (10 still there)
+</code></pre>
+<p><code>std::stack</code> is an <strong>adapter</strong> — by default it's a <code>std::deque</code> underneath with the interface restricted to stack operations. It's clear and self-documenting: when a reader sees <code>std::stack</code>, they know your intent. Use it when you only ever need stack behavior.</p>
+<h3 id="option-b-stdvector-as-a-stack-the-one-youll-often-prefer">Option B: <code>std::vector</code> as a stack (the one you'll often prefer)</h3>
+<pre><code class="language-cpp">#include &lt;vector&gt;
+
+std::vector&lt;int&gt; s;
+s.push_back(10);          // push
+s.push_back(20);
+int t = s.back();         // top
+s.pop_back();             // pop
+bool e = s.empty();
+</code></pre>
+<p>A <code>vector</code> <em>is</em> a stack if you only <code>push_back</code>/<code>pop_back</code>/<code>back</code>. Why prefer it?</p>
+<ul>
+<li><strong>You can peek at non-top elements</strong> when you need to (e.g. <code>s[s.size()-2]</code>), which several problems require.</li>
+<li><strong>Iteration</strong> from bottom to top is trivial (<code>for (int x : s)</code>), useful when the stack <em>is</em> your answer (monotonic-stack problems often return the stack contents).</li>
+<li>Slightly better cache behavior than <code>std::stack</code>'s default deque.</li>
+</ul>
+<p>A lot of experienced competitive/interview C++ uses <code>vector</code> as the stack for exactly these reasons. I'll use <code>vector</code> whenever a problem needs to look below the top, and <code>std::stack</code> when pure LIFO reads cleaner.</p>
+<h3 id="option-c-roll-your-own-with-an-array-interview-flex-embedded">Option C: roll your own with an array (interview flex / embedded)</h3>
+<pre><code class="language-cpp">struct Stack {
+    int data[100000];
+    int topIdx = -1;                       // -1 means empty
+
+    void push(int x) { data[++topIdx] = x; }
+    int  top()       { return data[topIdx]; }
+    void pop()       { --topIdx; }
+    bool empty()     { return topIdx == -1; }
+    int  size()      { return topIdx + 1; }
+};
+</code></pre>
+<p>You won't usually write this in an interview, but understanding it matters: a stack is <em>just an array plus one index telling you where the top is.</em> Every "stack" is this underneath. If an interviewer asks you to implement a stack, this is the answer — and <code>topIdx</code> starting at <code>-1</code> is the convention that makes <code>++topIdx</code> land on slot <code>0</code> for the first push.</p>
+<blockquote>
+<p><strong>Rule of thumb for this guide:</strong> <code>std::stack&lt;T&gt;</code> for parsing/matching problems where you only read the top; <code>std::vector&lt;T&gt;</code> for monotonic-stack problems where you compare against the top in a loop and sometimes peek deeper or iterate the result.</p>
+</blockquote>
+<hr>
+<h2 id="15-the-monotonic-stack-the-headline-act">1.5 The monotonic stack — the headline act</h2>
+<p>Everything above is standard. Here is the idea that makes stacks worth a six-part guide.</p>
+<p>A <strong>monotonic stack</strong> is a stack whose elements are kept <strong>sorted</strong> (either always increasing or always decreasing from bottom to top) <em>as an invariant you actively maintain.</em> You enforce it like this: before pushing a new element, you <strong>pop everything that violates the order</strong>, and — crucially — <strong>the act of popping is where the answer happens.</strong></p>
+<p>Here's the canonical question it answers: <strong>"For each element in an array, find the next element to its right that is greater than it."</strong> (Next Greater Element.)</p>
+<p>The brute force is two nested loops — for each element, scan right until you find something bigger. That's O(n²). The monotonic stack does it in <strong>O(n) total</strong>, because each element is pushed once and popped at most once.</p>
+<h3 id="why-popping-answering">Why popping = answering</h3>
+<p>Walk left to right, keeping a stack of elements <em>that are still waiting to find their next greater element.</em> When a new element <code>x</code> arrives:</p>
+<ul>
+<li>Any element on the stack <strong>smaller than <code>x</code></strong> has just found its answer: <code>x</code> is its next greater element. Pop it and record <code>x</code> as its answer.</li>
+<li>Keep <code>x</code> on the stack — it's now waiting for <em>its</em> next greater element.</li>
+</ul>
+<p>The stack always stays <strong>decreasing from bottom to top</strong> (everything still waiting is bigger than what's above... wait, let me state it precisely): elements remain on the stack only while nothing bigger has appeared, so the stack is decreasing top-to-bottom in value — newer, smaller elements sit on top. The instant something bigger shows up, it clears out all the smaller waiters beneath it.</p>
+<pre><code>Array:  [2, 1, 2, 4, 3]      find next greater element for each
+
+i=0, x=2:  stack empty.            push 2.            stack(idx): [0]
+i=1, x=1:  1 &lt; 2, doesn't clear.   push 1.            stack: [0,1]
+i=2, x=2:  2 &gt; 1 -&gt; idx1 answer=2. pop 1.
+           2 == 2, not greater.    push 2.            stack: [0,2]
+i=3, x=4:  4 &gt; 2 -&gt; idx2 answer=4. pop 2.
+           4 &gt; 2 -&gt; idx0 answer=4. pop 0.
+                                   push 4.            stack: [3]
+i=4, x=3:  3 &lt; 4, doesn't clear.   push 3.            stack: [3,4]
+
+end: idx3 (val4) and idx4 (val3) never found a greater -&gt; answer = -1
+
+result: [4, 2, 4, -1, -1]
+</code></pre>
+<p>Notice every index entered the stack once and left at most once. That's why it's <strong>O(n)</strong>, not O(n²) — the work isn't "per element you look at," it's "per push and per pop," and there are at most <code>n</code> of each.</p>
+<p>This is the whole game. Four variants of this — next greater, next smaller, previous greater, previous smaller — solve an enormous share of medium/hard array problems (Daily Temperatures, Largest Rectangle in Histogram, Trapping Rain Water, Sum of Subarray Minimums, Stock Span, and more). <strong>Part 2 turns these four variants into four memorizable templates.</strong> Get those four cold and half of this guide's problems become fill-in-the-blank.</p>
+<hr>
+<h2 id="16-stack-vs-the-structures-you-already-know">1.6 Stack vs the structures you already know</h2>
+<table>
+<thead>
+<tr>
+<th>You need to...</th>
+<th>Reach for</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Most-recent-unresolved-thing, LIFO</td>
+<td><strong>stack</strong></td>
+<td>matches the access pattern exactly</td>
+</tr>
+<tr>
+<td>First-come-first-served, FIFO</td>
+<td>queue</td>
+<td>opposite ordering</td>
+</tr>
+<tr>
+<td>Next-greater / next-smaller per element</td>
+<td><strong>monotonic stack</strong></td>
+<td>O(n) instead of O(n²)</td>
+</tr>
+<tr>
+<td>Sliding-window max/min</td>
+<td>monotonic <strong>deque</strong></td>
+<td>need to pop from both ends (Part 5)</td>
+</tr>
+<tr>
+<td>Always pull the global min/max</td>
+<td>heap</td>
+<td>stack only gives you the <em>recent</em>, not min</td>
+</tr>
+<tr>
+<td>Recursion you want to make iterative</td>
+<td><strong>explicit stack</strong></td>
+<td>the call stack made visible</td>
+</tr>
+</tbody>
+</table>
+<p>The line that matters: a <strong>stack gives you the most recent thing; a heap gives you the most extreme thing.</strong> Don't confuse the two — "I need the smallest so far" is usually a heap, not a stack, <em>unless</em> the smaller-than relationship is about recency/position, in which case it's a monotonic stack.</p>
+<hr>
+<h2 id="17-complexity-summary">1.7 Complexity summary</h2>
+<table>
+<thead>
+<tr>
+<th>Operation / pattern</th>
+<th>Time</th>
+<th>Space</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>push / pop / top / empty</td>
+<td>O(1)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Build &amp; drain a stack of n items</td>
+<td>O(n)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Monotonic stack over n elements</td>
+<td><strong>O(n)</strong></td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Expression evaluation, n tokens</td>
+<td>O(n)</td>
+<td>O(n)</td>
+</tr>
+</tbody>
+</table>
+<p>The monotonic-stack O(n) is the one people misjudge in interviews. There's a nested-looking <code>while</code> loop inside the main <code>for</code>, so it <em>looks</em> O(n²). It isn't: <strong>amortized</strong>, each element is pushed once and popped once, so the inner <code>while</code> does O(n) total work across the <em>entire</em> run, not per iteration. Being able to say that sentence out loud is itself an interview point. We'll hammer it in Part 6.</p>
+<hr>
+<h2 id="whats-next">What's Next</h2>
+<p><strong>Part 2 — Core Techniques</strong> is the engine room: the four monotonic-stack templates (next/previous × greater/smaller), the strict-vs-non-strict rule for duplicates, the "store the index, not the value" discipline, the min-stack and queue-from-stacks two-stack patterns, and the expression-parsing skeleton. Everything in Parts 3–5 is an application of those. Read Part 2 slowly — it's the highest-leverage page in the guide.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/stacks-guide/part1.html">Mark as read</button></div>
+<nav class="band pn"><a href="../linked_list/part7.html"><span>Previous</span>Linked Lists — Part 7: Recognition Training + Practice Ladder</a><a href="part2.html"><span>Next</span>Stacks &amp; Monotonic Stacks — Part 2: Core Techniques</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

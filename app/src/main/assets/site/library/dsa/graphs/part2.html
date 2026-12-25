@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graph Algorithms Mastery Guide — Part 2: Core Traversals</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Graphs</p><h1>Graph Algorithms Mastery Guide — Part 2: Core Traversals</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/graphs/part-02"</p>
+<hr>
+<h1 id="graph-algorithms-mastery-guide-part-2-core-traversals">Graph Algorithms Mastery Guide — Part 2: Core Traversals</h1>
+<h2 id="introduction-why-traversals-are-everything">Introduction: Why Traversals Are Everything</h2>
+<p>There are exactly two ways to walk a graph: <strong>breadth-first (BFS)</strong> and <strong>depth-first (DFS)</strong>. Nearly every graph algorithm is one of these two with extra bookkeeping bolted on. Topological sort is DFS (or BFS) tracking in-degrees. Dijkstra is BFS with a priority queue. Connected components, cycle detection, bipartite checking, flood fill — all traversals. Master BFS and DFS until your hands type them without thought, and the rest of this guide becomes recombination.</p>
+<p>This part is the single highest-leverage reading in the guide. Every problem here follows the same skeleton: a <strong>visited</strong> marker, a <strong>frontier</strong> (queue for BFS, stack/recursion for DFS), and a loop that pulls a node, processes it, and pushes its unvisited neighbors. Internalize that skeleton.</p>
+<hr>
+<h2 id="chapter-1-breadth-first-search-bfs">Chapter 1: Breadth-First Search (BFS)</h2>
+<p>BFS explores the graph in <strong>layers</strong>: all vertices at distance 1 from the source, then all at distance 2, and so on. It uses a <strong>queue</strong> (first-in, first-out). Because it expands in order of distance, <strong>BFS finds the shortest path in an unweighted graph</strong> — that's its superpower.</p>
+<h3 id="the-template">The Template</h3>
+<pre><code class="language-cpp">#include &lt;queue&gt;
+#include &lt;vector&gt;
+using namespace std;
+
+void bfs(int start, vector&lt;vector&lt;int&gt;&gt;&amp; adj) {
+    int V = adj.size();
+    vector&lt;bool&gt; visited(V, false);
+    queue&lt;int&gt; q;
+
+    visited[start] = true;          // mark BEFORE enqueueing (key discipline)
+    q.push(start);
+
+    while (!q.empty()) {
+        int u = q.front(); q.pop();
+        // process u here
+        for (int v : adj[u]) {
+            if (!visited[v]) {
+                visited[v] = true;  // mark when enqueueing, not when dequeueing
+                q.push(v);
+            }
+        }
+    }
+}
+</code></pre>
+<p><strong>The cardinal BFS rule</strong>: mark a vertex visited <em>when you enqueue it</em>, not when you dequeue it. If you wait until dequeue, the same vertex can be enqueued many times before it's processed, blowing up memory and time. Mark-on-enqueue guarantees each vertex enters the queue exactly once.</p>
+<h3 id="bfs-for-shortest-path-unweighted">BFS for Shortest Path (Unweighted)</h3>
+<p>Track the distance (layer) of each vertex as you go.</p>
+<pre><code class="language-cpp">vector&lt;int&gt; shortestPath(int start, vector&lt;vector&lt;int&gt;&gt;&amp; adj) {
+    int V = adj.size();
+    vector&lt;int&gt; dist(V, -1);        // -1 = unreached; also serves as &quot;visited&quot;
+    queue&lt;int&gt; q;
+    dist[start] = 0;
+    q.push(start);
+    while (!q.empty()) {
+        int u = q.front(); q.pop();
+        for (int v : adj[u]) {
+            if (dist[v] == -1) {            // not yet reached
+                dist[v] = dist[u] + 1;      // one layer deeper
+                q.push(v);
+            }
+        }
+    }
+    return dist;                     // dist[v] = fewest edges from start to v
+}
+</code></pre>
+<p>Notice we reuse <code>dist[v] == -1</code> as the visited test — one array does double duty. <code>dist[v]</code> is provably the <em>minimum</em> number of edges from <code>start</code> to <code>v</code>, because BFS reaches every vertex at its earliest possible layer.</p>
+<ul>
+<li><strong>Time</strong> O(V + E), <strong>Space</strong> O(V).</li>
+</ul>
+<h3 id="level-by-level-bfs-when-you-need-to-know-the-layer-boundary">Level-by-Level BFS (when you need to know the layer boundary)</h3>
+<p>Sometimes you must process one whole layer at a time (e.g. "how many steps," or per-level logic). Snapshot the queue size at the start of each layer.</p>
+<pre><code class="language-cpp">int steps = 0;
+while (!q.empty()) {
+    int layerSize = q.size();          // freeze this layer's count
+    for (int i = 0; i &lt; layerSize; i++) {
+        int u = q.front(); q.pop();
+        for (int v : adj[u]) if (!visited[v]) { visited[v] = true; q.push(v); }
+    }
+    steps++;                           // one full layer processed
+}
+</code></pre>
+<p>This <code>layerSize</code> trick is the same one from the tree guide's level-order traversal — a tree is just a graph, after all.</p>
+<hr>
+<h2 id="chapter-2-depth-first-search-dfs">Chapter 2: Depth-First Search (DFS)</h2>
+<p>DFS plunges as <strong>deep</strong> as possible along one path before backtracking. It uses a <strong>stack</strong> — usually the implicit call stack via recursion. DFS is the natural choice for <em>reachability</em>, <em>cycle detection</em>, <em>topological sort</em>, and anything that needs to process a vertex <em>after</em> its descendants (post-order).</p>
+<h3 id="recursive-dfs-the-usual-form">Recursive DFS (the usual form)</h3>
+<pre><code class="language-cpp">vector&lt;bool&gt; visited;
+void dfs(int u, vector&lt;vector&lt;int&gt;&gt;&amp; adj) {
+    visited[u] = true;              // mark on entry
+    // pre-order: process u before its neighbors
+    for (int v : adj[u]) {
+        if (!visited[v]) dfs(v, adj);
+    }
+    // post-order: process u after all its descendants (used in topo sort, SCC)
+}
+// caller: visited.assign(V, false); dfs(start, adj);
+</code></pre>
+<p>The <strong>pre-order</strong> slot (before recursing) and <strong>post-order</strong> slot (after recursing) matter: topological sort and Tarjan's SCC algorithm both exploit post-order. Keep both positions in mind.</p>
+<h3 id="iterative-dfs-when-recursion-depth-would-overflow">Iterative DFS (when recursion depth would overflow)</h3>
+<p>For graphs with up to 10⁵–10⁶ vertices, deep recursion can blow the call stack. Convert to an explicit stack.</p>
+<pre><code class="language-cpp">#include &lt;stack&gt;
+void dfsIterative(int start, vector&lt;vector&lt;int&gt;&gt;&amp; adj) {
+    vector&lt;bool&gt; visited(adj.size(), false);
+    stack&lt;int&gt; st;
+    st.push(start);
+    while (!st.empty()) {
+        int u = st.top(); st.pop();
+        if (visited[u]) continue;       // may be pushed more than once; skip dupes
+        visited[u] = true;
+        // process u
+        for (int v : adj[u]) if (!visited[v]) st.push(v);
+    }
+}
+</code></pre>
+<p>Note the difference from BFS: with an explicit stack we check <code>visited</code> on <em>pop</em> (a vertex can be pushed multiple times before processing), whereas BFS marks on <em>push</em>. Both are correct; just be consistent.</p>
+<ul>
+<li><strong>Time</strong> O(V + E), <strong>Space</strong> O(V).</li>
+</ul>
+<h3 id="bfs-vs-dfs-which-to-use">BFS vs DFS — Which to Use?</h3>
+<table>
+<thead>
+<tr>
+<th>Use BFS when…</th>
+<th>Use DFS when…</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>You need the <strong>shortest path</strong> in an unweighted graph</td>
+<td>You need to explore <strong>full reachability</strong> / connectivity</td>
+</tr>
+<tr>
+<td>You process the graph <strong>by distance / layers</strong></td>
+<td>You need <strong>post-order</strong> processing (topo sort, SCC)</td>
+</tr>
+<tr>
+<td>A "spreading" or "minimum steps" framing</td>
+<td>Cycle detection, path existence, flood fill</td>
+</tr>
+<tr>
+<td>The answer is "how many steps"</td>
+<td>Recursion expresses the logic naturally</td>
+</tr>
+</tbody>
+</table>
+<p>For plain reachability or counting components, <strong>either works</strong> — they have the same O(V+E) cost. Pick by what the problem's structure makes cleanest.</p>
+<hr>
+<h2 id="chapter-3-traversing-grids">Chapter 3: Traversing Grids</h2>
+<p>Most interview "graph" problems are grids. The traversal is identical — you just compute neighbors with the direction arrays instead of reading an adjacency list.</p>
+<h3 id="grid-bfs">Grid BFS</h3>
+<pre><code class="language-cpp">int dr[] = {-1, 1, 0, 0};
+int dc[] = {0, 0, -1, 1};
+
+int bfsGrid(vector&lt;vector&lt;int&gt;&gt;&amp; grid, int sr, int sc) {
+    int rows = grid.size(), cols = grid[0].size();
+    vector&lt;vector&lt;bool&gt;&gt; visited(rows, vector&lt;bool&gt;(cols, false));
+    queue&lt;pair&lt;int,int&gt;&gt; q;
+    q.push({sr, sc});
+    visited[sr][sc] = true;
+    int reached = 0;
+    while (!q.empty()) {
+        auto [r, c] = q.front(); q.pop();
+        reached++;
+        for (int d = 0; d &lt; 4; d++) {
+            int nr = r + dr[d], nc = c + dc[d];
+            if (nr &gt;= 0 &amp;&amp; nr &lt; rows &amp;&amp; nc &gt;= 0 &amp;&amp; nc &lt; cols
+                &amp;&amp; !visited[nr][nc] &amp;&amp; grid[nr][nc] == 1) {   // 1 = passable
+                visited[nr][nc] = true;
+                q.push({nr, nc});
+            }
+        }
+    }
+    return reached;
+}
+</code></pre>
+<h3 id="grid-dfs">Grid DFS</h3>
+<pre><code class="language-cpp">void dfsGrid(vector&lt;vector&lt;int&gt;&gt;&amp; grid, int r, int c, vector&lt;vector&lt;bool&gt;&gt;&amp; visited) {
+    int rows = grid.size(), cols = grid[0].size();
+    if (r &lt; 0 || r &gt;= rows || c &lt; 0 || c &gt;= cols) return;      // out of bounds
+    if (visited[r][c] || grid[r][c] == 0) return;              // visited or wall
+    visited[r][c] = true;
+    for (int d = 0; d &lt; 4; d++) dfsGrid(grid, r + dr[d], c + dc[d], visited);
+}
+</code></pre>
+<p>The grid DFS pattern — <strong>bounds check, then visited/wall check, then mark, then recurse on all four neighbors</strong> — is so common it's worth memorizing as a single unit. Often you can overwrite the grid cell itself (e.g. set it to <code>0</code>) instead of a separate <code>visited</code> array, saving space.</p>
+<hr>
+<h2 id="chapter-4-connected-components">Chapter 4: Connected Components</h2>
+<p>A foundational application: count the separate "pieces" of an undirected graph. Run a traversal from every unvisited vertex; each traversal floods one entire component.</p>
+<pre><code class="language-cpp">int countComponents(int V, vector&lt;vector&lt;int&gt;&gt;&amp; adj) {
+    vector&lt;bool&gt; visited(V, false);
+    int components = 0;
+    for (int start = 0; start &lt; V; start++) {
+        if (!visited[start]) {
+            components++;               // found a new component
+            // flood it with BFS or DFS
+            queue&lt;int&gt; q;
+            q.push(start); visited[start] = true;
+            while (!q.empty()) {
+                int u = q.front(); q.pop();
+                for (int v : adj[u]) if (!visited[v]) { visited[v] = true; q.push(v); }
+            }
+        }
+    }
+    return components;
+}
+</code></pre>
+<p>The "loop over all vertices, start a traversal from each unvisited one" pattern is everywhere: counting islands, friend circles, provinces. Each vertex and edge is touched once total, so the whole thing is <strong>O(V + E)</strong> despite the outer loop.</p>
+<hr>
+<h2 id="chapter-5-multi-source-bfs">Chapter 5: Multi-Source BFS</h2>
+<p>Sometimes the "spread" starts from <em>many</em> sources at once — fire spreading from several points, oranges rotting from all rotten ones simultaneously. The trick: <strong>seed the queue with every source at distance 0</strong>, then run ordinary BFS. The layers now measure distance from the <em>nearest</em> source.</p>
+<pre><code class="language-cpp">int multiSourceBFS(vector&lt;vector&lt;int&gt;&gt;&amp; grid) {
+    int rows = grid.size(), cols = grid[0].size();
+    queue&lt;pair&lt;int,int&gt;&gt; q;
+    // 1. Enqueue ALL sources first (e.g. all cells with value 2 = &quot;rotten&quot;).
+    for (int r = 0; r &lt; rows; r++)
+        for (int c = 0; c &lt; cols; c++)
+            if (grid[r][c] == 2) q.push({r, c});
+
+    int minutes = 0;
+    int dr[] = {-1,1,0,0}, dc[] = {0,0,-1,1};
+    while (!q.empty()) {
+        int sz = q.size();
+        bool spread = false;
+        for (int i = 0; i &lt; sz; i++) {
+            auto [r, c] = q.front(); q.pop();
+            for (int d = 0; d &lt; 4; d++) {
+                int nr = r + dr[d], nc = c + dc[d];
+                if (nr &gt;= 0 &amp;&amp; nr &lt; rows &amp;&amp; nc &gt;= 0 &amp;&amp; nc &lt; cols &amp;&amp; grid[nr][nc] == 1) {
+                    grid[nr][nc] = 2;       // becomes rotten (also marks visited)
+                    q.push({nr, nc});
+                    spread = true;
+                }
+            }
+        }
+        if (spread) minutes++;              // count a layer only if something changed
+    }
+    return minutes;
+}
+</code></pre>
+<p>Multi-source BFS is the answer whenever you'd otherwise run BFS from many starts and take the minimum — seeding them all at once does it in a single O(V+E) pass. Recognizing this fuses a whole class of "spread / nearest" problems into one technique.</p>
+<hr>
+<h2 id="chapter-6-the-visited-set-discipline">Chapter 6: The Visited-Set Discipline</h2>
+<p>Most graph bugs are visited-set bugs. Internalize these rules:</p>
+<ol>
+<li><strong>Always have a visited mechanism</strong> for graphs that may contain cycles — otherwise you loop forever. (Trees are the exception: no cycles, so DFS needs no visited set, only a "don't revisit parent" check.)</li>
+<li><strong>BFS: mark on enqueue.</strong> DFS (iterative): mark on pop, skip if already visited. DFS (recursive): mark on entry. Pick the right one for the structure.</li>
+<li><strong>The distance array can double as the visited set</strong> (<code>dist[v] == -1</code> means unvisited) — one array, two jobs.</li>
+<li><strong>In grids, overwriting the cell</strong> (e.g. set water to land or to a sentinel) is often cheaper than a separate visited matrix — but only if mutating the input is allowed.</li>
+<li><strong>For undirected DFS cycle detection</strong>, track the <em>parent</em> so you don't mistake the edge back to where you came from for a cycle (Part 4).</li>
+</ol>
+<hr>
+<h2 id="chapter-7-practice-problems">Chapter 7: Practice Problems</h2>
+<h3 id="must-solve-before-proceeding-these-are-the-primitives">Must Solve Before Proceeding (these ARE the primitives)</h3>
+<ul>
+<li>Number of Islands (<a href="https://leetcode.com/problems/number-of-islands/">LeetCode 200</a>) — grid DFS/BFS + component counting</li>
+<li>Flood Fill (<a href="https://leetcode.com/problems/flood-fill/">LeetCode 733</a>) — the simplest grid traversal</li>
+<li>Number of Connected Components in an Undirected Graph (<a href="https://leetcode.com/problems/number-of-connected-components-in-an-undirected-graph/">LeetCode 323</a>)</li>
+<li>Rotting Oranges (<a href="https://leetcode.com/problems/rotting-oranges/">LeetCode 994</a>) — multi-source BFS</li>
+<li>Shortest Path in Binary Matrix (<a href="https://leetcode.com/problems/shortest-path-in-binary-matrix/">LeetCode 1091</a>) — grid BFS shortest path (8-directional)</li>
+</ul>
+<h3 id="reinforcement">Reinforcement</h3>
+<ul>
+<li>Max Area of Island (695) — DFS returning a size</li>
+<li>Keys and Rooms (841) — plain reachability DFS</li>
+<li>01 Matrix (542) — multi-source BFS from all zeros</li>
+<li>Word Ladder (127) — BFS on an implicit word graph (previews Part 4)</li>
+</ul>
+<p>If BFS, DFS, grid traversal, component counting, and multi-source BFS aren't automatic yet, stay here. Parts 3–5 assume these are reflexes.</p>
+<hr>
+<h2 id="summary-key-takeaways-from-part-2">Summary: Key Takeaways from Part 2</h2>
+<ul>
+<li>Every graph algorithm is <strong>BFS or DFS plus bookkeeping</strong>. Master the two traversals and the rest is recombination.</li>
+<li><strong>BFS uses a queue, explores by layers, and gives shortest paths in unweighted graphs.</strong> Mark vertices visited <strong>on enqueue</strong>.</li>
+<li><strong>DFS uses a stack (usually recursion), plunges deep, and exposes pre/post-order positions</strong> used by topological sort and SCCs. Go iterative when recursion depth risks overflow.</li>
+<li><strong>Grids are implicit graphs</strong>: compute neighbors with <code>dr/dc</code> arrays; the grid-DFS bounds-then-visited-then-mark-then-recurse pattern is worth memorizing.</li>
+<li><strong>Connected components</strong>: loop over vertices, start a traversal from each unvisited one — still O(V+E) overall.</li>
+<li><strong>Multi-source BFS</strong> seeds the queue with all sources at once; layers then measure distance to the nearest source.</li>
+<li>Most graph bugs are <strong>visited-set bugs</strong> — pick the right mark-timing for your traversal and never traverse a cyclic graph without one.</li>
+</ul>
+<hr>
+<h2 id="whats-next-in-part-3">What's Next in Part 3</h2>
+<p>Part 3 is your first problem bank: easy problems that are direct applications of BFS and DFS — counting and measuring islands, flood fill, cloning a graph, surrounded regions, perimeter calculations, and reachability. Each cements the traversal templates and the "spot the graph" modeling skill on grids and small explicit graphs, building the pattern recognition you'll lean on for the heavier algorithms in Parts 4 and 5.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/graphs/part2.html">Mark as read</button></div>
+<nav class="band pn"><a href="part1.html"><span>Previous</span>Graph Algorithms Mastery Guide — Part 1: Foundations</a><a href="part3.html"><span>Next</span>Graph Algorithms Mastery Guide — Part 3: Easy Problems</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heaps &amp; Priority Queues Mastery Guide — Part 2: Core Techniques</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Heaps priority queues</p><h1>Heaps &amp; Priority Queues Mastery Guide — Part 2: Core Techniques</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/heaps_priority_queues/part-02"</p>
+<hr>
+<h1 id="heaps-priority-queues-mastery-guide-part-2-core-techniques">Heaps &amp; Priority Queues Mastery Guide — Part 2: Core Techniques</h1>
+<h2 id="introduction-why-these-patterns-are-everything">Introduction: Why These Patterns Are Everything</h2>
+<p>Almost every heap problem is one of four patterns, or two of them composed:</p>
+<ol>
+<li><strong>Fixed-size-k heap</strong> — keep the k best of a stream (top-K)</li>
+<li><strong>K-way merge</strong> — a min-heap of the current heads of k sorted sequences</li>
+<li><strong>Two heaps</strong> — a max-heap for the lower half and a min-heap for the upper half (running median)</li>
+<li><strong>Heap-driven greedy</strong> — a priority queue that always hands you the most urgent/cheapest next item</li>
+</ol>
+<p>Master these four, plus the custom-comparator mechanics, and Parts 3–5 become "which pattern, and what's the priority?" This part is the highest-leverage reading in the guide. Each pattern states the <strong>key decision</strong> (especially min-heap vs max-heap) and a trace.</p>
+<hr>
+<h2 id="chapter-1-the-fixed-size-k-heap-top-k">Chapter 1: The Fixed-Size-K Heap (Top-K)</h2>
+<p>The pattern: maintain a heap holding <strong>exactly k</strong> elements — the best k seen so far. The trick that confuses everyone: to keep the k <em>largest</em>, use a <strong>min-heap</strong> (its top is the weakest champion, the first to be evicted).</p>
+<h3 id="the-template">The Template</h3>
+<pre><code class="language-cpp">// Keep the k LARGEST elements -&gt; MIN-heap of size k.
+priority_queue&lt;int, vector&lt;int&gt;, greater&lt;int&gt;&gt; heap;   // min-heap
+for (int x : stream) {
+    heap.push(x);
+    if ((int)heap.size() &gt; k) heap.pop();   // evict the smallest -&gt; keeps the k largest
+}
+// heap.top() is the k-th largest; the heap holds all k largest.
+</code></pre>
+<pre><code class="language-cpp">// Keep the k SMALLEST elements -&gt; MAX-heap of size k.
+priority_queue&lt;int&gt; heap;                   // max-heap
+for (int x : stream) {
+    heap.push(x);
+    if ((int)heap.size() &gt; k) heap.pop();   // evict the largest -&gt; keeps the k smallest
+}
+// heap.top() is the k-th smallest.
+</code></pre>
+<h3 id="why-the-inversion-works">Why the Inversion Works</h3>
+<p>The heap's top is the <em>boundary</em> of your champions — the one most easily beaten. For "k largest," the boundary is the smallest champion, so you need a min-heap to see and evict it. The rule, memorized: <strong>k largest → min-heap; k smallest → max-heap.</strong> Whenever you catch yourself reaching for the "obvious" heap, pause and apply the inversion.</p>
+<h3 id="complexity-win">Complexity Win</h3>
+<p>Sorting all <code>n</code> to take the top k is O(n log n). The size-k heap is <strong>O(n log k)</strong> time, <strong>O(k)</strong> space. When k ≪ n (the usual case), this is a big win and the expected interview answer. State the complexity explicitly: each of n elements does one O(log k) push/pop.</p>
+<hr>
+<h2 id="chapter-2-k-way-merge-a-heap-of-heads">Chapter 2: K-Way Merge (A Heap of Heads)</h2>
+<p>The pattern: you have <code>k</code> sorted sequences and want them merged into one sorted output. Keep a <strong>min-heap of the current front element of each sequence</strong>. Repeatedly pop the global minimum and push the next element from <em>that</em> sequence.</p>
+<h3 id="the-template-merge-k-sorted-arrays">The Template (merge k sorted arrays)</h3>
+<pre><code class="language-cpp">#include &lt;queue&gt;
+#include &lt;vector&gt;
+// Each heap entry: {value, which array, index within that array}
+vector&lt;int&gt; mergeKArrays(vector&lt;vector&lt;int&gt;&gt;&amp; arrays) {
+    using T = tuple&lt;int,int,int&gt;;                       // {value, arrayIdx, elemIdx}
+    priority_queue&lt;T, vector&lt;T&gt;, greater&lt;T&gt;&gt; pq;        // min-heap by value (tuple compares lexicographically)
+    for (int i = 0; i &lt; (int)arrays.size(); i++)
+        if (!arrays[i].empty()) pq.push({arrays[i][0], i, 0});
+
+    vector&lt;int&gt; result;
+    while (!pq.empty()) {
+        auto [val, ai, ei] = pq.top(); pq.pop();
+        result.push_back(val);
+        if (ei + 1 &lt; (int)arrays[ai].size())            // push the next from the same array
+            pq.push({arrays[ai][ei + 1], ai, ei + 1});
+    }
+    return result;
+}
+</code></pre>
+<h3 id="why-it-works-and-why-its-fast">Why It Works and Why It's Fast</h3>
+<p>At every moment, the global next element of the merged output is the smallest among the <code>k</code> current heads — exactly what a min-heap of size ≤ k gives you in O(log k). With <code>N</code> total elements, that's <strong>O(N log k)</strong> — far better than concatenating and sorting (O(N log N)) when k is small. This is the engine behind Merge k Sorted Lists, Smallest Range Covering K Lists, and external merge sort.</p>
+<p>The heap entry must carry <strong>enough context to fetch the successor</strong> — here <code>(arrayIdx, elemIdx)</code>. Forgetting to store where an element came from is the classic k-way-merge bug.</p>
+<ul>
+<li><strong>Time</strong> O(N log k), <strong>Space</strong> O(k).</li>
+</ul>
+<hr>
+<h2 id="chapter-3-the-two-heaps-pattern-running-median">Chapter 3: The Two-Heaps Pattern (Running Median)</h2>
+<p>The pattern: maintain the <strong>median of a growing set</strong> (or sliding window). Split the data into two halves:</p>
+<ul>
+<li>a <strong>max-heap</strong> holding the <strong>smaller</strong> half (its top is the largest of the small half),</li>
+<li>a <strong>min-heap</strong> holding the <strong>larger</strong> half (its top is the smallest of the large half).</li>
+</ul>
+<p>Keep them balanced (sizes differ by at most 1). The median is then at the tops.</p>
+<pre><code>     max-heap (lower half)        min-heap (upper half)
+            [.. 1 2 3]      |      [4 5 6 ..]
+                    ^top=3   |   ^top=4
+   median = 3.5  (average of the two tops, when sizes are equal)
+   median = the larger heap's top, when sizes differ
+</code></pre>
+<h3 id="the-template_1">The Template</h3>
+<pre><code class="language-cpp">class MedianFinder {
+    priority_queue&lt;int&gt; lo;                                  // max-heap: smaller half
+    priority_queue&lt;int, vector&lt;int&gt;, greater&lt;int&gt;&gt; hi;      // min-heap: larger half
+public:
+    void addNum(int num) {
+        lo.push(num);                       // tentatively add to the lower half
+        hi.push(lo.top()); lo.pop();        // move its max to the upper half (keeps order)
+        if (hi.size() &gt; lo.size()) {        // rebalance so lo has &gt;= hi
+            lo.push(hi.top()); hi.pop();
+        }
+    }
+    double findMedian() {
+        if (lo.size() &gt; hi.size()) return lo.top();          // odd count
+        return (lo.top() + hi.top()) / 2.0;                  // even count
+    }
+};
+</code></pre>
+<h3 id="why-the-push-then-shift-dance">Why the Push-Then-Shift Dance</h3>
+<p>Pushing to <code>lo</code> then moving <code>lo.top()</code> to <code>hi</code> guarantees the <em>ordering</em> invariant (everything in <code>lo</code> ≤ everything in <code>hi</code>) without comparing values manually — the heaps sort it out. The final rebalance enforces the <em>size</em> invariant. Keeping both invariants is what makes <code>findMedian</code> O(1). This two-heaps idea generalizes to "kth from each end," sliding-window median, and IPO-style problems.</p>
+<ul>
+<li><strong>addNum</strong> O(log n), <strong>findMedian</strong> O(1), <strong>Space</strong> O(n).</li>
+</ul>
+<hr>
+<h2 id="chapter-4-the-heap-driven-greedy-loop-scheduling">Chapter 4: The Heap-Driven Greedy Loop (Scheduling)</h2>
+<p>The pattern: repeatedly <strong>take the best available item, act, and possibly push new items back</strong>. A priority queue makes "the best available" O(log n) instead of an O(n) scan, turning many greedy schedulers from O(n²) to O(n log n).</p>
+<h3 id="the-shape">The Shape</h3>
+<pre><code class="language-cpp">priority_queue&lt;...&gt; pq;        // ordered by the greedy priority (urgency, cost, size, ...)
+// seed pq with initial items
+while (!pq.empty()) {
+    auto best = pq.top(); pq.pop();   // the most urgent / cheapest / largest
+    // act on `best`
+    // possibly push new items that became available, or push a modified `best` back
+}
+</code></pre>
+<h3 id="worked-example-last-stone-weight-leetcode-1046">Worked Example: Last Stone Weight (<a href="https://leetcode.com/problems/last-stone-weight/">LeetCode 1046</a>)</h3>
+<p><strong>Problem</strong>: Repeatedly smash the two heaviest stones; if unequal, the difference goes back. Return the last stone's weight (or 0).</p>
+<p><strong>The Core Insight</strong>: "Repeatedly take the two heaviest" = a <strong>max-heap</strong>, popping twice and pushing the difference back.</p>
+<pre><code class="language-cpp">int lastStoneWeight(vector&lt;int&gt;&amp; stones) {
+    priority_queue&lt;int&gt; pq(stones.begin(), stones.end());   // max-heap (heapify O(n))
+    while (pq.size() &gt; 1) {
+        int a = pq.top(); pq.pop();      // heaviest
+        int b = pq.top(); pq.pop();      // second heaviest
+        if (a != b) pq.push(a - b);      // remainder goes back
+    }
+    return pq.empty() ? 0 : pq.top();
+}
+</code></pre>
+<p><strong>Trace</strong> for <code>[2,7,4,1,8,1]</code> (max-heap):</p>
+<pre><code>pop 8, pop 7 -&gt; push 1     heap: {4,2,1,1,1}
+pop 4, pop 2 -&gt; push 2     heap: {2,1,1,1}
+pop 2, pop 1 -&gt; push 1     heap: {1,1,1}
+pop 1, pop 1 -&gt; equal      heap: {1}
+result = 1
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n log n), <strong>Space</strong> O(n). Constructing a <code>priority_queue</code> from a range heapifies in O(n) — cheaper than n pushes.</li>
+</ul>
+<p>The greedy-loop pattern, with priorities like "earliest deadline," "lowest cost," or "highest profit," powers Task Scheduler, Meeting Rooms II, IPO, Single-Threaded CPU, and Minimum Cost to Hire Workers (Parts 4–5).</p>
+<hr>
+<h2 id="chapter-5-custom-comparators-in-depth">Chapter 5: Custom Comparators in Depth</h2>
+<p>Real problems rarely sort by a bare <code>int</code>. You sort pairs, tuples, or objects by some field — and the comparator direction decides min vs max.</p>
+<h3 id="the-rule-say-it-until-its-automatic">The Rule (say it until it's automatic)</h3>
+<p>For <code>priority_queue&lt;T, vector&lt;T&gt;, Compare&gt;</code>, <code>Compare(a, b)</code> means "<code>a</code> is <em>less than</em> <code>b</code>," and the element that is <strong>greatest</strong> under this ordering sits on <code>top()</code>.</p>
+<ul>
+<li><code>less&lt;T&gt;</code> (default) → <strong>max-heap</strong>.</li>
+<li><code>greater&lt;T&gt;</code> → <strong>min-heap</strong>.</li>
+<li>A lambda <code> 0 { return a.X &gt; b.X; }</code> makes "smaller X" the greatest → <strong>min-heap by X</strong>.</li>
+</ul>
+<h3 id="pairs-and-tuples-compare-lexicographically">Pairs and Tuples (compare lexicographically)</h3>
+<pre><code class="language-cpp">// Min-heap of {distance, point}: smallest distance on top.
+priority_queue&lt;pair&lt;int,int&gt;, vector&lt;pair&lt;int,int&gt;&gt;, greater&lt;&gt;&gt; pq;
+pq.push({dist, id});
+// tuple&lt;int,int,int&gt; compares element-by-element, left to right.
+</code></pre>
+<h3 id="custom-objects-via-a-lambda">Custom Objects via a Lambda</h3>
+<pre><code class="language-cpp">struct Task { int id, priority, cost; };
+auto cmp = [](const Task&amp; a, const Task&amp; b) {
+    return a.priority &gt; b.priority;   // smaller priority value = higher urgency -&gt; min-heap
+};
+priority_queue&lt;Task, vector&lt;Task&gt;, decltype(cmp)&gt; pq(cmp);
+</code></pre>
+<h3 id="multi-key-ordering">Multi-Key Ordering</h3>
+<pre><code class="language-cpp">// Order by priority ascending, then by id ascending as a tiebreaker:
+auto cmp = [](const Task&amp; a, const Task&amp; b) {
+    if (a.priority != b.priority) return a.priority &gt; b.priority;
+    return a.id &gt; b.id;
+};
+</code></pre>
+<p>When unsure which direction you've built, push two known values and inspect <code>top()</code> — a five-second check that saves a wrong answer.</p>
+<hr>
+<h2 id="chapter-6-choosing-the-right-pattern">Chapter 6: Choosing the Right Pattern</h2>
+<table>
+<thead>
+<tr>
+<th>The problem asks…</th>
+<th>Use…</th>
+<th>Heap choice</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>k largest / most frequent / closest</td>
+<td>fixed-size-k heap</td>
+<td><strong>min-heap</strong> of size k</td>
+</tr>
+<tr>
+<td>k smallest</td>
+<td>fixed-size-k heap</td>
+<td><strong>max-heap</strong> of size k</td>
+</tr>
+<tr>
+<td>merge k sorted sequences</td>
+<td>k-way merge (heap of heads)</td>
+<td><strong>min-heap</strong></td>
+</tr>
+<tr>
+<td>running / sliding-window median</td>
+<td>two heaps</td>
+<td>max-heap (low) + min-heap (high)</td>
+</tr>
+<tr>
+<td>repeatedly take the largest, put back</td>
+<td>greedy loop</td>
+<td><strong>max-heap</strong></td>
+</tr>
+<tr>
+<td>schedule by earliest deadline / lowest cost</td>
+<td>greedy loop</td>
+<td><strong>min-heap</strong> by that key</td>
+</tr>
+<tr>
+<td>kth largest (one query)</td>
+<td>fixed-size-k heap</td>
+<td>min-heap (or Quickselect O(n))</td>
+</tr>
+</tbody>
+</table>
+<p>When two could work, the size-k heap is preferred over sorting whenever k ≪ n, and the heap-driven greedy is preferred over re-scanning whenever you repeatedly need the extreme of a <em>changing</em> set.</p>
+<hr>
+<h2 id="chapter-7-practice-problems">Chapter 7: Practice Problems</h2>
+<h3 id="must-solve-before-proceeding-these-are-the-patterns">Must Solve Before Proceeding (these ARE the patterns)</h3>
+<ul>
+<li>Kth Largest Element in an Array (215) — fixed-size-k heap</li>
+<li>Kth Largest Element in a Stream (703) — streaming size-k heap</li>
+<li>Last Stone Weight (1046) — greedy max-heap loop</li>
+<li>Merge k Sorted Lists (23) — k-way merge</li>
+<li>Find Median from Data Stream (295) — two heaps</li>
+<li>Top K Frequent Elements (347) — count + size-k heap</li>
+</ul>
+<h3 id="reinforcement">Reinforcement</h3>
+<ul>
+<li>K Closest Points to Origin (973) — size-k heap by distance</li>
+<li>Find K Pairs with Smallest Sums (373) — k-way-merge flavor</li>
+<li>Task Scheduler (621) — greedy with frequencies</li>
+<li>Kth Smallest Element in a Sorted Matrix (378) — k-way merge over rows</li>
+</ul>
+<p>If the min-vs-max decision isn't automatic — if you hesitate on "k largest needs which heap?" — stay here. Parts 3–5 assume these patterns are reflexes.</p>
+<hr>
+<h2 id="summary-key-takeaways-from-part-2">Summary: Key Takeaways from Part 2</h2>
+<ul>
+<li><strong>Fixed-size-k heap</strong>: keep the k largest with a <strong>min-heap</strong> (k smallest with a <strong>max-heap</strong>); O(n log k) beats sorting when k is small. The inversion is the most important heap instinct.</li>
+<li><strong>K-way merge</strong>: a <strong>min-heap of the current heads</strong> merges k sorted sequences in O(N log k); each entry must carry context to fetch its successor.</li>
+<li><strong>Two heaps</strong>: a max-heap (lower half) and min-heap (upper half), balanced, give the running median in O(1) per query; the push-then-shift dance maintains the ordering invariant automatically.</li>
+<li><strong>Heap-driven greedy</strong>: a priority queue turns "repeatedly take the best of a changing set" from O(n²) into O(n log n) (Last Stone Weight, scheduling).</li>
+<li><strong>Comparators</strong>: <code>greater</code>/"return a &gt; b" → min-heap; <code>less</code>/"return a &lt; b" → max-heap. When unsure, test with two known values.</li>
+<li>Constructing a <code>priority_queue</code> from a range <strong>heapifies in O(n)</strong>.</li>
+</ul>
+<hr>
+<h2 id="whats-next-in-part-3">What's Next in Part 3</h2>
+<p>Part 3 is your first problem bank: easy problems that drill each pattern in isolation — streaming kth-largest, the greedy max-heap loop, simple top-K, and priority-driven selection. Each cements one pattern and the min-vs-max decision, building the recognition you'll lean on for the harder top-K, scheduling, and two-heaps problems in Parts 4 and 5.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/heaps_priority_queues/part2.html">Mark as read</button></div>
+<nav class="band pn"><a href="part1.html"><span>Previous</span>Heaps &amp; Priority Queues Mastery Guide — Part 1: Foundations</a><a href="part3.html"><span>Next</span>Heaps &amp; Priority Queues Mastery Guide — Part 3: Easy Problems</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linked List Mastery Guide — Part 2: Core Techniques</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Linked list</p><h1>Linked List Mastery Guide — Part 2: Core Techniques</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/linked_list/part-02"</p>
+<hr>
+<h1 id="linked-list-mastery-guide-part-2-core-techniques">Linked List Mastery Guide — Part 2: Core Techniques</h1>
+<h2 id="introduction-why-these-techniques-are-everything">Introduction: Why These Techniques Are Everything</h2>
+<p>There are only about six fundamental maneuvers in linked lists. Almost every problem you will ever see — easy, medium, or hard — is one of these moves, or two of them composed:</p>
+<ol>
+<li><strong>The dummy-head pattern</strong> — kill head-change special cases</li>
+<li><strong>Iterative reversal</strong> — the three-pointer dance</li>
+<li><strong>Recursive reversal</strong> — the same move expressed as recursion</li>
+<li><strong>Fast/slow pointers</strong> — find the middle, detect cycles, find cycle start</li>
+<li><strong>The gap method</strong> — "nth from the end" in one pass</li>
+<li><strong>Merging two sorted lists</strong> — the splice loop</li>
+</ol>
+<p>Master these six until your hands type them without thought. Then Parts 3–5 are just recognizing <em>which</em> moves a problem needs and in what order. This part is the highest-leverage reading in the entire guide.</p>
+<hr>
+<h2 id="chapter-1-the-dummy-head-pattern">Chapter 1: The Dummy-Head Pattern</h2>
+<h3 id="the-problem-it-solves">The Problem It Solves</h3>
+<p>Consider deleting all nodes equal to a target value. The body of the loop is easy: <code>prev-&gt;next = curr-&gt;next</code>. But what if the node to delete is the <em>head</em>? There is no <code>prev</code>. Now you need a separate branch that reassigns <code>head</code>. Every insert/delete-at-front problem grows this ugly special case.</p>
+<p>The dummy node erases it. Place a fake node before the head. Now <em>every</em> real node has a predecessor, including the original head.</p>
+<pre><code>dummy -&gt; [3] -&gt; [7] -&gt; [1] -&gt; nullptr
+  ^
+ prev starts here; head == dummy-&gt;next
+</code></pre>
+<h3 id="the-template">The Template</h3>
+<pre><code class="language-cpp">ListNode* operateOnList(ListNode* head) {
+    ListNode dummy(0);          // sentinel; value is irrelevant
+    dummy.next = head;          // dummy sits before the real head
+    ListNode* prev = &amp;dummy;    // prev always has something behind curr
+
+    ListNode* curr = head;
+    while (curr) {
+        if (/* keep curr */) {
+            prev = curr;        // advance prev only when we keep
+        } else {
+            prev-&gt;next = curr-&gt;next;   // splice curr out — works even if curr was head
+        }
+        curr = curr-&gt;next;
+    }
+    return dummy.next;          // the (possibly new) head
+}
+</code></pre>
+<h3 id="worked-example-remove-linked-list-elements-leetcode-203">Worked Example: Remove Linked List Elements (<a href="https://leetcode.com/problems/remove-linked-list-elements/">LeetCode 203</a>)</h3>
+<p><strong>Problem</strong>: Delete all nodes equal to <code>val</code>.</p>
+<pre><code class="language-cpp">ListNode* removeElements(ListNode* head, int val) {
+    ListNode dummy(0);
+    dummy.next = head;
+    ListNode* prev = &amp;dummy;
+    ListNode* curr = head;
+
+    while (curr) {
+        if (curr-&gt;val == val) {
+            prev-&gt;next = curr-&gt;next;   // skip curr; prev stays put
+        } else {
+            prev = curr;               // keep curr; advance prev
+        }
+        curr = curr-&gt;next;             // always advance curr
+    }
+    return dummy.next;
+}
+</code></pre>
+<p>Without the dummy, deleting a run of target values <em>at the head</em> (<code>6 -&gt; 6 -&gt; 1</code>, val = 6) forces a separate <code>while (head &amp;&amp; head-&gt;val == val) head = head-&gt;next;</code> preamble. The dummy makes that disappear. <strong>Whenever the head might change, use a dummy.</strong> This is the single most useful habit in this guide.</p>
+<blockquote>
+<p>A note on <code>ListNode dummy(0)</code> vs <code>new ListNode(0)</code>: declaring the dummy on the stack (as above) means it's automatically cleaned up and never leaks. We take its address with <code>&amp;dummy</code>. Just remember to return <code>dummy.next</code>, never <code>&amp;dummy</code>.</p>
+</blockquote>
+<hr>
+<h2 id="chapter-2-iterative-reversal-the-three-pointer-dance">Chapter 2: Iterative Reversal — The Three-Pointer Dance</h2>
+<p>Reversing a singly linked list in place is <em>the</em> defining linked-list skill. If you can do this cold, you can do most of the rest.</p>
+<h3 id="the-goal">The Goal</h3>
+<pre><code>Before:  1 -&gt; 2 -&gt; 3 -&gt; 4 -&gt; nullptr
+After:   nullptr &lt;- 1 &lt;- 2 &lt;- 3 &lt;- 4      (i.e. head is now 4)
+</code></pre>
+<p>We walk the list once, flipping each <code>next</code> pointer to point backwards. The trap: the instant you flip <code>curr-&gt;next</code> to point back, you've lost the forward link — so you must save it first.</p>
+<h3 id="the-code">The Code</h3>
+<pre><code class="language-cpp">ListNode* reverseList(ListNode* head) {
+    ListNode* prev = nullptr;   // everything to the left is already reversed
+    ListNode* curr = head;      // the node we're currently flipping
+
+    while (curr) {
+        ListNode* nxt = curr-&gt;next;  // 1. SAVE the forward link (cardinal rule)
+        curr-&gt;next = prev;           // 2. FLIP: point backwards
+        prev = curr;                 // 3. ADVANCE prev to curr
+        curr = nxt;                  // 4. ADVANCE curr to saved next
+    }
+    return prev;   // prev is the new head (curr is now nullptr)
+}
+</code></pre>
+<h3 id="trace-for-1-2-3">Trace for <code>1 -&gt; 2 -&gt; 3</code></h3>
+<pre><code>Start:  prev=null   curr=1-&gt;2-&gt;3
+
+Iter 1: nxt = 2-&gt;3
+        1-&gt;next = null      list view: null&lt;-1   2-&gt;3
+        prev = 1            curr = 2
+Iter 2: nxt = 3
+        2-&gt;next = 1         null&lt;-1&lt;-2   3
+        prev = 2            curr = 3
+Iter 3: nxt = null
+        3-&gt;next = 2         null&lt;-1&lt;-2&lt;-3
+        prev = 3            curr = null
+Loop ends. return prev = 3.   Result: 3 -&gt; 2 -&gt; 1 -&gt; null
+</code></pre>
+<p>Memorize the four-line body in order: <strong>save, flip, advance prev, advance curr.</strong> Swap any two and you either spin forever or amputate the list.</p>
+<ul>
+<li><strong>Time</strong>: O(n), one pass.</li>
+<li><strong>Space</strong>: O(1), three pointers.</li>
+</ul>
+<hr>
+<h2 id="chapter-3-recursive-reversal-the-same-move-expressed-differently">Chapter 3: Recursive Reversal — The Same Move, Expressed Differently</h2>
+<p>The recursive version trips people up because the rewiring happens on the way <em>back up</em> the call stack.</p>
+<pre><code class="language-cpp">ListNode* reverseListRec(ListNode* head) {
+    // Base case: empty list or single node is its own reverse
+    if (head == nullptr || head-&gt;next == nullptr) {
+        return head;
+    }
+
+    // Reverse everything AFTER head. newHead is the last node of the
+    // original list, which becomes the head of the reversed list.
+    ListNode* newHead = reverseListRec(head-&gt;next);
+
+    // At this point: head -&gt; X, and X...end is already reversed.
+    // head-&gt;next is the node that should now point BACK to head.
+    head-&gt;next-&gt;next = head;   // make the next node point back to us
+    head-&gt;next = nullptr;      // we become the new tail (for now)
+
+    return newHead;            // the same new head bubbles all the way up
+}
+</code></pre>
+<h3 id="why-head-next-next-head-works">Why <code>head-&gt;next-&gt;next = head</code> Works</h3>
+<p>Picture the call where <code>head</code> is node 2 in <code>1 -&gt; 2 -&gt; 3</code>:</p>
+<ul>
+<li>The recursive call already turned <code>3</code> into the head and made <code>3 -&gt; 2... wait, no</code> — it returned <code>3</code>, and <code>2-&gt;next</code> is still <code>3</code>.</li>
+<li><code>head-&gt;next</code> is <code>3</code>. We want <code>3</code> to point back to <code>2</code>. That's <code>head-&gt;next-&gt;next = head</code>, i.e. <code>3-&gt;next = 2</code>.</li>
+<li>
+<p>Then <code>head-&gt;next = nullptr</code> makes <code>2</code> a tail so the chain ends correctly until its own parent rewires it.</p>
+</li>
+<li>
+<p><strong>Time</strong>: O(n).</p>
+</li>
+<li><strong>Space</strong>: O(n) call stack — the real cost versus the iterative version. In interviews, mention this tradeoff; iterative is usually preferred for production.</li>
+</ul>
+<hr>
+<h2 id="chapter-4-fastslow-pointers-the-runner-technique">Chapter 4: Fast/Slow Pointers — The Runner Technique</h2>
+<p>Two pointers moving at different speeds unlock a whole family of problems. The fast pointer moves two steps for every one step of the slow pointer.</p>
+<h3 id="41-find-the-middle-leetcode-876">4.1 Find the Middle (<a href="https://leetcode.com/problems/middle-of-the-linked-list/">LeetCode 876</a>)</h3>
+<p>When <code>fast</code> reaches the end, <code>slow</code> is at the middle.</p>
+<pre><code class="language-cpp">ListNode* middleNode(ListNode* head) {
+    ListNode* slow = head;
+    ListNode* fast = head;
+    // fast moves twice as fast; when it (or its next) hits null, slow is mid.
+    while (fast &amp;&amp; fast-&gt;next) {
+        slow = slow-&gt;next;          // +1
+        fast = fast-&gt;next-&gt;next;    // +2
+    }
+    return slow;
+}
+</code></pre>
+<p><strong>The even/odd subtlety</strong> — this is the detail interviewers probe:</p>
+<pre><code>Odd length  1 2 3 4 5 :  fast stops past 5; slow lands on 3 (the true middle).
+Even length 1 2 3 4   :  with this loop, slow lands on 3 (the SECOND middle).
+</code></pre>
+<p>If you need the <strong>first</strong> of the two middles (common when splitting a list for merge sort), start <code>fast = head-&gt;next</code> instead:</p>
+<pre><code class="language-cpp">ListNode* slow = head, *fast = head-&gt;next;   // gives FIRST middle on even length
+while (fast &amp;&amp; fast-&gt;next) { slow = slow-&gt;next; fast = fast-&gt;next-&gt;next; }
+// now slow is the end of the first half — perfect for splitting
+</code></pre>
+<p>Know both variants and <em>why</em> they differ. "Which middle?" is a classic follow-up.</p>
+<h3 id="42-detect-a-cycle-leetcode-141-floyds-tortoise-and-hare">4.2 Detect a Cycle (<a href="https://leetcode.com/problems/linked-list-cycle/">LeetCode 141</a>) — Floyd's Tortoise and Hare</h3>
+<p>If there's a cycle, the fast pointer eventually laps the slow one and they collide. If there's no cycle, fast simply runs off the end.</p>
+<pre><code class="language-cpp">bool hasCycle(ListNode* head) {
+    ListNode* slow = head;
+    ListNode* fast = head;
+    while (fast &amp;&amp; fast-&gt;next) {
+        slow = slow-&gt;next;          // +1
+        fast = fast-&gt;next-&gt;next;    // +2
+        if (slow == fast) return true;   // they met -&gt; cycle exists
+    }
+    return false;                   // fast escaped -&gt; no cycle
+}
+</code></pre>
+<p><strong>Why they must meet inside a cycle</strong>: once both are in the loop, each step the gap between them shrinks by exactly 1 (fast gains 1 per step). A gap that decreases by 1 every step inside a finite ring must hit 0. They cannot "jump over" each other because the closing happens one unit at a time.</p>
+<h3 id="43-find-the-cycles-start-leetcode-142-the-beautiful-part">4.3 Find the Cycle's Start (<a href="https://leetcode.com/problems/linked-list-cycle-ii/">LeetCode 142</a>) — The Beautiful Part</h3>
+<p>After they meet, reset one pointer to the head and advance both by 1. They meet again exactly at the cycle's entry.</p>
+<pre><code class="language-cpp">ListNode* detectCycle(ListNode* head) {
+    ListNode* slow = head, *fast = head;
+    while (fast &amp;&amp; fast-&gt;next) {
+        slow = slow-&gt;next;
+        fast = fast-&gt;next-&gt;next;
+        if (slow == fast) {                 // phase 1: collision
+            ListNode* p = head;             // phase 2: find entry
+            while (p != slow) {
+                p = p-&gt;next;
+                slow = slow-&gt;next;
+            }
+            return p;                       // the cycle's start node
+        }
+    }
+    return nullptr;                         // no cycle
+}
+</code></pre>
+<p><strong>The math, briefly.</strong> Let the distance from head to the cycle entry be <code>a</code>, and the meeting point be <code>b</code> nodes into the cycle (cycle length <code>c</code>). When they meet, slow has traveled <code>a + b</code> and fast has traveled twice that: <code>2(a + b)</code>. Fast's distance is also <code>a + b + k*c</code> for some integer <code>k</code> (it went around <code>k</code> extra times). Setting <code>2(a+b) = a + b + k*c</code> gives <code>a + b = k*c</code>, so <code>a = k*c - b</code>. That means walking <code>a</code> steps from the head lands you exactly where walking <code>a</code> steps from the meeting point lands — at the entry. Hence the two-pointer-at-speed-1 reunion.</p>
+<p>You don't need to reproduce the proof in an interview, but understanding it means you'll never misremember the algorithm.</p>
+<hr>
+<h2 id="chapter-5-the-gap-method-nth-node-from-the-end-leetcode-19">Chapter 5: The Gap Method — Nth Node From the End (<a href="https://leetcode.com/problems/remove-nth-node-from-end-of-list/">LeetCode 19</a>)</h2>
+<p><strong>Problem</strong>: Remove the nth node from the <em>end</em> in one pass.</p>
+<p>The trick: advance a <code>fast</code> pointer <code>n</code> steps first, opening a gap of exactly <code>n</code>. Then move <code>fast</code> and <code>slow</code> together. When <code>fast</code> hits the end, <code>slow</code> is <code>n</code> from the end — sitting right before the node to delete (with a dummy in front to handle "remove the head").</p>
+<pre><code class="language-cpp">ListNode* removeNthFromEnd(ListNode* head, int n) {
+    ListNode dummy(0);
+    dummy.next = head;
+    ListNode* fast = &amp;dummy;
+    ListNode* slow = &amp;dummy;
+
+    // Open a gap of n+1 (so slow stops BEFORE the target, with dummy covering head removal)
+    for (int i = 0; i &lt;= n; i++) {
+        fast = fast-&gt;next;          // assumes n &lt;= length, as the problem guarantees
+    }
+    // Move both until fast runs off the end
+    while (fast) {
+        fast = fast-&gt;next;
+        slow = slow-&gt;next;
+    }
+    // slow is now the node BEFORE the one to remove
+    ListNode* target = slow-&gt;next;
+    slow-&gt;next = target-&gt;next;
+    delete target;                  // free it (LeetCode tolerates omitting this)
+    return dummy.next;
+}
+</code></pre>
+<p><strong>Trace</strong> for <code>1 -&gt; 2 -&gt; 3 -&gt; 4 -&gt; 5</code>, <code>n = 2</code> (remove the <code>4</code>):</p>
+<pre><code>After the gap loop (i = 0..2, three advances):  fast at node 3, slow at dummy.
+Move together:
+   fast 3-&gt;4, slow dummy-&gt;1
+   fast 4-&gt;5, slow 1-&gt;2
+   fast 5-&gt;null, slow 2-&gt;3
+fast is null. slow = node 3. target = node 4. slow-&gt;next = node 5.
+Result: 1 -&gt; 2 -&gt; 3 -&gt; 5
+</code></pre>
+<p>The dummy is what makes "remove the head" (<code>n == length</code>) just work, with no special case.</p>
+<hr>
+<h2 id="chapter-6-merging-two-sorted-lists-leetcode-21">Chapter 6: Merging Two Sorted Lists (<a href="https://leetcode.com/problems/merge-two-sorted-lists/">LeetCode 21</a>)</h2>
+<p><strong>Problem</strong>: Splice two sorted lists into one sorted list.</p>
+<p>This is the splice loop, and it's the kernel of merge sort on lists (Part 4). Dummy node again, for the same reason: we don't want to special-case choosing the very first node.</p>
+<pre><code class="language-cpp">ListNode* mergeTwoLists(ListNode* l1, ListNode* l2) {
+    ListNode dummy(0);
+    ListNode* tail = &amp;dummy;        // we always append to tail
+
+    while (l1 &amp;&amp; l2) {
+        if (l1-&gt;val &lt;= l2-&gt;val) {   // &lt;= keeps the merge stable
+            tail-&gt;next = l1;
+            l1 = l1-&gt;next;
+        } else {
+            tail-&gt;next = l2;
+            l2 = l2-&gt;next;
+        }
+        tail = tail-&gt;next;
+    }
+    // One list is exhausted; attach whatever remains of the other.
+    tail-&gt;next = l1 ? l1 : l2;
+    return dummy.next;
+}
+</code></pre>
+<p>Key points:</p>
+<ul>
+<li>We <strong>reuse the existing nodes</strong> — no <code>new</code> allocations. We're just relinking.</li>
+<li><code>tail-&gt;next = l1 ? l1 : l2</code> handles the leftover tail in one line, since the remainder is already sorted and terminated.</li>
+<li>Using <code>&lt;=</code> (not <code>&lt;</code>) makes the merge <strong>stable</strong>: equal elements keep their original relative order. This matters when you build a stable merge sort.</li>
+</ul>
+<h3 id="the-recursive-twin">The Recursive Twin</h3>
+<pre><code class="language-cpp">ListNode* mergeTwoListsRec(ListNode* l1, ListNode* l2) {
+    if (!l1) return l2;
+    if (!l2) return l1;
+    if (l1-&gt;val &lt;= l2-&gt;val) {
+        l1-&gt;next = mergeTwoListsRec(l1-&gt;next, l2);
+        return l1;
+    } else {
+        l2-&gt;next = mergeTwoListsRec(l1, l2-&gt;next);
+        return l2;
+    }
+}
+</code></pre>
+<p>Elegant, but O(n+m) stack space. Prefer the iterative version for long lists.</p>
+<hr>
+<h2 id="chapter-7-composing-the-moves-two-quick-demonstrations">Chapter 7: Composing the Moves — Two Quick Demonstrations</h2>
+<p>The whole point of Part 2 is that harder problems <em>combine</em> these primitives. Two previews:</p>
+<h3 id="palindrome-list-leetcode-234-find-middle-reverse-compare">Palindrome List (<a href="https://leetcode.com/problems/palindrome-linked-list/">LeetCode 234</a>) = find middle + reverse + compare</h3>
+<pre><code class="language-cpp">bool isPalindrome(ListNode* head) {
+    if (!head || !head-&gt;next) return true;
+
+    // 1. Find middle (fast/slow)
+    ListNode* slow = head, *fast = head;
+    while (fast &amp;&amp; fast-&gt;next) { slow = slow-&gt;next; fast = fast-&gt;next-&gt;next; }
+
+    // 2. Reverse the second half (in-place reversal)
+    ListNode* second = reverseList(slow);   // from Chapter 2
+
+    // 3. Compare the two halves
+    ListNode* p1 = head, *p2 = second;
+    bool ok = true;
+    while (p2) {                 // second half is the shorter/equal one
+        if (p1-&gt;val != p2-&gt;val) { ok = false; break; }
+        p1 = p1-&gt;next;
+        p2 = p2-&gt;next;
+    }
+    // (Optional: reverse the second half back to restore the input.)
+    return ok;
+}
+</code></pre>
+<p>Three primitives, one answer, O(1) space. That's the entire game.</p>
+<h3 id="reorder-via-middle-reverse-merge">Reorder via Middle + Reverse + Merge</h3>
+<p>"Reorder List" (<a href="https://leetcode.com/problems/reorder-list/">LeetCode 143</a>), covered fully in Part 4, is literally: find the middle, reverse the second half, then alternately merge the two halves. If Part 2 is solid, that problem writes itself.</p>
+<hr>
+<h2 id="chapter-8-complexity-analysis">Chapter 8: Complexity Analysis</h2>
+<h3 id="time-complexity">Time Complexity</h3>
+<table>
+<thead>
+<tr>
+<th>Technique</th>
+<th>Time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Walk / search / length</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Reverse (iterative or recursive)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Find middle / detect cycle / find cycle start</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Nth from end (gap method)</td>
+<td>O(n), single pass</td>
+</tr>
+<tr>
+<td>Merge two sorted lists</td>
+<td>O(n + m)</td>
+</tr>
+</tbody>
+</table>
+<p>Almost everything is O(n): you cannot beat "you must touch nodes to reach them."</p>
+<h3 id="space-complexity">Space Complexity</h3>
+<table>
+<thead>
+<tr>
+<th>Technique</th>
+<th>Space</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Iterative reversal / merge / fast-slow</td>
+<td><strong>O(1)</strong></td>
+</tr>
+<tr>
+<td>Recursive reversal / recursive merge</td>
+<td>O(n) call stack</td>
+</tr>
+</tbody>
+</table>
+<p>The recurring tradeoff: recursion reads cleaner but costs stack proportional to list length, risking overflow on long inputs. <strong>Default to iterative for linked lists</strong> unless recursion genuinely simplifies the logic, and always be ready to state the space cost.</p>
+<hr>
+<h2 id="chapter-9-practice-problems">Chapter 9: Practice Problems</h2>
+<h3 id="must-solve-before-proceeding-these-are-the-primitives">Must Solve Before Proceeding (these ARE the primitives)</h3>
+<ul>
+<li>Reverse Linked List (<a href="https://leetcode.com/problems/reverse-linked-list/">LeetCode 206</a>) — iterative <em>and</em> recursive</li>
+<li>Middle of the Linked List (<a href="https://leetcode.com/problems/middle-of-the-linked-list/">LeetCode 876</a>) — both middle variants</li>
+<li>Linked List Cycle (<a href="https://leetcode.com/problems/linked-list-cycle/">LeetCode 141</a>)</li>
+<li>Linked List Cycle II (<a href="https://leetcode.com/problems/linked-list-cycle-ii/">LeetCode 142</a>)</li>
+<li>Remove Nth Node From End of List (<a href="https://leetcode.com/problems/remove-nth-node-from-end-of-list/">LeetCode 19</a>)</li>
+<li>Merge Two Sorted Lists (<a href="https://leetcode.com/problems/merge-two-sorted-lists/">LeetCode 21</a>)</li>
+</ul>
+<h3 id="reinforcement">Reinforcement</h3>
+<ul>
+<li>Remove Linked List Elements (<a href="https://leetcode.com/problems/remove-linked-list-elements/">LeetCode 203</a>) — dummy pattern</li>
+<li>Palindrome Linked List (<a href="https://leetcode.com/problems/palindrome-linked-list/">LeetCode 234</a>) — compose three primitives</li>
+<li>Delete the Middle Node (<a href="https://leetcode.com/problems/delete-the-middle-node-of-a-linked-list/">LeetCode 2095</a>) — fast/slow + dummy</li>
+<li>Reverse Linked List II (<a href="https://leetcode.com/problems/reverse-linked-list-ii/">LeetCode 92</a>) — partial reversal (preview of Part 4)</li>
+</ul>
+<p>If any of the six "must solve" problems isn't automatic yet, stay here. Parts 3–5 assume these are reflexes.</p>
+<hr>
+<h2 id="summary-key-takeaways-from-part-2">Summary: Key Takeaways from Part 2</h2>
+<ul>
+<li><strong>Dummy node</strong> removes head-change special cases. Reach for it whenever the head might move.</li>
+<li><strong>Iterative reversal</strong> is <em>save, flip, advance prev, advance curr</em> — in that exact order. It is the most important four lines in linked lists.</li>
+<li><strong>Recursive reversal</strong> rewires on the way back up via <code>head-&gt;next-&gt;next = head; head-&gt;next = nullptr;</code>.</li>
+<li><strong>Fast/slow pointers</strong> find the middle, detect cycles (they must meet because the gap shrinks by 1 each step), and locate the cycle's entry (reset one pointer to head, walk both at speed 1).</li>
+<li><strong>The gap method</strong> solves "nth from the end" in one pass by pre-advancing <code>fast</code> by <code>n</code>.</li>
+<li><strong>Merging</strong> is the splice loop with a dummy; reuse nodes, attach the leftover tail in one line, use <code>&lt;=</code> for stability.</li>
+<li>Hard problems are these primitives <strong>composed</strong>. Learn the moves, then learn to sequence them.</li>
+</ul>
+<hr>
+<h2 id="whats-next-in-part-3">What's Next in Part 3</h2>
+<p>Part 3 is your first problem bank: 18 <em>easy</em> problems, grouped by the primitive they exercise — reversal, fast/slow, merge/splice, dummy-deletion, and two-list comparison. Each comes with the core insight, fully commented code, a trace, and complexity. The goal is to convert the Part 2 techniques into pattern recognition you can summon on sight.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/linked_list/part2.html">Mark as read</button></div>
+<nav class="band pn"><a href="part1.html"><span>Previous</span>Linked List Mastery Guide — Part 1: Foundations</a><a href="part3.html"><span>Next</span>Linked List Mastery Guide — Part 3: Easy Problems</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

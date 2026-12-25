@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Greedy Algorithms — Part 2: Core Techniques</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Greedy</p><h1>Greedy Algorithms — Part 2: Core Techniques</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/greedy-guide/part-02"</p>
+<hr>
+<h1 id="greedy-algorithms-part-2-core-techniques">Greedy Algorithms — Part 2: Core Techniques</h1>
+<blockquote>
+<p>The engine room. Six things to master: <strong>(1)</strong> the greedy recipe, <strong>(2)</strong> the exchange argument (so you can pick the <em>right</em> greedy choice), <strong>(3)</strong> choosing the sort key, <strong>(4)</strong> counterexample-hunting (disproving a bad greedy fast), <strong>(5)</strong> the greedy + heap "regret" pattern, <strong>(6)</strong> the interval-scan skeleton. Greedy code is short — these techniques are what make it <em>correct</em>.</p>
+</blockquote>
+<hr>
+<h2 id="21-the-greedy-recipe">2.1 The greedy recipe</h2>
+<p>Every greedy solution follows the same three steps:</p>
+<pre><code>1. SORT (or heap) by the key that makes the greedy choice safe.
+2. SCAN once, making the locally optimal choice and committing.
+3. PROVE the choice is safe (exchange argument) -- or disprove it (counterexample).
+</code></pre>
+<p>Step 3 is not optional thinking — it's how you <em>discover</em> steps 1 and 2. You don't guess the sort key and hope; you reason about which choice you could always swap toward, and that reasoning hands you the key. Beginners do 1→2 and pray. Strong problem-solvers do 3 first, which determines 1 and 2.</p>
+<hr>
+<h2 id="22-the-exchange-argument-worked">2.2 The exchange argument, worked</h2>
+<p>The exchange argument both <strong>proves</strong> a greedy and <strong>reveals</strong> the right greedy choice. Let's run it on the foundational interval problem.</p>
+<p><strong>Problem: Activity Selection / max non-overlapping intervals.</strong> Given intervals, choose the most that don't overlap.</p>
+<p><strong>Candidate greedy:</strong> sort by <strong>earliest end time</strong>; repeatedly take the next interval that starts after the last one taken ends.</p>
+<p><strong>Why earliest-end (the exchange):</strong> Let <code>G</code> be the greedy pick and <code>OPT</code> an optimal solution. Look at the first interval where they differ. Greedy chose the one that <strong>ends earliest</strong> among feasible options; <code>OPT</code> chose something that ends <strong>no earlier</strong>. Swap <code>OPT</code>'s choice for greedy's: the swapped interval ends at least as early, so it can't conflict with anything <code>OPT</code> scheduled later — feasibility is preserved, and the count is unchanged. Repeating, we morph <code>OPT</code> into <code>G</code> without ever reducing the count. Hence <code>G</code> is optimal. ∎</p>
+<pre><code class="language-cpp">int maxNonOverlapping(vector&lt;pair&lt;int,int&gt;&gt;&amp; iv) {   // (start, end)
+    sort(iv.begin(), iv.end(),
+         [](auto&amp; a, auto&amp; b){ return a.second &lt; b.second; });  // by END time
+    int count = 0, lastEnd = INT_MIN;
+    for (auto&amp; [s, e] : iv) {
+        if (s &gt;= lastEnd) { ++count; lastEnd = e; }   // take it; it ends earliest -&gt; safe
+    }
+    return count;
+}
+</code></pre>
+<p><strong>The lesson:</strong> the exchange argument <em>told us</em> to sort by end time. "Finishing earliest leaves the most room for the rest" is the intuition; the swap is the proof. Whenever you're unsure of a sort key, ask: <em>which ordering lets me always swap an optimal choice toward my greedy one without loss?</em></p>
+<hr>
+<h2 id="23-choosing-the-sort-key-the-crux">2.3 Choosing the sort key — the crux</h2>
+<p>Same problem, wrong key, wrong answer. Internalize these mappings (Part 6 has the full cheat sheet):</p>
+<table>
+<thead>
+<tr>
+<th>Goal</th>
+<th>Sort by</th>
+<th>Intuition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Max non-overlapping intervals / min removals</td>
+<td><strong>end</strong> ascending</td>
+<td>finish early → most room left</td>
+</tr>
+<tr>
+<td>Min arrows / min points to stab all intervals</td>
+<td><strong>end</strong> ascending</td>
+<td>same: greedy by earliest end</td>
+</tr>
+<tr>
+<td>Merge intervals / sweep</td>
+<td><strong>start</strong> ascending</td>
+<td>process in time order</td>
+</tr>
+<tr>
+<td>Max value under a budget (fractional)</td>
+<td><strong>value/weight</strong> desc</td>
+<td>best bang per unit first</td>
+</tr>
+<tr>
+<td>Schedule to meet deadlines / minimize lateness</td>
+<td><strong>deadline</strong> ascending</td>
+<td>urgent first (EDF)</td>
+</tr>
+<tr>
+<td>Pair extremes (boats, cookies, two-sum-ish)</td>
+<td><strong>value</strong>, two pointers</td>
+<td>match smallest-with-largest</td>
+</tr>
+<tr>
+<td>Assign biggest demand to biggest supply</td>
+<td><strong>value</strong> descending</td>
+<td>spend the strongest resource where needed</td>
+</tr>
+</tbody>
+</table>
+<p>When two keys both seem plausible, <strong>run a tiny exchange argument or build a 2–3 element counterexample</strong> for each — that resolves it fast.</p>
+<hr>
+<h2 id="24-counterexample-hunting-the-fastest-way-to-a-correct-answer">2.4 Counterexample-hunting (the fastest way to a correct answer)</h2>
+<p>In an interview you usually don't have time for a full proof. The practical substitute: <strong>before committing to a greedy, spend 60 seconds trying to break it</strong> with small adversarial inputs. This is cheaper than proving and catches most wrong greedies.</p>
+<p>How to hunt:</p>
+<ul>
+<li><strong>Try the extremes</strong> — one giant item among small ones, a tie, an interval that contains another, a value that's exactly on a boundary.</li>
+<li><strong>Try "greedy now blocks better later"</strong> — the signature failure. Construct a case where the locally best move forecloses a globally better one (coin change 30¢ with {25,10,1}).</li>
+<li><strong>Try ties</strong> — equal end times, equal ratios. Many greedies are correct except for a tie-break detail.</li>
+</ul>
+<p>If your candidate survives a genuine attempt to break it, trust it and code it (and mention to the interviewer that you tested it). If it breaks, you've just learned the problem is DP, or that you need a different key.</p>
+<blockquote>
+<p><strong>Discipline:</strong> <em>Never code a greedy you haven't tried to disprove.</em> The two-minute counterexample hunt is the single highest-value habit in this entire topic.</p>
+</blockquote>
+<hr>
+<h2 id="25-the-greedy-heap-regret-pattern">2.5 The greedy + heap "regret" pattern</h2>
+<p>Some problems are greedy <em>with the ability to revise</em>. You make optimistic choices, and when you hit a constraint, you <strong>undo the worst past choice</strong> using a heap. This "greedy with regret" handles problems a plain scan can't.</p>
+<p><strong>Shape (Minimum Refueling Stops, IPO, Course Schedule III):</strong></p>
+<pre><code>maintain a heap of &quot;choices I've provisionally made / could make&quot;
+scan forward:
+    when you CAN make a beneficial choice, push it onto the heap
+    when you're STUCK / over a limit, pop the heap to fix it:
+        - pop the BEST available fuel you passed (max-heap) -&gt; refueling stops
+        - pop the WORST course you took (max-heap of durations) -&gt; swap it out
+</code></pre>
+<pre><code class="language-cpp">// Minimum Refueling Stops sketch: reach `target` from `start` fuel.
+priority_queue&lt;int&gt; passedFuel;       // gas at stations we've driven past
+int stops = 0, fuel = startFuel, i = 0;
+while (fuel &lt; target) {
+    while (i &lt; n &amp;&amp; stations[i].pos &lt;= fuel)   // remember every reachable station's gas
+        passedFuel.push(stations[i++].gas);
+    if (passedFuel.empty()) return -1;          // can't reach, no gas to draw on
+    fuel += passedFuel.top(); passedFuel.pop(); // greedily take the BIGGEST gas seen
+    ++stops;
+}
+</code></pre>
+<p><strong>Core idea.</strong> You defer the decision of <em>which</em> station to refuel at: drive as far as you can, and only when you'd run dry do you "regret" and retroactively take the largest gas station you'd passed. The max-heap makes "the best option I've seen so far" an O(log n) pull. This combines this guide with the <strong>Heaps</strong> guide.</p>
+<hr>
+<h2 id="26-the-interval-scan-skeleton">2.6 The interval-scan skeleton</h2>
+<p>A large share of greedy problems are interval problems. They share a skeleton: <strong>sort by the right end, then sweep maintaining one running boundary.</strong></p>
+<pre><code class="language-cpp">sort(intervals by end (selection) or by start (merge));
+int boundary = SENTINEL;                  // lastEnd, or current merged end
+for (auto&amp; iv : intervals) {
+    if (iv conflicts with boundary) {
+        // selection: skip it.  merge: extend boundary.  count: ++removals.
+    } else {
+        // take it / start a new merged block; update boundary
+        boundary = iv.end;
+    }
+}
+</code></pre>
+<p>Three reflexes for intervals:</p>
+<ol>
+<li><strong>Selection / min-removal / min-arrows → sort by END</strong>, keep <code>lastEnd</code>, take when <code>start &gt;= lastEnd</code> (or <code>&gt;</code> if endpoints touching counts as overlap — <em>decide the boundary semantics explicitly</em>).</li>
+<li><strong>Merge / insert → sort by START</strong>, extend the current block while <code>next.start &lt;= curEnd</code>.</li>
+<li><strong>Resource counting (meeting rooms, car pooling) → sweep line</strong>: split each interval into +1 at start, −1 at end, sort events, track a running max. (Cross-refs the Heaps guide's min-heap-of-end-times alternative.)</li>
+</ol>
+<p>The boundary semantics (<code>&gt;=</code> vs <code>&gt;</code>, touching = overlap or not) is the classic off-by-one — pin it down from the problem statement before coding.</p>
+<hr>
+<h2 id="27-greedy-vs-dp-the-fast-decision">2.7 Greedy vs DP — the fast decision</h2>
+<p>When both seem possible, decide quickly:</p>
+<table>
+<thead>
+<tr>
+<th>Use <strong>greedy</strong> when…</th>
+<th>Use <strong>DP</strong> when…</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>one choice is provably safe (exchange works)</td>
+<td>choices interact; you must compare alternatives</td>
+</tr>
+<tr>
+<td>you never need to undo a committed choice</td>
+<td>you'd need to "take back" a choice (0/1 knapsack)</td>
+</tr>
+<tr>
+<td>a tiny counterexample hunt finds nothing</td>
+<td>you <em>can</em> construct a counterexample to the greedy</td>
+</tr>
+<tr>
+<td>sorting makes the answer fall out in one pass</td>
+<td>the answer depends on combinations across the input</td>
+</tr>
+</tbody>
+</table>
+<p>A useful tell: <strong>if you can break the natural greedy with a small example, it's DP.</strong> If you can't, and a sort makes it a clean scan, it's greedy. When genuinely unsure under time pressure, DP is the <em>safe</em> choice (it's a superset — it explores choices greedy commits to) but slower; mention the trade-off.</p>
+<hr>
+<h2 id="28-habits-that-prevent-greedy-bugs">2.8 Habits that prevent greedy bugs</h2>
+<ul>
+<li><strong>Try to break the greedy before coding it.</strong> (§2.4 — the cardinal rule.)</li>
+<li><strong>State the sort key and why</strong> ("by end time, because finishing early leaves the most room").</li>
+<li><strong>Pin down boundary semantics</strong> for intervals (<code>&gt;=</code> vs <code>&gt;</code>; does touching overlap?).</li>
+<li><strong>Handle ties deliberately</strong> — many greedies need a secondary sort key for ties.</li>
+<li><strong>Use <code>long long</code></strong> for sums/products that can overflow.</li>
+<li><strong>For greedy+heap, be explicit about min vs max heap</strong> — the direction is the whole correctness.</li>
+</ul>
+<hr>
+<h2 id="whats-next">What's Next</h2>
+<p><strong>Part 3 — Easy</strong> drills the safe, obvious greedies (Best Time to Buy/Sell II, Assign Cookies, Lemonade Change, Jump Game, Maximum Units). <strong>Part 4 — Medium</strong> is the interval and scheduling core (Non-overlapping Intervals, Merge Intervals, Gas Station, Partition Labels, Task Scheduler, Min Arrows) — every one leading with the sort key and <em>why it's safe.</em> <strong>Part 5 — Hard</strong> brings the greedy + heap "regret" pattern (Refueling Stops, IPO, Course Schedule III), the two-pass greedy (Candy), and Huffman coding, with a note on the matroid theory behind <em>why</em> greedy works.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/greedy-guide/part2.html">Mark as read</button></div>
+<nav class="band pn"><a href="part1.html"><span>Previous</span>Greedy Algorithms — Part 1: Foundations</a><a href="part3.html"><span>Next</span>Greedy Algorithms — Part 3: Easy Problems</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

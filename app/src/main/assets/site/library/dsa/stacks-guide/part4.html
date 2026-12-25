@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stacks &amp; Monotonic Stacks — Part 4: Medium Problems (The Interview Core)</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Stacks</p><h1>Stacks &amp; Monotonic Stacks — Part 4: Medium Problems (The Interview Core)</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/stacks-guide/part-04"</p>
+<hr>
+<h1 id="stacks-monotonic-stacks-part-4-medium-problems-the-interview-core">Stacks &amp; Monotonic Stacks — Part 4: Medium Problems (The Interview Core)</h1>
+<blockquote>
+<p>This is where most coding interviews live. Eleven problems across three patterns: <strong>monotonic stack for distance/order</strong> (Daily Temperatures, NGE II, Online Stock Span, 132 Pattern), <strong>greedy build with a monotonic stack</strong> (Remove K Digits, Remove Duplicate Letters), and <strong>parse/simulate</strong> (Asteroid Collision, Decode String, Reverse Polish Notation, Simplify Path, Validate Stack Sequences). Same format: Core Insight, commented code, trace, complexity.</p>
+</blockquote>
+<hr>
+<h2 id="chapter-a-monotonic-stack-distance-order">Chapter A — Monotonic Stack: Distance &amp; Order</h2>
+<h3 id="a1-daily-temperatures-the-canonical-medium-mono-stack">A1. Daily Temperatures ★ (the canonical medium mono-stack)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/daily-temperatures/">LC 739 — Daily Temperatures</a></p>
+<p><em>For each day, how many days until a warmer temperature? <code>[73,74,75,71,69,72,76,73] -&gt; [1,1,4,2,1,1,0,0]</code>.</em></p>
+<p><strong>Core Insight.</strong> This is Next-Greater-Element, but the question is <strong>how far</strong> — so the stack must store <strong>indices</strong>, and the answer is <code>i - poppedIndex</code>. Keep a stack of indices whose warmer day hasn't arrived (a decreasing-temperature stack). Today's temperature resolves every colder day still waiting.</p>
+<pre><code class="language-cpp">vector&lt;int&gt; dailyTemperatures(vector&lt;int&gt;&amp; t) {
+    int n = t.size();
+    vector&lt;int&gt; res(n, 0);                    // 0 = no warmer day ahead
+    stack&lt;int&gt; st;                            // INDICES, temps decreasing bottom-&gt;top
+    for (int i = 0; i &lt; n; ++i) {
+        while (!st.empty() &amp;&amp; t[st.top()] &lt; t[i]) {
+            int j = st.top(); st.pop();
+            res[j] = i - j;                    // distance, the whole reason we store indices
+        }
+        st.push(i);
+    }
+    return res;
+}
+</code></pre>
+<p><strong>Trace</strong> <code>[73,74,75,71,69,72,76,73]</code>:</p>
+<pre><code>i0 73: push          st=[0]
+i1 74: 73&lt;74 -&gt; res[0]=1, pop; push 1        st=[1]
+i2 75: 74&lt;75 -&gt; res[1]=1, pop; push 2        st=[2]
+i3 71: 75&gt;71 push    st=[2,3]
+i4 69: 71&gt;69 push    st=[2,3,4]
+i5 72: 69&lt;72 res[4]=1 pop; 71&lt;72 res[3]=2 pop; push 5   st=[2,5]
+i6 76: 72&lt;76 res[5]=1 pop; 75&lt;76 res[2]=4 pop; push 6   st=[6]
+i7 73: 76&gt;73 push    st=[6,7]
+end: res[6]=res[7]=0
+-&gt; [1,1,4,2,1,1,0,0]
+</code></pre>
+<p><strong>Complexity.</strong> O(n) time (each index pushed/popped once), O(n) space. <em>The defining medium mono-stack. The instant a problem asks "how many days/steps/positions until X," store indices and subtract.</em></p>
+<hr>
+<h3 id="a2-next-greater-element-ii-circular">A2. Next Greater Element II (circular)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/next-greater-element-ii/">LC 503 — Next Greater Element II</a></p>
+<p><em>Like NGE but the array is </em><em>circular</em><em> — the next greater can wrap around. <code>[1,2,1] -&gt; [2,-1,2]</code>.</em></p>
+<p><strong>Core Insight.</strong> Simulate two passes over the array by iterating <code>i</code> from <code>0</code> to <code>2n-1</code> and indexing with <code>i % n</code>. Push an index only on the first pass (or guard so each index enters once); the second pass lets early elements find a greater element that wraps around.</p>
+<pre><code class="language-cpp">vector&lt;int&gt; nextGreaterElements(vector&lt;int&gt;&amp; a) {
+    int n = a.size();
+    vector&lt;int&gt; res(n, -1);
+    stack&lt;int&gt; st;                            // indices, decreasing values
+    for (int i = 0; i &lt; 2 * n; ++i) {
+        int cur = a[i % n];
+        while (!st.empty() &amp;&amp; a[st.top()] &lt; cur) {
+            res[st.top()] = cur; st.pop();
+        }
+        if (i &lt; n) st.push(i);                // only push real indices in pass 1
+    }
+    return res;
+}
+</code></pre>
+<p><strong>Trace</strong> <code>[1,2,1]</code> (i goes 0..5):</p>
+<pre><code>i0 a=1 push0           st=[0]
+i1 a=2 1&lt;2 res[0]=2 pop; push1   st=[1]
+i2 a=1 2&gt;1 push2       st=[1,2]
+i3 a=1 (i%n=0) 1==1 no pop, i&gt;=n don't push   st=[1,2]
+i4 a=2 (i%n=1) 1&lt;2 res[2]=2 pop; 2==2 no pop   st=[1]
+i5 a=1 (i%n=2) 2&gt;1 no pop                       st=[1]
+end: res[1] stays -1  -&gt; [2,-1,2]
+</code></pre>
+<p><strong>Complexity.</strong> O(n) time, O(n) space. <em>The <code>2n</code> + <code>% n</code> circular trick recurs (circular subarray sums, etc.). Pushing only when <code>i &lt; n</code> keeps the answer-writing correct.</em></p>
+<hr>
+<h3 id="a3-online-stock-span">A3. Online Stock Span</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/online-stock-span/">LC 901 — Online Stock Span</a></p>
+<p><em>Stream of prices; for each, return the span = number of consecutive prior days (incl. today) with price ≤ today. Design a class.</em></p>
+<p><strong>Core Insight.</strong> This is Previous-Greater-Element in streaming form. Keep a <strong>decreasing</strong> stack of <code>(price, span)</code> pairs. A new price <em>absorbs</em> the span of every cheaper-or-equal day beneath it.</p>
+<pre><code class="language-cpp">class StockSpanner {
+    stack&lt;pair&lt;int,int&gt;&gt; st;                  // (price, accumulated span)
+public:
+    int next(int price) {
+        int span = 1;
+        while (!st.empty() &amp;&amp; st.top().first &lt;= price) {
+            span += st.top().second;           // swallow the span of cheaper days
+            st.pop();
+        }
+        st.push({price, span});
+        return span;
+    }
+};
+</code></pre>
+<p><strong>Trace</strong> prices <code>100,80,60,70,60,75,85</code>:</p>
+<pre><code>100 -&gt; span1, st=[(100,1)]
+80  -&gt; 100&gt;80, span1, st=[(100,1),(80,1)]
+60  -&gt; 80&gt;60,  span1, st=[...,(60,1)]
+70  -&gt; 60&lt;=70 swallow1 -&gt; span2; 80&gt;70 stop; st=[(100,1),(80,1),(70,2)]
+60  -&gt; 70&gt;60 span1
+75  -&gt; swallow 60(1)-&gt;2, 70(2)-&gt;4? wait: 70&lt;=75 swallow2 -&gt;span... -&gt; span4
+85  -&gt; swallows down to 100 -&gt; span6
+-&gt; [1,1,1,2,1,4,6]
+</code></pre>
+<p><strong>Complexity.</strong> Amortized O(1) per <code>next</code> (each price pushed/popped once), O(n) space. <em>Storing <code>(value, count)</code> pairs to </em><em>merge swallowed elements</em><em> is a key mono-stack variant — it reappears in Sum of Subarray Minimums (Part 5).</em></p>
+<hr>
+<h3 id="a4-132-pattern">A4. 132 Pattern</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/132-pattern/">LC 456 — 132 Pattern</a></p>
+<p><em>Is there <code>i &lt; j &lt; k</code> with <code>nums[i] &lt; nums[k] &lt; nums[j]</code>? Return true/false.</em></p>
+<p><strong>Core Insight.</strong> Scan <strong>right to left</strong>, maintaining a <strong>decreasing</strong> stack of candidate "3"s (the <code>nums[j]</code> values) and a variable <code>third</code> = the best possible "2" (<code>nums[k]</code>) — the largest value popped so far that's still below some bigger element. If any element to the left is <code>&lt; third</code>, we've found the "1". The trick: <code>third</code> is exactly the largest value that had a bigger element to its right.</p>
+<pre><code class="language-cpp">bool find132pattern(vector&lt;int&gt;&amp; nums) {
+    int n = nums.size();
+    int third = INT_MIN;                      // best &quot;2&quot; found so far
+    stack&lt;int&gt; st;                            // candidate &quot;3&quot;s, decreasing
+    for (int i = n - 1; i &gt;= 0; --i) {
+        if (nums[i] &lt; third) return true;     // nums[i] is the &quot;1&quot; &lt; &quot;2&quot; &lt; &quot;3&quot;
+        // promote: anything smaller than nums[i] becomes a valid &quot;2&quot;
+        while (!st.empty() &amp;&amp; st.top() &lt; nums[i]) {
+            third = st.top(); st.pop();        // st.top() had a bigger elt (nums[i]) to its right
+        }
+        st.push(nums[i]);
+    }
+    return false;
+}
+</code></pre>
+<p><strong>Trace</strong> <code>[3,1,4,2]</code> (right→left):</p>
+<pre><code>i3 v2: third=MIN, push2          st=[2]
+i2 v4: 4&gt;=third; 2&lt;4 -&gt; third=2, pop; push4   st=[4], third=2
+i1 v1: 1&lt;third(2) -&gt; TRUE
+</code></pre>
+<p><strong>Complexity.</strong> O(n) time, O(n) space. <em>A genuinely tricky mono-stack — the insight that <code>third</code> captures "largest value with a bigger element to its right" is the kind of thing to verbalize slowly in an interview.</em></p>
+<hr>
+<h2 id="chapter-b-greedy-build-with-a-monotonic-stack">Chapter B — Greedy Build with a Monotonic Stack</h2>
+<h3 id="b1-remove-k-digits">B1. Remove K Digits</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/remove-k-digits/">LC 402 — Remove K Digits</a></p>
+<p><em>Remove <code>k</code> digits from a number string to make the </em><em>smallest</em><em> possible result. <code>"1432219", k=3 -&gt; "1219"</code>.</em></p>
+<p><strong>Core Insight.</strong> To make a number small, you want smaller digits in higher place values. Scan left to right keeping a <strong>non-decreasing</strong> stack of digits: whenever the incoming digit is <strong>smaller</strong> than the top, the top is "too big too early" — pop it (spending one of your <code>k</code> removals). This greedily flattens peaks.</p>
+<pre><code class="language-cpp">string removeKdigits(string num, int k) {
+    string st;                                // result built as a digit stack
+    for (char c : num) {
+        while (k &gt; 0 &amp;&amp; !st.empty() &amp;&amp; st.back() &gt; c) {  // top is a too-early peak
+            st.pop_back(); --k;
+        }
+        st.push_back(c);
+    }
+    while (k &gt; 0) { st.pop_back(); --k; }     // leftover removals: drop from the end
+    // strip leading zeros
+    int i = 0; while (i &lt; (int)st.size() &amp;&amp; st[i] == '0') ++i;
+    string res = st.substr(i);
+    return res.empty() ? &quot;0&quot; : res;
+}
+</code></pre>
+<p><strong>Trace</strong> <code>"1432219", k=3</code>:</p>
+<pre><code>1 -&gt; &quot;1&quot;
+4 -&gt; &quot;14&quot;
+3 -&gt; 4&gt;3 pop(k2) -&gt; &quot;1&quot;, push -&gt; &quot;13&quot;
+2 -&gt; 3&gt;2 pop(k1) -&gt; &quot;1&quot;, push -&gt; &quot;12&quot;
+2 -&gt; 2==2 push -&gt; &quot;122&quot;
+1 -&gt; 2&gt;1 pop(k0) -&gt; &quot;12&quot;, push -&gt; &quot;121&quot;
+9 -&gt; &quot;1219&quot;  (k exhausted)
+-&gt; &quot;1219&quot;
+</code></pre>
+<p><strong>Complexity.</strong> O(n) time, O(n) space. <em>The "build a monotone result greedily, popping when a better choice arrives" pattern is huge — it's the same engine as Remove Duplicate Letters next.</em></p>
+<hr>
+<h3 id="b2-remove-duplicate-letters-aka-smallest-subsequence">B2. Remove Duplicate Letters (a.k.a. Smallest Subsequence)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/remove-duplicate-letters/">LC 316 — Remove Duplicate Letters</a></p>
+<p><em>Return the lexicographically smallest string that contains each distinct letter of <code>s</code> exactly once. <code>"cbacdcbc" -&gt; "acdb"</code>.</em></p>
+<p><strong>Core Insight.</strong> Same greedy mono-stack as Remove K Digits, with two guards: (1) only pop the top if it appears <strong>again later</strong> (so we don't lose a required letter), tracked with a remaining-count array; (2) don't push a letter already in the result, tracked with an in-stack boolean.</p>
+<pre><code class="language-cpp">string removeDuplicateLetters(string s) {
+    int cnt[26] = {0}; bool inStk[26] = {false};
+    for (char c : s) cnt[c - 'a']++;          // how many of each remain
+    string st;
+    for (char c : s) {
+        cnt[c - 'a']--;                        // consuming this occurrence
+        if (inStk[c - 'a']) continue;          // already placed, skip
+        // pop bigger letters that still appear later
+        while (!st.empty() &amp;&amp; st.back() &gt; c &amp;&amp; cnt[st.back() - 'a'] &gt; 0) {
+            inStk[st.back() - 'a'] = false;
+            st.pop_back();
+        }
+        st.push_back(c);
+        inStk[c - 'a'] = true;
+    }
+    return st;
+}
+</code></pre>
+<p><strong>Trace</strong> sketch <code>"cbacdcbc"</code>: builds <code>c</code>→<code>cb</code>(b&lt;c, but b appears later? pop logic)→… → final <code>"acdb"</code>. The two guards prevent dropping a last-occurrence letter and prevent duplicates.</p>
+<p><strong>Complexity.</strong> O(n) time (26-bounded inner work), O(1) extra (fixed arrays). <em>The "lexicographically smallest subject to constraints" family is almost always this greedy-mono-stack + occurrence-count combo.</em></p>
+<hr>
+<h2 id="chapter-c-parse-simulate">Chapter C — Parse &amp; Simulate</h2>
+<h3 id="c1-asteroid-collision">C1. Asteroid Collision</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/asteroid-collision/">LC 735 — Asteroid Collision</a></p>
+<p><em>Asteroids move right (+) or left (−); equal-size opposite collide and both vanish, else the smaller vanishes. Return survivors. <code>[5,10,-5] -&gt; [5,10]</code>.</em></p>
+<p><strong>Core Insight.</strong> A collision happens only when a <strong>right-mover</strong> meets a <strong>left-mover</strong>, i.e. stack top is <code>&gt; 0</code> and the new asteroid is <code>&lt; 0</code>. Resolve repeatedly against the top — the stack holds current survivors.</p>
+<pre><code class="language-cpp">vector&lt;int&gt; asteroidCollision(vector&lt;int&gt;&amp; a) {
+    vector&lt;int&gt; st;
+    for (int x : a) {
+        bool alive = true;
+        // collide while top is right-moving and x is left-moving
+        while (alive &amp;&amp; !st.empty() &amp;&amp; st.back() &gt; 0 &amp;&amp; x &lt; 0) {
+            if (st.back() &lt; -x) { st.pop_back(); }          // top loses, keep colliding
+            else if (st.back() == -x) { st.pop_back(); alive = false; } // both die
+            else { alive = false; }                          // x loses
+        }
+        if (alive) st.push_back(x);
+    }
+    return st;
+}
+</code></pre>
+<p><strong>Trace</strong> <code>[5,10,-5]</code>: push5; push10; <code>-5</code>: top10&gt;0 &amp; x&lt;0, 10 &lt; 5? no, 10==5? no, else x loses (alive=false). Result <code>[5,10]</code>.</p>
+<p><strong>Complexity.</strong> O(n) time, O(n) space. <em>The "top vs newcomer, resolve in a while-loop, maybe push" shape is the simulation cousin of the monotonic pop loop.</em></p>
+<hr>
+<h3 id="c2-decode-string">C2. Decode String</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/decode-string/">LC 394 — Decode String</a></p>
+<p><em>Decode <code>k[encoded]</code>. <code>"3[a2[c]]" -&gt; "accaccacc"</code>.</em></p>
+<p><strong>Core Insight.</strong> Nesting → stack. On <code>[</code>, <strong>push the current context</strong> (the count and the string built so far) and reset. On <code>]</code>, <strong>pop the context, repeat the inner string <code>k</code> times, and append.</strong> Two stacks (or one stack of pairs) hold the saved counts and strings.</p>
+<pre><code class="language-cpp">string decodeString(string s) {
+    stack&lt;int&gt; counts;
+    stack&lt;string&gt; strs;
+    string cur; int k = 0;
+    for (char c : s) {
+        if (isdigit(c)) k = k * 10 + (c - '0');           // multi-digit counts
+        else if (c == '[') { counts.push(k); strs.push(cur); k = 0; cur = &quot;&quot;; }
+        else if (c == ']') {
+            string inner = cur;
+            cur = strs.top(); strs.pop();
+            int rep = counts.top(); counts.pop();
+            while (rep--) cur += inner;                    // expand this level
+        } else cur += c;                                   // plain letter
+    }
+    return cur;
+}
+</code></pre>
+<p><strong>Trace</strong> <code>"3[a2[c]]"</code>:</p>
+<pre><code>'3' k=3
+'[' push count3, push str&quot;&quot;; k=0 cur=&quot;&quot;
+'a' cur=&quot;a&quot;
+'2' k=2
+'[' push count2, push str&quot;a&quot;; k=0 cur=&quot;&quot;
+'c' cur=&quot;c&quot;
+']' pop: cur=&quot;a&quot;, rep2 -&gt; &quot;a&quot;+&quot;c&quot;+&quot;c&quot; = &quot;acc&quot;
+']' pop: cur=&quot;&quot;,  rep3 -&gt; &quot;acc&quot;*3 = &quot;accaccacc&quot;
+-&gt; &quot;accaccacc&quot;
+</code></pre>
+<p><strong>Complexity.</strong> O(output length) time, O(depth × segment) space. <em>The textbook "save context on open, restore on close" — the exact shape of recursive-descent made iterative.</em></p>
+<hr>
+<h3 id="c3-evaluate-reverse-polish-notation">C3. Evaluate Reverse Polish Notation</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/evaluate-reverse-polish-notation/">LC 150 — Evaluate Reverse Polish Notation</a></p>
+<p><em>Evaluate postfix: <code>["2","1","+","3","*"] -&gt; 9</code>.</em></p>
+<p><strong>Core Insight.</strong> RPN is <strong>built for stacks</strong>: push operands; on an operator, pop two, apply, push the result. No precedence, no parentheses — that's the whole point of postfix.</p>
+<pre><code class="language-cpp">int evalRPN(vector&lt;string&gt;&amp; tokens) {
+    stack&lt;long long&gt; st;
+    for (auto&amp; t : tokens) {
+        if (t==&quot;+&quot;||t==&quot;-&quot;||t==&quot;*&quot;||t==&quot;/&quot;) {
+            long long b = st.top(); st.pop();
+            long long a = st.top(); st.pop();
+            if      (t==&quot;+&quot;) st.push(a + b);
+            else if (t==&quot;-&quot;) st.push(a - b);
+            else if (t==&quot;*&quot;) st.push(a * b);
+            else             st.push(a / b);   // truncates toward zero (C++ default)
+        } else st.push(stoll(t));
+    }
+    return st.top();
+}
+</code></pre>
+<p><strong>Trace</strong> <code>["2","1","+","3","*"]</code>: push2, push1, <code>+</code>→pop1,pop2,push3; push3, <code>*</code>→pop3,pop3,push9. Answer 9. <em>(Mind operand order: <code>a</code> is the deeper one — pop <code>b</code> first, then <code>a</code>, so it's <code>a - b</code>, not <code>b - a</code>.)</em></p>
+<p><strong>Complexity.</strong> O(n) time, O(n) space. <em>Operand-order on <code>-</code> and <code>/</code> is the classic bug. Pop second-operand first.</em></p>
+<hr>
+<h3 id="c4-simplify-path">C4. Simplify Path</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/simplify-path/">LC 71 — Simplify Path</a></p>
+<p><em>Canonicalize a Unix path. <code>"/a/./b/../../c/" -&gt; "/c"</code>.</em></p>
+<p><strong>Core Insight.</strong> Split on <code>/</code>. A normal name is <strong>pushed</strong>; <code>..</code> <strong>pops</strong> (go up); <code>.</code> and empty segments are ignored. The stack is the directory chain.</p>
+<pre><code class="language-cpp">string simplifyPath(string path) {
+    vector&lt;string&gt; st;
+    stringstream ss(path); string part;
+    while (getline(ss, part, '/')) {
+        if (part == &quot;&quot; || part == &quot;.&quot;) continue;
+        else if (part == &quot;..&quot;) { if (!st.empty()) st.pop_back(); }  // up, guard root
+        else st.push_back(part);
+    }
+    string res;
+    for (auto&amp; d : st) res += &quot;/&quot; + d;
+    return res.empty() ? &quot;/&quot; : res;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n) time, O(n) space. <em><code>..</code> = pop with an empty-guard (you can't go above root). Iterating the stack reconstructs the answer.</em></p>
+<hr>
+<h3 id="c5-validate-stack-sequences">C5. Validate Stack Sequences</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/validate-stack-sequences/">LC 946 — Validate Stack Sequences</a></p>
+<p><em>Given <code>pushed</code> and <code>popped</code>, could a stack produce that pop order? <code>pushed=[1,2,3,4,5], popped=[4,5,3,2,1] -&gt; true</code>.</em></p>
+<p><strong>Core Insight.</strong> <strong>Simulate.</strong> Push items in order; after each push, greedily pop while the top matches the next expected popped value. If everything pops, it's valid.</p>
+<pre><code class="language-cpp">bool validateStackSequences(vector&lt;int&gt;&amp; pushed, vector&lt;int&gt;&amp; popped) {
+    stack&lt;int&gt; st;
+    int j = 0;                                // pointer into popped
+    for (int x : pushed) {
+        st.push(x);
+        while (!st.empty() &amp;&amp; j &lt; (int)popped.size() &amp;&amp; st.top() == popped[j]) {
+            st.pop(); ++j;                     // greedily satisfy pops
+        }
+    }
+    return st.empty();                         // all matched -&gt; valid
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n) time, O(n) space. <em>"Could this happen?" stack-order questions are solved by </em><em>simulation</em><em>, not cleverness. Greedy-pop-when-you-can is provably correct.</em></p>
+<hr>
+<h2 id="pattern-recap">Pattern recap</h2>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Pattern</th>
+<th>Stack holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Daily Temperatures</td>
+<td>mono stack (distance)</td>
+<td>indices</td>
+</tr>
+<tr>
+<td>Next Greater Element II</td>
+<td>mono stack (circular, 2n%n)</td>
+<td>indices</td>
+</tr>
+<tr>
+<td>Online Stock Span</td>
+<td>mono stack (merge spans)</td>
+<td>(price, span) pairs</td>
+</tr>
+<tr>
+<td>132 Pattern</td>
+<td>mono stack (right→left)</td>
+<td>candidate "3"s</td>
+</tr>
+<tr>
+<td>Remove K Digits</td>
+<td>greedy build (non-decreasing)</td>
+<td>result digits</td>
+</tr>
+<tr>
+<td>Remove Duplicate Letters</td>
+<td>greedy build + counts/in-stack</td>
+<td>result chars</td>
+</tr>
+<tr>
+<td>Asteroid Collision</td>
+<td>simulate top-vs-newcomer</td>
+<td>survivors</td>
+</tr>
+<tr>
+<td>Decode String</td>
+<td>save/restore context</td>
+<td>counts + strings</td>
+</tr>
+<tr>
+<td>Eval RPN</td>
+<td>postfix fold</td>
+<td>operands</td>
+</tr>
+<tr>
+<td>Simplify Path</td>
+<td>push name / pop <code>..</code></td>
+<td>directory names</td>
+</tr>
+<tr>
+<td>Validate Stack Sequences</td>
+<td>simulate + greedy pop</td>
+<td>pushed items</td>
+</tr>
+</tbody>
+</table>
+<h2 id="whats-next">What's Next</h2>
+<p><strong>Part 5 — Hard &amp; Advanced</strong> is where Part 2 §2.4's span formula finally pays for itself: <strong>Largest Rectangle in Histogram</strong> (the crown jewel), <strong>Maximal Rectangle</strong>, <strong>Trapping Rain Water</strong>, and <strong>Sum of Subarray Minimums</strong> (where the strict-vs-non-strict rule from §2.3 becomes do-or-die). Then the full <strong>Basic Calculator</strong> series scales §2.7's parser to real precedence and parentheses, and an <strong>advanced chapter</strong> covers the monotonic <em>deque</em> for sliding-window max.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/stacks-guide/part4.html">Mark as read</button></div>
+<nav class="band pn"><a href="part3.html"><span>Previous</span>Stacks &amp; Monotonic Stacks — Part 3: Easy Problems</a><a href="part5.html"><span>Next</span>Stacks &amp; Monotonic Stacks — Part 5: Hard Problems &amp; Advanced Techniques</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

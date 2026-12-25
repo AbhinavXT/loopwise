@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backtracking Mastery Guide — Part 3: Foundational Problems</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Backtracking</p><h1>Backtracking Mastery Guide — Part 3: Foundational Problems</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/backtracking/part-03"</p>
+<hr>
+<h1 id="backtracking-mastery-guide-part-3-foundational-problems">Backtracking Mastery Guide — Part 3: Foundational Problems</h1>
+<h2 id="introduction-building-your-foundation">Introduction: Building Your Foundation</h2>
+<p>These problems drill each generator until the choose/explore/unchoose rhythm and the duplicate guards are automatic. Each states the <strong>generator</strong> it uses, the <strong>choice</strong> at each node, and how duplicates/constraints are handled. Predict the structure before reading; that's how the recognition forms. (Subsets, Permutations, and Combinations appear here in their full problem form — the templates from Part 2 made flesh.)</p>
+<hr>
+<h2 id="chapter-1-subsets">Chapter 1: Subsets</h2>
+<h3 id="problem-1-subsets-leetcode-78">Problem 1: Subsets (LeetCode 78)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/subsets/">LC 78 — Subsets</a></p>
+<p><strong>Problem</strong>: Return all subsets of a distinct-integer array.</p>
+<p><strong>Generator</strong>: subsets — include/exclude with a <code>start</code> index; every node is a valid subset.</p>
+<pre><code class="language-cpp">vector&lt;vector&lt;int&gt;&gt; subsets(vector&lt;int&gt;&amp; nums) {
+    vector&lt;vector&lt;int&gt;&gt; res; vector&lt;int&gt; path;
+    function&lt;void(int)&gt; bt = [&amp;](int start) {
+        res.push_back(path);                     // record every node
+        for (int i = start; i &lt; (int)nums.size(); i++) {
+            path.push_back(nums[i]);             // choose
+            bt(i + 1);                           // explore later elements only
+            path.pop_back();                     // unchoose
+        }
+    };
+    bt(0);
+    return res;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n · 2ⁿ), <strong>Space</strong> O(n).</li>
+</ul>
+<h3 id="problem-2-subsets-ii-leetcode-90">Problem 2: Subsets II (LeetCode 90)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/subsets-ii/">LC 90 — Subsets II</a></p>
+<p><strong>Problem</strong>: Return all <em>unique</em> subsets when the input may contain duplicates.</p>
+<p><strong>The Core Insight</strong>: Sort, then skip a duplicate among <strong>siblings</strong> (<code>i &gt; start &amp;&amp; nums[i] == nums[i-1]</code>), which still lets the duplicate appear deeper in a path.</p>
+<pre><code class="language-cpp">vector&lt;vector&lt;int&gt;&gt; subsetsWithDup(vector&lt;int&gt;&amp; nums) {
+    sort(nums.begin(), nums.end());
+    vector&lt;vector&lt;int&gt;&gt; res; vector&lt;int&gt; path;
+    function&lt;void(int)&gt; bt = [&amp;](int start) {
+        res.push_back(path);
+        for (int i = start; i &lt; (int)nums.size(); i++) {
+            if (i &gt; start &amp;&amp; nums[i] == nums[i-1]) continue;   // skip duplicate sibling
+            path.push_back(nums[i]);
+            bt(i + 1);
+            path.pop_back();
+        }
+    };
+    bt(0);
+    return res;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n · 2ⁿ), <strong>Space</strong> O(n). The <code>i &gt; start</code> (not <code>i &gt; 0</code>) is the crux — it skips reordering duplicates but keeps genuine repeats like <code>[2,2]</code>.</li>
+</ul>
+<hr>
+<h2 id="chapter-2-permutations">Chapter 2: Permutations</h2>
+<h3 id="problem-3-permutations-leetcode-46">Problem 3: Permutations (LeetCode 46)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/permutations/">LC 46 — Permutations</a></p>
+<p><strong>Problem</strong>: Return all permutations of a distinct-integer array.</p>
+<p><strong>Generator</strong>: permutations — <code>used[]</code> array, loop from 0, leaf when path is full.</p>
+<pre><code class="language-cpp">vector&lt;vector&lt;int&gt;&gt; permute(vector&lt;int&gt;&amp; nums) {
+    vector&lt;vector&lt;int&gt;&gt; res; vector&lt;int&gt; path;
+    vector&lt;bool&gt; used(nums.size(), false);
+    function&lt;void()&gt; bt = [&amp;]() {
+        if (path.size() == nums.size()) { res.push_back(path); return; }
+        for (int i = 0; i &lt; (int)nums.size(); i++) {
+            if (used[i]) continue;
+            used[i] = true; path.push_back(nums[i]);     // choose
+            bt();                                        // explore
+            path.pop_back(); used[i] = false;            // unchoose
+        }
+    };
+    bt();
+    return res;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n · n!), <strong>Space</strong> O(n).</li>
+</ul>
+<h3 id="problem-4-permutations-ii-leetcode-47">Problem 4: Permutations II (LeetCode 47)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/permutations-ii/">LC 47 — Permutations II</a></p>
+<p><strong>Problem</strong>: Return all <em>unique</em> permutations when the input may contain duplicates.</p>
+<p><strong>The Core Insight</strong>: Sort, then skip a duplicate whose identical predecessor is <strong>unused</strong> (<code>nums[i] == nums[i-1] &amp;&amp; !used[i-1]</code>) — fixing the left-to-right order of equal elements.</p>
+<pre><code class="language-cpp">vector&lt;vector&lt;int&gt;&gt; permuteUnique(vector&lt;int&gt;&amp; nums) {
+    sort(nums.begin(), nums.end());
+    vector&lt;vector&lt;int&gt;&gt; res; vector&lt;int&gt; path;
+    vector&lt;bool&gt; used(nums.size(), false);
+    function&lt;void()&gt; bt = [&amp;]() {
+        if (path.size() == nums.size()) { res.push_back(path); return; }
+        for (int i = 0; i &lt; (int)nums.size(); i++) {
+            if (used[i]) continue;
+            if (i &gt; 0 &amp;&amp; nums[i] == nums[i-1] &amp;&amp; !used[i-1]) continue;   // duplicate guard
+            used[i] = true; path.push_back(nums[i]);
+            bt();
+            path.pop_back(); used[i] = false;
+        }
+    };
+    bt();
+    return res;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n · n!), <strong>Space</strong> O(n). The <code>!used[i-1]</code> direction: skip starting a branch with a duplicate whose twin hasn't been placed yet (an earlier sibling already covered it).</li>
+</ul>
+<hr>
+<h2 id="chapter-3-combinations-combination-sums">Chapter 3: Combinations &amp; Combination Sums</h2>
+<h3 id="problem-5-combinations-leetcode-77">Problem 5: Combinations (LeetCode 77)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/combinations/">LC 77 — Combinations</a></p>
+<p><strong>Problem</strong>: Return all combinations of <code>k</code> numbers from <code>1..n</code>.</p>
+<p><strong>Generator</strong>: combinations — <code>start</code> index, size-<code>k</code> leaf, bound prune.</p>
+<pre><code class="language-cpp">vector&lt;vector&lt;int&gt;&gt; combine(int n, int k) {
+    vector&lt;vector&lt;int&gt;&gt; res; vector&lt;int&gt; path;
+    function&lt;void(int)&gt; bt = [&amp;](int start) {
+        if ((int)path.size() == k) { res.push_back(path); return; }
+        for (int i = start; i &lt;= n - (k - (int)path.size()) + 1; i++) {   // bound prune
+            path.push_back(i);
+            bt(i + 1);
+            path.pop_back();
+        }
+    };
+    bt(1);
+    return res;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(k · C(n,k)), <strong>Space</strong> O(k).</li>
+</ul>
+<h3 id="problem-6-combination-sum-leetcode-39">Problem 6: Combination Sum (LeetCode 39)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/combination-sum/">LC 39 — Combination Sum</a></p>
+<p><strong>Problem</strong>: Find all combinations of <code>candidates</code> (distinct, <strong>reusable</strong>) summing to <code>target</code>.</p>
+<p><strong>The Core Insight</strong>: Reuse is allowed, so recurse with <code>i</code> (not <code>i + 1</code>) — the same element can be chosen again. Sorting enables a <code>break</code> bound prune.</p>
+<pre><code class="language-cpp">vector&lt;vector&lt;int&gt;&gt; combinationSum(vector&lt;int&gt;&amp; candidates, int target) {
+    sort(candidates.begin(), candidates.end());
+    vector&lt;vector&lt;int&gt;&gt; res; vector&lt;int&gt; path;
+    function&lt;void(int,int)&gt; bt = [&amp;](int start, int remain) {
+        if (remain == 0) { res.push_back(path); return; }
+        for (int i = start; i &lt; (int)candidates.size(); i++) {
+            if (candidates[i] &gt; remain) break;       // sorted -&gt; all later too big
+            path.push_back(candidates[i]);
+            bt(i, remain - candidates[i]);           // i (not i+1): reuse allowed
+            path.pop_back();
+        }
+    };
+    bt(0, target);
+    return res;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> exponential (bounded by the number of valid combinations), <strong>Space</strong> O(target/min). Passing <code>i</code> keeps the element available; passing <code>i+1</code> would forbid reuse. That one index is the whole difference from the next problem.</li>
+</ul>
+<h3 id="problem-7-combination-sum-ii-leetcode-40">Problem 7: Combination Sum II (LeetCode 40)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/combination-sum-ii/">LC 40 — Combination Sum II</a></p>
+<p><strong>Problem</strong>: Find all combinations of <code>candidates</code> (each used <strong>once</strong>, input may have duplicates) summing to <code>target</code>.</p>
+<p><strong>The Core Insight</strong>: Each element used once → recurse with <code>i + 1</code>. Duplicates → sort + skip equal siblings.</p>
+<pre><code class="language-cpp">vector&lt;vector&lt;int&gt;&gt; combinationSum2(vector&lt;int&gt;&amp; candidates, int target) {
+    sort(candidates.begin(), candidates.end());
+    vector&lt;vector&lt;int&gt;&gt; res; vector&lt;int&gt; path;
+    function&lt;void(int,int)&gt; bt = [&amp;](int start, int remain) {
+        if (remain == 0) { res.push_back(path); return; }
+        for (int i = start; i &lt; (int)candidates.size(); i++) {
+            if (candidates[i] &gt; remain) break;
+            if (i &gt; start &amp;&amp; candidates[i] == candidates[i-1]) continue;   // skip duplicate sibling
+            path.push_back(candidates[i]);
+            bt(i + 1, remain - candidates[i]);       // i+1: each element once
+            path.pop_back();
+        }
+    };
+    bt(0, target);
+    return res;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> exponential (bounded by results), <strong>Space</strong> O(target). Note both signals at once: <code>i + 1</code> (use once) <em>and</em> the <code>i &gt; start</code> duplicate skip.</li>
+</ul>
+<h3 id="problem-8-combination-sum-iii-leetcode-216">Problem 8: Combination Sum III (LeetCode 216)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/combination-sum-iii/">LC 216 — Combination Sum III</a></p>
+<p><strong>Problem</strong>: Find all combinations of <code>k</code> numbers from <code>1..9</code> (each once) summing to <code>n</code>.</p>
+<p><strong>The Core Insight</strong>: Combinations with two leaf conditions — exactly <code>k</code> numbers <em>and</em> sum <code>n</code>. Prune when the sum overshoots or the count would exceed <code>k</code>.</p>
+<pre><code class="language-cpp">vector&lt;vector&lt;int&gt;&gt; combinationSum3(int k, int n) {
+    vector&lt;vector&lt;int&gt;&gt; res; vector&lt;int&gt; path;
+    function&lt;void(int,int)&gt; bt = [&amp;](int start, int remain) {
+        if ((int)path.size() == k) { if (remain == 0) res.push_back(path); return; }
+        for (int i = start; i &lt;= 9; i++) {
+            if (i &gt; remain) break;                   // sorted 1..9 -&gt; too big, stop
+            path.push_back(i);
+            bt(i + 1, remain - i);
+            path.pop_back();
+        }
+    };
+    bt(1, n);
+    return res;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(C(9,k)), <strong>Space</strong> O(k).</li>
+</ul>
+<hr>
+<h2 id="chapter-4-branching-over-a-choice-set">Chapter 4: Branching Over a Choice Set</h2>
+<h3 id="problem-9-letter-combinations-of-a-phone-number-leetcode-17">Problem 9: Letter Combinations of a Phone Number (LeetCode 17)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/letter-combinations-of-a-phone-number/">LC 17 — Letter Combinations of a Phone Number</a></p>
+<p><strong>Problem</strong>: Given digits, return all letter combinations (phone-keypad mapping).</p>
+<p><strong>The Core Insight</strong>: A fixed-depth tree — one level per digit, branching over that digit's letters. Recurse to the next digit; the path is complete at the last digit.</p>
+<pre><code class="language-cpp">vector&lt;string&gt; letterCombinations(string digits) {
+    if (digits.empty()) return {};
+    vector&lt;string&gt; map = {&quot;&quot;,&quot;&quot;,&quot;abc&quot;,&quot;def&quot;,&quot;ghi&quot;,&quot;jkl&quot;,&quot;mno&quot;,&quot;pqrs&quot;,&quot;tuv&quot;,&quot;wxyz&quot;};
+    vector&lt;string&gt; res; string path;
+    function&lt;void(int)&gt; bt = [&amp;](int idx) {
+        if (idx == (int)digits.size()) { res.push_back(path); return; }
+        for (char c : map[digits[idx] - '0']) {
+            path.push_back(c);                       // choose a letter for this digit
+            bt(idx + 1);                             // move to the next digit
+            path.pop_back();                         // unchoose
+        }
+    };
+    bt(0);
+    return res;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(4ⁿ · n) worst case, <strong>Space</strong> O(n). The "one level per position, branch over that position's options" shape recurs in IP-address and expression problems (Part 4).</li>
+</ul>
+<h3 id="problem-10-generate-parentheses-leetcode-22">Problem 10: Generate Parentheses (LeetCode 22)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/generate-parentheses/">LC 22 — Generate Parentheses</a></p>
+<p><strong>Problem</strong>: Generate all valid combinations of <code>n</code> pairs of parentheses.</p>
+<p><strong>The Core Insight</strong>: Branch over placing <code>(</code> or <code>)</code>, pruned by validity: you may add <code>(</code> while opens remain, and <code>)</code> only while it wouldn't exceed the opens placed. The constraints <em>are</em> the pruning.</p>
+<pre><code class="language-cpp">vector&lt;string&gt; generateParenthesis(int n) {
+    vector&lt;string&gt; res; string path;
+    function&lt;void(int,int)&gt; bt = [&amp;](int open, int close) {
+        if ((int)path.size() == 2 * n) { res.push_back(path); return; }
+        if (open &lt; n) { path.push_back('('); bt(open + 1, close); path.pop_back(); }       // can open
+        if (close &lt; open) { path.push_back(')'); bt(open, close + 1); path.pop_back(); }   // can close
+    };
+    bt(0, 0);
+    return res;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(Catalan(n)), <strong>Space</strong> O(n). Pruning by the rules (<code>open &lt; n</code>, <code>close &lt; open</code>) means we <em>only ever build valid prefixes</em> — no wasted invalid branches. This "constrain as you build" approach is far better than generating all <code>2^(2n)</code> strings and filtering.</li>
+</ul>
+<hr>
+<h2 id="chapter-5-a-per-character-branch">Chapter 5: A Per-Character Branch</h2>
+<h3 id="problem-11-letter-case-permutation-leetcode-784">Problem 11: Letter Case Permutation (LeetCode 784)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/letter-case-permutation/">LC 784 — Letter Case Permutation</a></p>
+<p><strong>Problem</strong>: For a string, return all strings formed by toggling the case of each letter (digits unchanged).</p>
+<p><strong>The Core Insight</strong>: One level per character; letters branch into two (lower/upper), digits pass through with a single branch.</p>
+<pre><code class="language-cpp">vector&lt;string&gt; letterCasePermutation(string s) {
+    vector&lt;string&gt; res;
+    function&lt;void(int)&gt; bt = [&amp;](int idx) {
+        if (idx == (int)s.size()) { res.push_back(s); return; }
+        if (isalpha(s[idx])) {
+            s[idx] = tolower(s[idx]); bt(idx + 1);   // branch: lowercase
+            s[idx] = toupper(s[idx]); bt(idx + 1);   // branch: uppercase
+        } else {
+            bt(idx + 1);                             // digit: single path
+        }
+    };
+    bt(0);
+    return res;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(2ᴸ · n) where L = letters, <strong>Space</strong> O(n). Mutating <code>s</code> in place and recursing is a clean choose/explore here (no explicit unchoose needed since each branch overwrites before recursing).</li>
+</ul>
+<hr>
+<h2 id="chapter-6-practice-problems-summary">Chapter 6: Practice Problems Summary</h2>
+<h3 id="must-solve-foundational-problems">Must-Solve Foundational Problems</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>LeetCode</th>
+<th>Generator / device</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Subsets</td>
+<td>78</td>
+<td>subsets (start index)</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Subsets II</td>
+<td>90</td>
+<td>subsets + sibling skip</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Permutations</td>
+<td>46</td>
+<td>permutations (used array)</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Permutations II</td>
+<td>47</td>
+<td>permutations + dup guard</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Combinations</td>
+<td>77</td>
+<td>combinations (start + bound)</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Combination Sum</td>
+<td>39</td>
+<td>reuse allowed (recurse i)</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Combination Sum II</td>
+<td>40</td>
+<td>use once (i+1) + dup skip</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Combination Sum III</td>
+<td>216</td>
+<td>fixed size + target</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Letter Combinations</td>
+<td>17</td>
+<td>branch per digit</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Generate Parentheses</td>
+<td>22</td>
+<td>constrain while building</td>
+</tr>
+<tr>
+<td>11</td>
+<td>Letter Case Permutation</td>
+<td>784</td>
+<td>branch per character</td>
+</tr>
+</tbody>
+</table>
+<h3 id="extra-reps">Extra Reps</h3>
+<ul>
+<li>Combination Sum IV (377) — <em>counting</em> version → DP, not backtracking (good contrast)</li>
+<li>Subsets/permutations of a string — same generators on chars</li>
+<li>Binary Watch (401) — combinations over LED bits</li>
+</ul>
+<hr>
+<h2 id="summary-key-patterns-from-foundational-problems">Summary: Key Patterns from Foundational Problems</h2>
+<ul>
+<li><strong>Subsets/combinations use a <code>start</code> index</strong> (recurse <code>i+1</code>, or <code>i</code> when reuse is allowed); <strong>permutations use a <code>used[]</code> array</strong> and loop from 0.</li>
+<li><strong>Duplicate handling is always sort + level-skip</strong>: <code>i &gt; start &amp;&amp; nums[i]==nums[i-1]</code> for combinations/subsets, <code>nums[i]==nums[i-1] &amp;&amp; !used[i-1]</code> for permutations.</li>
+<li><strong><code>i</code> vs <code>i+1</code></strong> in the recursive call is the entire difference between "reuse allowed" (Combination Sum) and "use once" (Combination Sum II).</li>
+<li><strong>Constrain as you build</strong> (Generate Parentheses) instead of generate-then-filter — pruning invalid prefixes is dramatically faster.</li>
+<li><strong>"One level per position, branch over that position's options"</strong> (phone letters, letter case) is a distinct, common shape — a fixed-depth tree.</li>
+<li>A <strong><code>break</code> on a sorted array</strong> (Combination Sum) prunes all remaining too-big siblings at once.</li>
+</ul>
+<hr>
+<h2 id="whats-next-in-part-4">What's Next in Part 4</h2>
+<p>Part 4 is the interview core: backtracking on grids and strings where the choices and constraints take more thought. Word Search (grid DFS with mark/unmark), Palindrome Partitioning and Restore IP Addresses (string splitting), and partition problems (Matchsticks to Square, Partition to K Equal Sum Subsets) where you assign elements to groups under a constraint. This is the band most interviews actually draw from — where the generators meet real validity checks and pruning.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/backtracking/part3.html">Mark as read</button></div>
+<nav class="band pn"><a href="part2.html"><span>Previous</span>Backtracking Mastery Guide — Part 2: Core Techniques</a><a href="part4.html"><span>Next</span>Backtracking Mastery Guide — Part 4: Medium Problems</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

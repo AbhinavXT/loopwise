@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>15. Google Drive</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design notes / Volume 1</p><h1>15. Google Drive</h1></header>
+<main class="band doc"><h2 id="introduction">Introduction</h2>
+<p>Google Drive is a cloud-based file storage and synchronization service that allows users to store, access, and share files from various devices. This chapter discusses designing a scalable system with the following features:</p>
+<ul>
+<li><strong>File Upload and Download</strong></li>
+<li><strong>File Sync Across Devices</strong></li>
+<li><strong>File Sharing</strong></li>
+<li><strong>File Revision History</strong></li>
+<li><strong>Notifications for Edits, Deletes, and Shares</strong></li>
+</ul>
+<hr>
+<h2 id="step-1-understanding-the-problem">Step 1: Understanding the Problem</h2>
+<h3 id="key-requirements">Key Requirements</h3>
+<h4 id="functional-requirements">Functional Requirements:</h4>
+<ul>
+<li>Upload and download files.</li>
+<li>Sync files across multiple devices.</li>
+<li>Maintain file revisions.</li>
+<li>Enable file sharing with permissions.</li>
+<li>Send notifications on file edits, deletions, and shares.</li>
+</ul>
+<h4 id="non-functional-requirements">Non-Functional Requirements:</h4>
+<ul>
+<li><strong>Reliability:</strong> Data loss is unacceptable.</li>
+<li><strong>Fast Sync Speed:</strong> Avoid user impatience with delayed syncing.</li>
+<li><strong>Bandwidth Efficiency:</strong> Minimize unnecessary data usage.</li>
+<li><strong>Scalability:</strong> Handle 10 million daily active users (DAU).</li>
+<li><strong>High Availability:</strong> Operate seamlessly during server failures or network issues.</li>
+</ul>
+<h3 id="constraints-and-assumptions">Constraints and Assumptions</h3>
+<ul>
+<li>Users get <strong>10 GB free space</strong>.</li>
+<li>Maximum file size: <strong>10 GB</strong>.</li>
+<li>Average file upload size: <strong>500 KB</strong>.</li>
+<li>Upload frequency: <strong>2 files per day per user</strong>.</li>
+<li>Total storage required: <strong>500 PB</strong>.</li>
+</ul>
+<hr>
+<h2 id="step-2-high-level-design">Step 2: High-Level Design</h2>
+<h3 id="single-server-setup">Single-Server Setup</h3>
+<p>A basic setup includes:</p>
+<ol>
+<li><strong>Web Server:</strong> Handles uploads and downloads.</li>
+<li><strong>Metadata Database:</strong>  to keep track of metadata like user data, login info, files info/</li>
+<li><strong>Storage Directory:</strong> Holds files organized by namespaces.</li>
+</ol>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/15. Google Drive/images/namespaces.webp" alt="Namespaces" width="400" />
+</div>
+
+<ul>
+<li>A web server and a directory called drive/ is set up as the root directory to store uploaded files. </li>
+<li>Under drive/ directory, there is a list of directories called namespaces. </li>
+<li>Each namespace contains all the uploaded files for that user. </li>
+<li>Each file or folder can be uniquely identified by joining the namespace and the relative path.</li>
+</ul>
+<p>This design serves as a starting point but is inadequate for scaling.</p>
+<h4 id="apis">APIs</h4>
+<ol>
+<li><strong>Upload a file to Google Drive:</strong> Two types of uploads are supported<ul>
+<li>Simple upload: Used when file size is small.</li>
+<li>Resumable upload: 
+        - Endpoint: https://api.example.com/files/upload?uploadType=resumable
+        - Send the initial request to retrieve the resumable URL.
+        - Upload the data and monitor upload state
+        - If upload is disturbed, resume the upload.</li>
+</ul>
+</li>
+<li><strong>Download a file from Google Drive:</strong> To download a file<ul>
+<li>Endpoint: https://api.example.com/files/download</li>
+</ul>
+</li>
+<li><strong>Get file revisions:</strong><ul>
+<li>Endpoint: https://api.example.com/files/list_revisions</li>
+</ul>
+</li>
+</ol>
+<h3 id="moving-to-distributed-systems">Moving to Distributed Systems</h3>
+<h4 id="improvements">Improvements:</h4>
+<ol>
+<li><strong>Sharding:</strong> Split storage across servers based on <code>user_id</code>.</li>
+<li><strong>Amazon S3:</strong> Use S3 for scalable and redundant file storage with cross-region replication.</li>
+</ol>
+<p><img loading="lazy" src="../../img/system-design-notes/15. Google Drive/images/replication.webp" alt="Replication" width="600" /></p>
+<ol start="3">
+<li><strong>Load Balancer:</strong> Distribute traffic across multiple web servers.</li>
+<li><strong>Metadata Database Replication:</strong> Ensure availability through database sharding and replication.</li>
+</ol>
+<h4 id="sync-conflicts">Sync Conflicts:</h4>
+<p>For a large storage system like Google Drive, sync conflicts happen from time to time.
+When two users modify the same file or folder at the same time, a conflict happens.</p>
+<div style="margin-left:5rem">
+<img loading="lazy" src="../../img/system-design-notes/15. Google Drive/images/sync-conflicts.webp" alt="Sync Conflicts" width="600" />
+</div>
+
+<ul>
+<li>In the example user 1 and user 2 tries to update the same file at the same time, but user 1’s file is processed by our system first.</li>
+<li>User 1’s update operation goes through, but, user 2 gets a sync conflict. </li>
+<li>The system presents both copies of the same file: user 2’s local copy and the latest version from the server.</li>
+<li>User 2 has the option to merge both files or override one version with the other.</li>
+</ul>
+<h3 id="improved-design">Improved design</h3>
+<div style="margin-left:5rem">
+<img loading="lazy" src="../../img/system-design-notes/15. Google Drive/images/high-level-design.webp" alt="High Level Design" width="500" />
+</div>
+
+<ol>
+<li>
+<p><strong>User Interaction:</strong>: Users access the application via browser or mobile app.</p>
+</li>
+<li>
+<p><strong>Block Servers:</strong></p>
+<ul>
+<li>Files are split into <strong>4 MB blocks</strong> (maximum size) and assigned unique hash values.</li>
+<li>Blocks are stored independently in cloud storage (e.g., Amazon S3).</li>
+<li>File reconstruction involves joining blocks in a specific order.</li>
+</ul>
+</li>
+<li>
+<p><strong>Cloud Storage:</strong> Blocks are stored in cloud storage for scalability and redundancy.</p>
+</li>
+<li>
+<p><strong>Cold Storage:</strong> Inactive files are moved to cold storage to reduce costs.</p>
+</li>
+<li>
+<p><strong>Load Balancer:</strong> Distributes requests evenly among API servers to ensure efficient operation.</p>
+</li>
+<li>
+<p><strong>API Servers:</strong></p>
+<ul>
+<li>Handle user authentication, profile management, and file metadata updates.</li>
+<li>Manage all non-uploading workflows.</li>
+</ul>
+</li>
+<li>
+<p><strong>Metadata Database and Cache:</strong></p>
+<ul>
+<li>Stores metadata for users, files, blocks, and versions.</li>
+<li>Frequently accessed metadata is cached for faster retrieval.</li>
+</ul>
+</li>
+<li>
+<p><strong>Notification Service:</strong></p>
+<ul>
+<li>A <strong>publisher/subscriber system</strong> that notifies clients about file changes (add, edit, delete).</li>
+<li>Ensures clients can pull the latest updates.</li>
+</ul>
+</li>
+<li>
+<p><strong>Offline Backup Queue:</strong> Temporarily stores file change information for offline clients to sync when back online.</p>
+</li>
+</ol>
+<hr>
+<h2 id="step-3-design-deep-dive">Step 3: Design Deep Dive</h2>
+<h3 id="metadata-database">Metadata Database</h3>
+<p>A highly simplified is shown below version as it only includes the most important tables and fields.</p>
+<h4 id="schema-design">Schema Design:</h4>
+<ul>
+<li><strong>User Table:</strong> Stores user profiles and preferences.</li>
+<li><strong>File Table:</strong> Maintains file metadata (e.g., size, name, path).</li>
+<li><strong>Block Table:</strong> Tracks file blocks for reconstructing files.</li>
+<li><strong>File Version Table:</strong> Stores file revision history.</li>
+</ul>
+<div style="margin-left:5rem">
+<img loading="lazy" src="../../img/system-design-notes/15. Google Drive/images/metadata-database.webp" alt="Metadata Database " width="500" />
+</div>
+
+<hr>
+<h3 id="file-upload-flow">File Upload Flow</h3>
+<ol>
+<li><strong>File Upload:</strong><ul>
+<li>File is split into blocks, compressed, and encrypted by the block server.</li>
+<li>Blocks are uploaded to block servers and stored in S3.</li>
+</ul>
+</li>
+<li><strong>Metadata Upload:</strong><ul>
+<li>Client sends metadata to the API server.</li>
+<li>Metadata is stored in the database with status <code>pending</code>.</li>
+</ul>
+</li>
+<li><strong>Completion:</strong><ul>
+<li>S3 triggers a callback to update the file status to <code>uploaded</code>.</li>
+<li>Notification service informs relevant users.</li>
+</ul>
+</li>
+</ol>
+<div style="margin-left:5rem">
+<img loading="lazy" src="../../img/system-design-notes/15. Google Drive/images/upload-flow.webp" alt="Upload Flow " width="500" />
+</div>
+
+<hr>
+<h3 id="file-sync">File Sync</h3>
+<ol>
+<li><strong>Delta Sync:</strong> Transfer only modified blocks instead of the entire file.</li>
+</ol>
+<div style="margin-left:2rem">
+<img loading="lazy" src="../../img/system-design-notes/15. Google Drive/images/delta-sync.webp" alt="Delta Sync" width="400" />
+    </div>
+
+<ol start="2">
+<li><strong>Compression:</strong> Blocks are compressed using compression algorithms depending on file types. </li>
+<li><strong>Conflict Resolution:</strong><ul>
+<li>First processed version wins.</li>
+<li>Conflicting versions are saved separately for user resolution.</li>
+</ul>
+</li>
+</ol>
+<div style="margin-left:5rem">
+<img loading="lazy" src="../../img/system-design-notes/15. Google Drive/images/file-sync.webp" alt="File Synce " width="400" />
+</div>
+
+<hr>
+<h3 id="file-download-flow">File Download Flow</h3>
+<p>Download flow is triggered when a file is added or edited elsewhere. There are two ways a client can know:</p>
+<ul>
+<li>If client A is online while a file is changed by another client, notification service will inform client A.</li>
+<li>If client A is offline while a file is changed by another client, data will be saved to the cache. When the offline client is online again, it pulls the latest changes.</li>
+</ul>
+<p>Once a client knows a file is changed, it first requests metadata via API servers, then
+downloads blocks to construct the file.</p>
+<ol>
+<li><strong>Trigger:</strong> Notification service informs the client of file updates.</li>
+<li><strong>Metadata Fetch:</strong> Client retrieves updated metadata via API.</li>
+<li><strong>Block Download:</strong> Client downloads updated blocks from block servers and reconstructs the file.</li>
+</ol>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/15. Google Drive/images/download-flow.webp" alt="Upload Flow " width="600" />
+</div>
+
+<hr>
+<h3 id="notification-service">Notification Service</h3>
+<ol>
+<li><strong>Purpose:</strong> Keeps clients updated about file changes.</li>
+<li><strong>Mechanism:</strong> Implements <strong>long polling</strong> for asynchronous notifications.</li>
+<li><strong>Example:</strong> When a file is added, edited, or deleted, notifications are pushed to all relevant clients.</li>
+</ol>
+<hr>
+<h3 id="storage-optimization">Storage Optimization</h3>
+<ol>
+<li><strong>De-duplication:</strong> Remove duplicate blocks at the account level using hash-based comparisons.</li>
+<li><strong>Versioning Strategy:</strong><ul>
+<li>Limit the number of saved revisions.</li>
+<li>Prioritize recent versions for frequently edited files.</li>
+</ul>
+</li>
+<li><strong>Cold Storage:</strong> Move rarely accessed files to cheaper storage solutions (e.g., Amazon S3 Glacier).</li>
+</ol>
+<hr>
+<h3 id="failure-handling">Failure Handling</h3>
+<ol>
+<li><strong>Load Balancer Failure:</strong> Secondary load balancer becomes active.</li>
+<li><strong>Block Server Failure:</strong> Pending tasks are reassigned to other servers.</li>
+<li><strong>Metadata Database Failure:</strong><ul>
+<li>Promote a slave node to master.</li>
+<li>Redirect traffic to remaining replicas.</li>
+</ul>
+</li>
+<li><strong>Cloud Storage Failure:</strong> Use cross-region replication to fetch unavailable files.</li>
+<li><strong>Notification Service Failure:</strong> Clients reconnect to alternative servers.</li>
+</ol></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="notes/15/index.html">Mark as read</button></div>
+<nav class="band pn"><a href="../14/index.html"><span>Previous</span>14. Youtube</a><a href="../16/index.html"><span>Next</span>16. Proximity Service</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

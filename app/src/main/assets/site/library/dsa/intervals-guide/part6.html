@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Intervals — Part 6: Interview Strategy &amp; Quick Reference</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Intervals</p><h1>Intervals — Part 6: Interview Strategy &amp; Quick Reference</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/intervals-guide/part-06"</p>
+<hr>
+<h1 id="intervals-part-6-interview-strategy-quick-reference">Intervals — Part 6: Interview Strategy &amp; Quick Reference</h1>
+<blockquote>
+<p>Everything compressed into what you do in the room: identify the interval question, <strong>nail the boundary semantics</strong> (the top bug source), pick the sort key and the technique, and dodge the seven bugs. Keep this open during practice.</p>
+</blockquote>
+<hr>
+<h2 id="61-the-5-minute-decision-framework">6.1 The 5-minute decision framework</h2>
+<ol>
+<li><strong>Which question is it?</strong> <em>Combine</em> (merge/intersect/gaps), <em>count overlaps</em> (peak simultaneity), or <em>select/schedule</em> (max non-overlapping / min removals / min points)?</li>
+<li><strong>State the boundary semantics out loud.</strong> Closed <code>[s,e]</code> or half-open <code>[s,e)</code>? Does touching count as overlap? This decides every <code>&lt;</code> vs <code>&lt;=</code> you'll write — decide it <em>before</em> coding.</li>
+<li><strong>Pick the sort key</strong> from the question: combine → <strong>start</strong>; select → <strong>end</strong>; count → <strong>events (endpoints)</strong>.</li>
+<li><strong>Pick the technique:</strong> merge scan / sweep line / difference array / heap / ordered map / segment tree (selector in §6.4).</li>
+<li><strong>Scan once</strong> maintaining a running boundary, a running count, or a heap/map — and emit on the right trigger.</li>
+</ol>
+<blockquote>
+<p>The discipline that prevents most interval failures: <strong>say the semantics before the code, and let the question pick the sort key.</strong></p>
+</blockquote>
+<hr>
+<h2 id="62-the-overlap-test-boundary-semantics-cheat-sheet">6.2 The overlap-test + boundary-semantics cheat sheet</h2>
+<pre><code>Intersection of [as,ae] &amp; [bs,be] = [max(as,bs), min(ae,be)]
+Overlap (closed [s,e])     :  as &lt;= be &amp;&amp; bs &lt;= ae       (touching = overlap)
+Overlap (half-open [s,e))  :  as &lt;  be &amp;&amp; bs &lt;  ae       (touching = NO overlap)
+Disjoint                   :  ae &lt; bs || be &lt; as
+a contains b               :  as &lt;= bs &amp;&amp; be &lt;= ae
+Overlap length             :  min(ae,be) - max(as,bs)    (&gt;0 means real overlap)
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Decision point</th>
+<th>Closed <code>[s,e]</code></th>
+<th>Half-open <code>[s,e)</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Overlap operator</td>
+<td><code>&lt;=</code></td>
+<td><code>&lt;</code></td>
+</tr>
+<tr>
+<td>Merge condition</td>
+<td><code>next.s &lt;= curEnd</code></td>
+<td><code>next.s &lt; curEnd</code></td>
+</tr>
+<tr>
+<td>Selection keep condition</td>
+<td><code>start &gt; lastEnd</code></td>
+<td><code>start &gt;= lastEnd</code></td>
+</tr>
+<tr>
+<td>Sweep tie at equal time</td>
+<td><strong>start (+1) first</strong></td>
+<td><strong>end (−1) first</strong></td>
+</tr>
+<tr>
+<td>Difference array <code>−v</code> offset</td>
+<td>at <code>to + 1</code></td>
+<td>at <code>to</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>The whole table is one decision repeated.</strong> Pin "does touching overlap?" once and every row follows.</p>
+<hr>
+<h2 id="63-sort-by-start-vs-end-decision-table">6.3 Sort-by-start-vs-end decision table</h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Sort by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>merge / combine overlapping</td>
+<td><strong>start</strong></td>
+</tr>
+<tr>
+<td>remove covered intervals</td>
+<td>start asc, <strong>end desc</strong></td>
+</tr>
+<tr>
+<td>max non-overlapping / min removals</td>
+<td><strong>end</strong></td>
+</tr>
+<tr>
+<td>min arrows / min points to stab</td>
+<td><strong>end</strong></td>
+</tr>
+<tr>
+<td>intersect two lists</td>
+<td>both pre-sorted, two-pointer</td>
+</tr>
+<tr>
+<td>count overlaps / peak / rooms / skyline</td>
+<td><strong>events</strong> (split endpoints)</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="64-technique-selector">6.4 Technique selector</h2>
+<pre><code>combine overlapping intervals                 -&gt; MERGE SCAN (sort by start, one running end)
+&quot;how many overlap at once&quot; / peak / rooms     -&gt; SWEEP LINE (+1/-1 events) or min-heap of ends
+add a value to many ranges, small int axis    -&gt; DIFFERENCE ARRAY (point updates + prefix sum)
+repeatedly need the earliest-freeing resource -&gt; MIN-HEAP of end times
+intersect two sorted interval lists           -&gt; TWO POINTERS, [max(start),min(end)]
+insert intervals one at a time, query overlap -&gt; ORDERED MAP (lower_bound neighbors)
+add/remove/query tracked ranges dynamically   -&gt; ORDERED MAP of disjoint intervals
+range update + range query, continuous axis   -&gt; COORD COMPRESS + LAZY SEGMENT TREE
+running max over a swept axis (skyline)        -&gt; SWEEP + multiset / max-heap
+</code></pre>
+<hr>
+<h2 id="65-complexity-cheat-sheet">6.5 Complexity cheat sheet</h2>
+<table>
+<thead>
+<tr>
+<th>Technique</th>
+<th>Time</th>
+<th>Space</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Merge scan</td>
+<td>O(n log n)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Sweep line</td>
+<td>O(n log n)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Difference array (axis R)</td>
+<td>O(n + R)</td>
+<td>O(R)</td>
+</tr>
+<tr>
+<td>Min-heap of ends</td>
+<td>O(n log n)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Two-pointer intersection</td>
+<td>O(m + n)</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>Ordered-map booking (per op)</td>
+<td>O(log n)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Lazy segment tree (per op)</td>
+<td>O(log n)</td>
+<td>O(n)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The speech:</strong> <em>"I'll sort the intervals by [start/end] — O(n log n) — then a single [scan/sweep] gives the answer in O(n). These are half-open intervals, so touching doesn't count as overlap, which is why I use <code>&lt;</code>."</em> Stating the semantics inside the complexity sentence signals you won't have an off-by-one.</p>
+<hr>
+<h2 id="66-the-seven-bugs-that-cost-interviews">6.6 The seven bugs that cost interviews</h2>
+<ol>
+<li><strong>Wrong boundary semantics.</strong> <code>&lt;</code> vs <code>&lt;=</code> — touching counts as overlap or not? The #1 interval bug. Decide from the problem first.</li>
+<li><strong>Wrong sort key.</strong> "By start" (merge) vs "by end" (select) — same code shape, wrong answer.</li>
+<li><strong>Forgetting <code>max</code> when extending a merged end</strong> — a nested interval (<code>[1,9]</code> then <code>[2,3]</code>) wrongly shrinks the block.</li>
+<li><strong>Sweep tie-break wrong.</strong> At equal times, processing <code>+1</code> before <code>−1</code> (or vice versa) flips room counts by one. <code>−1</code> first = half-open.</li>
+<li><strong>Difference-array offset off by one.</strong> <code>−v</code> at <code>to</code> (half-open) vs <code>to+1</code> (closed).</li>
+<li><strong>Not sorting</strong> (or assuming sorted input that isn't) — the merge/sweep silently produces garbage.</li>
+<li><strong>Booking: checking all intervals instead of the two neighbors</strong> — O(n) per op when O(log n) was intended; also missing the <em>previous</em> neighbor (only checking <code>lower_bound</code>'s result).</li>
+</ol>
+<hr>
+<h2 id="67-communication-scripts">6.7 Communication scripts</h2>
+<p><strong>Framing (say first):</strong></p>
+<blockquote>
+<p>"These are half-open intervals — a meeting ending at 5 frees the room for one starting at 5 — so touching won't count as overlap and I'll use strict <code>&lt;</code>."</p>
+</blockquote>
+<p><strong>Picking the approach:</strong></p>
+<blockquote>
+<p>"It's a 'combine' question, so I'll sort by start and merge in one pass, keeping a running end and extending it with <code>max</code> to handle nested intervals."</p>
+</blockquote>
+<p><strong>Counting overlaps:</strong></p>
+<blockquote>
+<p>"Maximum rooms is the peak simultaneous overlap. I'll split each meeting into a +1 start event and a −1 end event, sort them with ends before starts at ties, and track the running max."</p>
+</blockquote>
+<p><strong>Booking:</strong></p>
+<blockquote>
+<p>"I'll keep bookings in an ordered map by start. A new booking can only overlap its two neighbors, so I <code>lower_bound</code> to find them and check exactly those — O(log n) per booking."</p>
+</blockquote>
+<p><strong>Range updates:</strong></p>
+<blockquote>
+<p>"Since the axis is small integers and I'm adding over ranges, a difference array does each update in O(1): +v at the start, −v just past the end, then prefix-sum."</p>
+</blockquote>
+<hr>
+<h2 id="68-phased-study-plan">6.8 Phased study plan</h2>
+<p><strong>Phase 1 — Merge &amp; overlap (1–2 days).</strong> Merge Intervals, Meeting Rooms, Insert Interval, Summary Ranges, Teemo. Goal: the merge scan and the overlap test are automatic; you <em>state the semantics</em> every time.</p>
+<p><strong>Phase 2 — Selection &amp; intersection (2 days).</strong> Non-overlapping Intervals, Min Arrows, Interval List Intersections, Remove Covered Intervals. Goal: the end-sort selection reflex and two-pointer intersection. (Lean on the Greedy guide for the <em>why</em>.)</p>
+<p><strong>Phase 3 — Counting &amp; ranges (2 days).</strong> Meeting Rooms II (sweep <em>and</em> heap), Car Pooling (difference array), My Calendar I (ordered map). Goal: sweep-line events, the difference array, and ordered-map booking — and the tie-break/offset details.</p>
+<p><strong>Phase 4 — Dynamic &amp; offline (2–3 days).</strong> My Calendar II/III, Range Module, Employee Free Time, Minimum Interval to Include Each Query. Goal: dynamic disjoint-interval sets and offline sort-+-heap queries.</p>
+<p><strong>Phase 5 — Hard &amp; review (2 days).</strong> The Skyline Problem (write it twice), Maximum Events Attended, and read Falling Squares for the coordinate-compression + segment-tree combo. Then re-solve one per phase, timed, stating semantics each time.</p>
+<p><strong>The one-line summary of this entire guide:</strong> <em>Almost every interval problem is "sort, then sweep with one running boundary, a heap, or an ordered map." The first move is a sort whose key the question dictates (start to combine, end to select, events to count), and the eternal bug is boundary semantics — closed vs half-open, touching vs not — so state it before you write a single <code>&lt;</code>. Reach for the difference array on small integer axes, the ordered map for incremental booking, and a lazy segment tree (after coordinate compression) for range-update-plus-query.</em></p>
+<hr>
+<h2 id="series-cross-reference">Series cross-reference</h2>
+<table>
+<thead>
+<tr>
+<th>If the problem also involves…</th>
+<th>See guide</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Proving the selection greedy is optimal</td>
+<td>Greedy (exchange argument)</td>
+</tr>
+<tr>
+<td>The min-heap of end times</td>
+<td>Heaps</td>
+</tr>
+<tr>
+<td>Merging two sorted interval lists</td>
+<td>Linked Lists (merge pattern)</td>
+</tr>
+<tr>
+<td>Range-update + range-query data structures</td>
+<td>(Segment Tree — a future guide)</td>
+</tr>
+<tr>
+<td>Counting overlaps with a hash/ordered map</td>
+<td>Hashing</td>
+</tr>
+<tr>
+<td>"Binary search on a sorted endpoint axis"</td>
+<td>Binary Search</td>
+</tr>
+</tbody>
+</table>
+<p>That's the intervals guide — thirteen guides now in the set. The cleanest remaining gaps are a dedicated <strong>segment tree / Fenwick (BIT)</strong> guide (the structure several hard interval problems lean on), <strong>bit manipulation</strong>, and <strong>union-find / math</strong>. Say the word.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/intervals-guide/part6.html">Mark as read</button></div>
+<nav class="band pn"><a href="part5.html"><span>Previous</span>Intervals — Part 5: Hard Problems &amp; Advanced Techniques</a><a href="part7.html"><span>Next</span>Intervals — Part 7: Recognition Training + CSES/CF Ladder</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

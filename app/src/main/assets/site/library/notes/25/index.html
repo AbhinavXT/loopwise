@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>25. Real-time Gaming Leaderboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design notes / Volume 2</p><h1>25. Real-time Gaming Leaderboard</h1></header>
+<main class="band doc"><h2 id="introduction">Introduction</h2>
+<p>We are going to design a <strong>leaderboard</strong> for an online mobile game:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/25. Real-time Gaming Leaderboard/images/leaderboard.webp" alt="leaderboard" width="500" />
+</div>
+
+<hr>
+<h2 id="step-1-understand-the-problem-and-establish-design-scope">Step 1: Understand the Problem and Establish Design Scope</h2>
+<ul>
+<li>C: How is the score calculated for the leaderboard?</li>
+<li>I: User gets a point whenever they win a match.</li>
+<li>C: Are all players included in the leaderboard?</li>
+<li>I: Yes</li>
+<li>C: Is there a time segment, associated with the leaderboard?</li>
+<li>I: Each month, a new tournament starts which starts a new leaderboard.</li>
+<li>C: Can we assume we only care about top 10 users?</li>
+<li>I: We want to display top 10 users, along with position of specific user. If time permits, we can discuss showing users around particular user in the leaderboard.</li>
+<li>C: How many users are in a tournament?</li>
+<li>I: 5mil DAU and 25mil MAU</li>
+<li>C: How many matches are played on average during a tournament?</li>
+<li>I: Each player plays 10 matches per day on average</li>
+<li>C: How do we determine the rank if two players have the same score?</li>
+<li>I: Their rank is the same in that case. If time permits, we can discuss breaking ties.</li>
+<li>C: Does the leaderboard need to be real-time?</li>
+<li>I: Yes, we want to present real-time results or as close as possible to real-time. It is not okay to present batched result history.</li>
+</ul>
+<h3 id="functional-requirements"><strong>Functional requirements</strong></h3>
+<ul>
+<li>Display top 10 players on leaderboard</li>
+<li>Show a user's specific rank</li>
+<li>Display users which are four places above and below given user (bonus)</li>
+</ul>
+<h3 id="non-functional-requirements"><strong>Non-functional requirements</strong></h3>
+<ul>
+<li>Real-time updates on scores</li>
+<li>Score update is reflected on the leaderboard in real-time</li>
+<li>General scalability, availability, reliability</li>
+</ul>
+<h3 id="back-of-the-envelope-estimation"><strong>Back-of-the-envelope estimation</strong></h3>
+<p>With 50mil DAU, if the game has an even distribution of players during a 24h period, we'd have an average of 50 users per second.
+However, since distribution is typically uneven, we can estimate that the peak online users would be 250 users per second.</p>
+<p>QPS for users scoring a point - given 10 games per day on average, 50 users/s * 10 = 500 QPS. Peak QPS = 2500.</p>
+<p>QPS for fetching the top 10 leaderboard - assuming users open that once a day on average, QPS is 50.</p>
+<hr>
+<h2 id="step-2-propose-high-level-design-and-get-buy-in">Step 2: Propose High-Level Design and Get Buy-In</h2>
+<h3 id="api-design"><strong>API Design</strong></h3>
+<p>The first API we need is one to update a user's score:</p>
+<pre><code>POST /v1/scores
+</code></pre>
+<p>This API takes two params - <code>user_id</code> and <code>points</code> scored for winning a game.</p>
+<p>This API should only be accessible to game servers, not end clients.</p>
+<p>Next one is for getting the top 10 players of the leaderboard:</p>
+<pre><code>GET /v1/scores
+</code></pre>
+<p>Example response:</p>
+<pre><code>{
+  &quot;data&quot;: [
+    {
+      &quot;user_id&quot;: &quot;user_id1&quot;,
+      &quot;user_name&quot;: &quot;alice&quot;,
+      &quot;rank&quot;: 1,
+      &quot;score&quot;: 12543
+    },
+    {
+      &quot;user_id&quot;: &quot;user_id2&quot;,
+      &quot;user_name&quot;: &quot;bob&quot;,
+      &quot;rank&quot;: 2,
+      &quot;score&quot;: 11500
+    }
+  ],
+  ...
+  &quot;total&quot;: 10
+}
+</code></pre>
+<p>You can also get the score of a particular user:</p>
+<pre><code>GET /v1/scores/{:user_id}
+</code></pre>
+<p>Example response:</p>
+<pre><code>{
+    &quot;user_info&quot;: {
+        &quot;user_id&quot;: &quot;user5&quot;,
+        &quot;score&quot;: 1000,
+        &quot;rank&quot;: 6,
+    }
+}
+</code></pre>
+<h3 id="high-level-architecture"><strong>High-level architecture</strong></h3>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/25. Real-time Gaming Leaderboard/images/high-level-architecture.webp" alt="high-level-architecture" width="500" />
+</div>
+
+<ul>
+<li>When a player wins a game, client sends a request to the game service</li>
+<li>Game service validates if win is valid and calls the leaderboard service to update the player's score</li>
+<li>Leaderboard service updates the user's score in the leaderboard store</li>
+<li>Player makes a call to leaderboard service to fetch leaderboard data, eg top 10 players and given player's rank</li>
+</ul>
+<p>An alternative design which was considered is the client updating their score directly within the leaderboard service:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/25. Real-time Gaming Leaderboard/images/alternative-design.webp" alt="alternative-design" width="500" />
+</div>
+
+<p>This option is not secure as it's susceptible to man-in-the-middle attacks. Players can put a proxy and change their score as they please.</p>
+<p>One additional caveat is that for games, where the game logic is managed by the server, cliets don't need to call the server explicitly to record their win.
+Servers do it automatically for them based on the game logic.</p>
+<p>One additional consideration is whether we should put a message queue between the game server and the leaderboard service. This would be useful if other services are interested in game results, but that is not an explicit requirement in the interview so far, hence it's not included in the design:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/25. Real-time Gaming Leaderboard/images/message-queue-based-comm.webp" alt="message-queue-based-comm" width="500" />
+</div>
+
+<h3 id="data-models"><strong>Data models</strong></h3>
+<p>Let's discuss the options we have for storing leaderboard data - relational DBs, Redis, NoSQL.</p>
+<p>The NoSQL solution is discussed in the deep dive section.</p>
+<h4 id="relational-database-solution">Relational database solution</h4>
+<p>If the scale doesn't matter and we don't have that many users, a relational DB serves our quite well.</p>
+<p>We can start from a simple leaderboard table, one for each month (personal note - this doesn't make sense. You can just add a <code>month</code> column and avoid the headache of maintaining new tables each month):</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/25. Real-time Gaming Leaderboard/images/leaderboard-table.webp" alt="leaderboard-table" width="500" />
+</div>
+
+<p>There is additional data to include in there, but that is irrelevant to the queries we'd run, so it's omitted.</p>
+<p>What happens when a user wins a point?</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/25. Real-time Gaming Leaderboard/images/user-wins-point.webp" alt="user-wins-point" width="500" />
+</div>
+
+<p>If a user doesn't exist in the table yet, we need to insert them first:</p>
+<pre><code>INSERT INTO leaderboard (user_id, score) VALUES ('mary1934', 1);
+</code></pre>
+<p>On subsequent calls, we'd just update their score:</p>
+<pre><code>UPDATE leaderboard set score=score + 1 where user_id='mary1934';
+</code></pre>
+<p>How do we find the top players of a leaderboard?</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/25. Real-time Gaming Leaderboard/images/find-leaderboard-position.webp" alt="find-leaderboard-position" width="500" />
+</div>
+
+<p>We can run the following query:</p>
+<pre><code>SELECT (@rownum := @rownum + 1) AS rank, user_id, score
+FROM leaderboard
+ORDER BY score DESC;
+</code></pre>
+<p>This is not performant though as it makes a table scan to order all records in the database table.</p>
+<p>We can optimize it by adding an index on <code>score</code> and using the <code>LIMIT</code> operation to avoid scanning everything:</p>
+<pre><code>SELECT (@rownum := @rownum + 1) AS rank, user_id, score
+FROM leaderboard
+ORDER BY score DESC
+LIMIT 10;
+</code></pre>
+<p>This approach, however, doesn't scale well if the user is not at the top of the leaderboard and you'd want to locate their rank.</p>
+<h4 id="redis-solution">Redis solution</h4>
+<p>We want to find a solution, which works well even for millions of players without having to fallback on complex database queries.</p>
+<p>Redis is an in-memory data store, which is fast as it works in-memory and has a suitable data structure to serve our needs - sorted set.</p>
+<p>A sorted set is a data structure similar to sets in programming languages, which allows you to keep a data structure sorted by a given criteria.
+Internally, it is implemented using a hash-map to maintain mapping between key (user_id) and value (score) and a skip list which maps scores to users in sorted order:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/25. Real-time Gaming Leaderboard/images/sorted-set.webp" alt="sorted-set" width="500" />
+</div>
+
+<p>How does a skip list work?</p>
+<ul>
+<li>It is a linked list which allows for fast search</li>
+<li>It consists of a sorted linked list and multi-level indexes</li>
+</ul>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/25. Real-time Gaming Leaderboard/images/skip-list.webp" alt="skip-list" width="500" />
+</div>
+
+<p>This structure enables us to quickly search for specific values when the data set is large enough.
+In the example below (64 nodes), it requires traversing 62 nodes in a base linked list to find the given value and 11 nodes in the skip-list case:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/25. Real-time Gaming Leaderboard/images/skip-list-performance.webp" alt="skip-list-performance" width="500" />
+</div>
+
+<p>Sorted sets are more performant than relational databases as the data is kept sorted at all times at the price of O(logN) add and find operation.</p>
+<p>In contract, here's an example nested query we need to run to find the rank of a given user in a relational DB:</p>
+<pre><code>SELECT *,(SELECT COUNT(*) FROM leaderboard lb2
+WHERE lb2.score &gt;= lb1.score) RANK
+FROM leaderboard lb1
+WHERE lb1.user_id = {:user_id};
+</code></pre>
+<p>What operations do we need to operate our leaderboard in Redis?</p>
+<ul>
+<li><strong>ZADD</strong> - insert the user into the set if they don't exist. Otherwise, update the score. O(logN) time complexity.</li>
+<li><strong>ZINCRBY</strong> - increment the score of a user by given amount. If user doesn't exist, score starts at zero. O(logN) time complexity.</li>
+<li><strong>ZRANGE/ZREVRANGE</strong> - fetch a range of users, sorted by their score. We can specify order (ASC/DESC), offset and result size. O(logN+M) time complexity where M is result size.</li>
+<li><strong>ZRANK/ZREVRANK</strong> - Fetch the position (rank) of given user in ASC/DESC order. O(logN) time complexity.</li>
+</ul>
+<p>What happens when a user scores a point?</p>
+<pre><code>ZINCRBY leaderboard_feb_2021 1 'mary1934'
+</code></pre>
+<p>There's a new leaderboard created every month while old ones are moved to historical storage.</p>
+<p>What happens when a user fetches top 10 players?</p>
+<pre><code>ZREVRANGE leaderboard_feb_2021 0 9 WITHSCORES
+</code></pre>
+<p>Example result:</p>
+<pre><code>[(user2,score2),(user1,score1),(user5,score5)...]
+</code></pre>
+<p>What about user fetching their leaderboard position?</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/25. Real-time Gaming Leaderboard/images/leaderboard-position-of-user.webp" alt="leaderboard-position-of-user" width="500" />
+</div>
+
+<p>This can be easily achieved by the following query, given that we know a user's leaderboard position:</p>
+<pre><code>ZREVRANGE leaderboard_feb_2021 357 365
+</code></pre>
+<p>A user's position can be fetched using <code>ZREVRANK &lt;user-id&gt;</code>.</p>
+<p>Let's explore what our storage requirements are:</p>
+<ul>
+<li>Assuming worst-case scenario of all 25mil MAU participating in the game for a given month</li>
+<li>ID is 24-character string and score is 16-bit integer, we need 26 bytes * 25mil = ~650MB of storage</li>
+<li>Even if we double the storage cost due to the overhead of the skip list, this would still easily fit in a modern redis cluster</li>
+</ul>
+<p>Another non-functional requirement to consider is supporting 2500 updates per second. This is well within a single Redis server's capabilities.</p>
+<p>Additional caveats:</p>
+<ul>
+<li>We can spin up a Redis replica to avoid losing data when a redis server crashes</li>
+<li>We can still leverage Redis persistence to not lose data in the event of a crash</li>
+<li>We'll need two supporting tables in MySQL to fetch user details such as username, display name, etc as well as store when eg a user won a game</li>
+<li>The second table in MySQL can be used to reconstruct leaderboard when there is an infrastructure failure</li>
+<li>As a small performance optimization, we could cache the user details of top 10 players as they'd be frequently accessed</li>
+</ul>
+<hr>
+<h2 id="step-3-design-deep-dive">Step 3: Design Deep Dive</h2>
+<h3 id="to-use-a-cloud-provider-or-not"><strong>To use a cloud provider or not</strong></h3>
+<p>We can either choose to deploy and manage our own services or use a cloud provider to manage them for us.</p>
+<p>If we choose to manage the services our selves, we'll use redis for leaderboard data, mysql for user profile and potentially a cache for user profile if we want to scale the database:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/25. Real-time Gaming Leaderboard/images/manage-services-ourselves.webp" alt="manage-services-ourselves" width="500" />
+</div>
+
+<p>Alternatively, we could use cloud offerings to manage a lot of the services for us. For example, we can use AWS API Gateway to route API calls to AWS Lambda functions:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/25. Real-time Gaming Leaderboard/images/api-gateway-mapping.webp" alt="api-gateway-mapping" width="500" />
+</div>
+
+<p>AWS Lambda enables us to run code without managing or provisioning servers ourselves. It runs only when needed and scales automatically.</p>
+<p>Exmaple user scoring a point:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/25. Real-time Gaming Leaderboard/images/user-scoring-point-lambda.webp" alt="user-scoring-point-lambda" width="500" />
+</div>
+
+<p>Example user retrieving leaderboard:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/25. Real-time Gaming Leaderboard/images/user-retrieve-leaderboard.webp" alt="user-retrieve-leaderboard" width="500" />
+</div>
+
+<p>Lambdas are an implementation of a serverless architecture. We don't need to manage scaling and environment setup.</p>
+<p>Author recommends going with this approach if we build the game from the ground up.</p>
+<h3 id="scaling-redis"><strong>Scaling Redis</strong></h3>
+<p>With 5mil DAU, we can get away with a single Redis instance from both a storage and QPS perspective.</p>
+<p>However, if we imagine userbase grows 10x to 500mil DAU, then we'd need 65gb for storage and QPS goes to 250k.</p>
+<p>Such scale would require sharding.</p>
+<p>One way to achieve it is by range-partitioning the data:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/25. Real-time Gaming Leaderboard/images/range-partition.webp" alt="range-partition" width="500" />
+</div>
+
+<p>In this example, we'll shard based on user's score. We'll maintain the mapping between user_id and shard in application code.
+We can do that either via MySQL or another cache for the mapping itself.</p>
+<p>To fetch the top 10 players, we'd query the shard with the highest scores (<code>[900-1000]</code>).</p>
+<p>To fetch a user's rank, we'll need to calculate the rank within the user's shard and add up all users with higher scores in other shards.
+The latter is a O(1) operation as total records per shard can quickly be accessed via the info keyspace command.</p>
+<p>Alternatively, we can use hash partitioning via Redis Cluster. It is a proxy which distributes data across redis nodes based on partitioning similar to consistent hashing, but not exactly the same:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/25. Real-time Gaming Leaderboard/images/hash-partition.webp" alt="hash-partition" width="500" />
+</div>
+
+<p>Calculating the top 10 players is challenging with this setup. We'll need to get the top 10 players of each shard and merge the results in the application:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/25. Real-time Gaming Leaderboard/images/top-10-players-calculation.webp" alt="top-10-players-calculation" width="500" />
+</div>
+
+<p>There are some limitations with the hash partitioning:</p>
+<ul>
+<li>If we need to fetch top K users, where K is high, latency can increase as we'll need to fetch a lot of data from all the shards</li>
+<li>Latency increases as the number of partitions grows</li>
+<li>There is no straightforward approach to determine a user's rank</li>
+</ul>
+<p>Due to all this, the author leans towards using fixed partitions for this problem.</p>
+<p>Other caveats:</p>
+<ul>
+<li>A best practice is to allocate twice as much memory as required for write-heavy redis nodes to accommodate snapshots if required</li>
+<li>We can use a tool called Redis-benchmark to track the performance of a redis setup and make data-driven decisions</li>
+</ul>
+<h3 id="alternative-solution-nosql"><strong>Alternative solution: NoSQL</strong></h3>
+<p>An alternative solution to consider is using an appropriate NoSQL database optimized for:</p>
+<ul>
+<li>heavy writes</li>
+<li>effectively sorting items within the same partition by score</li>
+</ul>
+<p>DynamoDB, Cassandra or MongoDB are all good fits.</p>
+<p>In this chapter, the author has decided to use DynamoDB. It is a fully-managed NoSQL database, which offers reliable performance and great scalability.
+It also enables usage of global secondary indexes when we need to query fields not part of the primary key.</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/25. Real-time Gaming Leaderboard/images/dynamo-db.webp" alt="dynamo-db" width="500" />
+</div>
+
+<p>Let's start from a table for storing a leaderboard for a chess game:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/25. Real-time Gaming Leaderboard/images/chess-game-leaderboard-table-1.webp" alt="chess-game-leaderboard-table-1" width="500" />
+</div>
+
+<p>This works well, but doesn't scale well if we need to query anything by score. Hence, we can put the score as a sort key:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/25. Real-time Gaming Leaderboard/images/chess-game-leaderboard-table-2.webp" alt="chess-game-leaderboard-table-2" width="500" />
+</div>
+
+<p>Another problem with this design is that we're partitioning by month. This leads to a hotspot partition as the latest month will be unevenly accessed compared to the others.</p>
+<p>We could use a technique called write sharding, where we append a partition number for each key, calculated via <code>user_id % num_partitions</code>:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/25. Real-time Gaming Leaderboard/images/chess-game-leaderboard-table-3.webp" alt="chess-game-leaderboard-table-3" width="500" />
+</div>
+
+<p>An important trade-off to consider is how many partitions we should use:</p>
+<ul>
+<li>The more partitions there are, the higher the write scalability</li>
+<li>However, read scalability suffers as we need to query more partitions to collect aggregate results</li>
+</ul>
+<p>Using this approach requires that we use the "scatter-gather" technique we saw earlier, which grows in time complexity as we add more partitions:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/25. Real-time Gaming Leaderboard/images/scatter-gather-2.webp" alt="scatter-gather-2" width="500" />
+</div>
+
+<p>To make a good evaluation on the number of partitions, we'd need to do some benchmarking.</p>
+<p>This NoSQL approach still has one major downside - it is hard to calculate the specific rank of a user.</p>
+<p>If we have sufficient scale to require us to shard, we could then perhaps tell users what "percentile" of scores they're in.</p>
+<p>A cron job can periodically run to analyze score distributions, based on which a user's percentile is determined, eg:</p>
+<pre><code>10th percentile = score &lt; 100
+20th percentile = score &lt; 500
+...
+90th percentile = score &lt; 6500
+</code></pre>
+<hr>
+<h2 id="step-4-wrap-up">Step 4: Wrap Up</h2>
+<p>Other things to discuss if time permits:</p>
+<ul>
+<li><strong>Faster retrieval</strong> - We can cache the user object via a Redis hash with mapping <code>user_id -&gt; user object</code>. This enables faster retrieval vs. querying the database.</li>
+<li><strong>Breaking ties</strong> - When two players have the same score, we can break the tie by sorting them based on last played game.</li>
+<li><strong>System failure recovery</strong> - In the event of a large-scale Redis outage, we can recreate the leaderboard by going through the MySQL WAL entries and recreate it via an ad-hoc script</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="notes/25/index.html">Mark as read</button></div>
+<nav class="band pn"><a href="../24/index.html"><span>Previous</span>24. S3-like Object Storage</a><a href="../26/index.html"><span>Next</span>26. Payment System</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

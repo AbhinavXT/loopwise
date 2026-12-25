@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Greedy Algorithms — Complete Interview Guide</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Greedy</p><h1>Greedy Algorithms — Complete Interview Guide</h1></header>
+<main class="band doc"><p>Twelfth guide in the DSA series (trees, linked lists, DP, graphs, arrays/sliding-window, binary search, heaps, backtracking, stacks, hashing, tries, <strong>greedy</strong>). C++ throughout, ASCII diagrams, per-problem Core Insight / commented code / trace / complexity.</p>
+<h2 id="contents">Contents</h2>
+<ol>
+<li><strong>Part 1 — Foundations</strong> — what greedy is, why it's <em>frequently wrong</em> (coin change, 0/1 knapsack), the greedy-choice + optimal-substructure properties, the exchange argument, and the "sort key is the algorithm" idea.</li>
+<li><strong>Part 2 — Core Techniques</strong> — the greedy recipe (sort → choose → prove), the <strong>exchange argument</strong> worked, <strong>choosing the sort key</strong>, <strong>counterexample-hunting</strong>, the <strong>greedy + heap "regret"</strong> pattern, the interval-scan skeleton, and the greedy-vs-DP decision. <strong>The engine room.</strong></li>
+<li><strong>Part 3 — Easy</strong> (9 problems) — Buy/Sell Stock II, Maximum Subarray, Assign Cookies, Maximum Units, Boats to Save People, Jump Game, Can Place Flowers, Lemonade Change, Move Chips.</li>
+<li><strong>Part 4 — Medium</strong> (12 problems) — Non-overlapping Intervals, Min Arrows, Merge/Insert Intervals, Gas Station, Partition Labels, Task Scheduler, Queue Reconstruction, Hand of Straights, Jump Game II, Car Pooling/Meeting Rooms.</li>
+<li><strong>Part 5 — Hard &amp; Advanced</strong> — Candy (two-pass), Minimum Refueling Stops, Course Schedule III, IPO (two heaps), Min Cost to Hire K Workers (ratio + heap), Remove K Digits (mono-stack greedy), Huffman coding, EDF scheduling, and matroid theory.</li>
+<li><strong>Part 6 — Interview Strategy &amp; Quick Reference</strong> — 5-minute framework (with the mandatory counterexample hunt), phrasing→pattern flowchart, sort-key cheat sheet, greedy-vs-DP table, complexity reference, the seven traps, communication scripts for <em>justifying</em> a greedy, phased study plan.</li>
+</ol>
+<h2 id="the-thesis">The thesis</h2>
+<p>Greedy makes the locally best choice and never looks back — blazing fast and <strong>often wrong</strong>. So the real skill is <strong>proving it safe</strong> (the exchange argument) or <strong>breaking it</strong> (the counterexample hunt) <em>before</em> you trust it, and picking the <strong>sort key</strong> that makes the greedy choice correct. Don't code a greedy you haven't tried to disprove; always say <em>why</em> it works.</p>
+<h2 id="suggested-order">Suggested order</h2>
+<p>Read Parts 1–2 first — Part 2's exchange argument and counterexample-hunting are what make the rest correct, not just fast. Grind Parts 3→4→5; the interval problems in Part 4 are the highest-frequency interview band, and the greedy + heap problems in Part 5 lean on the Heaps guide. Keep Part 6 open during practice. The phased plan in §6.8 lays out ~10 days.</p>
+<ol start="7">
+<li><strong>Part 7 — Recognition Training + CSES/Codeforces Ladder</strong> — signals &amp; anti-signals, a disguised-problem gallery with reveals, and a three-tier CSES/CF problem ladder (templates → disguises → expert composition) for training pattern recognition on problems that don't announce the pattern.</li>
+</ol></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/greedy-guide/readme.html">Mark as read</button></div>
+<nav class="band pn"><a href="part7.html"><span>Previous</span>Greedy — Part 7: Recognition Training + CSES/CF Ladder</a><a href="../hashing-guide/part1.html"><span>Next</span>Hashing &amp; Hash Maps — Part 1: Foundations</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

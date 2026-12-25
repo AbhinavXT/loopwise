@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binary Tree Mastery Guide — Part 4: Medium Problems</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Binary tree</p><h1>Binary Tree Mastery Guide — Part 4: Medium Problems</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/binary_tree/part-04"</p>
+<hr>
+<h1 id="binary-tree-mastery-guide-part-4-medium-problems">Binary Tree Mastery Guide — Part 4: Medium Problems</h1>
+<h2 id="introduction-the-interview-core">Introduction: The Interview Core</h2>
+<p>Medium problems are where interviews are won or lost. These problems combine the fundamental patterns from Easy problems in ways that require deeper insight and more careful implementation. Master this chapter, and you'll handle 80% of tree problems in FAANG interviews.</p>
+<hr>
+<h2 id="chapter-1-bst-validation-and-recovery">Chapter 1: BST Validation and Recovery</h2>
+<h3 id="problem-1-validate-binary-search-tree-leetcode-98">Problem 1: Validate Binary Search Tree (LeetCode 98)</h3>
+<p><strong>Problem</strong>: Determine if a binary tree is a valid BST.</p>
+<p><strong>Common Mistake</strong>: Checking only that <code>left-&gt;val &lt; node-&gt;val &lt; right-&gt;val</code>. This misses cases where a deep node violates the BST property with an ancestor.</p>
+<pre><code>Invalid BST (passes naive check):
+        5
+       / \
+      1   6
+         / \
+        3   7    ← 3 is in right subtree of 5, but 3 &lt; 5!
+</code></pre>
+<p><strong>Approach 1: Range Validation (Top-Down)</strong></p>
+<p>Pass down the valid range for each node. Every node must be within its allowed range.</p>
+<pre><code class="language-cpp">class Solution {
+public:
+    bool isValidBST(TreeNode* root) {
+        return validate(root, LLONG_MIN, LLONG_MAX);
+    }
+
+private:
+    bool validate(TreeNode* node, long long minVal, long long maxVal) {
+        if (node == nullptr) {
+            return true;
+        }
+
+        // Current node must be within range
+        if (node-&gt;val &lt;= minVal || node-&gt;val &gt;= maxVal) {
+            return false;
+        }
+
+        // Left subtree: all values must be less than current
+        // Right subtree: all values must be greater than current
+        return validate(node-&gt;left, minVal, node-&gt;val) &amp;&amp;
+               validate(node-&gt;right, node-&gt;val, maxVal);
+    }
+};
+</code></pre>
+<p><strong>Trace for the invalid BST above:</strong></p>
+<pre><code>validate(5, -∞, +∞): 5 is in range ✓
+    validate(1, -∞, 5): 1 is in range ✓
+        validate(null): true
+        validate(null): true
+    validate(6, 5, +∞): 6 is in range ✓
+        validate(3, 5, 6): 3 is NOT &gt; 5 ✗ — INVALID!
+</code></pre>
+<p><strong>Approach 2: Inorder Traversal (Bottom-Up Thinking)</strong></p>
+<p>BST property guarantees inorder traversal produces sorted sequence. If inorder is sorted, it's a valid BST.</p>
+<pre><code class="language-cpp">class Solution {
+public:
+    bool isValidBST(TreeNode* root) {
+        TreeNode* prev = nullptr;
+        return inorderCheck(root, prev);
+    }
+
+private:
+    bool inorderCheck(TreeNode* node, TreeNode*&amp; prev) {
+        if (node == nullptr) {
+            return true;
+        }
+
+        // Check left subtree
+        if (!inorderCheck(node-&gt;left, prev)) {
+            return false;
+        }
+
+        // Check current node against previous inorder node
+        if (prev != nullptr &amp;&amp; node-&gt;val &lt;= prev-&gt;val) {
+            return false;  // Not strictly increasing
+        }
+        prev = node;  // Update previous
+
+        // Check right subtree
+        return inorderCheck(node-&gt;right, prev);
+    }
+};
+</code></pre>
+<p><strong>Why pass <code>prev</code> by reference?</strong> We need the previous node to persist across recursive calls. Each inorder visit updates <code>prev</code>, and the next visit checks against it.</p>
+<h3 id="problem-2-recover-binary-search-tree-leetcode-99">Problem 2: Recover Binary Search Tree (LeetCode 99)</h3>
+<p><strong>Problem</strong>: Two nodes in a BST were swapped. Recover the BST without changing its structure.</p>
+<p><strong>The Insight</strong>: In a valid BST's inorder traversal, values are sorted. If two values are swapped, there will be one or two "inversions" — places where a value is greater than the next.</p>
+<pre><code>Original BST:     [1, 2, 3, 4, 5, 6, 7]
+After swap 2↔6:   [1, 6, 3, 4, 5, 2, 7]
+                       ↑           ↑
+                  First inversion: 6 &gt; 3
+                  Second inversion: 5 &gt; 2
+</code></pre>
+<p><strong>Two cases:</strong></p>
+<ol>
+<li>Adjacent nodes swapped: One inversion (e.g., swap 2↔3 → [1,3,2,4] has one inversion at 3&gt;2)</li>
+<li>Non-adjacent nodes swapped: Two inversions</li>
+</ol>
+<pre><code class="language-cpp">class Solution {
+public:
+    void recoverTree(TreeNode* root) {
+        TreeNode* first = nullptr;   // First node to swap
+        TreeNode* second = nullptr;  // Second node to swap
+        TreeNode* prev = nullptr;    // Previous node in inorder
+
+        // Find the two swapped nodes via inorder traversal
+        inorder(root, first, second, prev);
+
+        // Swap their values
+        swap(first-&gt;val, second-&gt;val);
+    }
+
+private:
+    void inorder(TreeNode* node, TreeNode*&amp; first, TreeNode*&amp; second, TreeNode*&amp; prev) {
+        if (node == nullptr) {
+            return;
+        }
+
+        inorder(node-&gt;left, first, second, prev);
+
+        // Check for inversion
+        if (prev != nullptr &amp;&amp; prev-&gt;val &gt; node-&gt;val) {
+            // Found an inversion
+            if (first == nullptr) {
+                // First inversion — prev is the first swapped node
+                first = prev;
+            }
+            // Always update second — it's the current node in the latest inversion
+            second = node;
+        }
+        prev = node;
+
+        inorder(node-&gt;right, first, second, prev);
+    }
+};
+</code></pre>
+<p><strong>Why <code>first = prev</code> and <code>second = node</code>?</strong></p>
+<ul>
+<li>At first inversion: the larger node (<code>prev</code>) is out of place</li>
+<li>At second inversion (if exists): the smaller node (<code>node</code>) is out of place</li>
+<li>If only one inversion: both <code>first</code> and <code>second</code> are set from that inversion</li>
+</ul>
+<hr>
+<h2 id="chapter-2-tree-construction">Chapter 2: Tree Construction</h2>
+<h3 id="problem-3-construct-binary-tree-from-preorder-and-inorder-leetcode-105">Problem 3: Construct Binary Tree from Preorder and Inorder (LeetCode 105)</h3>
+<p><strong>Problem</strong>: Given preorder and inorder traversals, construct the binary tree.</p>
+<p><strong>The Key Insights</strong>:</p>
+<ol>
+<li>Preorder's first element is always the root</li>
+<li>In inorder, everything left of root is left subtree, everything right is right subtree</li>
+<li>The count of nodes in left subtree (from inorder) tells us where to split preorder</li>
+</ol>
+<pre><code>Preorder: [3, 9, 20, 15, 7]
+Inorder:  [9, 3, 15, 20, 7]
+
+Step 1: Root is 3 (first in preorder)
+Step 2: In inorder, 3 is at index 1
+        Left subtree inorder: [9] (1 element)
+        Right subtree inorder: [15, 20, 7] (3 elements)
+Step 3: Split preorder:
+        Left subtree preorder: [9] (next 1 element)
+        Right subtree preorder: [20, 15, 7] (remaining 3 elements)
+</code></pre>
+<pre><code class="language-cpp">class Solution {
+public:
+    TreeNode* buildTree(vector&lt;int&gt;&amp; preorder, vector&lt;int&gt;&amp; inorder) {
+        // Build map for O(1) lookup of inorder indices
+        unordered_map&lt;int, int&gt; inorderIndex;
+        for (int i = 0; i &lt; inorder.size(); i++) {
+            inorderIndex[inorder[i]] = i;
+        }
+
+        return build(preorder, 0, preorder.size() - 1,
+                     inorder, 0, inorder.size() - 1,
+                     inorderIndex);
+    }
+
+private:
+    TreeNode* build(vector&lt;int&gt;&amp; preorder, int preStart, int preEnd,
+                    vector&lt;int&gt;&amp; inorder, int inStart, int inEnd,
+                    unordered_map&lt;int, int&gt;&amp; inorderIndex) {
+        // Base case: invalid range
+        if (preStart &gt; preEnd || inStart &gt; inEnd) {
+            return nullptr;
+        }
+
+        // Root is first element in preorder range
+        int rootVal = preorder[preStart];
+        TreeNode* root = new TreeNode(rootVal);
+
+        // Find root position in inorder
+        int rootIndex = inorderIndex[rootVal];
+
+        // Number of nodes in left subtree
+        int leftSize = rootIndex - inStart;
+
+        // Recursively build subtrees
+        // Left subtree:
+        //   Preorder: from preStart+1 to preStart+leftSize
+        //   Inorder: from inStart to rootIndex-1
+        root-&gt;left = build(preorder, preStart + 1, preStart + leftSize,
+                          inorder, inStart, rootIndex - 1,
+                          inorderIndex);
+
+        // Right subtree:
+        //   Preorder: from preStart+leftSize+1 to preEnd
+        //   Inorder: from rootIndex+1 to inEnd
+        root-&gt;right = build(preorder, preStart + leftSize + 1, preEnd,
+                           inorder, rootIndex + 1, inEnd,
+                           inorderIndex);
+
+        return root;
+    }
+};
+</code></pre>
+<h3 id="problem-4-construct-from-inorder-and-postorder-leetcode-106">Problem 4: Construct from Inorder and Postorder (LeetCode 106)</h3>
+<p><strong>Problem</strong>: Same idea, but with inorder and postorder.</p>
+<p><strong>Key Difference</strong>: In postorder, the LAST element is the root. Also, we should build the RIGHT subtree before the LEFT (because postorder visits right-to-left when reversed).</p>
+<pre><code class="language-cpp">class Solution {
+public:
+    TreeNode* buildTree(vector&lt;int&gt;&amp; inorder, vector&lt;int&gt;&amp; postorder) {
+        unordered_map&lt;int, int&gt; inorderIndex;
+        for (int i = 0; i &lt; inorder.size(); i++) {
+            inorderIndex[inorder[i]] = i;
+        }
+
+        int postIndex = postorder.size() - 1;  // Start from end
+        return build(inorder, 0, inorder.size() - 1,
+                     postorder, postIndex, inorderIndex);
+    }
+
+private:
+    TreeNode* build(vector&lt;int&gt;&amp; inorder, int inStart, int inEnd,
+                    vector&lt;int&gt;&amp; postorder, int&amp; postIndex,
+                    unordered_map&lt;int, int&gt;&amp; inorderIndex) {
+        if (inStart &gt; inEnd) {
+            return nullptr;
+        }
+
+        // Root is current element from end of postorder
+        int rootVal = postorder[postIndex--];
+        TreeNode* root = new TreeNode(rootVal);
+
+        int rootIndex = inorderIndex[rootVal];
+
+        // Build RIGHT subtree first (postorder is L-R-Root, so reversed is Root-R-L)
+        root-&gt;right = build(inorder, rootIndex + 1, inEnd,
+                           postorder, postIndex, inorderIndex);
+
+        // Then build left subtree
+        root-&gt;left = build(inorder, inStart, rootIndex - 1,
+                          postorder, postIndex, inorderIndex);
+
+        return root;
+    }
+};
+</code></pre>
+<h3 id="problem-5-construct-bst-from-preorder-leetcode-1008">Problem 5: Construct BST from Preorder (LeetCode 1008)</h3>
+<p><strong>Problem</strong>: Given preorder traversal of a BST, construct the tree.</p>
+<p><strong>Naive O(n²)</strong>: For each root, find where left subtree ends by finding first element greater than root.</p>
+<p><strong>Optimal O(n)</strong>: Use upper bound to determine valid range.</p>
+<pre><code class="language-cpp">class Solution {
+public:
+    TreeNode* bstFromPreorder(vector&lt;int&gt;&amp; preorder) {
+        int index = 0;
+        return build(preorder, index, INT_MAX);
+    }
+
+private:
+    TreeNode* build(vector&lt;int&gt;&amp; preorder, int&amp; index, int upperBound) {
+        // No more elements or current element exceeds bound
+        if (index &gt;= preorder.size() || preorder[index] &gt; upperBound) {
+            return nullptr;
+        }
+
+        int rootVal = preorder[index++];
+        TreeNode* root = new TreeNode(rootVal);
+
+        // Left subtree: all values must be &lt; rootVal
+        root-&gt;left = build(preorder, index, rootVal);
+
+        // Right subtree: values can be up to upperBound
+        root-&gt;right = build(preorder, index, upperBound);
+
+        return root;
+    }
+};
+</code></pre>
+<p><strong>Why this is O(n)</strong>: Each element is visited exactly once. The <code>index</code> always advances (never goes back).</p>
+<hr>
+<h2 id="chapter-3-lowest-common-ancestor-lca">Chapter 3: Lowest Common Ancestor (LCA)</h2>
+<p>LCA is one of the most important tree concepts. It appears in countless problems.</p>
+<h3 id="problem-6-lca-of-a-binary-tree-leetcode-236">Problem 6: LCA of a Binary Tree (LeetCode 236)</h3>
+<p><strong>Problem</strong>: Find the lowest (deepest) common ancestor of two nodes p and q.</p>
+<p><strong>The Insight</strong>: For any node:</p>
+<ul>
+<li>If both p and q are in left subtree, LCA is in left subtree</li>
+<li>If both p and q are in right subtree, LCA is in right subtree  </li>
+<li>If one is in left and one is in right, current node is the LCA</li>
+<li>If current node is p or q, current node is the LCA</li>
+</ul>
+<pre><code class="language-cpp">class Solution {
+public:
+    TreeNode* lowestCommonAncestor(TreeNode* root, TreeNode* p, TreeNode* q) {
+        // Base cases
+        if (root == nullptr) {
+            return nullptr;  // Empty tree
+        }
+        if (root == p || root == q) {
+            return root;  // Found one of the targets
+        }
+
+        // Search in both subtrees
+        TreeNode* left = lowestCommonAncestor(root-&gt;left, p, q);
+        TreeNode* right = lowestCommonAncestor(root-&gt;right, p, q);
+
+        // If both subtrees return non-null, current node is LCA
+        if (left != nullptr &amp;&amp; right != nullptr) {
+            return root;
+        }
+
+        // Otherwise, return whichever is non-null (or null if both null)
+        return left != nullptr ? left : right;
+    }
+};
+</code></pre>
+<p><strong>Trace for finding LCA of 5 and 4:</strong></p>
+<pre><code>        3
+       / \
+      5   1
+     / \ / \
+    6  2 0  8
+      / \
+     7   4
+
+LCA(3, 5, 4):
+    root = 3, not p or q
+    left = LCA(5, 5, 4):
+        root = 5 = p, return 5
+    right = LCA(1, 5, 4):
+        root = 1, not p or q
+        left = LCA(0, 5, 4) = nullptr
+        right = LCA(8, 5, 4) = nullptr
+        return nullptr
+    left = 5, right = nullptr → return 5
+
+But wait, we need to find 4 too! Let's trace more carefully:
+
+LCA(3, 5, 4):
+    root = 3, not p or q
+    left = LCA(5, 5, 4):
+        root = 5 = p, return 5 ← Short circuits! Doesn't look for 4
+    right = ...
+    left = 5, right = nullptr → return 5
+
+This works because if 5 is an ancestor of 4, then 5 is the LCA!
+</code></pre>
+<p><strong>Important assumption</strong>: Both p and q exist in the tree. If they might not exist, use the variant below.</p>
+<h3 id="problem-7-lca-of-a-bst-leetcode-235">Problem 7: LCA of a BST (LeetCode 235)</h3>
+<p><strong>Problem</strong>: Same as above, but for a BST.</p>
+<p><strong>The Insight</strong>: BST property lets us know which subtree to search.</p>
+<pre><code class="language-cpp">class Solution {
+public:
+    TreeNode* lowestCommonAncestor(TreeNode* root, TreeNode* p, TreeNode* q) {
+        while (root != nullptr) {
+            if (p-&gt;val &lt; root-&gt;val &amp;&amp; q-&gt;val &lt; root-&gt;val) {
+                // Both in left subtree
+                root = root-&gt;left;
+            } else if (p-&gt;val &gt; root-&gt;val &amp;&amp; q-&gt;val &gt; root-&gt;val) {
+                // Both in right subtree
+                root = root-&gt;right;
+            } else {
+                // Split point — this is the LCA
+                return root;
+            }
+        }
+        return nullptr;
+    }
+};
+</code></pre>
+<h3 id="problem-8-lca-of-deepest-leaves-leetcode-1123">Problem 8: LCA of Deepest Leaves (LeetCode 1123)</h3>
+<p><strong>Problem</strong>: Find the LCA of all the deepest leaves.</p>
+<p><strong>The Insight</strong>: Return both the depth and the LCA candidate from each subtree. If depths match, current node is LCA.</p>
+<pre><code class="language-cpp">class Solution {
+public:
+    TreeNode* lcaDeepestLeaves(TreeNode* root) {
+        return dfs(root).second;
+    }
+
+private:
+    // Returns (depth, LCA of deepest leaves in this subtree)
+    pair&lt;int, TreeNode*&gt; dfs(TreeNode* node) {
+        if (node == nullptr) {
+            return {0, nullptr};
+        }
+
+        auto [leftDepth, leftLCA] = dfs(node-&gt;left);
+        auto [rightDepth, rightLCA] = dfs(node-&gt;right);
+
+        if (leftDepth &gt; rightDepth) {
+            return {leftDepth + 1, leftLCA};
+        } else if (rightDepth &gt; leftDepth) {
+            return {rightDepth + 1, rightLCA};
+        } else {
+            // Depths equal — current node is LCA of deepest leaves
+            return {leftDepth + 1, node};
+        }
+    }
+};
+</code></pre>
+<hr>
+<h2 id="chapter-4-advanced-path-problems">Chapter 4: Advanced Path Problems</h2>
+<h3 id="problem-9-path-sum-ii-leetcode-113">Problem 9: Path Sum II (LeetCode 113)</h3>
+<p><strong>Problem</strong>: Find all root-to-leaf paths that sum to targetSum.</p>
+<pre><code class="language-cpp">class Solution {
+public:
+    vector&lt;vector&lt;int&gt;&gt; pathSum(TreeNode* root, int targetSum) {
+        vector&lt;vector&lt;int&gt;&gt; result;
+        vector&lt;int&gt; currentPath;
+        dfs(root, targetSum, currentPath, result);
+        return result;
+    }
+
+private:
+    void dfs(TreeNode* node, int remaining, 
+             vector&lt;int&gt;&amp; currentPath, vector&lt;vector&lt;int&gt;&gt;&amp; result) {
+        if (node == nullptr) {
+            return;
+        }
+
+        // Add current node to path
+        currentPath.push_back(node-&gt;val);
+
+        // Check if leaf with correct sum
+        if (node-&gt;left == nullptr &amp;&amp; node-&gt;right == nullptr) {
+            if (remaining == node-&gt;val) {
+                result.push_back(currentPath);
+            }
+        } else {
+            // Continue searching
+            dfs(node-&gt;left, remaining - node-&gt;val, currentPath, result);
+            dfs(node-&gt;right, remaining - node-&gt;val, currentPath, result);
+        }
+
+        // Backtrack — remove current node from path
+        currentPath.pop_back();
+    }
+};
+</code></pre>
+<h3 id="problem-10-path-sum-iii-leetcode-437-critical-problem">Problem 10: Path Sum III (LeetCode 437) — Critical Problem!</h3>
+<p><strong>Problem</strong>: Find the number of paths where the sum equals targetSum. Paths don't need to start at root or end at leaf, but must go downward.</p>
+<p><strong>Naive O(n²)</strong>: At each node, start a new path search.</p>
+<p><strong>Optimal O(n)</strong>: Prefix sum with hash map — same technique as "Subarray Sum Equals K"!</p>
+<pre><code class="language-cpp">class Solution {
+public:
+    int pathSum(TreeNode* root, int targetSum) {
+        unordered_map&lt;long long, int&gt; prefixSums;
+        prefixSums[0] = 1;  // Empty prefix has sum 0
+        return dfs(root, 0, targetSum, prefixSums);
+    }
+
+private:
+    int dfs(TreeNode* node, long long currentSum, int targetSum,
+            unordered_map&lt;long long, int&gt;&amp; prefixSums) {
+        if (node == nullptr) {
+            return 0;
+        }
+
+        // Update current prefix sum
+        currentSum += node-&gt;val;
+
+        // Count paths ending at current node
+        // If currentSum - targetSum exists as a prefix sum,
+        // then there's a path from that point to here with sum = targetSum
+        int count = 0;
+        if (prefixSums.count(currentSum - targetSum)) {
+            count = prefixSums[currentSum - targetSum];
+        }
+
+        // Add current prefix sum to map
+        prefixSums[currentSum]++;
+
+        // Recurse to children
+        count += dfs(node-&gt;left, currentSum, targetSum, prefixSums);
+        count += dfs(node-&gt;right, currentSum, targetSum, prefixSums);
+
+        // Backtrack — remove current prefix sum
+        prefixSums[currentSum]--;
+
+        return count;
+    }
+};
+</code></pre>
+<p><strong>Why this works:</strong></p>
+<ul>
+<li><code>currentSum</code> is the sum from root to current node</li>
+<li>If <code>currentSum - targetSum</code> exists as a previous prefix sum, then the subpath between them has sum <code>targetSum</code></li>
+<li>We backtrack because prefix sums are only valid for ancestors, not siblings</li>
+</ul>
+<h3 id="problem-11-sum-root-to-leaf-numbers-leetcode-129">Problem 11: Sum Root to Leaf Numbers (LeetCode 129)</h3>
+<p><strong>Problem</strong>: Each root-to-leaf path forms a number (1→2→3 = 123). Return sum of all numbers.</p>
+<pre><code class="language-cpp">class Solution {
+public:
+    int sumNumbers(TreeNode* root) {
+        return dfs(root, 0);
+    }
+
+private:
+    int dfs(TreeNode* node, int currentNumber) {
+        if (node == nullptr) {
+            return 0;
+        }
+
+        // Build number by shifting left and adding current digit
+        currentNumber = currentNumber * 10 + node-&gt;val;
+
+        // If leaf, return the complete number
+        if (node-&gt;left == nullptr &amp;&amp; node-&gt;right == nullptr) {
+            return currentNumber;
+        }
+
+        // Sum numbers from both subtrees
+        return dfs(node-&gt;left, currentNumber) + dfs(node-&gt;right, currentNumber);
+    }
+};
+</code></pre>
+<hr>
+<h2 id="chapter-5-bst-iterator-and-kth-element">Chapter 5: BST Iterator and Kth Element</h2>
+<h3 id="problem-12-binary-search-tree-iterator-leetcode-173">Problem 12: Binary Search Tree Iterator (LeetCode 173)</h3>
+<p><strong>Problem</strong>: Implement an iterator over a BST with <code>next()</code> and <code>hasNext()</code> operations in O(h) space and O(1) average time.</p>
+<p><strong>The Insight</strong>: Controlled inorder traversal. Instead of completing the entire inorder, we pause and resume.</p>
+<pre><code class="language-cpp">class BSTIterator {
+private:
+    stack&lt;TreeNode*&gt; stk;
+
+    // Push all left nodes starting from given node
+    void pushLeftBranch(TreeNode* node) {
+        while (node != nullptr) {
+            stk.push(node);
+            node = node-&gt;left;
+        }
+    }
+
+public:
+    BSTIterator(TreeNode* root) {
+        pushLeftBranch(root);  // Initialize by going all the way left
+    }
+
+    int next() {
+        TreeNode* node = stk.top();
+        stk.pop();
+
+        // If there's a right subtree, push its left branch
+        if (node-&gt;right != nullptr) {
+            pushLeftBranch(node-&gt;right);
+        }
+
+        return node-&gt;val;
+    }
+
+    bool hasNext() {
+        return !stk.empty();
+    }
+};
+</code></pre>
+<p><strong>Why O(h) space</strong>: Stack holds at most h nodes (one branch from root to current).</p>
+<p><strong>Why O(1) average time</strong>: Each node is pushed and popped exactly once. Total n operations over n calls = O(1) amortized.</p>
+<h3 id="problem-13-kth-smallest-element-in-bst-leetcode-230">Problem 13: Kth Smallest Element in BST (LeetCode 230)</h3>
+<p><strong>Problem</strong>: Find the kth smallest element in a BST.</p>
+<p><strong>Approach 1: Inorder with counter</strong></p>
+<pre><code class="language-cpp">class Solution {
+public:
+    int kthSmallest(TreeNode* root, int k) {
+        int result = 0;
+        int count = 0;
+        inorder(root, k, count, result);
+        return result;
+    }
+
+private:
+    void inorder(TreeNode* node, int k, int&amp; count, int&amp; result) {
+        if (node == nullptr || count &gt;= k) {
+            return;  // Early termination
+        }
+
+        inorder(node-&gt;left, k, count, result);
+
+        count++;
+        if (count == k) {
+            result = node-&gt;val;
+            return;
+        }
+
+        inorder(node-&gt;right, k, count, result);
+    }
+};
+</code></pre>
+<p><strong>Approach 2: Using BST Iterator</strong></p>
+<pre><code class="language-cpp">int kthSmallest(TreeNode* root, int k) {
+    BSTIterator iterator(root);
+    int result = 0;
+    for (int i = 0; i &lt; k; i++) {
+        result = iterator.next();
+    }
+    return result;
+}
+</code></pre>
+<hr>
+<h2 id="chapter-6-serialization-and-deserialization">Chapter 6: Serialization and Deserialization</h2>
+<h3 id="problem-14-serialize-and-deserialize-binary-tree-leetcode-297">Problem 14: Serialize and Deserialize Binary Tree (LeetCode 297)</h3>
+<p><strong>Problem</strong>: Design an algorithm to serialize and deserialize a binary tree.</p>
+<p><strong>Approach: Preorder with null markers</strong></p>
+<pre><code class="language-cpp">class Codec {
+public:
+    // Encodes a tree to a single string.
+    string serialize(TreeNode* root) {
+        ostringstream out;
+        serializeHelper(root, out);
+        return out.str();
+    }
+
+    // Decodes your encoded data to tree.
+    TreeNode* deserialize(string data) {
+        istringstream in(data);
+        return deserializeHelper(in);
+    }
+
+private:
+    void serializeHelper(TreeNode* node, ostringstream&amp; out) {
+        if (node == nullptr) {
+            out &lt;&lt; &quot;# &quot;;  // Null marker
+            return;
+        }
+
+        out &lt;&lt; node-&gt;val &lt;&lt; &quot; &quot;;  // Preorder: root first
+        serializeHelper(node-&gt;left, out);
+        serializeHelper(node-&gt;right, out);
+    }
+
+    TreeNode* deserializeHelper(istringstream&amp; in) {
+        string token;
+        in &gt;&gt; token;
+
+        if (token == &quot;#&quot;) {
+            return nullptr;
+        }
+
+        TreeNode* node = new TreeNode(stoi(token));
+        node-&gt;left = deserializeHelper(in);  // Preorder: build left first
+        node-&gt;right = deserializeHelper(in);
+
+        return node;
+    }
+};
+</code></pre>
+<p><strong>Why preorder with null markers works:</strong></p>
+<ul>
+<li>Preorder visits root first, so we can create the node immediately</li>
+<li>Null markers tell us when a subtree is empty</li>
+<li>The recursive structure naturally handles the tree reconstruction</li>
+</ul>
+<hr>
+<h2 id="chapter-7-tree-modifications">Chapter 7: Tree Modifications</h2>
+<h3 id="problem-15-flatten-binary-tree-to-linked-list-leetcode-114">Problem 15: Flatten Binary Tree to Linked List (LeetCode 114)</h3>
+<p><strong>Problem</strong>: Flatten the tree to a "linked list" in preorder, using the right pointer.</p>
+<p><strong>Approach 1: Postorder (right → left → root)</strong></p>
+<pre><code class="language-cpp">class Solution {
+public:
+    void flatten(TreeNode* root) {
+        TreeNode* prev = nullptr;
+        flattenHelper(root, prev);
+    }
+
+private:
+    void flattenHelper(TreeNode* node, TreeNode*&amp; prev) {
+        if (node == nullptr) {
+            return;
+        }
+
+        // Process right first, then left (reverse of preorder)
+        flattenHelper(node-&gt;right, prev);
+        flattenHelper(node-&gt;left, prev);
+
+        // Now connect: current node's right points to prev
+        node-&gt;right = prev;
+        node-&gt;left = nullptr;
+        prev = node;
+    }
+};
+</code></pre>
+<p><strong>Approach 2: Morris-like O(1) space</strong></p>
+<pre><code class="language-cpp">void flatten(TreeNode* root) {
+    TreeNode* current = root;
+
+    while (current != nullptr) {
+        if (current-&gt;left != nullptr) {
+            // Find rightmost node of left subtree
+            TreeNode* rightmost = current-&gt;left;
+            while (rightmost-&gt;right != nullptr) {
+                rightmost = rightmost-&gt;right;
+            }
+
+            // Connect rightmost to current's right subtree
+            rightmost-&gt;right = current-&gt;right;
+
+            // Move left subtree to right
+            current-&gt;right = current-&gt;left;
+            current-&gt;left = nullptr;
+        }
+
+        current = current-&gt;right;
+    }
+}
+</code></pre>
+<h3 id="problem-16-delete-node-in-bst-leetcode-450">Problem 16: Delete Node in BST (LeetCode 450)</h3>
+<p><strong>Problem</strong>: Delete a node from a BST while maintaining BST property.</p>
+<p><strong>Three cases:</strong></p>
+<ol>
+<li>Node is a leaf → simply remove</li>
+<li>Node has one child → replace with child</li>
+<li>Node has two children → replace with inorder successor (or predecessor)</li>
+</ol>
+<pre><code class="language-cpp">class Solution {
+public:
+    TreeNode* deleteNode(TreeNode* root, int key) {
+        if (root == nullptr) {
+            return nullptr;
+        }
+
+        if (key &lt; root-&gt;val) {
+            root-&gt;left = deleteNode(root-&gt;left, key);
+        } else if (key &gt; root-&gt;val) {
+            root-&gt;right = deleteNode(root-&gt;right, key);
+        } else {
+            // Found the node to delete
+
+            // Case 1 &amp; 2: No left child or no right child
+            if (root-&gt;left == nullptr) {
+                return root-&gt;right;
+            }
+            if (root-&gt;right == nullptr) {
+                return root-&gt;left;
+            }
+
+            // Case 3: Two children
+            // Find inorder successor (smallest in right subtree)
+            TreeNode* successor = root-&gt;right;
+            while (successor-&gt;left != nullptr) {
+                successor = successor-&gt;left;
+            }
+
+            // Replace current value with successor's value
+            root-&gt;val = successor-&gt;val;
+
+            // Delete the successor
+            root-&gt;right = deleteNode(root-&gt;right, successor-&gt;val);
+        }
+
+        return root;
+    }
+};
+</code></pre>
+<hr>
+<h2 id="chapter-8-next-right-pointers">Chapter 8: Next Right Pointers</h2>
+<h3 id="problem-17-populating-next-right-pointers-in-each-node-leetcode-116">Problem 17: Populating Next Right Pointers in Each Node (LeetCode 116)</h3>
+<p><strong>Problem</strong>: Connect each node to its next right node at the same level. Tree is perfect.</p>
+<pre><code class="language-cpp">class Solution {
+public:
+    Node* connect(Node* root) {
+        if (root == nullptr) {
+            return nullptr;
+        }
+
+        Node* leftmost = root;  // Leftmost node of current level
+
+        while (leftmost-&gt;left != nullptr) {  // While there's a next level
+            Node* current = leftmost;
+
+            while (current != nullptr) {
+                // Connect left child to right child
+                current-&gt;left-&gt;next = current-&gt;right;
+
+                // Connect right child to next node's left child
+                if (current-&gt;next != nullptr) {
+                    current-&gt;right-&gt;next = current-&gt;next-&gt;left;
+                }
+
+                current = current-&gt;next;  // Move to next node in level
+            }
+
+            leftmost = leftmost-&gt;left;  // Move to next level
+        }
+
+        return root;
+    }
+};
+</code></pre>
+<h3 id="problem-18-populating-next-right-pointers-ii-leetcode-117">Problem 18: Populating Next Right Pointers II (LeetCode 117)</h3>
+<p><strong>Problem</strong>: Same as above, but tree is not perfect (any binary tree).</p>
+<pre><code class="language-cpp">class Solution {
+public:
+    Node* connect(Node* root) {
+        Node* current = root;
+
+        while (current != nullptr) {
+            Node dummy(0);  // Dummy head for next level
+            Node* tail = &amp;dummy;  // Tail of next level's linked list
+
+            // Traverse current level using next pointers
+            while (current != nullptr) {
+                if (current-&gt;left != nullptr) {
+                    tail-&gt;next = current-&gt;left;
+                    tail = tail-&gt;next;
+                }
+                if (current-&gt;right != nullptr) {
+                    tail-&gt;next = current-&gt;right;
+                    tail = tail-&gt;next;
+                }
+                current = current-&gt;next;
+            }
+
+            // Move to next level (first node after dummy)
+            current = dummy.next;
+        }
+
+        return root;
+    }
+};
+</code></pre>
+<hr>
+<h2 id="chapter-9-practice-problems-summary">Chapter 9: Practice Problems Summary</h2>
+<h3 id="core-medium-problems-must-solve">Core Medium Problems (Must solve)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Key Pattern</th>
+<th>status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://leetcode.com/problems/validate-binary-search-tree/">98. Validate BST</a></td>
+<td>LeetCode</td>
+<td>Range validation or inorder</td>
+<td>done</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/recover-binary-search-tree/">99. Recover BST</a></td>
+<td>LeetCode</td>
+<td>Inorder inversions</td>
+<td>done</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/construct-binary-tree-from-preorder-and-inorder-traversal/">105. Construct from Preorder &amp; Inorder</a></td>
+<td>LeetCode</td>
+<td>Divide and conquer</td>
+<td>done</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/construct-binary-tree-from-inorder-and-postorder-traversal/">106. Construct from Inorder &amp; Postorder</a></td>
+<td>LeetCode</td>
+<td>Build right first</td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/lowest-common-ancestor-of-a-binary-tree/">236. LCA of Binary Tree</a></td>
+<td>LeetCode</td>
+<td>Recursive LCA</td>
+<td>done</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/path-sum-ii/">113. Path Sum II</a></td>
+<td>LeetCode</td>
+<td>Backtracking paths</td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/path-sum-iii/">437. Path Sum III</a></td>
+<td>LeetCode</td>
+<td>Prefix sum on tree</td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/binary-search-tree-iterator/">173. BST Iterator</a></td>
+<td>LeetCode</td>
+<td>Controlled inorder</td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/kth-smallest-element-in-a-bst/">230. Kth Smallest</a></td>
+<td>LeetCode</td>
+<td>Inorder with counter</td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/serialize-and-deserialize-binary-tree/">297. Serialize and Deserialize</a></td>
+<td>LeetCode</td>
+<td>Preorder with null markers</td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/flatten-binary-tree-to-linked-list/">114. Flatten to Linked List</a></td>
+<td>LeetCode</td>
+<td>Reverse postorder</td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/delete-node-in-a-bst/">450. Delete Node in BST</a></td>
+<td>LeetCode</td>
+<td>Successor replacement</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="additional-medium-problems">Additional Medium Problems</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Key Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://leetcode.com/problems/unique-binary-search-trees/">96. Unique BSTs</a></td>
+<td>LeetCode</td>
+<td>Catalan numbers</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/unique-binary-search-trees-ii/">95. Unique BSTs II</a></td>
+<td>LeetCode</td>
+<td>Generate all trees</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/convert-sorted-list-to-binary-search-tree/">109. Sorted List to BST</a></td>
+<td>LeetCode</td>
+<td>Inorder simulation</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/populating-next-right-pointers-in-each-node/">116. Next Right Pointers I</a></td>
+<td>LeetCode</td>
+<td>Level linking</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/populating-next-right-pointers-in-each-node-ii/">117. Next Right Pointers II</a></td>
+<td>LeetCode</td>
+<td>Dummy head technique</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/house-robber-iii/">337. House Robber III</a></td>
+<td>LeetCode</td>
+<td>Tree DP</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="summary-key-patterns-from-medium-problems">Summary: Key Patterns from Medium Problems</h2>
+<ol>
+<li><strong>Range validation</strong>: Pass min/max bounds down for BST validation</li>
+<li><strong>Inorder property</strong>: BST inorder is sorted — use for validation, kth element</li>
+<li><strong>Tree construction</strong>: First element identifies root, split arrays/ranges accordingly</li>
+<li><strong>LCA pattern</strong>: Return from both subtrees, combine at current node</li>
+<li><strong>Prefix sum on tree</strong>: Track path sum, look up complement in hash map</li>
+<li><strong>Controlled traversal</strong>: Iterator uses stack to pause/resume traversal</li>
+<li><strong>Preorder serialization</strong>: Root first + null markers enables reconstruction</li>
+<li><strong>Tree DP</strong>: Track multiple states per node (rob/skip, include/exclude)</li>
+</ol>
+<hr>
+<h2 id="whats-next-in-part-5">What's Next in Part 5</h2>
+<p>Part 5 covers <strong>Hard Problems and Advanced Techniques</strong>:</p>
+<ul>
+<li>Binary Tree Maximum Path Sum</li>
+<li>Binary Tree Cameras (Tree DP)</li>
+<li>Binary Lifting for LCA</li>
+<li>Euler Tour Technique</li>
+<li>Competitive programming patterns</li>
+</ul>
+<p><strong>Proceed to Part 5 when you can solve every problem in this chapter with good time complexity.</strong></p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/binary_tree/part4.html">Mark as read</button></div>
+<nav class="band pn"><a href="part3.html"><span>Previous</span>Part3 Easy Problems</a><a href="part5.html"><span>Next</span>Binary Tree Mastery Guide — Part 5: Hard Problems &amp; Advanced Techniques</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

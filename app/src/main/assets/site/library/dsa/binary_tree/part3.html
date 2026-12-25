@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Part3 Easy Problems</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Binary tree</p><h1>Part3 Easy Problems</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/binary_tree/part-03"</p>
+<hr>
+<blockquote>
+<p>[!PDF|] [[computer-networks-tanenbaum-5th-edition.pdf#page=25&amp;selection=3,0,4,14|computer-networks-tanenbaum-5th-edition, p.1]]</p>
+<blockquote>
+<p>Each of the past three centuries was dominated by a single new technology. The 18th centu</p>
+</blockquote>
+<h1 id="binary-tree-mastery-guide-part-3-easy-problems">Binary Tree Mastery Guide — Part 3: Easy Problems</h1>
+</blockquote>
+<h2 id="introduction-building-your-foundation">Introduction: Building Your Foundation</h2>
+<p>The "Easy" problems aren't just warm-ups — they're the building blocks that every harder problem is composed of. When you see a Hard problem like "Binary Tree Maximum Path Sum," you're really combining: finding heights (Easy), tracking values during traversal (Easy), and understanding when to use global variables (Medium).</p>
+<p>This chapter covers Easy problems organized by pattern. For each problem, we'll explore:</p>
+<ol>
+<li>The core insight</li>
+<li>The full solution with detailed comments</li>
+<li>Common mistakes to avoid</li>
+<li>How this pattern appears in harder problems</li>
+</ol>
+<hr>
+<h2 id="chapter-1-height-and-depth-problems">Chapter 1: Height and Depth Problems</h2>
+<p>Height and depth calculations are the "Hello World" of tree recursion. If you can't do these in your sleep, stop here and practice until you can.</p>
+<h3 id="problem-1-maximum-depth-of-binary-tree-leetcode-104">Problem 1: Maximum Depth of Binary Tree (LeetCode 104)</h3>
+<p><strong>Problem</strong>: Given the root of a binary tree, return its maximum depth. Maximum depth is the number of nodes along the longest path from root to leaf.</p>
+<p><strong>The Core Insight</strong>: The height of a tree = 1 + max(height of left subtree, height of right subtree)</p>
+<p>This is bottom-up thinking: ask your children how tall they are, then you're one level above the taller child.</p>
+<pre><code class="language-cpp">class Solution {
+public:
+    int maxDepth(TreeNode* root) {
+        // Base case: an empty tree has depth 0
+        // This is crucial — it's what stops the recursion
+        if (root == nullptr) {
+            return 0;
+        }
+
+        // Recursively find depth of left and right subtrees
+        // Each subtree will eventually hit the base case
+        int leftDepth = maxDepth(root-&gt;left);
+        int rightDepth = maxDepth(root-&gt;right);
+
+        // Current node adds 1 to the deeper subtree
+        // We use max because we want the LONGEST path
+        return 1 + max(leftDepth, rightDepth);
+    }
+};
+</code></pre>
+<p><strong>Trace for tree <code>{3, 9, 20, null, null, 15, 7}</code>:</strong></p>
+<pre><code>        3
+       / \
+      9  20
+         / \
+        15  7
+
+maxDepth(3):
+    leftDepth = maxDepth(9):
+        leftDepth = maxDepth(nullptr) = 0
+        rightDepth = maxDepth(nullptr) = 0
+        return 1 + max(0, 0) = 1
+    rightDepth = maxDepth(20):
+        leftDepth = maxDepth(15):
+            return 1 + max(0, 0) = 1
+        rightDepth = maxDepth(7):
+            return 1 + max(0, 0) = 1
+        return 1 + max(1, 1) = 2
+    return 1 + max(1, 2) = 3
+</code></pre>
+<p><strong>BFS Alternative</strong> (useful for understanding level-based depth):</p>
+<pre><code class="language-cpp">int maxDepth(TreeNode* root) {
+    if (!root) return 0;
+
+    queue&lt;TreeNode*&gt; q;
+    q.push(root);
+    int depth = 0;
+
+    while (!q.empty()) {
+        depth++;  // We're about to process a new level
+        int levelSize = q.size();
+
+        for (int i = 0; i &lt; levelSize; i++) {
+            TreeNode* node = q.front();
+            q.pop();
+            if (node-&gt;left) q.push(node-&gt;left);
+            if (node-&gt;right) q.push(node-&gt;right);
+        }
+    }
+
+    return depth;
+}
+</code></pre>
+<h3 id="problem-2-minimum-depth-of-binary-tree-leetcode-111">Problem 2: Minimum Depth of Binary Tree (LeetCode 111)</h3>
+<p><strong>Problem</strong>: Find the minimum depth — the shortest path from root to any leaf.</p>
+<p><strong>The Trap</strong>: You might think it's just <code>1 + min(left, right)</code>. But what if one child is nullptr? That's not a valid path to a leaf!</p>
+<pre><code>        1
+         \
+          2
+           \
+            3
+
+If we use min(left, right), we get:
+minDepth(1) = 1 + min(0, minDepth(2)) = 1 + 0 = 1  ← WRONG!
+The only leaf is 3, so minimum depth is 3.
+</code></pre>
+<p><strong>The Correct Solution:</strong></p>
+<pre><code class="language-cpp">class Solution {
+public:
+    int minDepth(TreeNode* root) {
+        // Base case: empty tree
+        if (root == nullptr) {
+            return 0;
+        }
+
+        // If left child is missing, we MUST go right
+        // (Can't count missing child as a valid path to leaf)
+        if (root-&gt;left == nullptr) {
+            return 1 + minDepth(root-&gt;right);
+        }
+
+        // If right child is missing, we MUST go left
+        if (root-&gt;right == nullptr) {
+            return 1 + minDepth(root-&gt;left);
+        }
+
+        // Both children exist — take the minimum
+        return 1 + min(minDepth(root-&gt;left), minDepth(root-&gt;right));
+    }
+};
+</code></pre>
+<p><strong>BFS is actually optimal here</strong> — it stops as soon as it finds the first leaf:</p>
+<pre><code class="language-cpp">int minDepth(TreeNode* root) {
+    if (!root) return 0;
+
+    queue&lt;TreeNode*&gt; q;
+    q.push(root);
+    int depth = 0;
+
+    while (!q.empty()) {
+        depth++;
+        int levelSize = q.size();
+
+        for (int i = 0; i &lt; levelSize; i++) {
+            TreeNode* node = q.front();
+            q.pop();
+
+            // Found a leaf! BFS guarantees this is minimum depth
+            if (!node-&gt;left &amp;&amp; !node-&gt;right) {
+                return depth;
+            }
+
+            if (node-&gt;left) q.push(node-&gt;left);
+            if (node-&gt;right) q.push(node-&gt;right);
+        }
+    }
+
+    return depth;
+}
+</code></pre>
+<p><strong>Why BFS is better for minimum depth</strong>: BFS explores level by level. The first leaf it encounters is guaranteed to be at the minimum depth. DFS might explore a deep path before finding a shallow leaf.</p>
+<h3 id="problem-3-maximum-depth-of-n-ary-tree-leetcode-559">Problem 3: Maximum Depth of N-ary Tree (LeetCode 559)</h3>
+<p><strong>Problem</strong>: Same as maxDepth, but nodes can have any number of children.</p>
+<pre><code class="language-cpp">class Solution {
+public:
+    int maxDepth(Node* root) {
+        if (root == nullptr) {
+            return 0;
+        }
+
+        int maxChildDepth = 0;
+
+        // Find the maximum depth among all children
+        for (Node* child : root-&gt;children) {
+            maxChildDepth = max(maxChildDepth, maxDepth(child));
+        }
+
+        return 1 + maxChildDepth;
+    }
+};
+</code></pre>
+<hr>
+<h2 id="chapter-2-structural-validation">Chapter 2: Structural Validation</h2>
+<p>These problems ask: "Does this tree have a certain property?" They test your ability to compare trees or verify constraints.</p>
+<h3 id="problem-4-same-tree-leetcode-100">Problem 4: Same Tree (LeetCode 100)</h3>
+<p><strong>Problem</strong>: Given two binary trees, check if they are structurally identical and have the same node values.</p>
+<p><strong>The Core Insight</strong>: Two trees are the same if:</p>
+<ol>
+<li>Both are empty, OR</li>
+<li>Both have the same root value AND their left subtrees are the same AND their right subtrees are the same</li>
+</ol>
+<pre><code class="language-cpp">class Solution {
+public:
+    bool isSameTree(TreeNode* p, TreeNode* q) {
+        // Base case 1: Both empty — they're the same
+        if (p == nullptr &amp;&amp; q == nullptr) {
+            return true;
+        }
+
+        // Base case 2: One empty, one not — not the same
+        if (p == nullptr || q == nullptr) {
+            return false;
+        }
+
+        // Both non-empty: check current values and recurse
+        return (p-&gt;val == q-&gt;val) &amp;&amp; 
+               isSameTree(p-&gt;left, q-&gt;left) &amp;&amp; 
+               isSameTree(p-&gt;right, q-&gt;right);
+    }
+};
+</code></pre>
+<p><strong>Visual trace:</strong></p>
+<pre><code>Tree p:     1          Tree q:     1
+           / \                    / \
+          2   3                  2   3
+
+isSameTree(1, 1): 1 == 1 ✓
+    isSameTree(2, 2): 2 == 2 ✓
+        isSameTree(null, null): true ✓
+        isSameTree(null, null): true ✓
+    isSameTree(3, 3): 3 == 3 ✓
+        isSameTree(null, null): true ✓
+        isSameTree(null, null): true ✓
+Result: true
+</code></pre>
+<h3 id="problem-5-symmetric-tree-leetcode-101">Problem 5: Symmetric Tree (LeetCode 101)</h3>
+<p><strong>Problem</strong>: Check if a tree is a mirror of itself around its center.</p>
+<p><strong>The Core Insight</strong>: A tree is symmetric if its left subtree is a mirror of its right subtree. Two trees are mirrors if:</p>
+<ol>
+<li>Both are empty, OR</li>
+<li>Their roots are equal AND left's left mirrors right's right AND left's right mirrors right's left</li>
+</ol>
+<pre><code>Symmetric tree:         How to compare:
+       1                    1
+      / \                  / \
+     2   2                2   2
+    / \ / \              /|   |\
+   3  4 4  3            3 4   4 3
+                         ↖ ↗ ↖ ↗
+                     These pairs must match
+</code></pre>
+<pre><code class="language-cpp">class Solution {
+public:
+    bool isSymmetric(TreeNode* root) {
+        if (root == nullptr) {
+            return true;
+        }
+        // Check if left subtree mirrors right subtree
+        return isMirror(root-&gt;left, root-&gt;right);
+    }
+
+private:
+    bool isMirror(TreeNode* left, TreeNode* right) {
+        // Both empty — mirrors match
+        if (left == nullptr &amp;&amp; right == nullptr) {
+            return true;
+        }
+
+        // One empty, one not — not mirrors
+        if (left == nullptr || right == nullptr) {
+            return false;
+        }
+
+        // Both exist: values must match, and:
+        // - left's left must mirror right's right (outer pair)
+        // - left's right must mirror right's left (inner pair)
+        return (left-&gt;val == right-&gt;val) &amp;&amp;
+               isMirror(left-&gt;left, right-&gt;right) &amp;&amp;
+               isMirror(left-&gt;right, right-&gt;left);
+    }
+};
+</code></pre>
+<p><strong>Iterative version using queue</strong> (useful for understanding the pairing):</p>
+<pre><code class="language-cpp">bool isSymmetric(TreeNode* root) {
+    if (!root) return true;
+
+    queue&lt;TreeNode*&gt; q;
+    q.push(root-&gt;left);
+    q.push(root-&gt;right);
+
+    while (!q.empty()) {
+        TreeNode* left = q.front(); q.pop();
+        TreeNode* right = q.front(); q.pop();
+
+        if (!left &amp;&amp; !right) continue;
+        if (!left || !right) return false;
+        if (left-&gt;val != right-&gt;val) return false;
+
+        // Add pairs that should be mirrors
+        q.push(left-&gt;left);
+        q.push(right-&gt;right);  // Outer pair
+        q.push(left-&gt;right);
+        q.push(right-&gt;left);   // Inner pair
+    }
+
+    return true;
+}
+</code></pre>
+<h3 id="problem-6-balanced-binary-tree-leetcode-110">Problem 6: Balanced Binary Tree (LeetCode 110)</h3>
+<p><strong>Problem</strong>: Determine if a binary tree is height-balanced (for every node, the heights of left and right subtrees differ by at most 1).</p>
+<p><strong>The Naive Approach</strong> (O(n²) — calculates height repeatedly):</p>
+<pre><code class="language-cpp">// DON'T DO THIS in interviews — show you know the optimized version
+bool isBalanced(TreeNode* root) {
+    if (!root) return true;
+
+    int leftHeight = height(root-&gt;left);
+    int rightHeight = height(root-&gt;right);
+
+    return abs(leftHeight - rightHeight) &lt;= 1 &amp;&amp;
+           isBalanced(root-&gt;left) &amp;&amp;
+           isBalanced(root-&gt;right);
+}
+
+int height(TreeNode* node) {
+    if (!node) return 0;
+    return 1 + max(height(node-&gt;left), height(node-&gt;right));
+}
+</code></pre>
+<p><strong>The Optimized Approach</strong> (O(n) — single pass):</p>
+<p>The trick is to return -1 as a "poison value" indicating imbalance. This short-circuits the recursion.</p>
+<pre><code class="language-cpp">class Solution {
+public:
+    bool isBalanced(TreeNode* root) {
+        return checkHeight(root) != -1;
+    }
+
+private:
+    // Returns height if balanced, -1 if unbalanced
+    int checkHeight(TreeNode* node) {
+        // Base case: empty tree is balanced with height 0
+        if (node == nullptr) {
+            return 0;
+        }
+
+        // Check left subtree
+        int leftHeight = checkHeight(node-&gt;left);
+        if (leftHeight == -1) {
+            return -1;  // Left subtree is unbalanced — propagate failure
+        }
+
+        // Check right subtree
+        int rightHeight = checkHeight(node-&gt;right);
+        if (rightHeight == -1) {
+            return -1;  // Right subtree is unbalanced — propagate failure
+        }
+
+        // Check if current node is balanced
+        if (abs(leftHeight - rightHeight) &gt; 1) {
+            return -1;  // Current node is unbalanced
+        }
+
+        // Everything balanced — return actual height
+        return 1 + max(leftHeight, rightHeight);
+    }
+};
+</code></pre>
+<p><strong>Why -1 works as poison</strong>: Heights are always non-negative, so -1 can only mean "unbalanced." Once we return -1, every ancestor also returns -1.</p>
+<h3 id="problem-7-subtree-of-another-tree-leetcode-572">Problem 7: Subtree of Another Tree (LeetCode 572)</h3>
+<p><strong>Problem</strong>: Given roots of two trees, check if the second tree is a subtree of the first.</p>
+<p><strong>The Core Insight</strong>: Tree <code>subRoot</code> is a subtree of <code>root</code> if:</p>
+<ol>
+<li><code>root</code> and <code>subRoot</code> are the same tree (use Same Tree!), OR</li>
+<li><code>subRoot</code> is a subtree of <code>root</code>'s left child, OR</li>
+<li><code>subRoot</code> is a subtree of <code>root</code>'s right child</li>
+</ol>
+<pre><code class="language-cpp">class Solution {
+public:
+    bool isSubtree(TreeNode* root, TreeNode* subRoot) {
+        // If main tree is empty, subRoot can't be its subtree
+        // (unless subRoot is also empty, but problem says subRoot has at least 1 node)
+        if (root == nullptr) {
+            return false;
+        }
+
+        // Check if trees match starting at current root
+        if (isSameTree(root, subRoot)) {
+            return true;
+        }
+
+        // Otherwise, check if subRoot is in left or right subtree
+        return isSubtree(root-&gt;left, subRoot) || 
+               isSubtree(root-&gt;right, subRoot);
+    }
+
+private:
+    bool isSameTree(TreeNode* p, TreeNode* q) {
+        if (p == nullptr &amp;&amp; q == nullptr) return true;
+        if (p == nullptr || q == nullptr) return false;
+        return (p-&gt;val == q-&gt;val) &amp;&amp; 
+               isSameTree(p-&gt;left, q-&gt;left) &amp;&amp; 
+               isSameTree(p-&gt;right, q-&gt;right);
+    }
+};
+</code></pre>
+<p><strong>Time Complexity</strong>: O(m × n) where m and n are sizes of the two trees. For each of n nodes in root, we might check all m nodes of subRoot.</p>
+<hr>
+<h2 id="chapter-3-basic-bst-operations">Chapter 3: Basic BST Operations</h2>
+<p>Binary Search Trees have the ordering property: <code>left &lt; root &lt; right</code>. This enables O(log n) operations on balanced trees.</p>
+<h3 id="problem-8-search-in-a-binary-search-tree-leetcode-700">Problem 8: Search in a Binary Search Tree (LeetCode 700)</h3>
+<p><strong>Problem</strong>: Find a node with given value in a BST. Return the subtree rooted at that node, or nullptr if not found.</p>
+<pre><code class="language-cpp">class Solution {
+public:
+    TreeNode* searchBST(TreeNode* root, int val) {
+        // Base case: empty tree or found the value
+        if (root == nullptr || root-&gt;val == val) {
+            return root;
+        }
+
+        // BST property: if val &lt; root, it must be in left subtree
+        if (val &lt; root-&gt;val) {
+            return searchBST(root-&gt;left, val);
+        }
+
+        // Otherwise, it must be in right subtree
+        return searchBST(root-&gt;right, val);
+    }
+};
+</code></pre>
+<p><strong>Iterative version</strong> (more efficient — no recursion overhead):</p>
+<pre><code class="language-cpp">TreeNode* searchBST(TreeNode* root, int val) {
+    while (root != nullptr &amp;&amp; root-&gt;val != val) {
+        root = (val &lt; root-&gt;val) ? root-&gt;left : root-&gt;right;
+    }
+    return root;
+}
+</code></pre>
+<h3 id="problem-9-range-sum-of-bst-leetcode-938">Problem 9: Range Sum of BST (LeetCode 938)</h3>
+<p><strong>Problem</strong>: Given a BST and range [low, high], return the sum of all node values within the range.</p>
+<p><strong>The Core Insight</strong>: Use BST property to prune branches. If current value &lt; low, don't bother with left subtree. If current value &gt; high, don't bother with right subtree.</p>
+<pre><code class="language-cpp">class Solution {
+public:
+    int rangeSumBST(TreeNode* root, int low, int high) {
+        if (root == nullptr) {
+            return 0;
+        }
+
+        // Current value is below range — only search right subtree
+        if (root-&gt;val &lt; low) {
+            return rangeSumBST(root-&gt;right, low, high);
+        }
+
+        // Current value is above range — only search left subtree
+        if (root-&gt;val &gt; high) {
+            return rangeSumBST(root-&gt;left, low, high);
+        }
+
+        // Current value is in range — include it and search both subtrees
+        return root-&gt;val + 
+               rangeSumBST(root-&gt;left, low, high) + 
+               rangeSumBST(root-&gt;right, low, high);
+    }
+};
+</code></pre>
+<h3 id="problem-10-two-sum-iv-input-is-a-bst-leetcode-653">Problem 10: Two Sum IV - Input is a BST (LeetCode 653)</h3>
+<p><strong>Problem</strong>: Given a BST and target k, find if there exist two elements such that their sum equals k.</p>
+<p><strong>Approach 1: HashSet + DFS</strong></p>
+<pre><code class="language-cpp">class Solution {
+public:
+    bool findTarget(TreeNode* root, int k) {
+        unordered_set&lt;int&gt; seen;
+        return dfs(root, k, seen);
+    }
+
+private:
+    bool dfs(TreeNode* node, int k, unordered_set&lt;int&gt;&amp; seen) {
+        if (node == nullptr) {
+            return false;
+        }
+
+        // Check if complement exists
+        if (seen.count(k - node-&gt;val)) {
+            return true;
+        }
+
+        // Add current value to set
+        seen.insert(node-&gt;val);
+
+        // Check both subtrees
+        return dfs(node-&gt;left, k, seen) || dfs(node-&gt;right, k, seen);
+    }
+};
+</code></pre>
+<p><strong>Approach 2: Inorder + Two Pointers</strong> (exploits BST property)</p>
+<pre><code class="language-cpp">class Solution {
+public:
+    bool findTarget(TreeNode* root, int k) {
+        // Get sorted array via inorder traversal
+        vector&lt;int&gt; nums;
+        inorder(root, nums);
+
+        // Two-pointer technique on sorted array
+        int left = 0, right = nums.size() - 1;
+        while (left &lt; right) {
+            int sum = nums[left] + nums[right];
+            if (sum == k) {
+                return true;
+            } else if (sum &lt; k) {
+                left++;
+            } else {
+                right--;
+            }
+        }
+
+        return false;
+    }
+
+private:
+    void inorder(TreeNode* node, vector&lt;int&gt;&amp; nums) {
+        if (!node) return;
+        inorder(node-&gt;left, nums);
+        nums.push_back(node-&gt;val);
+        inorder(node-&gt;right, nums);
+    }
+};
+</code></pre>
+<h3 id="problem-11-convert-sorted-array-to-binary-search-tree-leetcode-108">Problem 11: Convert Sorted Array to Binary Search Tree (LeetCode 108)</h3>
+<p><strong>Problem</strong>: Convert a sorted array to a height-balanced BST.</p>
+<p><strong>The Core Insight</strong>: The middle element should be the root (to balance the tree). Recursively do the same for left and right halves.</p>
+<pre><code class="language-cpp">class Solution {
+public:
+    TreeNode* sortedArrayToBST(vector&lt;int&gt;&amp; nums) {
+        return buildBST(nums, 0, nums.size() - 1);
+    }
+
+private:
+    TreeNode* buildBST(vector&lt;int&gt;&amp; nums, int left, int right) {
+        // Base case: invalid range
+        if (left &gt; right) {
+            return nullptr;
+        }
+
+        // Choose middle element as root (for balance)
+        int mid = left + (right - left) / 2;
+        TreeNode* root = new TreeNode(nums[mid]);
+
+        // Recursively build left and right subtrees
+        root-&gt;left = buildBST(nums, left, mid - 1);
+        root-&gt;right = buildBST(nums, mid + 1, right);
+
+        return root;
+    }
+};
+</code></pre>
+<p><strong>Visual trace for <code>[-10, -3, 0, 5, 9]</code>:</strong></p>
+<pre><code>buildBST(0, 4): mid = 2, root = 0
+    buildBST(0, 1): mid = 0, root = -10
+        buildBST(0, -1): nullptr (left of -10)
+        buildBST(1, 1): mid = 1, root = -3
+            buildBST(1, 0): nullptr
+            buildBST(2, 1): nullptr
+    buildBST(3, 4): mid = 3, root = 5
+        buildBST(3, 2): nullptr
+        buildBST(4, 4): mid = 4, root = 9
+            both children nullptr
+
+Result:       0
+             / \
+           -10  5
+             \   \
+             -3   9
+</code></pre>
+<hr>
+<h2 id="chapter-4-basic-path-problems">Chapter 4: Basic Path Problems</h2>
+<h3 id="problem-12-path-sum-leetcode-112">Problem 12: Path Sum (LeetCode 112)</h3>
+<p><strong>Problem</strong>: Determine if the tree has a root-to-leaf path where all values sum to targetSum.</p>
+<p><strong>The Core Insight</strong>: This is top-down information flow. Pass the "remaining sum needed" down to children.</p>
+<pre><code class="language-cpp">class Solution {
+public:
+    bool hasPathSum(TreeNode* root, int targetSum) {
+        // Base case: empty tree has no paths
+        if (root == nullptr) {
+            return false;
+        }
+
+        // Check if this is a leaf and we've reached exactly the target
+        if (root-&gt;left == nullptr &amp;&amp; root-&gt;right == nullptr) {
+            return root-&gt;val == targetSum;
+        }
+
+        // Recurse with reduced target
+        int remaining = targetSum - root-&gt;val;
+        return hasPathSum(root-&gt;left, remaining) || 
+               hasPathSum(root-&gt;right, remaining);
+    }
+};
+</code></pre>
+<p><strong>Common mistake</strong>: Forgetting to check for leaf. If you return true when <code>remaining == 0</code>, you might return true at an internal node!</p>
+<h3 id="problem-13-binary-tree-paths-leetcode-257">Problem 13: Binary Tree Paths (LeetCode 257)</h3>
+<p><strong>Problem</strong>: Return all root-to-leaf paths as strings like "1-&gt;2-&gt;5".</p>
+<p><strong>The Core Insight</strong>: Build the path as you go down, backtrack automatically via recursion.</p>
+<pre><code class="language-cpp">class Solution {
+public:
+    vector&lt;string&gt; binaryTreePaths(TreeNode* root) {
+        vector&lt;string&gt; paths;
+        if (root == nullptr) {
+            return paths;
+        }
+        dfs(root, &quot;&quot;, paths);
+        return paths;
+    }
+
+private:
+    void dfs(TreeNode* node, string path, vector&lt;string&gt;&amp; paths) {
+        // Add current node to path
+        path += to_string(node-&gt;val);
+
+        // If leaf, we've completed a path
+        if (node-&gt;left == nullptr &amp;&amp; node-&gt;right == nullptr) {
+            paths.push_back(path);
+            return;
+        }
+
+        // Not a leaf — add arrow and continue
+        path += &quot;-&gt;&quot;;
+
+        if (node-&gt;left) {
+            dfs(node-&gt;left, path, paths);
+        }
+        if (node-&gt;right) {
+            dfs(node-&gt;right, path, paths);
+        }
+        // No explicit backtracking needed — path is passed by value!
+    }
+};
+</code></pre>
+<p><strong>Note on backtracking</strong>: Because we pass <code>path</code> by value (not reference), each recursive call gets its own copy. When we return, the original path is unmodified. This is implicit backtracking.</p>
+<p>For efficiency with large trees, use pass-by-reference with explicit backtracking:</p>
+<pre><code class="language-cpp">void dfs(TreeNode* node, string&amp; path, vector&lt;string&gt;&amp; paths) {
+    int lengthBefore = path.size();
+
+    if (!path.empty()) path += &quot;-&gt;&quot;;
+    path += to_string(node-&gt;val);
+
+    if (!node-&gt;left &amp;&amp; !node-&gt;right) {
+        paths.push_back(path);
+    } else {
+        if (node-&gt;left) dfs(node-&gt;left, path, paths);
+        if (node-&gt;right) dfs(node-&gt;right, path, paths);
+    }
+
+    // Explicit backtracking: restore path to original length
+    path.resize(lengthBefore);
+}
+</code></pre>
+<hr>
+<h2 id="chapter-5-tree-modifications">Chapter 5: Tree Modifications</h2>
+<h3 id="problem-14-invert-binary-tree-leetcode-226">Problem 14: Invert Binary Tree (LeetCode 226)</h3>
+<p><strong>Problem</strong>: Invert a binary tree (mirror it).</p>
+<p><strong>The Core Insight</strong>: For each node, swap its left and right children, then recursively invert the subtrees.</p>
+<pre><code class="language-cpp">class Solution {
+public:
+    TreeNode* invertTree(TreeNode* root) {
+        if (root == nullptr) {
+            return nullptr;
+        }
+
+        // Swap children
+        TreeNode* temp = root-&gt;left;
+        root-&gt;left = root-&gt;right;
+        root-&gt;right = temp;
+
+        // Recursively invert subtrees
+        invertTree(root-&gt;left);
+        invertTree(root-&gt;right);
+
+        return root;
+    }
+};
+</code></pre>
+<p>This is the famous problem that allegedly caused a Google rejection. The moral: even "easy" problems can trip you up under pressure.</p>
+<p><strong>Alternative: Postorder approach</strong></p>
+<pre><code class="language-cpp">TreeNode* invertTree(TreeNode* root) {
+    if (!root) return nullptr;
+
+    // First, invert children
+    TreeNode* left = invertTree(root-&gt;left);
+    TreeNode* right = invertTree(root-&gt;right);
+
+    // Then, swap them
+    root-&gt;left = right;
+    root-&gt;right = left;
+
+    return root;
+}
+</code></pre>
+<h3 id="problem-15-merge-two-binary-trees-leetcode-617">Problem 15: Merge Two Binary Trees (LeetCode 617)</h3>
+<p><strong>Problem</strong>: Merge two trees — overlapping nodes sum their values, non-overlapping nodes remain as is.</p>
+<pre><code class="language-cpp">class Solution {
+public:
+    TreeNode* mergeTrees(TreeNode* root1, TreeNode* root2) {
+        // If either is null, return the other
+        if (root1 == nullptr) return root2;
+        if (root2 == nullptr) return root1;
+
+        // Both exist — merge values
+        root1-&gt;val += root2-&gt;val;
+
+        // Recursively merge children
+        root1-&gt;left = mergeTrees(root1-&gt;left, root2-&gt;left);
+        root1-&gt;right = mergeTrees(root1-&gt;right, root2-&gt;right);
+
+        return root1;  // Modifying root1 in place
+    }
+};
+</code></pre>
+<hr>
+<h2 id="chapter-6-diameter-and-distance">Chapter 6: Diameter and Distance</h2>
+<h3 id="problem-16-diameter-of-binary-tree-leetcode-543">Problem 16: Diameter of Binary Tree (LeetCode 543)</h3>
+<p><strong>Problem</strong>: Find the length of the longest path between any two nodes. The path doesn't need to pass through the root.</p>
+<p><strong>The Core Insight</strong>: At each node, the longest path through that node = left_height + right_height. Track the global maximum.</p>
+<pre><code class="language-cpp">class Solution {
+public:
+    int diameterOfBinaryTree(TreeNode* root) {
+        int diameter = 0;
+        height(root, diameter);
+        return diameter;
+    }
+
+private:
+    // Returns height, but also updates diameter as a side effect
+    int height(TreeNode* node, int&amp; diameter) {
+        if (node == nullptr) {
+            return 0;
+        }
+
+        int leftHeight = height(node-&gt;left, diameter);
+        int rightHeight = height(node-&gt;right, diameter);
+
+        // Path through this node has length leftHeight + rightHeight
+        diameter = max(diameter, leftHeight + rightHeight);
+
+        // Return height for parent's calculation
+        return 1 + max(leftHeight, rightHeight);
+    }
+};
+</code></pre>
+<p><strong>Key insight</strong>: We're computing two things:</p>
+<ol>
+<li><strong>Height</strong> (returned) — used by parent to calculate its height</li>
+<li><strong>Diameter through this node</strong> (updates global) — path using both subtrees</li>
+</ol>
+<p>This pattern of "return one thing, update another" is crucial for Hard problems like Maximum Path Sum.</p>
+<hr>
+<h2 id="chapter-7-node-counting">Chapter 7: Node Counting</h2>
+<h3 id="problem-17-count-complete-tree-nodes-leetcode-222">Problem 17: Count Complete Tree Nodes (LeetCode 222)</h3>
+<p><strong>Problem</strong>: Count nodes in a complete binary tree in O(log²n) time.</p>
+<p><strong>The Naive O(n) Solution:</strong></p>
+<pre><code class="language-cpp">int countNodes(TreeNode* root) {
+    if (!root) return 0;
+    return 1 + countNodes(root-&gt;left) + countNodes(root-&gt;right);
+}
+</code></pre>
+<p><strong>The O(log²n) Solution</strong> exploiting complete tree properties:</p>
+<p>In a complete tree:</p>
+<ul>
+<li>If left height equals right height, left subtree is perfect → has 2^h - 1 nodes</li>
+<li>If left height &gt; right height, right subtree is perfect → has 2^(h-1) - 1 nodes</li>
+</ul>
+<pre><code class="language-cpp">class Solution {
+public:
+    int countNodes(TreeNode* root) {
+        if (root == nullptr) {
+            return 0;
+        }
+
+        int leftHeight = getLeftHeight(root-&gt;left);
+        int rightHeight = getLeftHeight(root-&gt;right);
+
+        if (leftHeight == rightHeight) {
+            // Left subtree is perfect (full and complete to leaf level)
+            // It has 2^leftHeight - 1 nodes, plus root, plus count right subtree
+            // 2^leftHeight - 1 + 1 = 2^leftHeight = (1 &lt;&lt; leftHeight)
+            return (1 &lt;&lt; leftHeight) + countNodes(root-&gt;right);
+        } else {
+            // Right subtree is perfect with height one less
+            return (1 &lt;&lt; rightHeight) + countNodes(root-&gt;left);
+        }
+    }
+
+private:
+    // Get height by going left (works for complete trees)
+    int getLeftHeight(TreeNode* node) {
+        int height = 0;
+        while (node) {
+            height++;
+            node = node-&gt;left;
+        }
+        return height;
+    }
+};
+</code></pre>
+<hr>
+<h2 id="chapter-8-practice-problems-summary">Chapter 8: Practice Problems Summary</h2>
+<h3 id="must-solve-easy-problems">Must-Solve Easy Problems</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Key Pattern</th>
+<th>status</th>
+<th>tip</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://leetcode.com/problems/maximum-depth-of-binary-tree/">104. Maximum Depth</a></td>
+<td>LeetCode</td>
+<td>Bottom-up height</td>
+<td>done</td>
+<td>simple dfs at root return 0 and other 1 + max depth of left and right</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/minimum-depth-of-binary-tree/">111. Minimum Depth</a></td>
+<td>LeetCode</td>
+<td>Handle single-child case</td>
+<td>done</td>
+<td>use level order traversal, if both children null ptr return that depth</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/same-tree/">100. Same Tree</a></td>
+<td>LeetCode</td>
+<td>Parallel comparison</td>
+<td>done</td>
+<td>check left and right at each iteration for both tree</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/symmetric-tree/">101. Symmetric Tree</a></td>
+<td>LeetCode</td>
+<td>Mirror comparison</td>
+<td>done</td>
+<td>at each recursion check left of one node with right of other node,<br>can also use BFS with 2 queue one with left, right seq other with right, left seq</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/balanced-binary-tree/">110. Balanced Binary Tree</a></td>
+<td>LeetCode</td>
+<td>Return -1 as poison</td>
+<td>done</td>
+<td>check balance(height diff of minimum -1) at each node. can also cut off these calls by returning -1 as soon as we get a non balanced node</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/subtree-of-another-tree/">572. Subtree of Another Tree</a></td>
+<td>LeetCode</td>
+<td>Combine Same Tree</td>
+<td>done</td>
+<td>check if subroot is not current root if not check with left and right</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/search-in-a-binary-search-tree/">700. Search in BST</a></td>
+<td>LeetCode</td>
+<td>BST property</td>
+<td>done</td>
+<td>if root-&gt;val &gt; target, go left otherwise go right, if same return</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/range-sum-of-bst/">938. Range Sum of BST</a></td>
+<td>LeetCode</td>
+<td>BST pruning</td>
+<td>done</td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/convert-sorted-array-to-binary-search-tree/">108. Sorted Array to BST</a></td>
+<td>LeetCode</td>
+<td>Divide and conquer</td>
+<td>done(again)</td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/path-sum/">112. Path Sum</a></td>
+<td>LeetCode</td>
+<td>Top-down path tracking</td>
+<td>done</td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/invert-binary-tree/">226. Invert Binary Tree</a></td>
+<td>LeetCode</td>
+<td>Recursive swap</td>
+<td>done</td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/diameter-of-binary-tree/">543. Diameter of Binary Tree</a></td>
+<td>LeetCode</td>
+<td>Global max + return value</td>
+<td>done(agina)</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="summary-key-patterns-from-easy-problems">Summary: Key Patterns from Easy Problems</h2>
+<ol>
+<li><strong>Bottom-up computation</strong>: Children tell parent their results (height, sum, count)</li>
+<li><strong>Top-down tracking</strong>: Parent passes info to children (remaining sum, path so far)</li>
+<li><strong>Parallel comparison</strong>: Compare two trees node by node</li>
+<li><strong>Poison value pattern</strong>: Return special value (-1) to indicate failure</li>
+<li><strong>BST pruning</strong>: Use ordering to skip entire subtrees</li>
+<li><strong>Global variable pattern</strong>: Track best answer while returning something else</li>
+</ol>
+<hr>
+<h2 id="whats-next-in-part-4">What's Next in Part 4</h2>
+<p>Part 4 covers <strong>Medium Problems</strong>:</p>
+<ul>
+<li>BST validation and recovery</li>
+<li>Tree construction from traversals</li>
+<li>Lowest Common Ancestor (LCA)</li>
+<li>Advanced path problems</li>
+<li>Serialization and deserialization</li>
+</ul>
+<p><strong>Proceed to Part 4 when you can solve every problem in this chapter in under 10 minutes.</strong></p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/binary_tree/part3.html">Mark as read</button></div>
+<nav class="band pn"><a href="part2.html"><span>Previous</span>Binary Tree Mastery Guide — Part 2: Core Traversals</a><a href="part4.html"><span>Next</span>Binary Tree Mastery Guide — Part 4: Medium Problems</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

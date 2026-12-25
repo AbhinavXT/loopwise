@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tree Mastery Guide (Adjacency List) — Part 4: Binary Lifting &amp; LCA</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Adjacency list</p><h1>Tree Mastery Guide (Adjacency List) — Part 4: Binary Lifting &amp; LCA</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/adjacency_list/part-04"</p>
+<hr>
+<h1 id="tree-mastery-guide-adjacency-list-part-4-binary-lifting-lca">Tree Mastery Guide (Adjacency List) — Part 4: Binary Lifting &amp; LCA</h1>
+<h2 id="introduction-the-power-of-preprocessing">Introduction: The Power of Preprocessing</h2>
+<p>In Part 3, we found that answering "what is the k-th ancestor of node u?" takes O(k) time — potentially O(n) for deep trees. For problems with many queries, this is too slow.</p>
+<p><strong>Binary Lifting</strong> is a preprocessing technique that enables:</p>
+<ul>
+<li>k-th ancestor queries in O(log k)</li>
+<li>LCA queries in O(log n)</li>
+<li>Distance queries in O(log n)</li>
+</ul>
+<p>This is one of the most important techniques in competitive programming tree problems.</p>
+<hr>
+<h2 id="chapter-1-the-idea-behind-binary-lifting">Chapter 1: The Idea Behind Binary Lifting</h2>
+<h3 id="the-naive-problem">The Naive Problem</h3>
+<p>To find the 1000th ancestor of a node, the naive approach walks up 1000 steps:</p>
+<pre><code class="language-cpp">int kthAncestor(int node, int k) {
+    while (k &gt; 0 &amp;&amp; node != -1) {
+        node = parent[node];
+        k--;
+    }
+    return node;
+}
+</code></pre>
+<p>This is O(k) per query. With Q queries each asking for the k-th ancestor where k ≤ n-1, total time is O(Q × n) — too slow.</p>
+<h3 id="the-key-insight-powers-of-two">The Key Insight: Powers of Two</h3>
+<p>Any number can be expressed as a sum of powers of two (its binary representation):</p>
+<ul>
+<li>13 = 8 + 4 + 1 = 2³ + 2² + 2⁰</li>
+<li>1000 = 512 + 256 + 128 + 64 + 32 + 8 = 2⁹ + 2⁸ + 2⁷ + 2⁶ + 2⁵ + 2³</li>
+</ul>
+<p>If we precompute the 2^j-th ancestor for each node and each j, we can "jump" in powers of two!</p>
+<p>To find the 13th ancestor:</p>
+<ol>
+<li>Jump 8 steps (2³)</li>
+<li>Jump 4 steps (2²)</li>
+<li>Jump 1 step (2⁰)</li>
+</ol>
+<p>Total: 3 jumps instead of 13!</p>
+<h3 id="the-precomputation-table">The Precomputation Table</h3>
+<p>We build a table <code>up[node][j]</code> where:</p>
+<ul>
+<li><code>up[node][j]</code> = the 2^j-th ancestor of <code>node</code></li>
+<li>j ranges from 0 to LOG (where LOG ≈ log₂(n))</li>
+</ul>
+<p><strong>Base case</strong>: <code>up[node][0] = parent[node]</code> (2⁰ = 1st ancestor = parent)</p>
+<p><strong>Recurrence</strong>: <code>up[node][j] = up[up[node][j-1]][j-1]</code></p>
+<p>The recurrence says: to go 2^j steps up, first go 2^(j-1) steps, then go another 2^(j-1) steps.</p>
+<pre><code>Visual proof that 2^j = 2^(j-1) + 2^(j-1):
+
+Node u
+  |
+  | 2^(j-1) steps
+  v
+Intermediate node w = up[u][j-1]
+  |
+  | 2^(j-1) steps
+  v
+Final node = up[w][j-1] = up[up[u][j-1]][j-1] = up[u][j]
+</code></pre>
+<hr>
+<h2 id="chapter-2-implementing-binary-lifting">Chapter 2: Implementing Binary Lifting</h2>
+<h3 id="the-complete-implementation">The Complete Implementation</h3>
+<pre><code class="language-cpp">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+const int MAXN = 200005;
+const int LOG = 18;  // log2(200000) ≈ 17.6, so 18 is enough
+
+vector&lt;int&gt; adj[MAXN];
+int up[MAXN][LOG];    // up[node][j] = 2^j-th ancestor
+int depth[MAXN];
+int n;
+
+void dfs(int node, int parent) {
+    up[node][0] = parent;  // 2^0 = 1st ancestor = parent
+
+    // Build the rest of the table
+    for (int j = 1; j &lt; LOG; j++) {
+        if (up[node][j-1] != -1) {
+            up[node][j] = up[up[node][j-1]][j-1];
+        } else {
+            up[node][j] = -1;  // No ancestor at this distance
+        }
+    }
+
+    // Continue DFS
+    for (int child : adj[node]) {
+        if (child != parent) {
+            depth[child] = depth[node] + 1;
+            dfs(child, node);
+        }
+    }
+}
+
+// Find k-th ancestor of node (returns -1 if doesn't exist)
+int kthAncestor(int node, int k) {
+    for (int j = 0; j &lt; LOG &amp;&amp; node != -1; j++) {
+        if (k &amp; (1 &lt;&lt; j)) {  // If j-th bit of k is set
+            node = up[node][j];
+        }
+    }
+    return node;
+}
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    cin &gt;&gt; n;
+
+    // Read tree (assuming parent array format for this example)
+    // Node 1 is root with no parent
+    for (int i = 2; i &lt;= n; i++) {
+        int p;
+        cin &gt;&gt; p;
+        adj[p].push_back(i);
+        adj[i].push_back(p);
+    }
+
+    // Initialize root
+    depth[1] = 0;
+    dfs(1, -1);  // -1 indicates no parent
+
+    // Answer queries
+    int q;
+    cin &gt;&gt; q;
+    while (q--) {
+        int node, k;
+        cin &gt;&gt; node &gt;&gt; k;
+        cout &lt;&lt; kthAncestor(node, k) &lt;&lt; &quot;\n&quot;;
+    }
+
+    return 0;
+}
+</code></pre>
+<h3 id="step-by-step-trace">Step-by-Step Trace</h3>
+<p>Let's build the table for this tree:</p>
+<pre><code>       1
+      / \
+     2   3
+    / \
+   4   5
+  /
+ 6
+
+Parents: parent[2]=1, parent[3]=1, parent[4]=2, parent[5]=2, parent[6]=4
+Depths:  depth[1]=0, depth[2]=1, depth[3]=1, depth[4]=2, depth[5]=2, depth[6]=3
+</code></pre>
+<p>Building <code>up</code> table during DFS:</p>
+<pre><code>dfs(1, -1):
+    up[1][0] = -1 (no parent)
+    up[1][1] = up[up[1][0]][0] = up[-1][0] = -1
+    up[1][2] = -1
+    ... (all -1 for root)
+
+dfs(2, 1):
+    up[2][0] = 1
+    up[2][1] = up[up[2][0]][0] = up[1][0] = -1
+    up[2][2] = -1
+    ...
+
+dfs(4, 2):
+    up[4][0] = 2
+    up[4][1] = up[up[4][0]][0] = up[2][0] = 1
+    up[4][2] = up[up[4][1]][1] = up[1][1] = -1
+    ...
+
+dfs(6, 4):
+    up[6][0] = 4
+    up[6][1] = up[up[6][0]][0] = up[4][0] = 2
+    up[6][2] = up[up[6][1]][1] = up[2][1] = -1
+    ...
+</code></pre>
+<p>Final table (relevant parts):</p>
+<pre><code>Node | up[.][0] | up[.][1] | up[.][2]
+-----|----------|----------|----------
+  1  |    -1    |    -1    |    -1
+  2  |     1    |    -1    |    -1
+  3  |     1    |    -1    |    -1
+  4  |     2    |     1    |    -1
+  5  |     2    |     1    |    -1
+  6  |     4    |     2    |    -1
+</code></pre>
+<p>Query: kthAncestor(6, 3)</p>
+<ul>
+<li>k = 3 = binary 11 = 2¹ + 2⁰</li>
+<li>j=0: bit set, node = up[6][0] = 4</li>
+<li>j=1: bit set, node = up[4][1] = 1</li>
+<li>Result: 1 ✓ (going 3 steps from 6: 6→4→2→1)</li>
+</ul>
+<p>Query: kthAncestor(6, 2)</p>
+<ul>
+<li>k = 2 = binary 10 = 2¹</li>
+<li>j=0: bit not set</li>
+<li>j=1: bit set, node = up[6][1] = 2</li>
+<li>Result: 2 ✓</li>
+</ul>
+<h3 id="complexity-analysis">Complexity Analysis</h3>
+<p><strong>Preprocessing:</strong></p>
+<ul>
+<li>Time: O(n × LOG) to fill the table</li>
+<li>Space: O(n × LOG) for the table</li>
+</ul>
+<p><strong>Query:</strong></p>
+<ul>
+<li>Time: O(LOG) = O(log n) per query</li>
+</ul>
+<h3 id="cses-problem-company-queries-i-task-1687">CSES Problem: Company Queries I (Task 1687)</h3>
+<p>This is exactly the k-th ancestor problem!</p>
+<pre><code class="language-cpp">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+const int MAXN = 200005;
+const int LOG = 18;
+
+int up[MAXN][LOG];
+int n, q;
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    cin &gt;&gt; n &gt;&gt; q;
+
+    // Initialize: no ancestors beyond the tree
+    memset(up, -1, sizeof(up));
+
+    // Read parents for nodes 2..n (node 1 is root)
+    for (int i = 2; i &lt;= n; i++) {
+        cin &gt;&gt; up[i][0];  // Direct parent
+    }
+
+    // Build sparse table
+    for (int j = 1; j &lt; LOG; j++) {
+        for (int i = 1; i &lt;= n; i++) {
+            if (up[i][j-1] != -1) {
+                up[i][j] = up[up[i][j-1]][j-1];
+            }
+        }
+    }
+
+    // Answer queries
+    while (q--) {
+        int x, k;
+        cin &gt;&gt; x &gt;&gt; k;
+
+        for (int j = 0; j &lt; LOG; j++) {
+            if ((k &gt;&gt; j) &amp; 1) {
+                x = up[x][j];
+                if (x == -1) break;
+            }
+        }
+
+        cout &lt;&lt; x &lt;&lt; &quot;\n&quot;;
+    }
+
+    return 0;
+}
+</code></pre>
+<hr>
+<h2 id="chapter-3-lowest-common-ancestor-lca">Chapter 3: Lowest Common Ancestor (LCA)</h2>
+<h3 id="the-problem">The Problem</h3>
+<p>Given two nodes <code>a</code> and <code>b</code>, find their <strong>Lowest Common Ancestor</strong> — the deepest node that is an ancestor of both.</p>
+<h3 id="the-algorithm-using-binary-lifting">The Algorithm Using Binary Lifting</h3>
+<p><strong>Step 1</strong>: Bring both nodes to the same depth (using k-th ancestor)</p>
+<p><strong>Step 2</strong>: Binary search for the LCA — jump in decreasing powers of two, but only if the jump doesn't make them meet (yet)</p>
+<p><strong>Step 3</strong>: After all jumps, they're one step below LCA — return their parent</p>
+<pre><code class="language-cpp">int lca(int a, int b) {
+    // Step 1: Bring deeper node up to same depth
+    if (depth[a] &lt; depth[b]) swap(a, b);
+
+    int diff = depth[a] - depth[b];
+    for (int j = 0; j &lt; LOG; j++) {
+        if ((diff &gt;&gt; j) &amp; 1) {
+            a = up[a][j];
+        }
+    }
+
+    // Now depth[a] == depth[b]
+
+    // If they're the same, we found LCA
+    if (a == b) return a;
+
+    // Step 2: Jump together in decreasing powers of two
+    for (int j = LOG - 1; j &gt;= 0; j--) {
+        if (up[a][j] != up[b][j]) {  // Jump only if they don't meet
+            a = up[a][j];
+            b = up[b][j];
+        }
+    }
+
+    // Step 3: Now a and b are children of LCA
+    return up[a][0];
+}
+</code></pre>
+<h3 id="why-this-works-visual-explanation">Why This Works: Visual Explanation</h3>
+<pre><code>Consider finding LCA(6, 5) in this tree:
+
+       1
+      / \
+     2   3
+    / \
+   4   5
+  /
+ 6
+
+depth[6] = 3, depth[5] = 2
+
+Step 1: Bring 6 up by 1 level
+    diff = 3 - 2 = 1 = binary 1
+    j=0: bit set, a = up[6][0] = 4
+    Now a = 4, b = 5, both at depth 2
+
+Step 2: a = 4, b = 5, same depth but a != b
+    j = 2: up[4][2] = -1, up[5][2] = -1, equal → don't jump
+    j = 1: up[4][1] = 1, up[5][1] = 1, equal → don't jump
+    j = 0: up[4][0] = 2, up[5][0] = 2, equal → don't jump
+
+Step 3: Return up[4][0] = 2
+
+LCA(6, 5) = 2 ✓
+
+Let's trace another: LCA(6, 3)
+
+depth[6] = 3, depth[3] = 1
+
+Step 1: Bring 6 up by 2 levels
+    diff = 3 - 1 = 2 = binary 10
+    j=0: bit not set
+    j=1: bit set, a = up[6][1] = 2
+    Now a = 2, b = 3, both at depth 1
+
+Step 2: a = 2, b = 3, a != b
+    j = 2: up[2][2] = -1, up[3][2] = -1, equal → don't jump
+    j = 1: up[2][1] = -1, up[3][1] = -1, equal → don't jump
+    j = 0: up[2][0] = 1, up[3][0] = 1, equal → don't jump
+
+Step 3: Return up[2][0] = 1
+
+LCA(6, 3) = 1 ✓
+</code></pre>
+<h3 id="complete-lca-solution">Complete LCA Solution</h3>
+<pre><code class="language-cpp">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+const int MAXN = 200005;
+const int LOG = 18;
+
+vector&lt;int&gt; adj[MAXN];
+int up[MAXN][LOG];
+int depth[MAXN];
+int n, q;
+
+void dfs(int u, int p) {
+    up[u][0] = p;
+    for (int j = 1; j &lt; LOG; j++) {
+        up[u][j] = (up[u][j-1] == -1) ? -1 : up[up[u][j-1]][j-1];
+    }
+
+    for (int v : adj[u]) {
+        if (v != p) {
+            depth[v] = depth[u] + 1;
+            dfs(v, u);
+        }
+    }
+}
+
+int lca(int a, int b) {
+    if (depth[a] &lt; depth[b]) swap(a, b);
+
+    int diff = depth[a] - depth[b];
+    for (int j = 0; j &lt; LOG; j++) {
+        if ((diff &gt;&gt; j) &amp; 1) {
+            a = up[a][j];
+        }
+    }
+
+    if (a == b) return a;
+
+    for (int j = LOG - 1; j &gt;= 0; j--) {
+        if (up[a][j] != up[b][j]) {
+            a = up[a][j];
+            b = up[b][j];
+        }
+    }
+
+    return up[a][0];
+}
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    cin &gt;&gt; n &gt;&gt; q;
+
+    for (int i = 2; i &lt;= n; i++) {
+        int p;
+        cin &gt;&gt; p;
+        adj[p].push_back(i);
+        adj[i].push_back(p);
+    }
+
+    depth[1] = 0;
+    dfs(1, -1);
+
+    while (q--) {
+        int a, b;
+        cin &gt;&gt; a &gt;&gt; b;
+        cout &lt;&lt; lca(a, b) &lt;&lt; &quot;\n&quot;;
+    }
+
+    return 0;
+}
+</code></pre>
+<p>This solves CSES Company Queries II (Task 1688).</p>
+<hr>
+<h2 id="chapter-4-distance-queries">Chapter 4: Distance Queries</h2>
+<h3 id="the-problem_1">The Problem</h3>
+<p>Given two nodes <code>a</code> and <code>b</code>, find the number of edges on the path between them.</p>
+<h3 id="the-formula">The Formula</h3>
+<pre><code>dist(a, b) = depth[a] + depth[b] - 2 × depth[LCA(a, b)]
+</code></pre>
+<p><strong>Why this works:</strong></p>
+<pre><code>Path from a to b:
+    a → ... → LCA(a,b) → ... → b
+
+Length = (a to LCA) + (LCA to b)
+       = (depth[a] - depth[LCA]) + (depth[b] - depth[LCA])
+       = depth[a] + depth[b] - 2 × depth[LCA]
+</code></pre>
+<h3 id="implementation">Implementation</h3>
+<pre><code class="language-cpp">int dist(int a, int b) {
+    return depth[a] + depth[b] - 2 * depth[lca(a, b)];
+}
+</code></pre>
+<p>This solves CSES Distance Queries (Task 1135).</p>
+<h3 id="complete-solution-for-distance-queries">Complete Solution for Distance Queries</h3>
+<pre><code class="language-cpp">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+const int MAXN = 200005;
+const int LOG = 18;
+
+vector&lt;int&gt; adj[MAXN];
+int up[MAXN][LOG];
+int depth[MAXN];
+int n, q;
+
+void dfs(int u, int p) {
+    up[u][0] = p;
+    for (int j = 1; j &lt; LOG; j++) {
+        up[u][j] = (up[u][j-1] == -1) ? -1 : up[up[u][j-1]][j-1];
+    }
+
+    for (int v : adj[u]) {
+        if (v != p) {
+            depth[v] = depth[u] + 1;
+            dfs(v, u);
+        }
+    }
+}
+
+int lca(int a, int b) {
+    if (depth[a] &lt; depth[b]) swap(a, b);
+
+    int diff = depth[a] - depth[b];
+    for (int j = 0; j &lt; LOG; j++) {
+        if ((diff &gt;&gt; j) &amp; 1) {
+            a = up[a][j];
+        }
+    }
+
+    if (a == b) return a;
+
+    for (int j = LOG - 1; j &gt;= 0; j--) {
+        if (up[a][j] != up[b][j]) {
+            a = up[a][j];
+            b = up[b][j];
+        }
+    }
+
+    return up[a][0];
+}
+
+int dist(int a, int b) {
+    return depth[a] + depth[b] - 2 * depth[lca(a, b)];
+}
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    cin &gt;&gt; n &gt;&gt; q;
+
+    for (int i = 0; i &lt; n - 1; i++) {
+        int a, b;
+        cin &gt;&gt; a &gt;&gt; b;
+        adj[a].push_back(b);
+        adj[b].push_back(a);
+    }
+
+    depth[1] = 0;
+    dfs(1, -1);
+
+    while (q--) {
+        int a, b;
+        cin &gt;&gt; a &gt;&gt; b;
+        cout &lt;&lt; dist(a, b) &lt;&lt; &quot;\n&quot;;
+    }
+
+    return 0;
+}
+</code></pre>
+<hr>
+<h2 id="chapter-5-counting-paths-cses-1136">Chapter 5: Counting Paths (CSES 1136)</h2>
+<h3 id="the-problem_2">The Problem</h3>
+<p>Given a tree and m paths (each specified by endpoints), count how many paths pass through each edge.</p>
+<h3 id="the-technique-lca-difference-array">The Technique: LCA + Difference Array</h3>
+<p>For each path from <code>a</code> to <code>b</code>:</p>
+<ol>
+<li>Find <code>c = LCA(a, b)</code></li>
+<li>Add +1 at <code>a</code>, +1 at <code>b</code></li>
+<li>Add -1 at <code>c</code>, -1 at <code>parent[c]</code></li>
+</ol>
+<p>Then do a bottom-up DFS summing these values. The value at each node tells us how many paths use the edge from that node to its parent.</p>
+<h3 id="why-this-works">Why This Works</h3>
+<p>Imagine "painting" the path from <code>a</code> to <code>b</code>:</p>
+<ul>
+<li>We want to add +1 to every edge on the path</li>
+<li>Instead of marking edges, we mark endpoints and use prefix sums on the tree</li>
+</ul>
+<pre><code>Path a to b through LCA c:
+
+        c
+       / \
+      /   \
+     ...  ...
+    /       \
+   a         b
+
+Add +1 at a: affects all edges from a upward
+Add +1 at b: affects all edges from b upward
+Add -1 at c: cancels the &quot;leak&quot; above c from both sides
+Add -1 at parent[c]: cancels the remaining leak above c
+</code></pre>
+<h3 id="implementation_1">Implementation</h3>
+<pre><code class="language-cpp">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+const int MAXN = 200005;
+const int LOG = 18;
+
+vector&lt;int&gt; adj[MAXN];
+int up[MAXN][LOG];
+int depth[MAXN];
+int diff[MAXN];  // Difference array
+int pathCount[MAXN];  // Final answer for edge above each node
+int n, m;
+
+void dfs_build(int u, int p) {
+    up[u][0] = p;
+    for (int j = 1; j &lt; LOG; j++) {
+        up[u][j] = (up[u][j-1] == -1) ? -1 : up[up[u][j-1]][j-1];
+    }
+
+    for (int v : adj[u]) {
+        if (v != p) {
+            depth[v] = depth[u] + 1;
+            dfs_build(v, u);
+        }
+    }
+}
+
+int lca(int a, int b) {
+    if (depth[a] &lt; depth[b]) swap(a, b);
+
+    int diff_depth = depth[a] - depth[b];
+    for (int j = 0; j &lt; LOG; j++) {
+        if ((diff_depth &gt;&gt; j) &amp; 1) {
+            a = up[a][j];
+        }
+    }
+
+    if (a == b) return a;
+
+    for (int j = LOG - 1; j &gt;= 0; j--) {
+        if (up[a][j] != up[b][j]) {
+            a = up[a][j];
+            b = up[b][j];
+        }
+    }
+
+    return up[a][0];
+}
+
+void dfs_sum(int u, int p) {
+    pathCount[u] = diff[u];
+
+    for (int v : adj[u]) {
+        if (v != p) {
+            dfs_sum(v, u);
+            pathCount[u] += pathCount[v];
+        }
+    }
+}
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    cin &gt;&gt; n &gt;&gt; m;
+
+    for (int i = 0; i &lt; n - 1; i++) {
+        int a, b;
+        cin &gt;&gt; a &gt;&gt; b;
+        adj[a].push_back(b);
+        adj[b].push_back(a);
+    }
+
+    depth[1] = 0;
+    dfs_build(1, -1);
+
+    // Process each path
+    for (int i = 0; i &lt; m; i++) {
+        int a, b;
+        cin &gt;&gt; a &gt;&gt; b;
+        int c = lca(a, b);
+
+        diff[a]++;
+        diff[b]++;
+        diff[c]--;
+        if (up[c][0] != -1) {
+            diff[up[c][0]]--;
+        }
+    }
+
+    // Compute bottom-up sums
+    dfs_sum(1, -1);
+
+    // Output: pathCount[v] is count for edge (parent[v], v)
+    // For each edge in input order... (this depends on how edges are stored)
+    // Typically we output for nodes 2..n (edge to parent)
+
+    return 0;
+}
+</code></pre>
+<h3 id="handling-edge-output-order">Handling Edge Output Order</h3>
+<p>The problem often wants edge answers in input order. Store edges and map them:</p>
+<pre><code class="language-cpp">// Store edges with their original index
+vector&lt;pair&lt;pair&lt;int,int&gt;, int&gt;&gt; edges;  // {{u, v}, original_index}
+
+// During input
+for (int i = 0; i &lt; n - 1; i++) {
+    int a, b;
+    cin &gt;&gt; a &gt;&gt; b;
+    adj[a].push_back(b);
+    adj[b].push_back(a);
+    edges.push_back({{a, b}, i});
+}
+
+// After dfs_sum, for edge (a, b):
+// The count is pathCount[child] where child is the node farther from root
+// child = (depth[a] &gt; depth[b]) ? a : b
+</code></pre>
+<hr>
+<h2 id="chapter-6-binary-lifting-with-weighted-edges">Chapter 6: Binary Lifting with Weighted Edges</h2>
+<h3 id="extending-to-weighted-trees">Extending to Weighted Trees</h3>
+<p>Instead of just tracking ancestors, we can also track:</p>
+<ul>
+<li>Maximum edge weight on the path to 2^j-th ancestor</li>
+<li>Minimum edge weight</li>
+<li>Sum of edge weights</li>
+<li>XOR of edge weights (useful for some problems)</li>
+</ul>
+<h3 id="example-maximum-edge-on-path">Example: Maximum Edge on Path</h3>
+<pre><code class="language-cpp">int up[MAXN][LOG];
+int maxEdge[MAXN][LOG];  // Max edge weight on path to 2^j-th ancestor
+
+void dfs(int u, int p, int edgeWeight) {
+    up[u][0] = p;
+    maxEdge[u][0] = edgeWeight;  // Edge from parent to u
+
+    for (int j = 1; j &lt; LOG; j++) {
+        if (up[u][j-1] != -1) {
+            up[u][j] = up[up[u][j-1]][j-1];
+            maxEdge[u][j] = max(maxEdge[u][j-1], maxEdge[up[u][j-1]][j-1]);
+        } else {
+            up[u][j] = -1;
+            maxEdge[u][j] = 0;
+        }
+    }
+
+    for (auto [v, w] : adj[u]) {
+        if (v != p) {
+            depth[v] = depth[u] + 1;
+            dfs(v, u, w);
+        }
+    }
+}
+
+int maxOnPath(int a, int b) {
+    int result = 0;
+
+    if (depth[a] &lt; depth[b]) swap(a, b);
+
+    int diff = depth[a] - depth[b];
+    for (int j = 0; j &lt; LOG; j++) {
+        if ((diff &gt;&gt; j) &amp; 1) {
+            result = max(result, maxEdge[a][j]);
+            a = up[a][j];
+        }
+    }
+
+    if (a == b) return result;
+
+    for (int j = LOG - 1; j &gt;= 0; j--) {
+        if (up[a][j] != up[b][j]) {
+            result = max(result, maxEdge[a][j]);
+            result = max(result, maxEdge[b][j]);
+            a = up[a][j];
+            b = up[b][j];
+        }
+    }
+
+    // One more step to LCA
+    result = max(result, maxEdge[a][0]);
+    result = max(result, maxEdge[b][0]);
+
+    return result;
+}
+</code></pre>
+<hr>
+<h2 id="chapter-7-practice-problems-for-part-4">Chapter 7: Practice Problems for Part 4</h2>
+<h3 id="cses-problems">CSES Problems</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Task ID</th>
+<th>Key Technique</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Company Queries I</td>
+<td>1687</td>
+<td>k-th ancestor</td>
+</tr>
+<tr>
+<td>Company Queries II</td>
+<td>1688</td>
+<td>LCA</td>
+</tr>
+<tr>
+<td>Distance Queries</td>
+<td>1135</td>
+<td>LCA + distance formula</td>
+</tr>
+<tr>
+<td>Counting Paths</td>
+<td>1136</td>
+<td>LCA + difference arrays</td>
+</tr>
+</tbody>
+</table>
+<h3 id="codeforces-problems">Codeforces Problems</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Rating</th>
+<th>Key Technique</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fools and Roads (191C)</td>
+<td>2000</td>
+<td>LCA + edge counting</td>
+</tr>
+<tr>
+<td>A and B and Lecture Rooms (519E)</td>
+<td>1800</td>
+<td>LCA + subtree counting</td>
+</tr>
+<tr>
+<td>Blood Cousins (208E)</td>
+<td>2100</td>
+<td>Binary lifting + Euler tour</td>
+</tr>
+</tbody>
+</table>
+<h3 id="exercises">Exercises</h3>
+<p><strong>Exercise 1</strong>: Modify the binary lifting code to also compute the <strong>minimum depth</strong> ancestor that has a specific property (e.g., value greater than X).</p>
+<p><strong>Exercise 2</strong>: Given queries (a, b, c), determine if c lies on the path from a to b. (Hint: use LCA)</p>
+<p><strong>Exercise 3</strong>: For weighted trees, compute the <strong>sum of edge weights</strong> on the path between two nodes.</p>
+<hr>
+<h2 id="summary-key-takeaways-from-part-4">Summary: Key Takeaways from Part 4</h2>
+<ol>
+<li><strong>Binary Lifting</strong> precomputes 2^j-th ancestors for O(log k) ancestor queries</li>
+<li><strong>Table construction</strong>: <code>up[u][j] = up[up[u][j-1]][j-1]</code></li>
+<li><strong>LCA algorithm</strong>: Bring to same depth, then binary search upward</li>
+<li><strong>Distance formula</strong>: <code>dist(a,b) = depth[a] + depth[b] - 2*depth[LCA]</code></li>
+<li><strong>Difference arrays on trees</strong>: Mark endpoints +1, LCA and parent -1</li>
+<li><strong>Can extend to track</strong>: max/min/sum along paths</li>
+</ol>
+<hr>
+<h2 id="whats-next-in-part-5">What's Next in Part 5</h2>
+<p>Part 5 covers <strong>Advanced Techniques</strong>:</p>
+<ul>
+<li>Euler Tour (flattening trees for range queries)</li>
+<li>Small-to-Large Merging</li>
+<li>Centroid Decomposition</li>
+<li>Heavy-Light Decomposition (intro)</li>
+</ul>
+<p><strong>Proceed to Part 5 when you can solve all CSES problems mentioned above.</strong></p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/adjacency_list/part4.html">Mark as read</button></div>
+<nav class="band pn"><a href="part3.html"><span>Previous</span>Tree Mastery Guide (Adjacency List) — Part 3: Easy-Medium Problems</a><a href="part5.html"><span>Next</span>Tree Mastery Guide (Adjacency List) — Part 5: Hard Problems &amp; Advanced Techniques</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

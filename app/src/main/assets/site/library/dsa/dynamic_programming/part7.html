@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dynamic Programming — Part 7: Recognition Training + CSES/CF Ladder</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Dynamic programming</p><h1>Dynamic Programming — Part 7: Recognition Training + CSES/CF Ladder</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/dynamic_programming/part-07"</p>
+<hr>
+<h1 id="dynamic-programming-part-7-recognition-training-csescf-ladder">Dynamic Programming — Part 7: Recognition Training + CSES/CF Ladder</h1>
+<blockquote>
+<p>DP recognition has two levels: (1) "is this DP at all?" and (2) "<strong>what is the state?</strong>" — and level 2 is where interviews and contests are actually won. This part drills both, then ladders through the CSES DP section (the best DP curriculum ever assembled) into CF disguises.</p>
+</blockquote>
+<hr>
+<h2 id="71-recognition-signals">7.1 Recognition signals</h2>
+<p><strong>It's DP when:</strong></p>
+<ul>
+<li>"Count the number of ways" (greedy never counts).</li>
+<li>"Minimum/maximum … over sequences of choices" AND choices interact (taking one thing changes what's optimal later in a non-local way).</li>
+<li>Brute force is exponential, but the future depends only on a small summary of the past (the <strong>state</strong>).</li>
+<li>n ≤ 20 with subsets → bitmask DP. n ≤ 500 with ranges → interval DP. Two sequences → 2D grid DP. "i-th item, capacity left" → knapsack.</li>
+</ul>
+<p><strong>The state-finding catechism (ask in order):</strong></p>
+<ol>
+<li>What decisions do I make, in what order? (Impose an order if none exists — e.g., process items left to right, or by sorted value.)</li>
+<li>After some decisions, what does the future need to know? <em>That summary is the state.</em></li>
+<li>Transitions = the choices at each state. Base case = the empty/smallest state.</li>
+<li>Complexity = #states × transition cost. Check it against the constraints — if it doesn't fit, the state is wrong, not the approach.</li>
+</ol>
+<p><strong>The classic state inventory (recognize on sight):</strong></p>
+<ul>
+<li><code>dp[i]</code> = best for prefix ending (or not) at i → LIS, Kadane, house robber, word break</li>
+<li><code>dp[i][j]</code> = two prefixes → edit distance, LCS</li>
+<li><code>dp[i][cap]</code> = items + budget → knapsack (0/1 backward loop, unbounded forward loop — the loop direction IS the variant)</li>
+<li><code>dp[l][r]</code> = interval → matrix chain, burst balloons, palindromes</li>
+<li><code>dp[mask]</code> / <code>dp[mask][last]</code> → assignment, TSP</li>
+<li><code>dp[node][took?]</code> on a tree → house robber III, tree matching</li>
+<li>Digit DP <code>dp[pos][tight][...]</code> → "count numbers ≤ N with property"</li>
+</ul>
+<p><strong>Anti-signals:</strong></p>
+<ul>
+<li>A provable exchange argument exists → greedy (faster, simpler).</li>
+<li>"Contiguous" + monotone validity → sliding window, not <code>dp[i][j]</code>.</li>
+<li>States would number 10⁹ → wrong state, or it's binary search on answer / greedy / math.</li>
+</ul>
+<hr>
+<h2 id="72-disguise-gallery">7.2 Disguise gallery</h2>
+<p><strong>D1.</strong> <em>"A frog jumps 1 or 2 steps with costs; min cost to cross."</em> → the identity disguise: Climbing Stairs / Frog Jump. <code>dp[i]</code> prefix.</p>
+<p><strong>D2.</strong> <em>"You're a burglar; adjacent houses share an alarm."</em> → take/skip with a 1-gap constraint: <code>dp[i] = max(dp[i-1], dp[i-2]+a[i])</code>. ANY "no two adjacent" selection is this — including CF problems about deleting numbers where deleting x removes x±1 (<a href="https://codeforces.com/problemset/problem/455/A">CF 455A</a> Boredom, ~1500: bucket by value first, THEN house robber. Two-step disguise.)</p>
+<p><strong>D3.</strong> <em>"How many distinct ways to make change / roll dice to total n?"</em> → coin-style counting. Order matters → permutations (outer loop over sum); order doesn't → combinations (outer loop over coins). This distinction is a top-3 interview trap.</p>
+<p><strong>D4.</strong> <em>"Minimum number of squares that sum to n"</em> / <em>"min coins"</em> → unbounded knapsack min-variant.</p>
+<p><strong>D5.</strong> <em>"Given a grid with traps, count safe paths"</em> → grid DP; <em>"with at most k trap-disarms"</em> → add a dimension <code>dp[i][j][k]</code>. "Add a dimension" is the universal twist-absorber.</p>
+<p><strong>D6.</strong> <em>"Longest chain of envelopes/boxes where each fits in the next."</em> → sort + LIS. Sorting to impose decision order, then a known DP — the most common expert-level composition. (Russian Doll Envelopes: sort width asc, height DESC, then LIS on height — the desc tie-break is the exam.)</p>
+<p><strong>D7.</strong> <em>"Count numbers in [1,N] whose digits sum to k"</em> → digit DP. Signal: N up to 10¹⁸ (can't iterate), property is digit-local.</p>
+<p><strong>D8.</strong> <em>"Two players alternately take from ends of an array; maximize your total."</em> → interval DP + minimax (<code>dp[l][r]</code> = best margin). "Optimal play" + shrinking range = interval DP.</p>
+<hr>
+<h2 id="73-the-ladder">7.3 The ladder</h2>
+<h3 id="tier-1-the-cses-dp-section-do-all-of-these-in-order">Tier 1 — the CSES DP section (do ALL of these, in order)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>State drilled</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dice Combinations</td>
+<td>dp[sum], counting</td>
+</tr>
+<tr>
+<td>Minimizing Coins / Coin Combinations I &amp; II</td>
+<td>min vs count-ordered vs count-unordered (D3!)</td>
+</tr>
+<tr>
+<td>Removing Digits</td>
+<td>dp over a number</td>
+</tr>
+<tr>
+<td>Grid Paths</td>
+<td>2D grid with obstacles</td>
+</tr>
+<tr>
+<td>Book Shop</td>
+<td>0/1 knapsack (backward loop)</td>
+</tr>
+<tr>
+<td>Array Description</td>
+<td>dp[i][value] with constraints — first "state includes value" problem</td>
+</tr>
+<tr>
+<td>Counting Towers</td>
+<td>clever state design (the recognition leap)</td>
+</tr>
+<tr>
+<td>Edit Distance</td>
+<td>two-prefix 2D</td>
+</tr>
+<tr>
+<td>Rectangle Cutting</td>
+<td>interval-ish 2D min</td>
+</tr>
+<tr>
+<td>Money Sums</td>
+<td>reachable-sums boolean knapsack</td>
+</tr>
+<tr>
+<td>Removal Game</td>
+<td>interval minimax (D8)</td>
+</tr>
+<tr>
+<td>Two Sets II</td>
+<td>count subset sums</td>
+</tr>
+<tr>
+<td>Increasing Subsequence</td>
+<td>LIS in O(n log n) — the tails+lower_bound version</td>
+</tr>
+<tr>
+<td>Projects</td>
+<td>weighted intervals = sort + DP + binary search</td>
+</tr>
+<tr>
+<td>Elevator Rides</td>
+<td>bitmask DP (dp[mask] = (rides, weight))</td>
+</tr>
+<tr>
+<td>Counting Tilings</td>
+<td>broken-profile DP (expert; optional first pass)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tier-2-cf-disguises">Tier 2 — CF disguises</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Rating</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/455/A">CF 455A</a> — Boredom</td>
+<td>1500</td>
+<td>bucket-then-house-robber (D2)</td>
+</tr>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/189/A">CF 189A</a> — Cut Ribbon</td>
+<td>1300</td>
+<td>unbounded knapsack max-pieces</td>
+</tr>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/977/F">CF 977F</a> — Consecutive Subsequence</td>
+<td>1700</td>
+<td>LIS variant via hash map</td>
+</tr>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/1105/C">CF 1105C</a> — Ayoub and Lost Array</td>
+<td>1500</td>
+<td>count with mod-3 state</td>
+</tr>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/118/D">CF 118D</a> — Caesar's Legions</td>
+<td>1700</td>
+<td>dp[i][j][last][run] — multi-dim comfort</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tier-3-expert">Tier 3 — expert</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://leetcode.com/problems/russian-doll-envelopes/">LC 354</a> — Russian Doll Envelopes</td>
+<td>D6 with the desc tie-break</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/burst-balloons/">LC 312</a> — Burst Balloons</td>
+<td>interval DP, "last balloon" reframing</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/edit-distance/">LC 72</a> / 1143 → then <a href="https://leetcode.com/problems/distinct-subsequences/">LC 115</a></td>
+<td>2-prefix family escalation</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/maximum-profit-in-job-scheduling/">LC 1235</a> — Job Scheduling</td>
+<td>DP + binary search</td>
+</tr>
+<tr>
+<td>Digit DP: "count ≤ N with no two equal adjacent digits" (CF/AtCoder staples)</td>
+<td>D7 template</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/2181">CSES — Counting Tilings</a></td>
+<td>broken profile (bitmask over a column)</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="74-self-test">7.4 Self-test</h2>
+<ul>
+<li>[ ] For any ladder problem you can state the state, transition, base case, and complexity BEFORE coding.</li>
+<li>[ ] You can explain coin combinations I vs II (loop order) with a 3-coin example.</li>
+<li>[ ] You know why 0/1 knapsack's capacity loop runs backward and unbounded runs forward.</li>
+<li>[ ] Shown "no two adjacent" in any costume, you name house robber; shown "optimal play on a range," you name interval minimax.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/dynamic_programming/part7.html">Mark as read</button></div>
+<nav class="band pn"><a href="part6.html"><span>Previous</span>Dynamic Programming Mastery Guide — Part 6: Interview Strategy &amp; Quick Reference</a><a href="../graphs/part1.html"><span>Next</span>Graph Algorithms Mastery Guide — Part 1: Foundations</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

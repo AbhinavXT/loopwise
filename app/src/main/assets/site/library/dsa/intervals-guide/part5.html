@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Intervals — Part 5: Hard Problems &amp; Advanced Techniques</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Intervals</p><h1>Intervals — Part 5: Hard Problems &amp; Advanced Techniques</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/intervals-guide/part-05"</p>
+<hr>
+<h1 id="intervals-part-5-hard-problems-advanced-techniques">Intervals — Part 5: Hard Problems &amp; Advanced Techniques</h1>
+<blockquote>
+<p>The summit. The ordered-map and sweep techniques scale up, and segment trees enter. Chapters: <strong>k-booking</strong> (My Calendar II/III), <strong>dynamic interval sets</strong> (Range Module, Data Stream as Disjoint Intervals), <strong>greedy + heap events</strong> (Maximum Events Attended), <strong>coordinate compression + segment tree</strong> (Falling Squares), and the crown jewel <strong>Skyline Problem</strong> — plus an advanced chapter on interval trees, segment trees with lazy propagation, and coordinate compression.</p>
+</blockquote>
+<hr>
+<h2 id="chapter-a-k-booking">Chapter A — k-Booking</h2>
+<h3 id="a1-my-calendar-ii">A1. My Calendar II</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/my-calendar-ii/">LC 731 — My Calendar II</a></p>
+<p><em><code>book(s, e)</code> succeeds unless it would cause a </em><em>triple</em><em> booking (3 overlapping). Double booking is allowed.</em></p>
+<p><strong>Core Insight.</strong> Maintain two interval sets: all <strong>bookings</strong>, and all pairwise <strong>overlaps</strong> (double-booked regions). A new booking is rejected iff it overlaps any region already in the <em>overlaps</em> set (that would make a triple). Otherwise, add the new booking and record its overlaps with existing bookings.</p>
+<pre><code class="language-cpp">class MyCalendarTwo {
+    vector&lt;pair&lt;int,int&gt;&gt; books, overlaps;            // [s, e)
+public:
+    bool book(int s, int e) {
+        for (auto&amp; [os, oe] : overlaps)               // would this create a triple?
+            if (s &lt; oe &amp;&amp; os &lt; e) return false;
+        for (auto&amp; [bs, be] : books) {                // record new double-bookings
+            int lo = max(s, bs), hi = min(e, be);
+            if (lo &lt; hi) overlaps.push_back({lo, hi});
+        }
+        books.push_back({s, e});
+        return true;
+    }
+};
+</code></pre>
+<p><strong>Complexity.</strong> O(n) per booking, O(n) space. <em>The "track overlaps-of-overlaps" idea generalizes: for k-booking, you'd maintain sets up to (k−1)-fold overlap. But beyond k=2 that's clumsy — My Calendar III uses a cleaner sweep.</em></p>
+<hr>
+<h3 id="a2-my-calendar-iii">A2. My Calendar III ★</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/my-calendar-iii/">LC 732 — My Calendar III</a></p>
+<p><em><code>book(s, e)</code> always succeeds; return the current </em><em>maximum k-booking</em><em> (max number of overlapping events) after each call.</em></p>
+<p><strong>Core Insight.</strong> A <strong>sweep with a running delta map</strong> (an ordered <code>map&lt;int,int&gt;</code> of <code>+1</code> at starts, <code>−1</code> at ends). After each booking, walk the map accumulating the running count; the peak is the answer. The ordered map keeps events in time order automatically.</p>
+<pre><code class="language-cpp">class MyCalendarThree {
+    map&lt;int,int&gt; delta;                               // time -&gt; net change
+public:
+    int book(int s, int e) {
+        delta[s]++; delta[e]--;                       // half-open event deltas
+        int active = 0, peak = 0;
+        for (auto&amp; [t, d] : delta) { active += d; peak = max(peak, active); }
+        return peak;
+    }
+};
+</code></pre>
+<p><strong>Complexity.</strong> O(n) per booking (full re-sweep), O(n) space. <em>The sweep-line difference map handles arbitrary k effortlessly — the same +1/−1 event idea as Meeting Rooms II, now incremental. (A segment tree with lazy range-add + range-max gives O(log n) per booking if needed.)</em></p>
+<hr>
+<h2 id="chapter-b-dynamic-interval-sets">Chapter B — Dynamic Interval Sets</h2>
+<h3 id="b1-range-module">B1. Range Module</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/range-module/">LC 715 — Range Module</a></p>
+<p><em>Support <code>addRange[l,r)</code>, <code>queryRange[l,r)</code> (is the whole range tracked?), and <code>removeRange[l,r)</code>, over a continuous axis.</em></p>
+<p><strong>Core Insight.</strong> Store <strong>disjoint tracked intervals in an ordered map</strong> (start → end). Each operation finds the affected neighbors via <code>lower_bound</code>/<code>upper_bound</code>, then merges (add), checks containment (query), or splices out (remove). The map stays a set of maximal disjoint intervals.</p>
+<pre><code class="language-cpp">class RangeModule {
+    map&lt;int,int&gt; iv;                                  // start -&gt; end, disjoint, sorted
+public:
+    void addRange(int l, int r) {
+        auto it = iv.upper_bound(l);
+        if (it != iv.begin() &amp;&amp; prev(it)-&gt;second &gt;= l) --it;   // back up to a possible overlapper
+        while (it != iv.end() &amp;&amp; it-&gt;first &lt;= r) {             // absorb all touching/overlapping
+            l = min(l, it-&gt;first); r = max(r, it-&gt;second);
+            it = iv.erase(it);
+        }
+        iv[l] = r;
+    }
+    bool queryRange(int l, int r) {
+        auto it = iv.upper_bound(l);
+        if (it == iv.begin()) return false;
+        --it;
+        return it-&gt;first &lt;= l &amp;&amp; r &lt;= it-&gt;second;     // one interval must cover [l,r)
+    }
+    void removeRange(int l, int r) {
+        auto it = iv.upper_bound(l);
+        if (it != iv.begin() &amp;&amp; prev(it)-&gt;second &gt; l) --it;
+        while (it != iv.end() &amp;&amp; it-&gt;first &lt; r) {
+            int s = it-&gt;first, e = it-&gt;second;
+            it = iv.erase(it);
+            if (s &lt; l) iv[s] = l;                       // keep the left remnant
+            if (e &gt; r) { iv[r] = e; }                   // keep the right remnant
+        }
+    }
+};
+</code></pre>
+<p><strong>Complexity.</strong> O(log n) amortized per op, O(n) space. <em>The full "dynamic disjoint interval set" — add merges, remove splits, query covers. <code>lower_bound</code>/<code>upper_bound</code> to locate neighbors is the engine; the splitting in <code>removeRange</code> (left and right remnants) is the fiddly part.</em></p>
+<hr>
+<h3 id="b2-data-stream-as-disjoint-intervals">B2. Data Stream as Disjoint Intervals</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/data-stream-as-disjoint-intervals/">LC 352 — Data Stream as Disjoint Intervals</a></p>
+<p><em><code>addNum(val)</code>; <code>getIntervals()</code> returns the current values merged into disjoint intervals.</em></p>
+<p><strong>Core Insight.</strong> An ordered map of disjoint intervals; each <code>addNum</code> checks whether the new value merges with the interval ending at <code>val−1</code> and/or starting at <code>val+1</code>, joining them. Same ordered-map-of-intervals machinery as Range Module, specialized to single points.</p>
+<pre><code class="language-cpp">// map&lt;int,int&gt; iv (start-&gt;end). On addNum(v):
+//   find neighbors via lower_bound; if iv covering v exists, ignore;
+//   else create [v,v], then merge with [.., v-1] on the left and [v+1, ..] on the right.
+</code></pre>
+<p><strong>Complexity.</strong> O(log n) per add, O(n) space. <em>Inserting a point into a disjoint-interval set with left/right coalescing — the incremental version of Summary Ranges.</em></p>
+<hr>
+<h2 id="chapter-c-greedy-heap-events">Chapter C — Greedy + Heap Events</h2>
+<h3 id="c1-maximum-number-of-events-that-can-be-attended">C1. Maximum Number of Events That Can Be Attended</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/maximum-number-of-events-that-can-be-attended/">LC 1353 — Maximum Number of Events That Can Be Attended</a></p>
+<p><em>Each event <code>[start, end]</code> can be attended on any one day in its range; attend one event per day. Max events attended.</em></p>
+<p><strong>Core Insight.</strong> Process <strong>days in increasing order</strong>; for the current day, add all events that have started into a <strong>min-heap keyed by end day</strong>; drop events already expired (end &lt; day); attend the one ending <strong>soonest</strong> (most urgent). <strong>Safe (greedy):</strong> spending today on the most-urgent available event never costs you a less-urgent one you can attend later.</p>
+<pre><code class="language-cpp">int maxEvents(vector&lt;vector&lt;int&gt;&gt;&amp; events) {
+    sort(events.begin(), events.end());               // by start day
+    priority_queue&lt;int, vector&lt;int&gt;, greater&lt;int&gt;&gt; end;  // min-heap of end days
+    int i = 0, n = events.size(), day = 0, attended = 0;
+    while (i &lt; n || !end.empty()) {
+        if (end.empty()) day = events[i][0];          // jump to next event's start
+        while (i &lt; n &amp;&amp; events[i][0] &lt;= day) end.push(events[i++][1]);  // available today
+        while (!end.empty() &amp;&amp; end.top() &lt; day) end.pop();             // expired
+        if (!end.empty()) { end.pop(); ++attended; ++day; }            // attend most urgent
+        else ++day;
+    }
+    return attended;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n log n) time, O(n) space. <em>Sweep days + min-heap by end day + "attend the soonest-ending available event" — the interval-scheduling-with-flexibility pattern. Cross-refs Greedy and Heaps.</em></p>
+<hr>
+<h2 id="chapter-d-coordinate-compression-segment-tree">Chapter D — Coordinate Compression + Segment Tree</h2>
+<h3 id="d1-falling-squares">D1. Falling Squares</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/falling-squares/">LC 699 — Falling Squares</a></p>
+<p><em>Squares drop onto a number line, stacking; after each, report the current max stack height.</em></p>
+<p><strong>Core Insight.</strong> Each square covers an interval and lands on <code>1 + max height currently under that interval</code>. You need <strong>range-max query</strong> and <strong>range-assign</strong> over a continuous axis → <strong>coordinate-compress</strong> the endpoints to small indices, then use a <strong>segment tree with lazy propagation</strong> (range assign, range max).</p>
+<pre><code class="language-cpp">// 1. Collect all square endpoints, sort+unique -&gt; map each to a compressed index.
+// 2. Segment tree over compressed indices supporting:
+//      query max over [l, r),  and  assign (set) a value over [l, r) with lazy propagation.
+// 3. For each square [l, r) with side s:
+//      base = query(l, r);  h = base + s;  assign(l, r, h);  ans = max(ans, h).
+</code></pre>
+<p><strong>Complexity.</strong> O(n log n) time, O(n) space. <em>When intervals live on a huge/continuous axis but only the </em>endpoints<em> matter, </em><em>coordinate compression</em><em> shrinks the axis to O(n) distinct points; a </em><em>lazy segment tree</em><em> then does range-assign + range-max in O(log n). This combo is the heavy artillery for interval range-update problems.</em></p>
+<hr>
+<h2 id="chapter-e-the-crown-jewel">Chapter E — The Crown Jewel</h2>
+<h3 id="e1-the-skyline-problem">E1. The Skyline Problem ★★★</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/the-skyline-problem/">LC 218 — The Skyline Problem</a></p>
+<p><em>Buildings as <code>(left, right, height)</code>; output the skyline as key points <code>[x, height]</code> where the height changes.</em></p>
+<p><strong>Core Insight.</strong> A <strong>sweep line over x</strong> with a <strong>multiset (or max-heap) of active heights.</strong> At each building's left edge, add its height; at its right edge, remove it. The current skyline height at any x is the <strong>max active height</strong>; emit a key point whenever that max changes. Process all critical x-coordinates in order.</p>
+<pre><code class="language-cpp">vector&lt;vector&lt;int&gt;&gt; getSkyline(vector&lt;vector&lt;int&gt;&gt;&amp; buildings) {
+    // events: (x, height) -- negative height = a building START (so taller starts sort first),
+    //                         positive height = a building END.
+    vector&lt;pair&lt;int,int&gt;&gt; ev;
+    for (auto&amp; b : buildings) { ev.push_back({b[0], -b[2]}); ev.push_back({b[1], b[2]}); }
+    sort(ev.begin(), ev.end());
+    multiset&lt;int&gt; heights = {0};                      // active heights, 0 = ground
+    vector&lt;vector&lt;int&gt;&gt; res; int prev = 0;
+    for (auto&amp; [x, h] : ev) {
+        if (h &lt; 0) heights.insert(-h);                // start: add height
+        else heights.erase(heights.find(h));          // end: remove one instance
+        int cur = *heights.rbegin();                   // tallest active building
+        if (cur != prev) { res.push_back({x, cur}); prev = cur; }  // height changed -&gt; key point
+    }
+    return res;
+}
+</code></pre>
+<p><strong>Core idea, three subtleties.</strong> (1) Encoding starts as <strong>negative</strong> height makes taller buildings sort first at the same x (so you don't emit a false dip). (2) The <strong>multiset</strong> allows O(log n) removal of one specific height instance and O(1) max via <code>rbegin()</code>. (3) Emit a point <strong>only when the max changes</strong> — that's what makes it a skyline, not a list of edges.</p>
+<p><strong>Complexity.</strong> O(n log n) time, O(n) space. <em>The definitive interval-sweep problem: events sorted in x, a balanced structure tracking the running maximum, output on change. If you master one hard interval problem, master this — it combines sweep, heap/multiset, and careful tie-breaking.</em></p>
+<hr>
+<h2 id="chapter-f-advanced-structures">Chapter F — Advanced Structures</h2>
+<p><strong>Interval tree (augmented BST).</strong> A balanced BST keyed by interval start, where each node also stores the <strong>maximum end in its subtree.</strong> This supports "find any/all intervals overlapping a query interval" in O(log n + matches) — the data structure for <em>dynamic</em> stabbing queries when an ordered map of disjoint intervals isn't enough (overlapping intervals allowed). Rarely required in interviews but the right answer to "how would you index overlapping intervals for fast overlap queries?"</p>
+<p><strong>Segment tree with lazy propagation.</strong> The general tool for <strong>range update + range query</strong> over a fixed index space: range-add/range-assign with range-sum/range-max/range-min, all O(log n). Falling Squares (range-assign + range-max) and many "apply to a range, then query a range" interval problems reduce to it after coordinate compression. (A full segment-tree treatment belongs in its own guide; here, recognize <em>when</em> an interval problem needs one: repeated range updates interleaved with range queries.)</p>
+<p><strong>Coordinate compression.</strong> Not a structure but an enabling trick: when intervals live on a huge or continuous axis but only O(n) distinct endpoints matter, <strong>map the sorted unique endpoints to <code>0..m−1</code></strong> and run array/segment-tree techniques on the compressed indices. The bridge from "continuous axis" to "small integer axis" — and thus from the sweep/difference-array world to the segment-tree world.</p>
+<hr>
+<h2 id="advanced-techniques-recap">Advanced techniques recap</h2>
+<ul>
+<li><strong>k-booking</strong> via tracking overlaps-of-overlaps (My Calendar II) or a sweep delta-map / lazy segment tree (My Calendar III).</li>
+<li><strong>Dynamic disjoint interval sets</strong> (ordered map) support add-merge / query-cover / remove-split in O(log n) — Range Module, Data Stream.</li>
+<li><strong>Sweep + heap/multiset</strong> tracks a running max over events — Maximum Events, Skyline.</li>
+<li><strong>Coordinate compression + lazy segment tree</strong> handles range-update + range-query on continuous axes — Falling Squares.</li>
+<li><strong>Interval tree</strong> indexes overlapping intervals for O(log n) stabbing queries.</li>
+</ul>
+<h2 id="whats-next">What's Next</h2>
+<p><strong>Part 6 — Interview Strategy &amp; Quick Reference</strong> ties it together: the 5-minute "which interval question is this?" framework, the overlap-test + <strong>boundary-semantics</strong> cheat sheet (the top bug source), the sort-by-start-vs-end table, the technique selector (merge / sweep / difference array / heap / ordered map / segment tree), a complexity table, the seven bugs, communication scripts, and a phased study plan.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/intervals-guide/part5.html">Mark as read</button></div>
+<nav class="band pn"><a href="part4.html"><span>Previous</span>Intervals — Part 4: Medium Problems (The Interview Core)</a><a href="part6.html"><span>Next</span>Intervals — Part 6: Interview Strategy &amp; Quick Reference</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

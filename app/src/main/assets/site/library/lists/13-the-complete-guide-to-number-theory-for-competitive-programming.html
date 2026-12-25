@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>13. The Complete Guide to Number Theory for Competitive Programming</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../../practice/">Practice</a><a href="../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / Pattern guides and checklists / Guides</p><h1>13. The Complete Guide to Number Theory for Competitive Programming</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: list
+tags: []</p>
+<hr>
+<p>Number theory forms the mathematical backbone of competitive programming, appearing in roughly <strong>30% of contest problems</strong> across all major platforms. This guide provides everything needed to master these problems: from understanding why Euclid's algorithm works to implementing Miller-Rabin primality testing, with <strong>120+ curated problems</strong> from LeetCode, CSES, and Codeforces. The key insight that separates strong competitors from others is recognizing that most "hard" number theory problems reduce to a handful of core techniques—primarily modular arithmetic, GCD properties, and prime factorization—applied creatively.</p>
+<hr>
+<h2 id="part-i-foundational-concepts">Part I: Foundational Concepts</h2>
+<h3 id="divisibility-and-the-fundamental-theorem-of-arithmetic">Divisibility and the fundamental theorem of arithmetic</h3>
+<p>Every positive integer greater than 1 can be expressed as a <strong>unique product of prime powers</strong>: n = p₁^a₁ × p₂^a₂ × ... × pₖ^aₖ. This Fundamental Theorem of Arithmetic (FTA) underpins virtually every number-theoretic algorithm. The uniqueness proof relies on <strong>Euclid's Lemma</strong>: if a prime p divides ab, then p divides a or p divides b. This seemingly simple fact has profound consequences—it guarantees that prime factorization is well-defined and enables formulas for counting divisors, computing GCDs, and determining coprimality.</p>
+<p>The divisor function <strong>d(n)</strong> counts all positive divisors. Using FTA: if n = p₁^a₁ × p₂^a₂ × ... × pₖ^aₖ, then <strong>d(n) = (a₁+1)(a₂+1)...(aₖ+1)</strong>. Each divisor corresponds to choosing exponents between 0 and aᵢ for each prime. Similarly, the sum of divisors σ(n) follows a geometric series pattern: <strong>σ(n) = ∏((pᵢ^(aᵢ+1) - 1)/(pᵢ - 1))</strong>.</p>
+<p>Two integers are <strong>coprime</strong> (relatively prime) when gcd(a,b) = 1. This property is essential because modular inverses exist precisely when the number and modulus are coprime. Euler's totient function φ(n) counts integers from 1 to n that are coprime to n, with the formula <strong>φ(n) = n × ∏(1 - 1/p)</strong> for each distinct prime p dividing n.</p>
+<hr>
+<h2 id="part-ii-gcd-lcm-and-the-euclidean-algorithm">Part II: GCD, LCM, and the Euclidean Algorithm</h2>
+<h3 id="why-the-euclidean-algorithm-works">Why the Euclidean algorithm works</h3>
+<p>The Euclidean algorithm computes gcd(a,b) in <strong>O(log min(a,b))</strong> time using the identity gcd(a,b) = gcd(b, a mod b). The proof is elegant: let d = gcd(a,b). Since d divides both a and b, it divides a - qb = a mod b for any quotient q. Conversely, any common divisor of b and (a mod b) must divide a = qb + (a mod b). Therefore the set of common divisors is identical, making the GCDs equal.</p>
+<p><strong>Consecutive Fibonacci numbers create the worst case</strong> because each step reduces the pair (Fₙ, Fₙ₋₁) to (Fₙ₋₁, Fₙ₋₂), requiring n-2 steps for inputs of size ~φⁿ where φ ≈ 1.618. This means the algorithm takes at most ~4.785 × log₁₀(min(a,b)) divisions—remarkably efficient.</p>
+<pre><code class="language-cpp">// Iterative GCD - O(log min(a,b))
+int gcd(int a, int b) {
+    while (b) { a %= b; swap(a, b); }
+    return a;
+}
+
+// LCM using the identity: lcm(a,b) × gcd(a,b) = a × b
+// CRITICAL: Divide before multiply to avoid overflow
+long long lcm(long long a, long long b) {
+    return a / gcd(a, b) * b;
+}
+</code></pre>
+<h3 id="the-extended-euclidean-algorithm-finds-bezout-coefficients">The Extended Euclidean Algorithm finds Bézout coefficients</h3>
+<p>Given any integers a and b, there exist integers x and y such that <strong>ax + by = gcd(a,b)</strong>—this is Bézout's Identity. The Extended Euclidean Algorithm finds these coefficients by working backwards through the standard algorithm. When gcd(a,b) = 1, this directly gives the modular inverse: ax ≡ 1 (mod b).</p>
+<p><strong>Step-by-step example</strong>: Find x, y for 35x + 15y = gcd(35,15) = 5</p>
+<p>Forward pass: 35 = 2×15 + 5, then 15 = 3×5 + 0, so gcd = 5.
+Backward: From 35 = 2×15 + 5, we get 5 = 35 - 2×15, giving x=1, y=-2.
+Verify: 35(1) + 15(-2) = 35 - 30 = 5 ✓</p>
+<pre><code class="language-cpp">// Extended GCD: finds x, y such that ax + by = gcd(a,b)
+int extgcd(int a, int b, int&amp; x, int&amp; y) {
+    if (b == 0) { x = 1; y = 0; return a; }
+    int x1, y1;
+    int g = extgcd(b, a % b, x1, y1);
+    x = y1;
+    y = x1 - (a / b) * y1;
+    return g;
+}
+
+// Modular inverse using Extended GCD
+int mod_inverse(int a, int m) {
+    int x, y;
+    int g = extgcd(a, m, x, y);
+    if (g != 1) return -1;  // No inverse exists
+    return (x % m + m) % m;  // Ensure positive
+}
+</code></pre>
+<hr>
+<h2 id="part-iii-prime-numbers-and-sieves">Part III: Prime Numbers and Sieves</h2>
+<h3 id="the-sieve-of-eratosthenes-generates-all-primes-efficiently">The Sieve of Eratosthenes generates all primes efficiently</h3>
+<p>The standard sieve marks composite numbers by iterating through primes and crossing out their multiples. Starting from p², since smaller multiples p×k where k &lt; p have already been marked by smaller primes.</p>
+<pre><code class="language-cpp">// Standard Sieve of Eratosthenes - O(n log log n) time, O(n) space
+vector&lt;bool&gt; sieve(int n) {
+    vector&lt;bool&gt; is_prime(n + 1, true);
+    is_prime[0] = is_prime[1] = false;
+    for (int i = 2; i * i &lt;= n; i++) {
+        if (is_prime[i]) {
+            for (int j = i * i; j &lt;= n; j += i)
+                is_prime[j] = false;
+        }
+    }
+    return is_prime;
+}
+</code></pre>
+<h3 id="the-linear-sieve-computes-spf-for-olog-n-factorization">The Linear Sieve computes SPF for O(log n) factorization</h3>
+<p>The <strong>Linear Sieve</strong> achieves O(n) by ensuring each composite is marked exactly once—by its smallest prime factor (SPF). This enables <strong>O(log n) factorization</strong> of any number up to n by repeatedly dividing by the SPF.</p>
+<pre><code class="language-cpp">const int MAXN = 1e7;
+int spf[MAXN + 1];  // Smallest prime factor
+vector&lt;int&gt; primes;
+
+void linear_sieve() {
+    for (int i = 2; i &lt;= MAXN; i++) {
+        if (spf[i] == 0) {  // i is prime
+            spf[i] = i;
+            primes.push_back(i);
+        }
+        for (int p : primes) {
+            if (p &gt; spf[i] || (long long)i * p &gt; MAXN) break;
+            spf[i * p] = p;
+        }
+    }
+}
+
+// Factorize n in O(log n) using precomputed SPF
+vector&lt;pair&lt;int,int&gt;&gt; factorize(int n) {
+    vector&lt;pair&lt;int,int&gt;&gt; factors;
+    while (n &gt; 1) {
+        int p = spf[n], cnt = 0;
+        while (n % p == 0) { n /= p; cnt++; }
+        factors.push_back({p, cnt});
+    }
+    return factors;
+}
+</code></pre>
+<h3 id="the-segmented-sieve-handles-ranges-with-large-endpoints">The Segmented Sieve handles ranges with large endpoints</h3>
+<p>When finding primes in [L, R] where R can be up to 10¹², but R-L ≤ 10⁷, a direct sieve is impossible. The <strong>Segmented Sieve</strong> first generates all primes up to √R, then uses them to mark composites in the segment.</p>
+<pre><code class="language-cpp">vector&lt;char&gt; segmented_sieve(long long L, long long R) {
+    long long lim = sqrt(R);
+    vector&lt;long long&gt; primes;
+    vector&lt;char&gt; mark(lim + 1, false);
+
+    // Generate primes up to sqrt(R)
+    for (long long i = 2; i &lt;= lim; i++) {
+        if (!mark[i]) {
+            primes.push_back(i);
+            for (long long j = i * i; j &lt;= lim; j += i)
+                mark[j] = true;
+        }
+    }
+
+    // Sieve the segment [L, R]
+    vector&lt;char&gt; is_prime(R - L + 1, true);
+    for (long long p : primes) {
+        long long start = max(p * p, ((L + p - 1) / p) * p);
+        for (long long j = start; j &lt;= R; j += p)
+            is_prime[j - L] = false;
+    }
+    if (L == 1) is_prime[0] = false;
+    return is_prime;
+}
+</code></pre>
+<h3 id="miller-rabin-provides-deterministic-primality-testing">Miller-Rabin provides deterministic primality testing</h3>
+<p>For single-number primality testing beyond sieve range, <strong>Miller-Rabin</strong> is the standard. It extends Fermat's test using the fact that for prime p, the equation x² ≡ 1 (mod p) has only solutions x ≡ ±1. With specific witness bases, it becomes deterministic for all numbers up to 2⁶⁴.</p>
+<pre><code class="language-cpp">using u64 = uint64_t;
+using u128 = __uint128_t;
+
+u64 binpow(u64 base, u64 e, u64 mod) {
+    u64 result = 1;
+    while (e) {
+        if (e &amp; 1) result = (u128)result * base % mod;
+        base = (u128)base * base % mod;
+        e &gt;&gt;= 1;
+    }
+    return result;
+}
+
+bool check_composite(u64 n, u64 a, u64 d, int s) {
+    u64 x = binpow(a, d, n);
+    if (x == 1 || x == n - 1) return false;
+    for (int r = 1; r &lt; s; r++) {
+        x = (u128)x * x % n;
+        if (x == n - 1) return false;
+    }
+    return true;  // Composite
+}
+
+// Deterministic for all n &lt; 2^64
+bool is_prime(u64 n) {
+    if (n &lt; 2) return false;
+    if (n == 2 || n == 3) return true;
+    if (n % 2 == 0) return false;
+
+    int s = 0; u64 d = n - 1;
+    while ((d &amp; 1) == 0) { d &gt;&gt;= 1; s++; }
+
+    // These 12 bases work for all n &lt; 2^64
+    for (u64 a : {2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37}) {
+        if (n == a) return true;
+        if (check_composite(n, a, d, s)) return false;
+    }
+    return true;
+}
+</code></pre>
+<hr>
+<h2 id="part-iv-modular-arithmetic-mastery">Part IV: Modular Arithmetic Mastery</h2>
+<h3 id="why-we-use-1097-and-how-to-avoid-overflow">Why we use 10⁹+7 and how to avoid overflow</h3>
+<p>The prime <strong>1,000,000,007</strong> is chosen because: (1) it's prime, guaranteeing inverses exist for all non-zero elements; (2) it fits in 32 bits; (3) products of two mod values fit in 64 bits. The critical rule: <strong>always use <code>long long</code> for intermediate multiplication</strong>, then take mod.</p>
+<pre><code class="language-cpp">const long long MOD = 1e9 + 7;
+
+// Safe modular operations
+long long mod_add(long long a, long long b) {
+    return ((a % MOD) + (b % MOD)) % MOD;
+}
+
+long long mod_sub(long long a, long long b) {
+    return ((a % MOD) - (b % MOD) + MOD) % MOD;  // +MOD handles negatives
+}
+
+long long mod_mul(long long a, long long b) {
+    return ((a % MOD) * (b % MOD)) % MOD;
+}
+
+// Division requires modular inverse: (a/b) mod m = a × b^(-1) mod m
+</code></pre>
+<h3 id="binary-exponentiation-computes-an-in-olog-n">Binary exponentiation computes aⁿ in O(log n)</h3>
+<p>The key insight: a^n = (a^(n/2))² when n is even. Processing n bit-by-bit from LSB to MSB, we multiply result by the current base whenever a bit is set.</p>
+<pre><code class="language-cpp">long long binpow(long long base, long long exp, long long mod = MOD) {
+    base %= mod;
+    long long result = 1;
+    while (exp &gt; 0) {
+        if (exp &amp; 1) result = result * base % mod;
+        base = base * base % mod;
+        exp &gt;&gt;= 1;
+    }
+    return result;
+}
+</code></pre>
+<h3 id="fermats-little-theorem-enables-modular-inverse-computation">Fermat's Little Theorem enables modular inverse computation</h3>
+<p><strong>Fermat's Little Theorem</strong>: If p is prime and gcd(a,p) = 1, then <strong>a^(p-1) ≡ 1 (mod p)</strong>. This immediately gives <strong>a^(-1) ≡ a^(p-2) (mod p)</strong>, computed via binary exponentiation.</p>
+<p>The intuitive proof: Consider the set S = {1, 2, ..., p-1}. Multiplying each element by a (mod p) just permutes S since multiplication by a coprime number is a bijection. Therefore, the product of all elements remains unchanged: a^(p-1) × (p-1)! ≡ (p-1)! (mod p), which simplifies to a^(p-1) ≡ 1.</p>
+<h3 id="eulers-theorem-generalizes-to-composite-moduli">Euler's theorem generalizes to composite moduli</h3>
+<p><strong>Euler's Theorem</strong>: When gcd(a,n) = 1, we have <strong>a^φ(n) ≡ 1 (mod n)</strong>, where φ(n) counts integers coprime to n. For prime p, φ(p) = p-1, recovering Fermat's theorem as a special case.</p>
+<pre><code class="language-cpp">// Compute Euler's totient function φ(n) - O(√n)
+long long euler_phi(long long n) {
+    long long result = n;
+    for (long long p = 2; p * p &lt;= n; p++) {
+        if (n % p == 0) {
+            while (n % p == 0) n /= p;
+            result -= result / p;  // Multiply by (1 - 1/p)
+        }
+    }
+    if (n &gt; 1) result -= result / n;
+    return result;
+}
+</code></pre>
+<h3 id="precomputing-factorials-enables-o1-combination-queries">Precomputing factorials enables O(1) combination queries</h3>
+<p>For combinatorics problems, precompute factorial and inverse factorial arrays. The trick: compute only the inverse of the largest factorial using Fermat, then work backwards using inv_fact[i] = inv_fact[i+1] × (i+1).</p>
+<pre><code class="language-cpp">const int MAXN = 2e5 + 5;
+long long fact[MAXN], inv_fact[MAXN];
+
+void precompute() {
+    fact[0] = 1;
+    for (int i = 1; i &lt; MAXN; i++)
+        fact[i] = fact[i-1] * i % MOD;
+
+    inv_fact[MAXN-1] = binpow(fact[MAXN-1], MOD - 2);
+    for (int i = MAXN-2; i &gt;= 0; i--)
+        inv_fact[i] = inv_fact[i+1] * (i+1) % MOD;
+}
+
+// C(n,k) in O(1) after precomputation
+long long nCr(int n, int k) {
+    if (k &lt; 0 || k &gt; n) return 0;
+    return fact[n] * inv_fact[k] % MOD * inv_fact[n-k] % MOD;
+}
+</code></pre>
+<hr>
+<h2 id="part-v-the-chinese-remainder-theorem">Part V: The Chinese Remainder Theorem</h2>
+<h3 id="crt-reconstructs-integers-from-modular-residues">CRT reconstructs integers from modular residues</h3>
+<p>Given a system x ≡ aᵢ (mod mᵢ) where the moduli are <strong>pairwise coprime</strong>, there exists a unique solution modulo M = m₁×m₂×...×mₖ. The constructive solution: for each i, let Mᵢ = M/mᵢ and Nᵢ = Mᵢ⁻¹ mod mᵢ. Then <strong>x ≡ Σ(aᵢ × Mᵢ × Nᵢ) (mod M)</strong>.</p>
+<p>Why it works: When taking x mod mᵢ, all terms except the i-th vanish (since Mⱼ is divisible by mᵢ for j≠i), leaving aᵢ × Mᵢ × Mᵢ⁻¹ ≡ aᵢ.</p>
+<pre><code class="language-cpp">struct Congruence { long long a, m; };
+
+long long chinese_remainder(vector&lt;Congruence&gt;&amp; congs) {
+    long long M = 1;
+    for (auto&amp; c : congs) M *= c.m;
+
+    long long solution = 0;
+    for (auto&amp; c : congs) {
+        long long Mi = M / c.m;
+        long long Ni = mod_inverse(Mi, c.m);  // Using extgcd
+        solution = (solution + c.a % M * (Mi % M) % M * Ni % M) % M;
+    }
+    return solution;
+}
+</code></pre>
+<hr>
+<h2 id="part-vi-advanced-topics">Part VI: Advanced Topics</h2>
+<h3 id="the-mobius-function-enables-elegant-inclusion-exclusion">The Möbius function enables elegant inclusion-exclusion</h3>
+<p>The <strong>Möbius function</strong> μ(n) equals: 1 if n=1; (-1)^k if n is a product of k distinct primes; 0 if n has a squared prime factor. Its key property: <strong>Σμ(d) over d|n equals 1 if n=1, and 0 otherwise</strong>. This makes Möbius inversion a powerful tool for "undoing" summations over divisors.</p>
+<p><strong>Counting coprime pairs</strong>: Using [gcd(i,j)=1] = Σμ(d) over d|gcd(i,j), the count of coprime pairs in [1,n]² equals <strong>Σμ(d) × ⌊n/d⌋²</strong> for d from 1 to n.</p>
+<h3 id="floor-function-grouping-achieves-on-summations">Floor function grouping achieves O(√n) summations</h3>
+<p>A crucial optimization: <strong>⌊n/i⌋ takes only O(2√n) distinct values</strong> as i ranges from 1 to n. For values i ≤ √n, each gives a distinct quotient. For i &gt; √n, the quotient is less than √n, giving at most √n more values.</p>
+<pre><code class="language-cpp">// Sum of floor(n/i) for i = 1 to n in O(√n)
+long long sum_floor(long long n) {
+    long long sum = 0;
+    for (long long l = 1, r; l &lt;= n; l = r + 1) {
+        long long v = n / l;      // Current floor value
+        r = n / v;                // Last index with same floor
+        sum += v * (r - l + 1);   // Contribution of this group
+    }
+    return sum;
+}
+</code></pre>
+<h3 id="linear-diophantine-equations-and-solution-counting">Linear Diophantine equations and solution counting</h3>
+<p>The equation ax + by = c has integer solutions <strong>if and only if gcd(a,b) divides c</strong>. Using Extended GCD to find one solution (x₀, y₀), all solutions are: x = x₀ + k×(b/g), y = y₀ - k×(a/g) for any integer k, where g = gcd(a,b).</p>
+<hr>
+<h2 id="part-vii-combinatorics-with-modular-arithmetic">Part VII: Combinatorics with Modular Arithmetic</h2>
+<h3 id="lucas-theorem-handles-huge-n-and-k-with-small-prime-modulus">Lucas' Theorem handles huge n and k with small prime modulus</h3>
+<p>When computing C(n,k) mod p where n,k can be up to 10¹⁸ but p is a small prime, <strong>Lucas' Theorem</strong> states: C(n,k) ≡ ∏C(nᵢ, kᵢ) (mod p), where nᵢ, kᵢ are the base-p digits. This reduces to O(log_p(n)) small binomial computations.</p>
+<pre><code class="language-cpp">// Lucas theorem for C(n,k) mod p with large n,k and small prime p
+long long lucas(long long n, long long k, int p) {
+    if (k &lt; 0 || k &gt; n) return 0;
+    if (k == 0) return 1;
+    return nCr_small(n % p, k % p, p) * lucas(n / p, k / p, p) % p;
+}
+</code></pre>
+<h3 id="catalan-numbers-count-balanced-structures">Catalan numbers count balanced structures</h3>
+<p>The nth <strong>Catalan number</strong> Cₙ = C(2n,n)/(n+1) counts: valid parentheses sequences, full binary trees with n+1 leaves, polygon triangulations, and Dyck paths. Using modular arithmetic: Cₙ = C(2n,n) × (n+1)⁻¹ mod p.</p>
+<h3 id="stirling-numbers-partition-sets-and-permutations">Stirling numbers partition sets and permutations</h3>
+<p><strong>Stirling numbers of the second kind</strong> S(n,k) count ways to partition n elements into k non-empty subsets, with recurrence: S(n,k) = S(n-1,k-1) + k×S(n-1,k). <strong>Stirling numbers of the first kind</strong> s(n,k) count permutations with exactly k cycles.</p>
+<h3 id="derangements-count-fixed-point-free-permutations">Derangements count fixed-point-free permutations</h3>
+<p>The number of <strong>derangements</strong> D(n)—permutations where no element stays in place—follows: D(n) = (n-1)×(D(n-1) + D(n-2)), with D(0)=1, D(1)=0. Approximately, D(n) ≈ n!/e.</p>
+<h3 id="inclusion-exclusion-counts-with-complementary-constraints">Inclusion-Exclusion counts with complementary constraints</h3>
+<p>To count elements satisfying "at least one of" several properties, use: |A₁ ∪ A₂ ∪ ... ∪ Aₙ| = Σ|Aᵢ| - Σ|Aᵢ∩Aⱼ| + Σ|Aᵢ∩Aⱼ∩Aₖ| - ... This is essential for counting numbers divisible by at least one of given primes, or numbers coprime to a given value.</p>
+<hr>
+<h2 id="part-viii-complete-template-library">Part VIII: Complete Template Library</h2>
+<pre><code class="language-cpp">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+typedef long long ll;
+const ll MOD = 1e9 + 7;
+const int MAXN = 2e5 + 5;
+
+// ========== CORE FUNCTIONS ==========
+ll binpow(ll a, ll b, ll m = MOD) {
+    ll res = 1; a %= m;
+    while (b &gt; 0) {
+        if (b &amp; 1) res = res * a % m;
+        a = a * a % m;
+        b &gt;&gt;= 1;
+    }
+    return res;
+}
+
+int gcd(int a, int b) { while (b) { a %= b; swap(a, b); } return a; }
+ll lcm(ll a, ll b) { return a / gcd(a, b) * b; }
+
+int extgcd(int a, int b, int&amp; x, int&amp; y) {
+    if (b == 0) { x = 1; y = 0; return a; }
+    int x1, y1;
+    int g = extgcd(b, a % b, x1, y1);
+    x = y1; y = x1 - (a / b) * y1;
+    return g;
+}
+
+ll mod_inv(ll a, ll m = MOD) { return binpow(a, m - 2, m); }
+
+// ========== FACTORIALS &amp; NCR ==========
+ll fact[MAXN], inv_fact[MAXN];
+void precompute() {
+    fact[0] = 1;
+    for (int i = 1; i &lt; MAXN; i++) fact[i] = fact[i-1] * i % MOD;
+    inv_fact[MAXN-1] = binpow(fact[MAXN-1], MOD - 2);
+    for (int i = MAXN-2; i &gt;= 0; i--) inv_fact[i] = inv_fact[i+1] * (i+1) % MOD;
+}
+ll nCr(int n, int k) {
+    if (k &lt; 0 || k &gt; n) return 0;
+    return fact[n] * inv_fact[k] % MOD * inv_fact[n-k] % MOD;
+}
+
+// ========== SIEVE &amp; FACTORIZATION ==========
+int spf[MAXN];
+vector&lt;int&gt; primes;
+void sieve() {
+    for (int i = 2; i &lt; MAXN; i++) {
+        if (spf[i] == 0) { spf[i] = i; primes.push_back(i); }
+        for (int p : primes) {
+            if (p &gt; spf[i] || (ll)i * p &gt;= MAXN) break;
+            spf[i * p] = p;
+        }
+    }
+}
+vector&lt;pair&lt;int,int&gt;&gt; factorize(int n) {
+    vector&lt;pair&lt;int,int&gt;&gt; res;
+    while (n &gt; 1) {
+        int p = spf[n], c = 0;
+        while (n % p == 0) { n /= p; c++; }
+        res.push_back({p, c});
+    }
+    return res;
+}
+
+// ========== EULER'S TOTIENT ==========
+ll euler_phi(ll n) {
+    ll res = n;
+    for (ll p = 2; p * p &lt;= n; p++) {
+        if (n % p == 0) {
+            while (n % p == 0) n /= p;
+            res -= res / p;
+        }
+    }
+    if (n &gt; 1) res -= res / n;
+    return res;
+}
+</code></pre>
+<hr>
+<h2 id="part-ix-curated-problem-collection">Part IX: Curated Problem Collection</h2>
+<h3 id="leetcode-number-theory-problems-73-problems">LeetCode Number Theory Problems (73 Problems)</h3>
+<p><strong>GCD/LCM Problems</strong>
+| Problem | Difficulty | Link | Key Technique |
+|---------|------------|------|---------------|
+| 1071 Greatest Common Divisor of Strings | Easy | https://leetcode.com/problems/greatest-common-divisor-of-strings/ | GCD on lengths |
+| 1979 Find GCD of Array | Easy | https://leetcode.com/problems/find-greatest-common-divisor-of-array/ | GCD of min/max |
+| 914 X of a Kind in Deck | Easy | https://leetcode.com/problems/x-of-a-kind-in-a-deck-of-cards/ | GCD of frequencies |
+| 365 Water and Jug Problem | Medium | https://leetcode.com/problems/water-and-jug-problem/ | Bézout's identity |
+| 592 Fraction Addition | Medium | https://leetcode.com/problems/fraction-addition-and-subtraction/ | LCM for common denominator |
+| 2447 Subarrays With GCD Equal to K | Medium | https://leetcode.com/problems/number-of-subarrays-with-gcd-equal-to-k/ | Running GCD |
+| 878 Nth Magical Number | Hard | https://leetcode.com/problems/nth-magical-number/ | Binary search + LCM |
+| 1819 Different Subsequences GCDs | Hard | https://leetcode.com/problems/number-of-different-subsequences-gcds/ | Check each possible GCD |
+| 2197 Replace Non-Coprime Numbers | Hard | https://leetcode.com/problems/replace-non-coprime-numbers-in-array/ | Stack + LCM merging |</p>
+<p><strong>Prime Numbers</strong>
+| Problem | Difficulty | Link | Key Technique |
+|---------|------------|------|---------------|
+| 204 Count Primes | Medium | https://leetcode.com/problems/count-primes/ | Sieve of Eratosthenes |
+| 762 Prime Number of Set Bits | Easy | https://leetcode.com/problems/prime-number-of-set-bits-in-binary-representation/ | Popcount + prime check |
+| 866 Prime Palindrome | Medium | https://leetcode.com/problems/prime-palindrome/ | Generate palindromes |
+| 2523 Closest Prime Numbers | Medium | https://leetcode.com/problems/closest-prime-numbers-in-range/ | Segmented sieve |
+| 2761 Prime Pairs With Target Sum | Medium | https://leetcode.com/problems/prime-pairs-with-target-sum/ | Sieve + two sum |
+| 952 Largest Component by Common Factor | Hard | https://leetcode.com/problems/largest-component-size-by-common-factor/ | Union-Find on prime factors |</p>
+<p><strong>Modular Arithmetic &amp; Exponentiation</strong>
+| Problem | Difficulty | Link | Key Technique |
+|---------|------------|------|---------------|
+| 50 Pow(x, n) | Medium | https://leetcode.com/problems/powx-n/ | Binary exponentiation |
+| 372 Super Pow | Medium | https://leetcode.com/problems/super-pow/ | Euler's theorem |
+| 1922 Count Good Numbers | Medium | https://leetcode.com/problems/count-good-numbers/ | Modular exponentiation |
+| 509 Fibonacci Number | Easy | https://leetcode.com/problems/fibonacci-number/ | Matrix exponentiation for O(log n) |
+| 96 Unique Binary Search Trees | Medium | https://leetcode.com/problems/unique-binary-search-trees/ | Catalan numbers |
+| 1259 Handshakes Don't Cross | Hard | https://leetcode.com/problems/handshakes-that-dont-cross/ | Catalan with modular arithmetic |</p>
+<p><strong>Factorization &amp; Divisors</strong>
+| Problem | Difficulty | Link | Key Technique |
+|---------|------------|------|---------------|
+| 263 Ugly Number | Easy | https://leetcode.com/problems/ugly-number/ | Factor check |
+| 264 Ugly Number II | Medium | https://leetcode.com/problems/ugly-number-ii/ | Multiple pointers DP |
+| 1201 Ugly Number III | Medium | https://leetcode.com/problems/ugly-number-iii/ | Binary search + inclusion-exclusion |
+| 1390 Four Divisors | Medium | https://leetcode.com/problems/four-divisors/ | Divisor counting |
+| 1492 The kth Factor of n | Medium | https://leetcode.com/problems/the-kth-factor-of-n/ | √n factorization |
+| 2521 Distinct Prime Factors | Medium | https://leetcode.com/problems/distinct-prime-factors-of-product-of-array/ | Set of prime factors |
+| 1808 Maximize Nice Divisors | Hard | https://leetcode.com/problems/maximize-number-of-nice-divisors/ | Modular exponentiation |</p>
+<p><strong>Combinatorics</strong>
+| Problem | Difficulty | Link | Key Technique |
+|---------|------------|------|---------------|
+| 118 Pascal's Triangle | Easy | https://leetcode.com/problems/pascals-triangle/ | C(n,k) = C(n-1,k-1) + C(n-1,k) |
+| 62 Unique Paths | Medium | https://leetcode.com/problems/unique-paths/ | C(m+n-2, m-1) |
+| 172 Factorial Trailing Zeroes | Medium | https://leetcode.com/problems/factorial-trailing-zeroes/ | Count factors of 5 |
+| 793 Preimage Size of Factorial Zeroes | Hard | https://leetcode.com/problems/preimage-size-of-factorial-zeroes-function/ | Binary search |
+| 2842 Count K-Subsequences | Hard | https://leetcode.com/problems/count-k-subsequences-of-a-string-with-maximum-beauty/ | nCr with mod inverse |</p>
+<hr>
+<h3 id="cses-mathematics-problems-31-problems">CSES Mathematics Problems (31 Problems)</h3>
+<p><strong>Essential Modular Arithmetic</strong>
+| Problem | Link | Key Technique |
+|---------|------|---------------|
+| Exponentiation | https://cses.fi/problemset/task/1095 | Binary exponentiation |
+| Exponentiation II | https://cses.fi/problemset/task/1712 | Fermat's Little Theorem: compute b^c mod φ(p) |
+| Binomial Coefficients | https://cses.fi/problemset/task/1079 | Precompute factorials + inverse |
+| Fibonacci Numbers | https://cses.fi/problemset/task/1722 | Matrix exponentiation |
+| Throwing Dice | https://cses.fi/problemset/task/1096 | Matrix exponentiation for linear recurrence |</p>
+<p><strong>Divisor Problems</strong>
+| Problem | Link | Key Technique |
+|---------|------|---------------|
+| Counting Divisors | https://cses.fi/problemset/task/1713 | Sieve-based precomputation |
+| Common Divisors | https://cses.fi/problemset/task/1081 | Count multiples of each value |
+| Sum of Divisors | https://cses.fi/problemset/task/1082 | Floor function grouping O(√n) |
+| Divisor Analysis | https://cses.fi/problemset/task/2182 | Formulas from prime factorization |</p>
+<p><strong>Combinatorics &amp; Counting</strong>
+| Problem | Link | Key Technique |
+|---------|------|---------------|
+| Creating Strings II | https://cses.fi/problemset/task/1715 | Multinomial coefficient |
+| Distributing Apples | https://cses.fi/problemset/task/1716 | Stars and Bars: C(n+m-1, m-1) |
+| Christmas Party | https://cses.fi/problemset/task/1717 | Derangements |
+| Bracket Sequences I | https://cses.fi/problemset/task/2064 | Catalan number |
+| Bracket Sequences II | https://cses.fi/problemset/task/2187 | Ballot problem with prefix |</p>
+<p><strong>Advanced Topics</strong>
+| Problem | Link | Key Technique |
+|---------|------|---------------|
+| Prime Multiples | https://cses.fi/problemset/task/2185 | Inclusion-Exclusion |
+| Counting Coprime Pairs | https://cses.fi/problemset/task/2417 | Möbius function |
+| Counting Necklaces | https://cses.fi/problemset/task/2209 | Burnside's Lemma |
+| Counting Grids | https://cses.fi/problemset/task/2210 | Burnside's Lemma with rotations |
+| Graph Paths I | https://cses.fi/problemset/task/1723 | Adjacency matrix exponentiation |
+| Graph Paths II | https://cses.fi/problemset/task/1724 | Min-plus matrix multiplication |</p>
+<p><strong>Game Theory</strong>
+| Problem | Link | Key Technique |
+|---------|------|---------------|
+| Nim Game I | https://cses.fi/problemset/task/1730 | XOR of pile sizes |
+| Nim Game II | https://cses.fi/problemset/task/1098 | Sprague-Grundy with move restrictions |
+| Stair Game | https://cses.fi/problemset/task/1099 | XOR of odd-indexed stairs |
+| Grundy's Game | https://cses.fi/problemset/task/2207 | Compute Grundy numbers |</p>
+<hr>
+<h3 id="codeforces-problems-by-rating-55-problems">Codeforces Problems by Rating (55+ Problems)</h3>
+<p><strong>Rating 1300-1500 (Beginner)</strong>
+| Problem | Link | Rating | Key Technique |
+|---------|------|--------|---------------|
+| 230B T-primes | https://codeforces.com/problemset/problem/230/B | 1300 | Check if n = p² |
+| 1294C Product of Three | https://codeforces.com/problemset/problem/1294/C | 1300 | Divisor enumeration |
+| 7C Line | https://codeforces.com/problemset/problem/7/C | 1500 | Linear Diophantine |
+| 576A Vasya and Petya's Game | https://codeforces.com/problemset/problem/576/A | 1500 | Prime power queries |
+| 483A Counterexample | https://codeforces.com/problemset/problem/483/A | 1100 | Find non-coprime triple |</p>
+<p><strong>Rating 1600-1800 (Intermediate)</strong>
+| Problem | Link | Rating | Key Technique |
+|---------|------|--------|---------------|
+| 1349A Orac and LCM | https://codeforces.com/problemset/problem/1349/A | 1600 | GCD of all pairwise LCMs |
+| 735D Taxes | https://codeforces.com/problemset/problem/735/D | 1600 | Goldbach conjecture |
+| 546D Soldier and Number Game | https://codeforces.com/problemset/problem/546/D | 1700 | Count prime factors via sieve |
+| 1165D Almost All Divisors | https://codeforces.com/problemset/problem/1165/D | 1600 | Reconstruct n from divisors |
+| 1312D Count the Arrays | https://codeforces.com/problemset/problem/1312/D | 1700 | Combinatorics with mod |
+| 1228C Primes and Multiplication | https://codeforces.com/problemset/problem/1228/C | 1700 | Prime factorization + mod |
+| 687B Remainders Game | https://codeforces.com/problemset/problem/687/B | 1800 | Chinese Remainder Theorem |
+| 1295D Same GCDs | https://codeforces.com/problemset/problem/1295/D | 1800 | Euler's totient |</p>
+<p><strong>Rating 1900-2100 (Advanced)</strong>
+| Problem | Link | Rating | Key Technique |
+|---------|------|--------|---------------|
+| 27E Given Amount of Divisors | https://codeforces.com/problemset/problem/27/E | 1800 | Smallest n with k divisors |
+| 1512G Short Task | https://codeforces.com/problemset/problem/1512/G | 1900 | Sum of divisors sieve |
+| 547C Mike and Foam | https://codeforces.com/problemset/problem/547/C | 2000 | Dynamic coprime counting |
+| 1139D Steps to One | https://codeforces.com/problemset/problem/1139/D | 2100 | Möbius + expected value |
+| 1033D Divisors | https://codeforces.com/problemset/problem/1033/D | 2100 | Product divisor count |
+| 711E ZS and Birthday Paradox | https://codeforces.com/problemset/problem/711/E | 2100 | Powers of 2 mod prime |
+| 906D Power Tower | https://codeforces.com/problemset/problem/906/D | 2200 | Euler's theorem iteration |
+| 439E Devu and Birthday | https://codeforces.com/problemset/problem/439/E | 2200 | Möbius with DP |</p>
+<p><strong>Rating 2200+ (Expert)</strong>
+| Problem | Link | Rating | Key Technique |
+|---------|------|--------|---------------|
+| 1114F Please, Another Queries | https://codeforces.com/problemset/problem/1114/F | 2400 | Segment tree + Euler totient |
+| 338D GCD Table | https://codeforces.com/problemset/problem/338/D | 2400 | CRT reconstruction |
+| 1797E Li Hua and Array | https://codeforces.com/problemset/problem/1797/E | 2400 | Totient operations |
+| 594D REQ | https://codeforces.com/problemset/problem/594/D | 2600 | Segment tree + φ of products |
+| 585E Present for Vitalik | https://codeforces.com/problemset/problem/585/E | 2600 | Möbius inversion |</p>
+<hr>
+<h2 id="part-x-problem-recognition-patterns">Part X: Problem Recognition Patterns</h2>
+<h3 id="when-to-use-each-technique">When to use each technique</h3>
+<p><strong>GCD/LCM</strong>: Look for divisibility conditions, reducing fractions, finding common periods, or problems mentioning "coprime."</p>
+<p><strong>Sieve</strong>: Multiple queries about primes ≤ 10⁷, counting prime factors, or precomputing multiplicative functions.</p>
+<p><strong>Modular Inverse</strong>: Division in modular arithmetic, computing nCr mod prime, fraction reduction mod p.</p>
+<p><strong>Euler's Totient</strong>: Counting coprimes, reducing exponents mod φ(n), problems involving multiplicative order.</p>
+<p><strong>CRT</strong>: System of remainders with coprime moduli, reconstructing numbers from partial information.</p>
+<p><strong>Inclusion-Exclusion</strong>: "Count numbers divisible by at least one of...", "count coprime pairs", sieve of multiples.</p>
+<p><strong>Möbius Inversion</strong>: Converting between "sum over divisors" and "count exact", GCD-sum problems.</p>
+<p><strong>Matrix Exponentiation</strong>: Linear recurrences (Fibonacci-like), counting paths of length k in graphs.</p>
+<h3 id="complexity-reference-table">Complexity reference table</h3>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Time</th>
+<th>Space</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GCD (Euclidean)</td>
+<td>O(log min(a,b))</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>Binary Exponentiation</td>
+<td>O(log n)</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>Sieve of Eratosthenes</td>
+<td>O(n log log n)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Linear Sieve with SPF</td>
+<td>O(n)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>SPF Factorization</td>
+<td>O(log n)</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>Trial Division Factorization</td>
+<td>O(√n)</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>Miller-Rabin (deterministic)</td>
+<td>O(log² n)</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>Euler Totient</td>
+<td>O(√n)</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>nCr with precomputation</td>
+<td>O(1) query, O(n) setup</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Floor Value Grouping</td>
+<td>O(√n)</td>
+<td>O(1)</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="conclusion">Conclusion</h2>
+<p>Mastering number theory in competitive programming requires internalizing a small set of powerful ideas: the unique factorization of integers enables divisor formulas; modular arithmetic preserves structure under remainders; and Fermat's and Euler's theorems connect exponentiation to multiplicativity. The Extended Euclidean Algorithm appears everywhere—from computing inverses to solving Diophantine equations. Sieves transform O(√n) per-query operations into O(1) after linear preprocessing.</p>
+<p>The most important skill is <strong>pattern recognition</strong>: seeing that a GCD condition implies coprimality constraints solvable via totient, or that "count numbers satisfying property" signals inclusion-exclusion with Möbius. Practice the 120+ problems in this guide systematically—start with the foundational CSES problems, progress through LeetCode mediums, and challenge yourself with Codeforces 1800+ ratings. Number theory rewards those who understand not just <em>how</em> algorithms work, but <em>why</em> they work.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="lists/13-the-complete-guide-to-number-theory-for-competitive-programming.html">Mark as read</button></div>
+<nav class="band pn"><a href="12-the-complete-guide-to-segment-trees-from-fundamentals-to-competition-mastery.html"><span>Previous</span>12. The Complete Guide to Segment Trees - From Fundamentals to Competition Mastery</a><a href="14-the-complete-guide-to-data-structure-design-problems.html"><span>Next</span>14. The Complete Guide to Data Structure Design Problems</a></nav>
+<script src="../lib.js"></script>
+</body></html>

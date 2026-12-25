@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Greedy Algorithms — Part 1: Foundations</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Greedy</p><h1>Greedy Algorithms — Part 1: Foundations</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/greedy-guide/part-01"</p>
+<hr>
+<h1 id="greedy-algorithms-part-1-foundations">Greedy Algorithms — Part 1: Foundations</h1>
+<blockquote>
+<p><strong>The series so far:</strong> trees, linked lists, DP, graphs, arrays/sliding-window, binary search, heaps, backtracking, stacks, hashing, tries. This is greedy — a <em>paradigm</em>, not a data structure. The code is usually short; the hard part is knowing <strong>whether the greedy is even correct.</strong> This guide's spine is exactly that: how to recognize a greedy problem, how to pick the right greedy choice, and how to <em>prove it</em> (or break it) before you trust it. Part 1 builds the mental model. Part 2 builds the proof discipline. Then we grind.</p>
+</blockquote>
+<hr>
+<h2 id="11-what-greedy-means">1.1 What greedy means</h2>
+<p>A <strong>greedy algorithm</strong> builds a solution one step at a time, <strong>always taking the choice that looks best right now</strong>, and <strong>never reconsidering</strong>. No backtracking, no exploring alternatives, no remembering subproblems — just commit to the locally optimal move and move on.</p>
+<pre><code>At each step:  pick the locally best option  -&gt;  commit  -&gt;  never look back
+</code></pre>
+<p>When it works, greedy is the best of all worlds: simple to code, usually O(n log n) (the sort) or O(n), and obviously fast. The catch — and it's a big one — is that <strong>greedy is frequently wrong.</strong> Taking the best-looking step now can lock you out of a better solution later. So the real skill isn't writing the greedy; it's knowing <em>when the greedy choice is safe.</em></p>
+<hr>
+<h2 id="12-the-cautionary-tale-why-you-must-be-careful">1.2 The cautionary tale (why you must be careful)</h2>
+<p><strong>Coin change.</strong> Make 30¢ with coins {25, 10, 1}. The greedy "take the biggest coin that fits" gives 25 + 1 + 1 + 1 + 1 + 1 = <strong>6 coins</strong>. The optimal is 10 + 10 + 10 = <strong>3 coins</strong>. Greedy <em>fails</em> here.</p>
+<p>But with US coins {25, 10, 5, 1}, greedy is always optimal. Same algorithm, different coin set, different correctness. <strong>Greedy correctness depends on the specific structure of the problem — you cannot assume it.</strong></p>
+<p><strong>0/1 Knapsack.</strong> Greedily taking the highest value-per-weight item can be arbitrarily bad, because once weight is consumed you can't undo it. Knapsack needs DP. (The <em>fractional</em> knapsack, where you can take pieces of items, <em>is</em> greedy-solvable. One word — "fractional" — flips correctness.)</p>
+<blockquote>
+<p><strong>The first law of greedy:</strong> <em>a greedy algorithm is a conjecture until proven.</em> Before you trust one, either prove it correct (Part 2's exchange argument) or — faster in an interview — <strong>actively try to construct a counterexample.</strong> If you can't break it after honest effort, proceed; if you can, it's DP or search.</p>
+</blockquote>
+<hr>
+<h2 id="13-the-two-properties-that-make-greedy-work">1.3 The two properties that make greedy work</h2>
+<p>Greedy is provably correct exactly when a problem has <strong>both</strong>:</p>
+<ol>
+<li><strong>Greedy-choice property</strong> — a globally optimal solution can be reached by making locally optimal (greedy) choices. The locally best choice is <em>part of some</em> optimal solution; you never need to look ahead to make it.</li>
+<li><strong>Optimal substructure</strong> — after making the greedy choice, what remains is a smaller instance of the same problem, and an optimal solution to the whole contains optimal solutions to that remainder. (DP also needs this; it's the <em>greedy-choice</em> property that separates greedy from DP.)</li>
+</ol>
+<pre><code>DP:     optimal substructure, but you must CONSIDER multiple choices
+        at each step and keep the best -&gt; remember subproblems.
+GREEDY: optimal substructure AND one choice is provably safe
+        -&gt; commit immediately, no memory needed.
+</code></pre>
+<p>The distinction in one line: <strong>DP explores choices and remembers; greedy proves one choice is always safe and commits.</strong> When the greedy-choice property holds, you collapse DP's branching into a single path.</p>
+<hr>
+<h2 id="14-the-exchange-argument-the-proof-in-spirit">1.4 The exchange argument (the proof, in spirit)</h2>
+<p>The standard way to prove a greedy is correct is the <strong>exchange argument</strong>:</p>
+<blockquote>
+<p>Suppose some optimal solution <code>OPT</code> differs from the greedy one <code>G</code>. Find the first place they differ. Show you can <strong>swap</strong> <code>OPT</code>'s choice there for <code>G</code>'s choice <strong>without making <code>OPT</code> worse</strong> (and without breaking feasibility). Repeating this transforms <code>OPT</code> into <code>G</code> step by step, so <code>G</code> is at least as good as <code>OPT</code> — hence optimal.</p>
+</blockquote>
+<p>You rarely write this out fully in an interview, but you should <em>think</em> it, because constructing the swap tells you <strong>which greedy choice is the right one.</strong> If you can't see a valid swap, your greedy choice is probably wrong. Part 2 makes this concrete on real problems.</p>
+<hr>
+<h2 id="15-the-single-most-important-practical-skill-choosing-what-to-sort-by">1.5 The single most important practical skill: choosing what to sort by</h2>
+<p>Most greedy problems begin with a <strong>sort</strong>, and <strong>the sort key <em>is</em> the algorithm.</strong> Get the key right and the greedy is a one-line scan; get it wrong and the same code gives wrong answers. The art is identifying the key:</p>
+<ul>
+<li><strong>Intervals, "max non-overlapping" / "min removals":</strong> sort by <strong>end time</strong>. (Finishing earliest leaves the most room.)</li>
+<li><strong>Intervals, "merge" / "sweep":</strong> sort by <strong>start time</strong>.</li>
+<li><strong>"Most value per unit cost":</strong> sort by <strong>ratio</strong> (value/weight).</li>
+<li><strong>Scheduling with deadlines:</strong> sort by <strong>deadline</strong>.</li>
+<li><strong>Two-pointer pairing (boats, cookies):</strong> sort values, pair extremes.</li>
+</ul>
+<p>A huge fraction of greedy difficulty is just <strong>"by which key, ascending or descending?"</strong> — and the way to answer it is the exchange argument: <em>which ordering lets me always swap toward greedy without loss?</em> We'll build a sort-key cheat sheet in Part 6.</p>
+<hr>
+<h2 id="16-when-to-suspect-greedy">1.6 When to suspect greedy</h2>
+<p>Reach for greedy when you see these signals — <em>and then immediately test it for counterexamples:</em></p>
+<ol>
+<li><strong>"Maximum/minimum number of …"</strong> where each item is taken or not (max non-overlapping intervals, min arrows, min coins-with-nice-denominations).</li>
+<li><strong>Interval / scheduling problems</strong> (merge, remove overlaps, partition, meeting rooms).</li>
+<li><strong>"At each step, an obvious best move exists"</strong> (grab every price rise; give the largest coin/bill).</li>
+<li><strong>Sorting clearly helps</strong> and after sorting the answer falls out in one pass.</li>
+<li><strong>A heap lets you always pull the current best</strong> (greedy + priority queue: refueling stops, IPO, task scheduling).</li>
+</ol>
+<p>And reach for <strong>DP instead</strong> when: choices interact in ways a single pass can't capture, you'd need to "undo" a committed choice (0/1 knapsack), or you can quickly <em>construct a counterexample</em> to the natural greedy. The greedy-vs-DP call is the meta-skill of this guide.</p>
+<hr>
+<h2 id="17-greedys-shape-and-cost">1.7 Greedy's shape and cost</h2>
+<table>
+<thead>
+<tr>
+<th>Phase</th>
+<th>Typical cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sort by the chosen key</td>
+<td>O(n log n)</td>
+</tr>
+<tr>
+<td>Single greedy pass</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Greedy + heap (pull best)</td>
+<td>O(n log n)</td>
+</tr>
+<tr>
+<td>Two-pass greedy (e.g. Candy)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td><strong>Overall (most problems)</strong></td>
+<td><strong>O(n log n)</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Greedy algorithms are almost always <strong>O(n log n)</strong> (dominated by the sort) or <strong>O(n)</strong> — far cheaper than the DP or search alternatives. That speed is <em>why</em> you want greedy to be correct: when it is, it's the best solution by a wide margin. The whole game is establishing that "when it is."</p>
+<hr>
+<h2 id="whats-next">What's Next</h2>
+<p><strong>Part 2 — Core Techniques</strong> is the engine room: the greedy recipe (sort → choose → prove), the <strong>exchange argument</strong> worked on real problems, how to <strong>choose the sort key</strong>, the <strong>counterexample-hunting</strong> skill (disproving a bad greedy fast), the <strong>greedy + heap</strong> pattern, and the interval-scan skeleton. Everything in Parts 3–5 is an application — and every problem there leads with <em>why the greedy choice is safe.</em></p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/greedy-guide/part1.html">Mark as read</button></div>
+<nav class="band pn"><a href="../graphs/part7.html"><span>Previous</span>Graphs — Part 7: Recognition Training + CSES/CF Ladder</a><a href="part2.html"><span>Next</span>Greedy Algorithms — Part 2: Core Techniques</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

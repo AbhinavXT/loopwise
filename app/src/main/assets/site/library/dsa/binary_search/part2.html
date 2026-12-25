@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binary Search Mastery Guide — Part 2: Core Techniques</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Binary search</p><h1>Binary Search Mastery Guide — Part 2: Core Techniques</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/binary_search/part-02"</p>
+<hr>
+<h1 id="binary-search-mastery-guide-part-2-core-techniques">Binary Search Mastery Guide — Part 2: Core Techniques</h1>
+<h2 id="introduction-why-these-templates-are-everything">Introduction: Why These Templates Are Everything</h2>
+<p>Binary search has a reputation for being bug-prone, and it's deserved — but only because people improvise the boundaries every time. The cure is to memorize a <em>small</em> set of templates, understand the invariant behind each, and never deviate. There are really just three:</p>
+<ol>
+<li><strong>Classic exact-match search</strong> (closed interval) — "is <code>target</code> here, and where?"</li>
+<li><strong>The first-true boundary template</strong> (half-open) — "where does a monotone predicate flip false→true?" This <em>one</em> template gives you lower_bound, upper_bound, insertion point, and binary-search-on-answer.</li>
+<li><strong>Binary search on the answer</strong> — template 2 applied to an invented search space with a feasibility predicate.</li>
+</ol>
+<p>Master these and the index bugs disappear, because you stop reinventing the loop. This part is the highest-leverage reading in the guide. Each template states its <strong>invariant</strong> (what's true every iteration) and <strong>why it terminates</strong>.</p>
+<hr>
+<h2 id="chapter-1-classic-exact-match-search-closed-interval">Chapter 1: Classic Exact-Match Search (Closed Interval)</h2>
+<p>The interval <code>[lo, hi]</code> is <strong>closed</strong> — both ends are live candidates. We search until it's empty.</p>
+<pre><code class="language-cpp">int binarySearch(vector&lt;int&gt;&amp; a, int target) {
+    int lo = 0, hi = a.size() - 1;       // closed interval [lo, hi]
+    while (lo &lt;= hi) {                    // non-empty while lo &lt;= hi
+        int mid = lo + (hi - lo) / 2;
+        if (a[mid] == target) return mid;
+        else if (a[mid] &lt; target) lo = mid + 1;   // target is to the right; drop [lo..mid]
+        else hi = mid - 1;                          // target is to the left;  drop [mid..hi]
+    }
+    return -1;                            // interval empty -&gt; not found
+}
+</code></pre>
+<p><strong>Invariant</strong>: if <code>target</code> is in the array, it's always within <code>[lo, hi]</code>. Each branch provably can't contain <code>target</code> in the discarded half (because the array is sorted), so shrinking is safe.</p>
+<p><strong>Why it terminates</strong>: every iteration moves <code>lo</code> up or <code>hi</code> down by at least one, so <code>hi - lo</code> strictly decreases; eventually <code>lo &gt; hi</code> and the loop ends.</p>
+<p><strong>The three rules of the closed-interval convention</strong> (follow all three or get bugs):</p>
+<ol>
+<li><code>hi</code> starts at <code>n - 1</code>.</li>
+<li>loop while <code>lo &lt;= hi</code>.</li>
+<li>always move <em>past</em> mid: <code>lo = mid + 1</code> or <code>hi = mid - 1</code>.</li>
+</ol>
+<ul>
+<li><strong>Time</strong> O(log n), <strong>Space</strong> O(1).</li>
+</ul>
+<hr>
+<h2 id="chapter-2-the-first-true-boundary-template-the-one-that-matters-most">Chapter 2: The First-True Boundary Template (The One That Matters Most)</h2>
+<p>This is the template to know cold. It finds the <strong>smallest index in <code>[lo, hi]</code> where a monotone predicate is true</strong>. Because the predicate <code>pred(i)</code> is false-false-...-false-true-true-...-true, this finds the flip.</p>
+<pre><code class="language-cpp">// Returns the smallest i in [lo, hi] with pred(i) == true,
+// or hi + 1 if pred is never true. Uses a half-open mindset.
+int firstTrue(int lo, int hi, function&lt;bool(int)&gt; pred) {
+    hi = hi + 1;                          // search [lo, hi+1); the +1 is the &quot;not found&quot; slot
+    while (lo &lt; hi) {                     // half-open: shrink until lo == hi
+        int mid = lo + (hi - lo) / 2;
+        if (pred(mid)) hi = mid;          // mid works -&gt; answer is mid or to its LEFT
+        else           lo = mid + 1;      // mid fails -&gt; answer is strictly to the RIGHT
+    }
+    return lo;                            // lo == hi == the boundary
+}
+</code></pre>
+<p><strong>Invariant</strong>: <code>pred(lo - 1)</code> is false (or <code>lo == original lo</code>) and <code>pred(hi)</code> is true (or <code>hi == original hi + 1</code>). The answer — the first true — is always in <code>[lo, hi]</code>.</p>
+<p><strong>Why <code>hi = mid</code> (not <code>mid - 1</code>)</strong>: in the half-open convention, <code>hi</code> is <em>exclusive</em>, so <code>hi = mid</code> keeps <code>mid</code> as a still-possible answer while discarding everything to its right. Pairing <code>hi = mid</code> with <code>lo &lt; hi</code> is what guarantees termination <em>and</em> correctness. <strong>Never write <code>hi = mid - 1</code> here</strong> — that can skip the answer.</p>
+<p><strong>Why it terminates</strong>: when <code>pred(mid)</code> is true, <code>hi</code> drops to <code>mid &lt; hi</code>; when false, <code>lo</code> rises to <code>mid + 1 &gt; lo</code>. Either way the interval strictly shrinks, and since <code>mid</code> rounds <em>down</em>, <code>lo</code> can always still advance — no infinite loop.</p>
+<p>This single function is the workhorse of the entire topic. Everything below is a choice of <code>pred</code>.</p>
+<hr>
+<h2 id="chapter-3-lower-bound-upper-bound-and-insertion-point">Chapter 3: Lower Bound, Upper Bound, and Insertion Point</h2>
+<p>Now watch four classic operations collapse into one template by varying the predicate.</p>
+<pre><code class="language-cpp">// lower_bound: first index with a[i] &gt;= target  (predicate: a[i] &gt;= target)
+int lowerBound(vector&lt;int&gt;&amp; a, int target) {
+    int lo = 0, hi = a.size();            // half-open [0, n)
+    while (lo &lt; hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (a[mid] &gt;= target) hi = mid;   // pred true
+        else lo = mid + 1;
+    }
+    return lo;                            // in [0, n]; == n means all elements &lt; target
+}
+
+// upper_bound: first index with a[i] &gt; target  (predicate: a[i] &gt; target)
+int upperBound(vector&lt;int&gt;&amp; a, int target) {
+    int lo = 0, hi = a.size();
+    while (lo &lt; hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (a[mid] &gt; target) hi = mid;    // only the &gt; changes
+        else lo = mid + 1;
+    }
+    return lo;
+}
+</code></pre>
+<p>From these two, everything falls out:</p>
+<ul>
+<li><strong>Exact search</strong>: <code>int i = lowerBound(a, target); return (i &lt; n &amp;&amp; a[i] == target) ? i : -1;</code></li>
+<li><strong>Insertion point</strong> (Search Insert Position): <code>lowerBound</code> <em>is</em> the answer.</li>
+<li><strong>Count of target</strong>: <code>upperBound(a, t) - lowerBound(a, t)</code>.</li>
+<li><strong>First/last occurrence</strong>: first is <code>lowerBound</code>; last is <code>upperBound - 1</code>.</li>
+</ul>
+<p>The only difference between lower and upper bound is <code>&gt;=</code> vs <code>&gt;</code>. Internalize that, and you never confuse them again. This is why the boundary template is worth more than all the others combined.</p>
+<ul>
+<li><strong>Time</strong> O(log n), <strong>Space</strong> O(1).</li>
+</ul>
+<hr>
+<h2 id="chapter-4-binary-search-on-the-answer-integer">Chapter 4: Binary Search on the Answer (Integer)</h2>
+<p>When there's no array to search but the answer lives in a numeric range with a <strong>monotone feasibility predicate</strong>, binary-search the range. The template is <code>firstTrue</code> with <code>pred = feasible</code>.</p>
+<pre><code class="language-cpp">// Find the smallest x in [lo, hi] such that feasible(x) is true.
+// feasible must be monotone: false...false true...true.
+int minFeasible(int lo, int hi, function&lt;bool(int)&gt; feasible) {
+    while (lo &lt; hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (feasible(mid)) hi = mid;      // works -&gt; try smaller
+        else lo = mid + 1;                // fails -&gt; must go larger
+    }
+    return lo;
+}
+</code></pre>
+<p>For the <strong>maximize</strong> version ("largest x such that feasible"), the predicate is true-true-...-true-false-false; search for the <em>last</em> true. The cleanest way is to round <code>mid</code> <em>up</em> and flip the branches:</p>
+<pre><code class="language-cpp">// Find the largest x in [lo, hi] such that feasible(x) is true.
+int maxFeasible(int lo, int hi, function&lt;bool(int)&gt; feasible) {
+    while (lo &lt; hi) {
+        int mid = lo + (hi - lo + 1) / 2; // round UP to avoid an infinite loop
+        if (feasible(mid)) lo = mid;      // works -&gt; try larger (keep mid)
+        else hi = mid - 1;                // fails -&gt; go smaller
+    }
+    return lo;
+}
+</code></pre>
+<p><strong>Why round up in the maximize version</strong>: with <code>lo = mid</code> and ordinary rounding-down, <code>mid</code> could equal <code>lo</code> forever when <code>hi = lo + 1</code>, causing an infinite loop. Rounding up (<code>+1</code> before dividing) guarantees <code>mid &gt; lo</code>, so progress is made. <strong>Minimize → round down + <code>hi = mid</code>; maximize → round up + <code>lo = mid</code>.</strong> Memorize this pairing; it's the source of most binary-search-on-answer infinite loops.</p>
+<h3 id="the-three-step-recipe-for-any-binary-search-on-answer-problem">The Three-Step Recipe for Any "Binary Search on Answer" Problem</h3>
+<ol>
+<li><strong>Identify the answer's range</strong> <code>[lo, hi]</code> (smallest and largest plausible values).</li>
+<li><strong>Write <code>feasible(x)</code></strong> — a function answering "does <code>x</code> satisfy the requirement?" — and confirm it's <strong>monotone</strong>.</li>
+<li><strong>Binary-search</strong> for the boundary (min or max feasible).</li>
+</ol>
+<p>We apply this recipe to Koko Bananas, Ship Packages, Split Array, and a dozen others in Parts 4–5. The hard part is never the binary search; it's spotting that the problem <em>is</em> one and writing <code>feasible</code>.</p>
+<hr>
+<h2 id="chapter-5-real-valued-binary-search">Chapter 5: Real-Valued Binary Search</h2>
+<p>When the answer is a real number (not an integer), iterate a fixed number of times or until the interval is tiny, instead of <code>lo &lt; hi</code>.</p>
+<pre><code class="language-cpp">double binarySearchReal(double lo, double hi, function&lt;bool(double)&gt; feasible) {
+    for (int iter = 0; iter &lt; 100; iter++) {   // 100 halvings -&gt; precision ~ (hi-lo)/2^100
+        double mid = lo + (hi - lo) / 2;
+        if (feasible(mid)) hi = mid;
+        else lo = mid + 1e-12;                 // or just lo = mid for reals
+    }
+    return lo;
+}
+</code></pre>
+<p>For reals there's no "off by one" — you stop by <strong>precision</strong>, not by interval emptiness. A fixed iteration count (60–100) is cleaner and safer than a <code>while (hi - lo &gt; eps)</code> loop, which can stall if <code>eps</code> is smaller than floating-point resolution. Use this for "minimum maximum distance to gas station," geometric medians, etc.</p>
+<hr>
+<h2 id="chapter-6-searching-for-a-peak-monotone-slope">Chapter 6: Searching for a Peak (Monotone Slope)</h2>
+<p>Binary search also works on <strong>unimodal</strong> arrays (rise then fall, or vice versa) by searching the <em>slope</em> rather than values. The predicate "is the slope going up at <code>mid</code>?" is monotone even though the values aren't sorted.</p>
+<pre><code class="language-cpp">// Find any peak index: a[i] &gt; neighbors. (LeetCode 162, full treatment in Part 4.)
+int findPeak(vector&lt;int&gt;&amp; a) {
+    int lo = 0, hi = a.size() - 1;
+    while (lo &lt; hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (a[mid] &lt; a[mid + 1]) lo = mid + 1;   // ascending -&gt; a peak is to the right
+        else hi = mid;                            // descending (or peak) -&gt; peak is mid or left
+    }
+    return lo;                                    // lo == hi == a peak
+}
+</code></pre>
+<p>The insight: comparing <code>a[mid]</code> to <code>a[mid+1]</code> tells you which direction is "uphill," and a peak must lie that way. This extends binary search to data that isn't globally sorted but has local monotone structure — a stepping stone to rotated-array problems in Part 4.</p>
+<ul>
+<li><strong>Time</strong> O(log n), <strong>Space</strong> O(1).</li>
+</ul>
+<hr>
+<h2 id="chapter-7-choosing-the-right-template">Chapter 7: Choosing the Right Template</h2>
+<table>
+<thead>
+<tr>
+<th>The problem is…</th>
+<th>Use…</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"find target / its index" in a sorted array</td>
+<td>classic exact-match (closed interval)</td>
+</tr>
+<tr>
+<td>"first/last/leftmost/rightmost occurrence," "insertion point"</td>
+<td>lower_bound / upper_bound (boundary template)</td>
+</tr>
+<tr>
+<td>"count occurrences of target"</td>
+<td>upper_bound − lower_bound</td>
+</tr>
+<tr>
+<td>"smallest value such that [monotone condition]"</td>
+<td>minFeasible (firstTrue)</td>
+</tr>
+<tr>
+<td>"largest value such that [monotone condition]"</td>
+<td>maxFeasible (round up, <code>lo = mid</code>)</td>
+</tr>
+<tr>
+<td>answer is a real number</td>
+<td>real-valued, fixed iteration count</td>
+</tr>
+<tr>
+<td>peak/valley in a unimodal array</td>
+<td>search the slope</td>
+</tr>
+</tbody>
+</table>
+<p>When in doubt, reach for the <strong>first-true boundary template</strong> and phrase your problem as a predicate. It's the most general and the least bug-prone, because <code>lo &lt; hi</code> + <code>hi = mid</code> can't loop forever and can't skip the boundary.</p>
+<hr>
+<h2 id="chapter-8-practice-problems">Chapter 8: Practice Problems</h2>
+<h3 id="must-solve-before-proceeding-these-are-the-templates">Must Solve Before Proceeding (these ARE the templates)</h3>
+<ul>
+<li>Binary Search (704) — classic exact match</li>
+<li>Search Insert Position (35) — lower_bound is the answer</li>
+<li>First Bad Version (278) — first-true boundary template, verbatim</li>
+<li>Sqrt(x) (69) — integer binary search on the answer</li>
+<li>Koko Eating Bananas (875) — binary search on the answer (minimize)</li>
+<li>Find Peak Element (162) — search the slope</li>
+</ul>
+<h3 id="reinforcement">Reinforcement</h3>
+<ul>
+<li>Find First and Last Position of Element in Sorted Array (34) — lower &amp; upper bound</li>
+<li>Guess Number Higher or Lower (374) — the interactive classic</li>
+<li>Valid Perfect Square (367) — integer binary search</li>
+<li>Arranging Coins (441) — binary search on a monotone sum</li>
+</ul>
+<p>If the first-true boundary template isn't automatic — if you ever hesitate between <code>hi = mid</code> and <code>hi = mid - 1</code> — stay here. Parts 3–5 assume this template is a reflex.</p>
+<hr>
+<h2 id="summary-key-takeaways-from-part-2">Summary: Key Takeaways from Part 2</h2>
+<ul>
+<li>There are three templates: <strong>classic exact-match</strong> (closed <code>[lo, hi]</code>, <code>lo &lt;= hi</code>, move past mid), the <strong>first-true boundary template</strong> (half-open, <code>lo &lt; hi</code>, <code>hi = mid</code>), and <strong>binary search on the answer</strong> (the boundary template over an invented range).</li>
+<li>The <strong>first-true boundary template is the master key</strong>: lower_bound, upper_bound, insertion point, count, and feasibility search are all it with a different predicate. The only lower-vs-upper difference is <code>&gt;=</code> vs <code>&gt;</code>.</li>
+<li><strong>Minimize → round mid down + <code>hi = mid</code>; maximize → round mid up + <code>lo = mid</code>.</strong> This pairing prevents infinite loops.</li>
+<li><strong>Always <code>mid = lo + (hi - lo) / 2</code></strong> (overflow), and ensure the interval <strong>strictly shrinks</strong> each step.</li>
+<li><strong>Real-valued search</strong> stops by precision — use a fixed iteration count, not interval emptiness.</li>
+<li><strong>Binary search on the answer recipe</strong>: find the range, write a monotone <code>feasible(x)</code>, search the boundary. Spotting that a problem <em>is</em> one is the real skill.</li>
+</ul>
+<hr>
+<h2 id="whats-next-in-part-3">What's Next in Part 3</h2>
+<p>Part 3 is your first problem bank: easy problems that drill each template in isolation — exact search and insertion points, the first-bad-version boundary search, integer square roots, and simple binary-search-on-answer. Each cements one template and the boundary discipline, building the pattern recognition you'll lean on for rotated arrays, matrices, and parametric search in Parts 4 and 5.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/binary_search/part2.html">Mark as read</button></div>
+<nav class="band pn"><a href="part1.html"><span>Previous</span>Binary Search Mastery Guide — Part 1: Foundations</a><a href="part3.html"><span>Next</span>Binary Search Mastery Guide — Part 3: Easy Problems</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

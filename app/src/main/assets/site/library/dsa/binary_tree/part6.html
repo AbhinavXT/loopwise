@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binary Tree Mastery Guide — Part 6: Interview Strategy &amp; Quick Reference</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Binary tree</p><h1>Binary Tree Mastery Guide — Part 6: Interview Strategy &amp; Quick Reference</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/binary_tree/part-06"</p>
+<hr>
+<h1 id="binary-tree-mastery-guide-part-6-interview-strategy-quick-reference">Binary Tree Mastery Guide — Part 6: Interview Strategy &amp; Quick Reference</h1>
+<h2 id="introduction-turning-knowledge-into-performance">Introduction: Turning Knowledge Into Performance</h2>
+<p>Knowing the algorithms is necessary but not sufficient. This final chapter bridges the gap between understanding and execution under pressure. You'll learn how to recognize patterns quickly, communicate effectively, and avoid the traps that catch even prepared candidates.</p>
+<hr>
+<h2 id="chapter-1-the-5-minute-problem-analysis-framework">Chapter 1: The 5-Minute Problem Analysis Framework</h2>
+<p>When you encounter a new tree problem, follow this systematic approach before writing any code.</p>
+<h3 id="step-1-identify-the-tree-type-30-seconds">Step 1: Identify the Tree Type (30 seconds)</h3>
+<p>Ask yourself these questions:</p>
+<ol>
+<li>
+<p><strong>Is it a BST?</strong> Look for keywords like "binary search tree," "sorted," "ordered," or constraints mentioning that values follow left &lt; root &lt; right.</p>
+</li>
+<li>
+<p><strong>Is it a general binary tree?</strong> Most common — no ordering guarantees.</p>
+</li>
+<li>
+<p><strong>Is it an N-ary tree?</strong> Nodes can have multiple children.</p>
+</li>
+<li>
+<p><strong>What's special about the structure?</strong> Complete tree, perfect tree, balanced tree constraints affect solution approach.</p>
+</li>
+</ol>
+<h3 id="step-2-classify-the-problem-type-1-minute">Step 2: Classify the Problem Type (1 minute)</h3>
+<p>Match to one of these categories:</p>
+<table>
+<thead>
+<tr>
+<th>Category</th>
+<th>Keywords/Signals</th>
+<th>Primary Approach</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Traversal</strong></td>
+<td>"visit all nodes," "print," "collect"</td>
+<td>DFS or BFS</td>
+</tr>
+<tr>
+<td><strong>Property Check</strong></td>
+<td>"is valid," "is balanced," "is symmetric"</td>
+<td>Recursive validation</td>
+</tr>
+<tr>
+<td><strong>Path Problem</strong></td>
+<td>"path sum," "path between," "root to leaf"</td>
+<td>DFS with state</td>
+</tr>
+<tr>
+<td><strong>Construction</strong></td>
+<td>"build tree from," "construct," "create"</td>
+<td>Recursive building</td>
+</tr>
+<tr>
+<td><strong>Modification</strong></td>
+<td>"invert," "flatten," "delete," "prune"</td>
+<td>Recursive transformation</td>
+</tr>
+<tr>
+<td><strong>LCA/Distance</strong></td>
+<td>"common ancestor," "distance between"</td>
+<td>LCA techniques</td>
+</tr>
+<tr>
+<td><strong>Aggregate</strong></td>
+<td>"count nodes," "sum of," "maximum"</td>
+<td>Bottom-up recursion</td>
+</tr>
+<tr>
+<td><strong>Level-based</strong></td>
+<td>"level order," "by level," "same depth"</td>
+<td>BFS</td>
+</tr>
+</tbody>
+</table>
+<h3 id="step-3-determine-information-flow-1-minute">Step 3: Determine Information Flow (1 minute)</h3>
+<p>Ask: "What information needs to flow where?"</p>
+<p><strong>Bottom-up (Postorder)</strong> — Children tell parent:</p>
+<ul>
+<li>Heights, sizes, sums</li>
+<li>"Is subtree valid?"</li>
+<li>Maximum/minimum values in subtree</li>
+</ul>
+<p><strong>Top-down (Preorder)</strong> — Parent tells children:</p>
+<ul>
+<li>Valid ranges (BST validation)</li>
+<li>Path sum remaining</li>
+<li>Depth so far</li>
+</ul>
+<p><strong>Both directions</strong> — Complex problems:</p>
+<ul>
+<li>Maximum path sum (return up, track globally)</li>
+<li>Tree DP (rob/skip states)</li>
+</ul>
+<h3 id="step-4-identify-edge-cases-1-minute">Step 4: Identify Edge Cases (1 minute)</h3>
+<p>Always consider:</p>
+<ul>
+<li><strong>Empty tree</strong> (<code>root == nullptr</code>)</li>
+<li><strong>Single node</strong> (both children null)</li>
+<li><strong>Skewed tree</strong> (all left or all right children)</li>
+<li><strong>Negative values</strong> (affects sum/max problems)</li>
+<li><strong>Duplicate values</strong> (affects BST problems)</li>
+</ul>
+<h3 id="step-5-state-your-approach-1-minute">Step 5: State Your Approach (1 minute)</h3>
+<p>Before coding, tell your interviewer:</p>
+<ol>
+<li>The technique you'll use</li>
+<li>Why it works for this problem</li>
+<li>Expected time and space complexity</li>
+</ol>
+<p><strong>Example</strong>: "I'll use DFS with bottom-up information flow. Each recursive call returns the height of its subtree. At each node, I'll compute diameter as left_height plus right_height and update a global maximum. This gives O(n) time with O(h) space for the recursion stack."</p>
+<hr>
+<h2 id="chapter-2-pattern-recognition-flowchart">Chapter 2: Pattern Recognition Flowchart</h2>
+<p>Use this decision tree when you're stuck:</p>
+<pre><code>START: What does the problem ask?
+
+├─ &quot;Check if tree has property X&quot;
+│   ├─ Property involves left/right subtrees? → Recursive validation
+│   ├─ Property involves levels? → BFS
+│   └─ Property involves BST ordering? → Inorder traversal or range validation
+│
+├─ &quot;Find/compute something about paths&quot;
+│   ├─ Paths must start at root? → Top-down DFS with accumulator
+│   ├─ Paths can start anywhere? → Prefix sum technique (Path Sum III)
+│   └─ Need path between two nodes? → LCA + path reconstruction
+│
+├─ &quot;Find maximum/minimum of something&quot;
+│   ├─ Per node computation? → Bottom-up recursion
+│   ├─ Path-based? → Track global max + return partial (Max Path Sum pattern)
+│   └─ Level-based? → BFS with per-level tracking
+│
+├─ &quot;Transform/modify the tree&quot;
+│   ├─ In-place modification? → Careful pointer manipulation
+│   ├─ Create new tree? → Recursive construction
+│   └─ Delete nodes? → Handle parent pointers, return new root
+│
+├─ &quot;Build tree from specification&quot;
+│   ├─ From traversals? → Identify root from one, split using other
+│   ├─ From descriptions? → HashMap for node lookup
+│   └─ BST from sorted? → Middle element as root
+│
+├─ &quot;Answer queries about tree&quot;
+│   ├─ Ancestor queries? → Binary lifting
+│   ├─ Subtree queries with updates? → Euler tour + segment tree
+│   └─ Path queries? → LCA + distance formula
+│
+└─ &quot;Something about all nodes as roots&quot;
+    └─ Rerooting DP
+</code></pre>
+<hr>
+<h2 id="chapter-3-the-recursive-template-library">Chapter 3: The Recursive Template Library</h2>
+<p>Keep these templates in your mental toolbox. Adapt them to specific problems.</p>
+<h3 id="template-1-simple-bottom-up">Template 1: Simple Bottom-Up</h3>
+<pre><code class="language-cpp">// Returns computed value for subtree rooted at node
+ReturnType solve(TreeNode* node) {
+    if (node == nullptr) return BASE_CASE;
+
+    ReturnType left = solve(node-&gt;left);
+    ReturnType right = solve(node-&gt;right);
+
+    return COMBINE(node-&gt;val, left, right);
+}
+</code></pre>
+<p><strong>Use for</strong>: Height, sum, count, validation</p>
+<h3 id="template-2-top-down-with-state">Template 2: Top-Down with State</h3>
+<pre><code class="language-cpp">// Pass information DOWN to children
+void solve(TreeNode* node, State state, Result&amp; result) {
+    if (node == nullptr) return;
+
+    // Process at this node using state
+    if (CONDITION(node, state)) {
+        UPDATE(result);
+    }
+
+    // Recurse with updated state
+    solve(node-&gt;left, NEXT_STATE(state, node), result);
+    solve(node-&gt;right, NEXT_STATE(state, node), result);
+}
+</code></pre>
+<p><strong>Use for</strong>: Path sum, BST range validation, depth tracking</p>
+<h3 id="template-3-bottom-up-with-global-tracking">Template 3: Bottom-Up with Global Tracking</h3>
+<pre><code class="language-cpp">// Return value to parent, but ALSO track global answer
+ReturnType solve(TreeNode* node, GlobalType&amp; globalAns) {
+    if (node == nullptr) return BASE_CASE;
+
+    ReturnType left = solve(node-&gt;left, globalAns);
+    ReturnType right = solve(node-&gt;right, globalAns);
+
+    // Update global answer with complete solution at this node
+    globalAns = UPDATE_GLOBAL(globalAns, node, left, right);
+
+    // Return partial result for parent
+    return PARTIAL_RESULT(node, left, right);
+}
+</code></pre>
+<p><strong>Use for</strong>: Maximum path sum, diameter, cameras</p>
+<h3 id="template-4-backtracking-path-collection">Template 4: Backtracking Path Collection</h3>
+<pre><code class="language-cpp">void solve(TreeNode* node, vector&lt;Type&gt;&amp; path, vector&lt;vector&lt;Type&gt;&gt;&amp; result) {
+    if (node == nullptr) return;
+
+    path.push_back(node-&gt;val);  // Choose
+
+    if (IS_LEAF(node) &amp;&amp; CONDITION(path)) {
+        result.push_back(path);
+    } else {
+        solve(node-&gt;left, path, result);
+        solve(node-&gt;right, path, result);
+    }
+
+    path.pop_back();  // Unchoose (backtrack)
+}
+</code></pre>
+<p><strong>Use for</strong>: All root-to-leaf paths, path sum II</p>
+<h3 id="template-5-multi-state-dp">Template 5: Multi-State DP</h3>
+<pre><code class="language-cpp">// Return multiple values for different states
+tuple&lt;Type1, Type2, ...&gt; solve(TreeNode* node) {
+    if (node == nullptr) return {BASE1, BASE2, ...};
+
+    auto [leftState1, leftState2, ...] = solve(node-&gt;left);
+    auto [rightState1, rightState2, ...] = solve(node-&gt;right);
+
+    Type1 state1 = COMPUTE_STATE1(node, leftState1, leftState2, ...);
+    Type2 state2 = COMPUTE_STATE2(node, rightState1, rightState2, ...);
+
+    return {state1, state2, ...};
+}
+</code></pre>
+<p><strong>Use for</strong>: House Robber III, Binary Tree Cameras, LCA with depth</p>
+<hr>
+<h2 id="chapter-4-complexity-analysis-cheat-sheet">Chapter 4: Complexity Analysis Cheat Sheet</h2>
+<h3 id="time-complexity">Time Complexity</h3>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Balanced Tree</th>
+<th>Skewed Tree</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Visit all nodes</td>
+<td>O(n)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Search in BST</td>
+<td>O(log n)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Insert in BST</td>
+<td>O(log n)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Delete in BST</td>
+<td>O(log n)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Binary Lifting preprocessing</td>
+<td>O(n log n)</td>
+<td>O(n log n)</td>
+</tr>
+<tr>
+<td>Binary Lifting query</td>
+<td>O(log n)</td>
+<td>O(log n)</td>
+</tr>
+<tr>
+<td>Euler Tour preprocessing</td>
+<td>O(n)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Subtree query (with BIT/ST)</td>
+<td>O(log n)</td>
+<td>O(log n)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="space-complexity">Space Complexity</h3>
+<table>
+<thead>
+<tr>
+<th>Approach</th>
+<th>Balanced Tree</th>
+<th>Skewed Tree</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Recursion</td>
+<td>O(log n)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Iterative with stack</td>
+<td>O(log n)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>BFS with queue</td>
+<td>O(n/2) ≈ O(n)</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>Morris Traversal</td>
+<td>O(1)</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>Binary Lifting table</td>
+<td>O(n log n)</td>
+<td>O(n log n)</td>
+</tr>
+<tr>
+<td>Euler Tour arrays</td>
+<td>O(n)</td>
+<td>O(n)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="quick-formulas">Quick Formulas</h3>
+<ul>
+<li><strong>Perfect binary tree with n nodes</strong>: height h = log₂(n+1) - 1</li>
+<li><strong>Complete binary tree with n nodes</strong>: height h = ⌊log₂(n)⌋</li>
+<li><strong>Nodes at level k</strong>: 2^k (for perfect tree)</li>
+<li><strong>Total nodes in perfect tree of height h</strong>: 2^(h+1) - 1</li>
+<li><strong>Distance between nodes u and v</strong>: depth[u] + depth[v] - 2×depth[LCA(u,v)]</li>
+</ul>
+<hr>
+<h2 id="chapter-5-common-mistakes-and-how-to-avoid-them">Chapter 5: Common Mistakes and How to Avoid Them</h2>
+<h3 id="mistake-1-forgetting-null-checks">Mistake 1: Forgetting Null Checks</h3>
+<p><strong>Wrong:</strong></p>
+<pre><code class="language-cpp">int maxDepth(TreeNode* root) {
+    return 1 + max(maxDepth(root-&gt;left), maxDepth(root-&gt;right));  // Crashes if root is null!
+}
+</code></pre>
+<p><strong>Right:</strong></p>
+<pre><code class="language-cpp">int maxDepth(TreeNode* root) {
+    if (root == nullptr) return 0;  // Always check first
+    return 1 + max(maxDepth(root-&gt;left), maxDepth(root-&gt;right));
+}
+</code></pre>
+<h3 id="mistake-2-wrong-base-case-for-min-depth">Mistake 2: Wrong Base Case for Min Depth</h3>
+<p><strong>Wrong:</strong></p>
+<pre><code class="language-cpp">int minDepth(TreeNode* root) {
+    if (!root) return 0;
+    return 1 + min(minDepth(root-&gt;left), minDepth(root-&gt;right));  // Wrong for single-child nodes
+}
+</code></pre>
+<p><strong>Right:</strong></p>
+<pre><code class="language-cpp">int minDepth(TreeNode* root) {
+    if (!root) return 0;
+    if (!root-&gt;left) return 1 + minDepth(root-&gt;right);
+    if (!root-&gt;right) return 1 + minDepth(root-&gt;left);
+    return 1 + min(minDepth(root-&gt;left), minDepth(root-&gt;right));
+}
+</code></pre>
+<h3 id="mistake-3-checking-only-immediate-children-for-bst">Mistake 3: Checking Only Immediate Children for BST</h3>
+<p><strong>Wrong:</strong></p>
+<pre><code class="language-cpp">bool isValidBST(TreeNode* root) {
+    if (!root) return true;
+    if (root-&gt;left &amp;&amp; root-&gt;left-&gt;val &gt;= root-&gt;val) return false;
+    if (root-&gt;right &amp;&amp; root-&gt;right-&gt;val &lt;= root-&gt;val) return false;
+    return isValidBST(root-&gt;left) &amp;&amp; isValidBST(root-&gt;right);
+}
+</code></pre>
+<p>This misses violations deeper in the tree. </p>
+<p><strong>Right:</strong> Use range validation (pass min/max bounds).</p>
+<h3 id="mistake-4-returning-early-in-path-sum-without-checking-leaf">Mistake 4: Returning Early in Path Sum Without Checking Leaf</h3>
+<p><strong>Wrong:</strong></p>
+<pre><code class="language-cpp">bool hasPathSum(TreeNode* root, int sum) {
+    if (!root) return sum == 0;  // Wrong — might be at an internal node!
+    // ...
+}
+</code></pre>
+<p><strong>Right:</strong></p>
+<pre><code class="language-cpp">bool hasPathSum(TreeNode* root, int sum) {
+    if (!root) return false;
+    if (!root-&gt;left &amp;&amp; !root-&gt;right) return sum == root-&gt;val;  // Only at leaf
+    // ...
+}
+</code></pre>
+<h3 id="mistake-5-not-handling-negative-numbers-in-max-path-sum">Mistake 5: Not Handling Negative Numbers in Max Path Sum</h3>
+<p><strong>Wrong:</strong></p>
+<pre><code class="language-cpp">int maxGain(TreeNode* node, int&amp; maxSum) {
+    if (!node) return 0;
+    int left = maxGain(node-&gt;left, maxSum);
+    int right = maxGain(node-&gt;right, maxSum);
+    // Forgot to handle negative subtrees
+    maxSum = max(maxSum, node-&gt;val + left + right);
+    return node-&gt;val + max(left, right);
+}
+</code></pre>
+<p><strong>Right:</strong></p>
+<pre><code class="language-cpp">int maxGain(TreeNode* node, int&amp; maxSum) {
+    if (!node) return 0;
+    int left = max(0, maxGain(node-&gt;left, maxSum));   // Ignore negative subtrees
+    int right = max(0, maxGain(node-&gt;right, maxSum));
+    maxSum = max(maxSum, node-&gt;val + left + right);
+    return node-&gt;val + max(left, right);
+}
+</code></pre>
+<h3 id="mistake-6-integer-overflow-in-bst-validation">Mistake 6: Integer Overflow in BST Validation</h3>
+<p><strong>Wrong:</strong></p>
+<pre><code class="language-cpp">bool validate(TreeNode* node, int minVal, int maxVal) {  // int might overflow
+</code></pre>
+<p><strong>Right:</strong></p>
+<pre><code class="language-cpp">bool validate(TreeNode* node, long long minVal, long long maxVal) {
+</code></pre>
+<p>Or use optional/nullable pointers for bounds.</p>
+<h3 id="mistake-7-modifying-tree-during-traversal-without-care">Mistake 7: Modifying Tree During Traversal Without Care</h3>
+<p>When flattening or restructuring, save pointers before modification:</p>
+<p><strong>Wrong:</strong></p>
+<pre><code class="language-cpp">void flatten(TreeNode* root) {
+    if (!root) return;
+    flatten(root-&gt;left);
+    flatten(root-&gt;right);
+    root-&gt;right = root-&gt;left;  // Lost original right!
+    // ...
+}
+</code></pre>
+<p><strong>Right:</strong></p>
+<pre><code class="language-cpp">void flatten(TreeNode* root) {
+    if (!root) return;
+    flatten(root-&gt;left);
+    flatten(root-&gt;right);
+    TreeNode* rightSubtree = root-&gt;right;  // Save first
+    root-&gt;right = root-&gt;left;
+    // ...
+}
+</code></pre>
+<hr>
+<h2 id="chapter-6-communication-during-interviews">Chapter 6: Communication During Interviews</h2>
+<h3 id="how-to-explain-your-approach">How to Explain Your Approach</h3>
+<p>Use this structure:</p>
+<ol>
+<li>
+<p><strong>State the technique</strong>: "I'll use a post-order DFS traversal."</p>
+</li>
+<li>
+<p><strong>Explain why</strong>: "This allows me to get information from children before processing the parent."</p>
+</li>
+<li>
+<p><strong>Describe the state</strong>: "Each recursive call returns the height of that subtree."</p>
+</li>
+<li>
+<p><strong>Handle edge cases</strong>: "I'll check for null first, returning 0 as the base case."</p>
+</li>
+<li>
+<p><strong>Give complexity</strong>: "Time is O(n) since we visit each node once. Space is O(h) for the recursion stack."</p>
+</li>
+</ol>
+<h3 id="what-to-say-when-stuck">What to Say When Stuck</h3>
+<p>Instead of silence, try:</p>
+<ul>
+<li>"Let me think about what information I need at each node..."</li>
+<li>"I'm considering whether this is a bottom-up or top-down problem..."</li>
+<li>"Let me trace through a small example to verify my intuition..."</li>
+<li>"I think the key insight here is... let me verify with an example."</li>
+<li>"I see two possible approaches. Let me think about their tradeoffs..."</li>
+</ul>
+<h3 id="how-to-recover-from-mistakes">How to Recover from Mistakes</h3>
+<ol>
+<li><strong>Don't panic</strong> — errors happen even to experienced engineers.</li>
+<li><strong>Acknowledge clearly</strong> — "I see the bug. When left is null, I'm returning 0 but should handle it differently."</li>
+<li><strong>Fix systematically</strong> — Don't make hasty changes. Think it through.</li>
+<li><strong>Learn publicly</strong> — "This reminds me to always check both children for min depth problems."</li>
+</ol>
+<hr>
+<h2 id="chapter-7-the-complete-problem-list">Chapter 7: The Complete Problem List</h2>
+<p>Here's every problem from this guide, organized for systematic practice:</p>
+<h3 id="phase-1-foundations-week-1-2">Phase 1: Foundations (Week 1-2)</h3>
+<p><strong>Focus</strong>: Basic traversals and simple properties</p>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Link</th>
+<th>Key Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Binary Tree Inorder Traversal</td>
+<td><a href="https://leetcode.com/problems/binary-tree-inorder-traversal/">LC 94</a></td>
+<td>DFS recursive + iterative</td>
+</tr>
+<tr>
+<td>Binary Tree Preorder Traversal</td>
+<td><a href="https://leetcode.com/problems/binary-tree-preorder-traversal/">LC 144</a></td>
+<td>Root first</td>
+</tr>
+<tr>
+<td>Binary Tree Postorder Traversal</td>
+<td><a href="https://leetcode.com/problems/binary-tree-postorder-traversal/">LC 145</a></td>
+<td>Children first</td>
+</tr>
+<tr>
+<td>N-ary Tree Preorder</td>
+<td><a href="https://leetcode.com/problems/n-ary-tree-preorder-traversal/">LC 589</a></td>
+<td>Multiple children</td>
+</tr>
+<tr>
+<td>N-ary Tree Postorder</td>
+<td><a href="https://leetcode.com/problems/n-ary-tree-postorder-traversal/">LC 590</a></td>
+<td>Multiple children</td>
+</tr>
+<tr>
+<td>Level Order Traversal</td>
+<td><a href="https://leetcode.com/problems/binary-tree-level-order-traversal/">LC 102</a></td>
+<td>BFS core</td>
+</tr>
+<tr>
+<td>Maximum Depth</td>
+<td><a href="https://leetcode.com/problems/maximum-depth-of-binary-tree/">LC 104</a></td>
+<td>Bottom-up</td>
+</tr>
+<tr>
+<td>Minimum Depth</td>
+<td><a href="https://leetcode.com/problems/minimum-depth-of-binary-tree/">LC 111</a></td>
+<td>Single-child handling</td>
+</tr>
+<tr>
+<td>Same Tree</td>
+<td><a href="https://leetcode.com/problems/same-tree/">LC 100</a></td>
+<td>Parallel comparison</td>
+</tr>
+<tr>
+<td>Symmetric Tree</td>
+<td><a href="https://leetcode.com/problems/symmetric-tree/">LC 101</a></td>
+<td>Mirror comparison</td>
+</tr>
+<tr>
+<td>Balanced Binary Tree</td>
+<td><a href="https://leetcode.com/problems/balanced-binary-tree/">LC 110</a></td>
+<td>Poison value</td>
+</tr>
+<tr>
+<td>Path Sum</td>
+<td><a href="https://leetcode.com/problems/path-sum/">LC 112</a></td>
+<td>Top-down tracking</td>
+</tr>
+<tr>
+<td>Invert Binary Tree</td>
+<td><a href="https://leetcode.com/problems/invert-binary-tree/">LC 226</a></td>
+<td>Recursive swap</td>
+</tr>
+</tbody>
+</table>
+<h3 id="phase-2-bst-fundamentals-week-2-3">Phase 2: BST Fundamentals (Week 2-3)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Link</th>
+<th>Key Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Search in BST</td>
+<td><a href="https://leetcode.com/problems/search-in-a-binary-search-tree/">LC 700</a></td>
+<td>BST property</td>
+</tr>
+<tr>
+<td>Range Sum of BST</td>
+<td><a href="https://leetcode.com/problems/range-sum-of-bst/">LC 938</a></td>
+<td>Pruning</td>
+</tr>
+<tr>
+<td>Two Sum IV</td>
+<td><a href="https://leetcode.com/problems/two-sum-iv-input-is-a-bst/">LC 653</a></td>
+<td>Hash or two-pointer</td>
+</tr>
+<tr>
+<td>Sorted Array to BST</td>
+<td><a href="https://leetcode.com/problems/convert-sorted-array-to-binary-search-tree/">LC 108</a></td>
+<td>Divide and conquer</td>
+</tr>
+<tr>
+<td>Validate BST</td>
+<td><a href="https://leetcode.com/problems/validate-binary-search-tree/">LC 98</a></td>
+<td>Range validation</td>
+</tr>
+<tr>
+<td>LCA of BST</td>
+<td><a href="https://leetcode.com/problems/lowest-common-ancestor-of-a-binary-search-tree/">LC 235</a></td>
+<td>Split point</td>
+</tr>
+<tr>
+<td>Kth Smallest</td>
+<td><a href="https://leetcode.com/problems/kth-smallest-element-in-a-bst/">LC 230</a></td>
+<td>Inorder counting</td>
+</tr>
+<tr>
+<td>BST Iterator</td>
+<td><a href="https://leetcode.com/problems/binary-search-tree-iterator/">LC 173</a></td>
+<td>Controlled traversal</td>
+</tr>
+</tbody>
+</table>
+<h3 id="phase-3-medium-patterns-week-3-4">Phase 3: Medium Patterns (Week 3-4)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Link</th>
+<th>Key Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Subtree of Another Tree</td>
+<td><a href="https://leetcode.com/problems/subtree-of-another-tree/">LC 572</a></td>
+<td>Combine Same Tree</td>
+</tr>
+<tr>
+<td>Diameter of Binary Tree</td>
+<td><a href="https://leetcode.com/problems/diameter-of-binary-tree/">LC 543</a></td>
+<td>Global max + return</td>
+</tr>
+<tr>
+<td>LCA of Binary Tree</td>
+<td><a href="https://leetcode.com/problems/lowest-common-ancestor-of-a-binary-tree/">LC 236</a></td>
+<td>Recursive LCA</td>
+</tr>
+<tr>
+<td>Binary Tree Paths</td>
+<td><a href="https://leetcode.com/problems/binary-tree-paths/">LC 257</a></td>
+<td>Path building</td>
+</tr>
+<tr>
+<td>Path Sum II</td>
+<td><a href="https://leetcode.com/problems/path-sum-ii/">LC 113</a></td>
+<td>Backtracking</td>
+</tr>
+<tr>
+<td>Sum Root to Leaf Numbers</td>
+<td><a href="https://leetcode.com/problems/sum-root-to-leaf-numbers/">LC 129</a></td>
+<td>Digit building</td>
+</tr>
+<tr>
+<td>Construct from Pre+In</td>
+<td><a href="https://leetcode.com/problems/construct-binary-tree-from-preorder-and-inorder-traversal/">LC 105</a></td>
+<td>Root identification</td>
+</tr>
+<tr>
+<td>Construct from In+Post</td>
+<td><a href="https://leetcode.com/problems/construct-binary-tree-from-inorder-and-postorder-traversal/">LC 106</a></td>
+<td>Right first</td>
+</tr>
+<tr>
+<td>Flatten to Linked List</td>
+<td><a href="https://leetcode.com/problems/flatten-binary-tree-to-linked-list/">LC 114</a></td>
+<td>Reverse postorder</td>
+</tr>
+<tr>
+<td>Serialize and Deserialize</td>
+<td><a href="https://leetcode.com/problems/serialize-and-deserialize-binary-tree/">LC 297</a></td>
+<td>Preorder + nulls</td>
+</tr>
+</tbody>
+</table>
+<h3 id="phase-4-advanced-patterns-week-5-6">Phase 4: Advanced Patterns (Week 5-6)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Link</th>
+<th>Key Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Path Sum III</td>
+<td><a href="https://leetcode.com/problems/path-sum-iii/">LC 437</a></td>
+<td>Prefix sum on tree</td>
+</tr>
+<tr>
+<td>Recover BST</td>
+<td><a href="https://leetcode.com/problems/recover-binary-search-tree/">LC 99</a></td>
+<td>Inorder inversions</td>
+</tr>
+<tr>
+<td>House Robber III</td>
+<td><a href="https://leetcode.com/problems/house-robber-iii/">LC 337</a></td>
+<td>Tree DP</td>
+</tr>
+<tr>
+<td>Maximum Path Sum</td>
+<td><a href="https://leetcode.com/problems/binary-tree-maximum-path-sum/">LC 124</a></td>
+<td>Global + return</td>
+</tr>
+<tr>
+<td>Binary Tree Cameras</td>
+<td><a href="https://leetcode.com/problems/binary-tree-cameras/">LC 968</a></td>
+<td>3-state DP</td>
+</tr>
+<tr>
+<td>Distribute Coins</td>
+<td><a href="https://leetcode.com/problems/distribute-coins-in-binary-tree/">LC 979</a></td>
+<td>Excess flow</td>
+</tr>
+<tr>
+<td>Delete Node in BST</td>
+<td><a href="https://leetcode.com/problems/delete-node-in-a-bst/">LC 450</a></td>
+<td>Successor</td>
+</tr>
+<tr>
+<td>Kth Ancestor</td>
+<td><a href="https://leetcode.com/problems/kth-ancestor-of-a-tree-node/">LC 1483</a></td>
+<td>Binary lifting</td>
+</tr>
+</tbody>
+</table>
+<h3 id="phase-5-competitive-programming-week-7">Phase 5: Competitive Programming (Week 7+)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Link</th>
+<th>Key Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tree Diameter</td>
+<td><a href="https://cses.fi/problemset/task/1131">CSES 1131</a></td>
+<td>Two DFS</td>
+</tr>
+<tr>
+<td>Tree Distances I</td>
+<td><a href="https://cses.fi/problemset/task/1132">CSES 1132</a></td>
+<td>Rerooting</td>
+</tr>
+<tr>
+<td>Tree Distances II</td>
+<td><a href="https://cses.fi/problemset/task/1133">CSES 1133</a></td>
+<td>Rerooting sums</td>
+</tr>
+<tr>
+<td>Distance Queries</td>
+<td><a href="https://cses.fi/problemset/task/1135">CSES 1135</a></td>
+<td>Binary lifting LCA</td>
+</tr>
+<tr>
+<td>Subtree Queries</td>
+<td><a href="https://cses.fi/problemset/task/1137">CSES 1137</a></td>
+<td>Euler tour + BIT</td>
+</tr>
+<tr>
+<td>Distinct Colors</td>
+<td><a href="https://cses.fi/problemset/task/1139">CSES 1139</a></td>
+<td>Small-to-large</td>
+</tr>
+<tr>
+<td>Finding a Centroid</td>
+<td><a href="https://cses.fi/problemset/task/2079">CSES 2079</a></td>
+<td>Centroid</td>
+</tr>
+<tr>
+<td>Fixed-Length Paths I</td>
+<td><a href="https://cses.fi/problemset/task/2080">CSES 2080</a></td>
+<td>Centroid decomposition</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="chapter-8-final-checklist-before-your-interview">Chapter 8: Final Checklist Before Your Interview</h2>
+<h3 id="the-night-before">The Night Before</h3>
+<ul>
+<li>[ ] Review the 5 recursive templates</li>
+<li>[ ] Practice explaining time/space complexity out loud</li>
+<li>[ ] Sleep well — fatigue causes bugs</li>
+</ul>
+<h3 id="30-minutes-before">30 Minutes Before</h3>
+<ul>
+<li>[ ] Review edge cases: null, single node, skewed tree</li>
+<li>[ ] Remember: check null before accessing any node</li>
+<li>[ ] Deep breaths — you've prepared for this</li>
+</ul>
+<h3 id="during-the-problem">During the Problem</h3>
+<ul>
+<li>[ ] Read the problem completely before speaking</li>
+<li>[ ] Clarify input constraints and edge cases</li>
+<li>[ ] State your approach before coding</li>
+<li>[ ] Talk through your logic as you code</li>
+<li>[ ] Test with a simple example manually</li>
+<li>[ ] Analyze complexity when done</li>
+</ul>
+<h3 id="if-you-get-stuck">If You Get Stuck</h3>
+<ul>
+<li>[ ] Take a breath — panic doesn't help</li>
+<li>[ ] Trace through a small example by hand</li>
+<li>[ ] Ask: "Is this bottom-up or top-down?"</li>
+<li>[ ] Ask: "What information do I need at each node?"</li>
+<li>[ ] It's okay to ask for a hint — interviewers want to see you succeed</li>
+</ul>
+<hr>
+<h2 id="conclusion-youre-ready">Conclusion: You're Ready</h2>
+<p>You've now covered:</p>
+<ul>
+<li><strong>Foundations</strong>: Tree structure, recursion, memory model</li>
+<li><strong>Traversals</strong>: DFS (pre/in/post), BFS, iterative implementations</li>
+<li><strong>Easy patterns</strong>: Height, validation, basic BST operations</li>
+<li><strong>Medium patterns</strong>: Construction, LCA, path problems, serialization</li>
+<li><strong>Hard patterns</strong>: Maximum path sum, tree DP, binary lifting</li>
+<li><strong>Competitive patterns</strong>: Euler tour, rerooting, centroid decomposition</li>
+<li><strong>Interview strategy</strong>: Problem analysis, communication, common mistakes</li>
+</ul>
+<p>The 106 problems in this guide cover every major pattern you'll encounter. Work through them systematically, understand why each solution works, and you'll be ready for any tree problem that comes your way.</p>
+<p>Remember: every expert was once a beginner who refused to give up.</p>
+<p>Good luck, Abhinav. You've got this. 🌳</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/binary_tree/part6.html">Mark as read</button></div>
+<nav class="band pn"><a href="part5.html"><span>Previous</span>Binary Tree Mastery Guide — Part 5: Hard Problems &amp; Advanced Techniques</a><a href="part7.html"><span>Next</span>Binary Trees — Part 7: Recognition Training + CSES/CF Ladder</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

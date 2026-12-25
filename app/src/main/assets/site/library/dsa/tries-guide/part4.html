@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tries (Prefix Trees) — Part 4: Medium Problems (The Interview Core)</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Tries</p><h1>Tries (Prefix Trees) — Part 4: Medium Problems (The Interview Core)</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/tries-guide/part-04"</p>
+<hr>
+<h1 id="tries-prefix-trees-part-4-medium-problems-the-interview-core">Tries (Prefix Trees) — Part 4: Medium Problems (The Interview Core)</h1>
+<blockquote>
+<p>Eight problems where tries do real work, often combined with another technique. Chapters: <strong>wildcard search</strong> (1), <strong>trie + backtracking</strong> (2, the crown jewel), <strong>autocomplete</strong> (3), <strong>binary trie / XOR</strong> (4–5), <strong>suffix &amp; combined tries</strong> (6–8). Same format: Core Insight, commented code, trace, complexity.</p>
+</blockquote>
+<hr>
+<h2 id="chapter-a-wildcard-search">Chapter A — Wildcard Search</h2>
+<h3 id="a1-design-add-and-search-words-data-structure">A1. Design Add and Search Words Data Structure ★</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/add-and-search-word-data-structure-design/">LC 211 — Design Add and Search Words Data Structure</a></p>
+<p><em>Support <code>addWord</code> and <code>search</code>, where <code>search</code> may contain <code>.</code> matching any single letter. <code>search("b.d")</code> matches <code>"bad"</code>, <code>"bcd"</code>, …</em></p>
+<p><strong>Core Insight.</strong> Add is a normal insert. Search becomes a <strong>DFS</strong>: a literal char follows one edge; a <code>.</code> branches into all 26 children. Recurse until the pattern is consumed, then check <code>isEnd</code>.</p>
+<pre><code class="language-cpp">class WordDictionary {
+    struct Node { Node* next[26] = {nullptr}; bool isEnd = false; };
+    Node* root = new Node();
+    bool dfs(Node* node, const string&amp; w, int i) {
+        if (!node) return false;
+        if (i == (int)w.size()) return node-&gt;isEnd;
+        if (w[i] == '.') {
+            for (int k = 0; k &lt; 26; ++k)                 // wildcard: try every child
+                if (dfs(node-&gt;next[k], w, i + 1)) return true;
+            return false;
+        }
+        return dfs(node-&gt;next[w[i] - 'a'], w, i + 1);    // fixed char: one branch
+    }
+public:
+    void addWord(string w) {
+        Node* c = root;
+        for (char ch : w) { if (!c-&gt;next[ch-'a']) c-&gt;next[ch-'a']=new Node(); c=c-&gt;next[ch-'a']; }
+        c-&gt;isEnd = true;
+    }
+    bool search(string w) { return dfs(root, w, 0); }
+};
+</code></pre>
+<p><strong>Trace</strong> add "bad","dad"; <code>search("b.d")</code>: 'b'→one child; '.'→try all, 'a' child leads to 'd', <code>isEnd</code> → true.</p>
+<p><strong>Complexity.</strong> add O(L); search O(L) typical, O(26^(#dots)·…) worst. <em>The "branch on <code>.</code>, single-step on a literal" recursion is the template for every wildcard-against-a-trie problem. Few dots → near O(L).</em></p>
+<hr>
+<h2 id="chapter-b-trie-backtracking-the-crown-jewel">Chapter B — Trie + Backtracking (the crown jewel)</h2>
+<h3 id="b1-word-search-ii">B1. Word Search II ★★★</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/word-search-ii/">LC 212 — Word Search II</a></p>
+<p><em>Given a grid of letters and a list of words, return all words present as connected paths (up/down/left/right, no cell reused). Many words, big grid.</em></p>
+<p><strong>Core Insight.</strong> Don't run a separate DFS per word (O(W · grid)). Build <strong>one trie of all words</strong>, then DFS the grid once, walking the trie in lockstep. The trie <strong>prunes</strong>: at a cell, you only continue into a direction if the current letter is a child in the trie — dead prefixes are cut instantly. Mark found words at their <code>isEnd</code> node.</p>
+<pre><code class="language-cpp">struct Node { Node* next[26] = {nullptr}; string word; };   // store the whole word at its end
+class Solution {
+    void dfs(vector&lt;vector&lt;char&gt;&gt;&amp; b, int r, int c, Node* node, vector&lt;string&gt;&amp; res) {
+        char ch = b[r][c];
+        if (ch == '#' || !node-&gt;next[ch-'a']) return;       // visited, or trie prunes here
+        node = node-&gt;next[ch-'a'];
+        if (!node-&gt;word.empty()) { res.push_back(node-&gt;word); node-&gt;word.clear(); }  // dedupe
+        b[r][c] = '#';                                      // mark visited
+        int dr[] = {-1,1,0,0}, dc[] = {0,0,-1,1};
+        for (int d = 0; d &lt; 4; ++d) {
+            int nr = r + dr[d], nc = c + dc[d];
+            if (nr&gt;=0 &amp;&amp; nr&lt;(int)b.size() &amp;&amp; nc&gt;=0 &amp;&amp; nc&lt;(int)b[0].size())
+                dfs(b, nr, nc, node, res);
+        }
+        b[r][c] = ch;                                       // unmark (backtrack)
+    }
+public:
+    vector&lt;string&gt; findWords(vector&lt;vector&lt;char&gt;&gt;&amp; board, vector&lt;string&gt;&amp; words) {
+        Node* root = new Node();
+        for (auto&amp; w : words) {                            // build the trie
+            Node* cur = root;
+            for (char c : w){ if(!cur-&gt;next[c-'a']) cur-&gt;next[c-'a']=new Node(); cur=cur-&gt;next[c-'a']; }
+            cur-&gt;word = w;
+        }
+        vector&lt;string&gt; res;
+        for (int r = 0; r &lt; (int)board.size(); ++r)
+            for (int c = 0; c &lt; (int)board[0].size(); ++c)
+                dfs(board, r, c, root, res);
+        return res;
+    }
+};
+</code></pre>
+<p><strong>Core idea, three tricks.</strong> (1) <strong>Trie-guided pruning</strong> — the <code>!node-&gt;next[ch-'a']</code> check kills impossible paths before recursing, the whole reason this beats per-word search. (2) <strong>Store the word at its end node</strong> so you emit it without reconstructing the path. (3) <strong>Clear <code>word</code> after finding</strong> to dedupe and avoid re-reporting.</p>
+<p><strong>Complexity.</strong> Build O(W·L); search O(cells · 4^maxWordLen) worst, but trie pruning makes it far smaller in practice. <em>This is the canonical "trie supercharges backtracking" problem — the marriage of this guide and the Backtracking guide. If you learn one medium-hard trie problem, learn this.</em></p>
+<hr>
+<h2 id="chapter-c-autocomplete">Chapter C — Autocomplete</h2>
+<h3 id="c1-search-suggestions-system">C1. Search Suggestions System</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/search-suggestions-system/">LC 1268 — Search Suggestions System</a></p>
+<p><em>Given products and a search word typed character by character, after each character return up to 3 lexicographically smallest products with the current prefix.</em></p>
+<p><strong>Core Insight.</strong> Build a trie; at each node store (or DFS for) the <strong>3 smallest words</strong> in its subtree. Typing extends the prefix; emit that node's top-3. Sorted child iteration yields lex order; cap the DFS at 3.</p>
+<pre><code class="language-cpp">struct Node { Node* next[26] = {nullptr}; vector&lt;string&gt; top3; };
+vector&lt;vector&lt;string&gt;&gt; suggestedProducts(vector&lt;string&gt;&amp; products, string word) {
+    sort(products.begin(), products.end());            // pre-sort -&gt; insertion keeps top3 lex
+    Node* root = new Node();
+    for (auto&amp; p : products) {
+        Node* cur = root;
+        for (char c : p) {
+            if (!cur-&gt;next[c-'a']) cur-&gt;next[c-'a'] = new Node();
+            cur = cur-&gt;next[c-'a'];
+            if (cur-&gt;top3.size() &lt; 3) cur-&gt;top3.push_back(p);   // first 3 = 3 smallest
+        }
+    }
+    vector&lt;vector&lt;string&gt;&gt; res; Node* cur = root;
+    for (char c : word) {
+        if (cur) cur = cur-&gt;next[c-'a'];
+        res.push_back(cur ? cur-&gt;top3 : vector&lt;string&gt;{});
+    }
+    return res;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(total chars) build, O(|word|) query. <em>Pre-sorting + "keep the first 3 that pass each node" is the slick trick — no per-query DFS needed. Storing aggregates at nodes (here, top-3) is the recurring trie optimization.</em></p>
+<hr>
+<h2 id="chapter-d-binary-trie-xor">Chapter D — Binary Trie (XOR)</h2>
+<h3 id="d1-maximum-xor-of-two-numbers-in-an-array">D1. Maximum XOR of Two Numbers in an Array ★★</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/maximum-xor-of-two-numbers-in-an-array/">LC 421 — Maximum XOR of Two Numbers in an Array</a></p>
+<p><em>Maximum <code>a ^ b</code> over all pairs in the array. <code>[3,10,5,25,2,8] -&gt; 28</code> (5^25).</em></p>
+<p><strong>Core Insight.</strong> Insert every number into a <strong>binary trie</strong> (MSB-first). For each number <code>x</code>, greedily walk the trie taking the <strong>opposite bit</strong> of <code>x</code> wherever possible — opposite bits set high result bits, maximizing XOR. Track the best.</p>
+<pre><code class="language-cpp">struct BitNode { BitNode* next[2] = {nullptr, nullptr}; };
+int findMaximumXOR(vector&lt;int&gt;&amp; nums) {
+    BitNode* root = new BitNode(); const int B = 30;     // 0..10^9 fits in 30 bits
+    auto insert = [&amp;](int x){
+        BitNode* c = root;
+        for (int b = B; b &gt;= 0; --b){ int bit=(x&gt;&gt;b)&amp;1; if(!c-&gt;next[bit]) c-&gt;next[bit]=new BitNode(); c=c-&gt;next[bit]; }
+    };
+    auto query = [&amp;](int x){
+        BitNode* c = root; int res = 0;
+        for (int b = B; b &gt;= 0; --b){
+            int bit=(x&gt;&gt;b)&amp;1, want=bit^1;
+            if (c-&gt;next[want]){ res |= (1&lt;&lt;b); c=c-&gt;next[want]; }   // grab the opposite -&gt; bit=1
+            else c = c-&gt;next[bit];
+        }
+        return res;
+    };
+    for (int x : nums) insert(x);
+    int best = 0; for (int x : nums) best = max(best, query(x));
+    return best;
+}
+</code></pre>
+<p><strong>Trace</strong> for 5 (00101) querying against {25=11001,…}: at the top bits, opposite-bit children exist → result accumulates 11100₂ = 28.</p>
+<p><strong>Complexity.</strong> O(n·B) ≈ O(31n) time, O(n·B) space. <em>The problem that doesn't look like a trie problem but is. "Maximize/minimize XOR" → binary trie + greedy opposite-bit walk. A high-value recognition most people miss.</em></p>
+<hr>
+<h3 id="d2-maximum-xor-with-an-element-from-array-queries">D2. Maximum XOR With an Element From Array (queries)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/maximum-xor-with-an-element-from-array/">LC 1707 — Maximum XOR With an Element From Array</a></p>
+<p><em>Each query <code>(x, m)</code>: max <code>x ^ a</code> over elements <code>a ≤ m</code>, else −1.</em></p>
+<p><strong>Core Insight.</strong> <strong>Offline + sorted insertion.</strong> Sort the array and sort queries by <code>m</code>. Process queries in increasing <code>m</code>, inserting array elements ≤ m into the binary trie as you go, then answer each with the standard max-XOR walk. The trie only ever holds eligible elements.</p>
+<pre><code class="language-cpp">// sketch: sort nums; sort query indices by m ascending;
+// pointer j over nums: while (j&lt;n &amp;&amp; nums[j] &lt;= m) insertBitTrie(nums[j++]);
+// answer[qi] = (trie nonempty) ? maxXorWalk(x) : -1;
+</code></pre>
+<p><strong>Complexity.</strong> O((n + q)·B + q log q) time. <em>The "sort queries, grow the structure monotonically" (offline) technique generalizes well beyond tries — but the binary trie is what answers each XOR query in O(B).</em></p>
+<hr>
+<h2 id="chapter-e-suffix-combined-tries">Chapter E — Suffix &amp; Combined Tries</h2>
+<h3 id="e1-stream-of-characters">E1. Stream of Characters</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/stream-of-characters/">LC 1032 — Stream of Characters</a></p>
+<p><em>Design <code>query(letter)</code> returning true if </em><em>any</em><em> word from a dictionary is a </em><em>suffix</em><em> of the stream so far.</em></p>
+<p><strong>Core Insight.</strong> Suffix questions → <strong>insert words reversed</strong> into the trie. Keep the streamed chars (a buffer); on each query, walk the trie following the stream <strong>backwards from the newest char</strong>. A reached <code>isEnd</code> means a dictionary word matches the recent suffix.</p>
+<pre><code class="language-cpp">class StreamChecker {
+    struct Node { Node* next[26]={nullptr}; bool isEnd=false; };
+    Node* root = new Node(); string stream;
+public:
+    StreamChecker(vector&lt;string&gt;&amp; words) {
+        for (auto&amp; w : words) {                          // insert REVERSED
+            Node* c = root;
+            for (int i = (int)w.size()-1; i &gt;= 0; --i){ int k=w[i]-'a'; if(!c-&gt;next[k]) c-&gt;next[k]=new Node(); c=c-&gt;next[k]; }
+            c-&gt;isEnd = true;
+        }
+    }
+    bool query(char letter) {
+        stream.push_back(letter);
+        Node* c = root;
+        for (int i = (int)stream.size()-1; i &gt;= 0 &amp;&amp; c; --i){   // walk stream backwards
+            c = c-&gt;next[stream[i]-'a'];
+            if (c &amp;&amp; c-&gt;isEnd) return true;
+        }
+        return false;
+    }
+};
+</code></pre>
+<p><strong>Complexity.</strong> O(maxWordLen) per query, O(dict chars) space. <em>Reversing the words turns a suffix problem into a prefix problem — the trie's natural domain. "Suffix of the stream" = "prefix of the reversed stream." Cap the backward walk at the longest word.</em></p>
+<hr>
+<h3 id="e2-short-encoding-of-words-suffix-trie">E2. Short Encoding of Words (suffix trie)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/short-encoding-of-words/">LC 820 — Short Encoding of Words</a></p>
+<p><em>Encode words into a string <code>S</code> + indices where each word + <code>'#'</code> appears as a suffix in <code>S</code>. Return the minimal length of <code>S</code>. <code>["time","me","bell"] -&gt; 10</code> (<code>"time#bell#"</code>, since "me" is a suffix of "time").</em></p>
+<p><strong>Core Insight.</strong> A word that is a <strong>suffix of another</strong> needs no separate encoding. Insert all words <strong>reversed</strong> into a trie; only words ending at a <strong>leaf</strong> (no children below) contribute, each costing <code>length + 1</code> (for <code>#</code>).</p>
+<pre><code class="language-cpp">int minimumLengthEncoding(vector&lt;string&gt;&amp; words) {
+    struct Node { Node* next[26] = {nullptr}; };
+    Node* root = new Node();
+    unordered_map&lt;Node*,int&gt; depth;                      // leaf node -&gt; word length
+    for (auto&amp; w : words) {
+        Node* c = root;
+        for (int i = (int)w.size()-1; i &gt;= 0; --i){ int k=w[i]-'a'; if(!c-&gt;next[k]) c-&gt;next[k]=new Node(); c=c-&gt;next[k]; }
+        depth[c] = w.size();                              // last node for this word
+    }
+    int total = 0;
+    for (auto&amp; [node, len] : depth) {
+        bool leaf = true;
+        for (int i = 0; i &lt; 26; ++i) if (node-&gt;next[i]) { leaf = false; break; }
+        if (leaf) total += len + 1;                      // only true suffix-leaves count
+    }
+    return total;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(total chars) time/space. <em>"Word A is a suffix of word B" becomes "reversed-A is a prefix of reversed-B" becomes "A's node is not a leaf." The suffix→prefix→reversed-trie chain is the reusable insight.</em></p>
+<hr>
+<h2 id="pattern-recap">Pattern recap</h2>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Pattern</th>
+<th>Key idea</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Add and Search Words</td>
+<td>wildcard DFS</td>
+<td><code>.</code> branches into all children</td>
+</tr>
+<tr>
+<td>Word Search II</td>
+<td>trie + grid backtracking</td>
+<td>trie prunes dead paths; store word at end</td>
+</tr>
+<tr>
+<td>Search Suggestions System</td>
+<td>autocomplete</td>
+<td>store top-3 at each node (pre-sorted)</td>
+</tr>
+<tr>
+<td>Maximum XOR of Two Numbers</td>
+<td>binary trie, greedy opposite</td>
+<td>MSB-first, take <code>bit^1</code></td>
+</tr>
+<tr>
+<td>Max XOR with element ≤ m</td>
+<td>binary trie + offline sort</td>
+<td>grow trie as m increases</td>
+</tr>
+<tr>
+<td>Stream of Characters</td>
+<td>reversed (suffix) trie</td>
+<td>suffix ⇒ reverse ⇒ prefix</td>
+</tr>
+<tr>
+<td>Short Encoding of Words</td>
+<td>suffix trie, leaf-only cost</td>
+<td>non-leaf = subsumed suffix</td>
+</tr>
+</tbody>
+</table>
+<h2 id="whats-next">What's Next</h2>
+<p><strong>Part 5 — Hard &amp; Advanced</strong> layers tries with DP and clever reversals: <strong>Concatenated Words</strong> (trie + DP), <strong>Palindrome Pairs</strong> (reversed-word trie + palindrome checks), <strong>Word Squares</strong> (trie + backtracking with prefix lookups), <strong>Count Pairs With XOR in a Range</strong> (binary-trie counting). Then a survey of <strong>compressed tries / radix trees</strong>, <strong>ternary search trees</strong>, and <strong>Aho-Corasick</strong> for multi-pattern matching.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/tries-guide/part4.html">Mark as read</button></div>
+<nav class="band pn"><a href="part3.html"><span>Previous</span>Tries (Prefix Trees) — Part 3: Easy Problems</a><a href="part5.html"><span>Next</span>Tries (Prefix Trees) — Part 5: Hard Problems &amp; Advanced Techniques</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

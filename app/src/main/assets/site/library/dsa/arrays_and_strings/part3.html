@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arrays, Two Pointers &amp; Sliding Window Mastery Guide — Part 3: Easy Problems</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Arrays and strings</p><h1>Arrays, Two Pointers &amp; Sliding Window Mastery Guide — Part 3: Easy Problems</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/arrays_and_strings/part-03"</p>
+<hr>
+<h1 id="arrays-two-pointers-sliding-window-mastery-guide-part-3-easy-problems">Arrays, Two Pointers &amp; Sliding Window Mastery Guide — Part 3: Easy Problems</h1>
+<h2 id="introduction-building-your-foundation">Introduction: Building Your Foundation</h2>
+<p>These problems drill each template in isolation so the pattern recognition becomes instant: <em>"sorted + pair → opposite ends," "in place → read/write," "window of size k → fixed window," "range sum → prefix."</em> Every problem states the <strong>template</strong>, gives commented code, and notes complexity. Predict the approach before reading; that's how the recognition forms.</p>
+<hr>
+<h2 id="chapter-1-opposite-ends-two-pointers">Chapter 1: Opposite-Ends Two Pointers</h2>
+<h3 id="problem-1-valid-palindrome-leetcode-125">Problem 1: Valid Palindrome (LeetCode 125)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/valid-palindrome/">LC 125 — Valid Palindrome</a></p>
+<p><strong>Problem</strong>: Is the string a palindrome, considering only alphanumeric characters and ignoring case?</p>
+<p><strong>Template</strong>: opposite ends, with skipping of non-alphanumeric characters.</p>
+<pre><code class="language-cpp">bool isPalindrome(string s) {
+    int left = 0, right = s.size() - 1;
+    while (left &lt; right) {
+        while (left &lt; right &amp;&amp; !isalnum(s[left]))  left++;    // skip junk on the left
+        while (left &lt; right &amp;&amp; !isalnum(s[right])) right--;   // skip junk on the right
+        if (tolower(s[left]) != tolower(s[right])) return false;
+        left++; right--;
+    }
+    return true;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n), <strong>Space</strong> O(1). The inner skip-loops keep the two real characters aligned — a common refinement of the opposite-ends template.</li>
+</ul>
+<h3 id="problem-2-reverse-string-leetcode-344">Problem 2: Reverse String (LeetCode 344)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/reverse-string/">LC 344 — Reverse String</a></p>
+<p><strong>Problem</strong>: Reverse a character array in place.</p>
+<p><strong>Template</strong>: opposite ends, swapping.</p>
+<pre><code class="language-cpp">void reverseString(vector&lt;char&gt;&amp; s) {
+    int left = 0, right = s.size() - 1;
+    while (left &lt; right) {
+        swap(s[left], s[right]);
+        left++; right--;
+    }
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n), <strong>Space</strong> O(1).</li>
+</ul>
+<h3 id="problem-3-squares-of-a-sorted-array-leetcode-977">Problem 3: Squares of a Sorted Array (LeetCode 977)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/squares-of-a-sorted-array/">LC 977 — Squares of a Sorted Array</a></p>
+<p><strong>Problem</strong>: Given a sorted array (may contain negatives), return the squares in sorted order.</p>
+<p><strong>The Core Insight</strong>: The largest square is at one of the two ends (most-negative or most-positive). Fill the result from the back using two pointers converging from the ends.</p>
+<pre><code class="language-cpp">vector&lt;int&gt; sortedSquares(vector&lt;int&gt;&amp; a) {
+    int n = a.size();
+    vector&lt;int&gt; res(n);
+    int left = 0, right = n - 1;
+    for (int i = n - 1; i &gt;= 0; i--) {           // fill result back to front
+        int ls = a[left] * a[left], rs = a[right] * a[right];
+        if (ls &gt; rs) { res[i] = ls; left++; }    // bigger square came from the left end
+        else         { res[i] = rs; right--; }
+    }
+    return res;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n), <strong>Space</strong> O(n). Beats the naive "square then sort" O(n log n) by exploiting the existing order.</li>
+</ul>
+<h3 id="problem-4-merge-sorted-array-leetcode-88">Problem 4: Merge Sorted Array (LeetCode 88)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/merge-sorted-array/">LC 88 — Merge Sorted Array</a></p>
+<p><strong>Problem</strong>: Merge sorted <code>b</code> into sorted <code>a</code> in place; <code>a</code> has trailing space for <code>b</code>'s elements.</p>
+<p><strong>The Core Insight</strong>: Merge <strong>from the back</strong> so you never overwrite an <code>a</code> element you still need. Three pointers: write at the end, read from the tails of both arrays.</p>
+<pre><code class="language-cpp">void merge(vector&lt;int&gt;&amp; a, int m, vector&lt;int&gt;&amp; b, int n) {
+    int i = m - 1, j = n - 1, write = m + n - 1;
+    while (j &gt;= 0) {                             // until all of b is placed
+        if (i &gt;= 0 &amp;&amp; a[i] &gt; b[j]) a[write--] = a[i--];   // bigger tail goes to the back
+        else                       a[write--] = b[j--];
+    }
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(m + n), <strong>Space</strong> O(1). Filling back-to-front is the trick — front-to-back would clobber unmerged <code>a</code> values.</li>
+</ul>
+<hr>
+<h2 id="chapter-2-readwrite-two-pointers-in-place">Chapter 2: Read/Write Two Pointers (In-Place)</h2>
+<h3 id="problem-5-remove-element-leetcode-27">Problem 5: Remove Element (LeetCode 27)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/remove-element/">LC 27 — Remove Element</a></p>
+<p><strong>Problem</strong>: Remove all occurrences of <code>val</code> in place; return the new length.</p>
+<p><strong>Template</strong>: read/write — keep everything that isn't <code>val</code>.</p>
+<pre><code class="language-cpp">int removeElement(vector&lt;int&gt;&amp; a, int val) {
+    int write = 0;
+    for (int read = 0; read &lt; (int)a.size(); read++)
+        if (a[read] != val) a[write++] = a[read];
+    return write;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n), <strong>Space</strong> O(1).</li>
+</ul>
+<h3 id="problem-6-remove-duplicates-from-sorted-array-ii-leetcode-80">Problem 6: Remove Duplicates from Sorted Array II (LeetCode 80)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/remove-duplicates-from-sorted-array-ii/">LC 80 — Remove Duplicates from Sorted Array II</a></p>
+<p><strong>Problem</strong>: In a sorted array, keep at most <strong>two</strong> of each value, in place.</p>
+<p><strong>The Core Insight</strong>: A read/write variant — keep <code>a[read]</code> if the write window has fewer than two copies, which (since sorted) means <code>a[read] != a[write-2]</code>.</p>
+<pre><code class="language-cpp">int removeDuplicates(vector&lt;int&gt;&amp; a) {
+    int write = 0;
+    for (int read = 0; read &lt; (int)a.size(); read++)
+        if (write &lt; 2 || a[read] != a[write - 2])   // fewer than 2 copies kept so far
+            a[write++] = a[read];
+    return write;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n), <strong>Space</strong> O(1). Comparing against <code>a[write-2]</code> generalizes to "keep at most k" by comparing against <code>a[write-k]</code>.</li>
+</ul>
+<h3 id="problem-7-backspace-string-compare-leetcode-844">Problem 7: Backspace String Compare (LeetCode 844)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/backspace-string-compare/">LC 844 — Backspace String Compare</a></p>
+<p><strong>Problem</strong>: Do two strings become equal after applying <code>#</code> as backspace? O(1) space.</p>
+<p><strong>The Core Insight</strong>: Scan <strong>from the back</strong>, where a <code>#</code> clearly cancels the next non-<code>#</code> to its left. Two pointers, each resolving its own string's next "real" character on demand.</p>
+<pre><code class="language-cpp">bool backspaceCompare(string s, string t) {
+    int i = s.size() - 1, j = t.size() - 1;
+    auto nextValid = [](const string&amp; str, int idx) {   // skip past backspaced chars
+        int skip = 0;
+        while (idx &gt;= 0) {
+            if (str[idx] == '#') { skip++; idx--; }
+            else if (skip &gt; 0)   { skip--; idx--; }      // this char is deleted
+            else break;                                  // a surviving character
+        }
+        return idx;
+    };
+    while (i &gt;= 0 || j &gt;= 0) {
+        i = nextValid(s, i);
+        j = nextValid(t, j);
+        if (i &gt;= 0 &amp;&amp; j &gt;= 0) { if (s[i] != t[j]) return false; }
+        else if (i &gt;= 0 || j &gt;= 0) return false;         // one ran out before the other
+        i--; j--;
+    }
+    return true;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n + m), <strong>Space</strong> O(1). Scanning backward is what makes backspaces resolvable without building the strings.</li>
+</ul>
+<hr>
+<h2 id="chapter-3-two-pointers-across-two-arrays">Chapter 3: Two Pointers Across Two Arrays</h2>
+<h3 id="problem-8-is-subsequence-leetcode-392">Problem 8: Is Subsequence (LeetCode 392)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/is-subsequence/">LC 392 — Is Subsequence</a></p>
+<p><strong>Problem</strong>: Is <code>s</code> a subsequence of <code>t</code>?</p>
+<p><strong>The Core Insight</strong>: One pointer per string, both advancing forward. Advance <code>t</code> always; advance <code>s</code> only on a match. If <code>s</code> is fully matched, it's a subsequence.</p>
+<pre><code class="language-cpp">bool isSubsequence(string s, string t) {
+    int i = 0;                                   // pointer into s
+    for (int j = 0; j &lt; (int)t.size() &amp;&amp; i &lt; (int)s.size(); j++)
+        if (s[i] == t[j]) i++;                   // matched one character of s
+    return i == (int)s.size();
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(|t|), <strong>Space</strong> O(1). The "advance one pointer always, the other conditionally" pattern is the two-pointer form of merging/matching two sequences.</li>
+</ul>
+<hr>
+<h2 id="chapter-4-fixed-sliding-window">Chapter 4: Fixed Sliding Window</h2>
+<h3 id="problem-9-maximum-number-of-vowels-in-a-substring-of-given-length-leetcode-1456">Problem 9: Maximum Number of Vowels in a Substring of Given Length (LeetCode 1456)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/maximum-number-of-vowels-in-a-substring-of-given-length/">LC 1456 — Maximum Number of Vowels in a Substring of Given Length</a></p>
+<p><strong>Problem</strong>: Maximum number of vowels in any substring of length <code>k</code>.</p>
+<p><strong>Template</strong>: fixed window — add the entering char's vowel-ness, subtract the leaving char's.</p>
+<pre><code class="language-cpp">int maxVowels(string s, int k) {
+    auto isVowel = [](char c){ return c=='a'||c=='e'||c=='i'||c=='o'||c=='u'; };
+    int count = 0;
+    for (int i = 0; i &lt; k; i++) count += isVowel(s[i]);   // first window
+    int best = count;
+    for (int i = k; i &lt; (int)s.size(); i++) {
+        count += isVowel(s[i]) - isVowel(s[i - k]);       // +new, -old
+        best = max(best, count);
+    }
+    return best;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n), <strong>Space</strong> O(1).</li>
+</ul>
+<h3 id="problem-10-contains-duplicate-ii-leetcode-219">Problem 10: Contains Duplicate II (LeetCode 219)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/contains-duplicate-ii/">LC 219 — Contains Duplicate II</a></p>
+<p><strong>Problem</strong>: Is there a pair of equal values whose indices differ by at most <code>k</code>?</p>
+<p><strong>The Core Insight</strong>: A fixed-size <strong>window of the last <code>k</code> elements</strong>, held in a hash set. If the entering element is already in the set, you've found a near duplicate; evict the element that falls out of the window.</p>
+<pre><code class="language-cpp">#include &lt;unordered_set&gt;
+bool containsNearbyDuplicate(vector&lt;int&gt;&amp; a, int k) {
+    unordered_set&lt;int&gt; window;
+    for (int i = 0; i &lt; (int)a.size(); i++) {
+        if (window.count(a[i])) return true;             // duplicate within k
+        window.insert(a[i]);
+        if ((int)window.size() &gt; k) window.erase(a[i - k]);   // keep window size &lt;= k
+    }
+    return false;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n), <strong>Space</strong> O(k). A sliding window doesn't have to track a sum — here it tracks <em>set membership</em> over the last <code>k</code> indices.</li>
+</ul>
+<hr>
+<h2 id="chapter-5-prefix-sums">Chapter 5: Prefix Sums</h2>
+<h3 id="problem-11-running-sum-of-1d-array-leetcode-1480">Problem 11: Running Sum of 1d Array (LeetCode 1480)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/running-sum-of-1d-array/">LC 1480 — Running Sum of 1d Array</a></p>
+<p><strong>Problem</strong>: Return the running (cumulative) sum.</p>
+<p><strong>Template</strong>: prefix sums, computed in place.</p>
+<pre><code class="language-cpp">vector&lt;int&gt; runningSum(vector&lt;int&gt;&amp; a) {
+    for (int i = 1; i &lt; (int)a.size(); i++) a[i] += a[i - 1];
+    return a;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n), <strong>Space</strong> O(1).</li>
+</ul>
+<h3 id="problem-12-find-pivot-index-leetcode-724">Problem 12: Find Pivot Index (LeetCode 724)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/find-pivot-index/">LC 724 — Find Pivot Index</a></p>
+<p><strong>Problem</strong>: Find the index where the sum to its left equals the sum to its right.</p>
+<p><strong>The Core Insight</strong>: Total sum minus the running left sum minus the current element gives the right sum. One pass with a running prefix.</p>
+<pre><code class="language-cpp">int pivotIndex(vector&lt;int&gt;&amp; a) {
+    long long total = 0;
+    for (int x : a) total += x;
+    long long leftSum = 0;
+    for (int i = 0; i &lt; (int)a.size(); i++) {
+        long long rightSum = total - leftSum - a[i];
+        if (leftSum == rightSum) return i;
+        leftSum += a[i];
+    }
+    return -1;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n), <strong>Space</strong> O(1).</li>
+</ul>
+<h3 id="problem-13-range-sum-query-immutable-leetcode-303">Problem 13: Range Sum Query – Immutable (LeetCode 303)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/range-sum-query-immutable/">LC 303 — Range Sum Query - Immutable</a></p>
+<p><strong>Problem</strong>: Answer many <code>sumRange(i, j)</code> queries on a fixed array in O(1) each.</p>
+<p><strong>Template</strong>: precompute a prefix array; each query is a subtraction.</p>
+<pre><code class="language-cpp">class NumArray {
+    vector&lt;long long&gt; prefix;
+public:
+    NumArray(vector&lt;int&gt;&amp; a) {
+        prefix.assign(a.size() + 1, 0);
+        for (int i = 0; i &lt; (int)a.size(); i++) prefix[i + 1] = prefix[i] + a[i];
+    }
+    int sumRange(int i, int j) { return prefix[j + 1] - prefix[i]; }
+};
+</code></pre>
+<ul>
+<li><strong>Build</strong> O(n), <strong>Query</strong> O(1), <strong>Space</strong> O(n). The <code>prefix[0] = 0</code> sentinel makes <code>sumRange(0, j)</code> work without a special case.</li>
+</ul>
+<hr>
+<h2 id="chapter-6-practice-problems-summary">Chapter 6: Practice Problems Summary</h2>
+<h3 id="must-solve-easy-problems">Must-Solve Easy Problems</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>LeetCode</th>
+<th>Template</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Valid Palindrome</td>
+<td>125</td>
+<td>opposite ends + skip</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Reverse String</td>
+<td>344</td>
+<td>opposite ends</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Squares of a Sorted Array</td>
+<td>977</td>
+<td>opposite ends, fill back</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Merge Sorted Array</td>
+<td>88</td>
+<td>three pointers from the back</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Remove Element</td>
+<td>27</td>
+<td>read/write</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Remove Duplicates II</td>
+<td>80</td>
+<td>read/write (keep ≤ 2)</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Backspace String Compare</td>
+<td>844</td>
+<td>two pointers from the back</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Is Subsequence</td>
+<td>392</td>
+<td>two pointers, two arrays</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Max Vowels in Substring</td>
+<td>1456</td>
+<td>fixed window</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Contains Duplicate II</td>
+<td>219</td>
+<td>fixed window (set membership)</td>
+</tr>
+<tr>
+<td>11</td>
+<td>Running Sum of 1d Array</td>
+<td>1480</td>
+<td>prefix sums</td>
+</tr>
+<tr>
+<td>12</td>
+<td>Find Pivot Index</td>
+<td>724</td>
+<td>prefix sums</td>
+</tr>
+<tr>
+<td>13</td>
+<td>Range Sum Query – Immutable</td>
+<td>303</td>
+<td>prefix sums</td>
+</tr>
+</tbody>
+</table>
+<h3 id="extra-reps">Extra Reps</h3>
+<ul>
+<li>Two Sum II – Input Array Is Sorted (167) — opposite ends (in Part 2)</li>
+<li>Intersection of Two Arrays II (350) — two pointers after sorting</li>
+<li>Find the Highest Altitude (1732) — prefix max</li>
+</ul>
+<hr>
+<h2 id="summary-key-patterns-from-easy-problems">Summary: Key Patterns from Easy Problems</h2>
+<ul>
+<li><strong>Opposite-ends pointers</strong> handle palindromes, reversals, and "biggest at the ends" merges (Squares, Merge Sorted Array) — often by <strong>filling the result from the back</strong>.</li>
+<li><strong>Read/write pointers</strong> do every in-place edit (remove, dedupe, keep-at-most-k) in O(1) space; compare against <code>a[write-k]</code> to bound copies.</li>
+<li><strong>Scanning from the back</strong> resolves backspaces and back-merges without extra buffers.</li>
+<li><strong>Two pointers across two arrays</strong> (advance one always, the other on match) is the subsequence/merge pattern.</li>
+<li>A <strong>fixed window</strong> can track a sum <em>or</em> set membership over the last <code>k</code> elements.</li>
+<li><strong>Prefix sums</strong> answer range queries in O(1); the <code>prefix[0] = 0</code> sentinel removes the <code>i = 0</code> special case.</li>
+</ul>
+<hr>
+<h2 id="whats-next-in-part-4">What's Next in Part 4</h2>
+<p>Part 4 is the interview core: the harder, recombined versions of these templates. Three-pointer and converging problems (3Sum, Container With Most Water, Sort Colors), the full power of the variable sliding window (longest-with-condition, shortest-with-condition, character-replacement, anagram windows), and the prefix-sum-plus-hash-map combo on real problems (Subarray Sum Equals K, Contiguous Array, Product of Array Except Self). This is the band most interviews actually draw from.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/arrays_and_strings/part3.html">Mark as read</button></div>
+<nav class="band pn"><a href="part2.html"><span>Previous</span>Arrays, Two Pointers &amp; Sliding Window Mastery Guide — Part 2: Core Techniques</a><a href="part4.html"><span>Next</span>Arrays, Two Pointers &amp; Sliding Window Mastery Guide — Part 4: Medium Problems</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

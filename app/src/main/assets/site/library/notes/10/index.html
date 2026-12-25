@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10. Notification System</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design notes / Volume 1</p><h1>10. Notification System</h1></header>
+<main class="band doc"><h2 id="introduction">Introduction</h2>
+<p>A <strong>notification system</strong> is essential for modern applications, providing timely updates like product notifications, events, offers, and alerts. Notifications can be sent through:</p>
+<ol>
+<li><strong>Push notifications</strong> (mobile or desktop),</li>
+<li><strong>SMS messages</strong>, and</li>
+<li><strong>Emails</strong>.</li>
+</ol>
+<p>The chapter focuses on designing a scalable system capable of sending millions of notifications daily.</p>
+<hr>
+<h2 id="step-1-understanding-the-problem">Step 1: Understanding the Problem</h2>
+<h3 id="requirements">Requirements</h3>
+<ul>
+<li><strong>Notification Types:</strong> Push notifications, SMS, and Emails.</li>
+<li><strong>Delivery:</strong> Soft real-time system with minimal delays.</li>
+<li><strong>Platforms:</strong> iOS, Android, and desktop.</li>
+<li><strong>Triggers:</strong> Notifications can be triggered by client applications or scheduled on servers.</li>
+<li><strong>Scale:</strong><ul>
+<li><strong>Push Notifications:</strong> 10 million/day,</li>
+<li><strong>SMS:</strong> 1 million/day,</li>
+<li><strong>Emails:</strong> 5 million/day.</li>
+</ul>
+</li>
+<li><strong>Opt-out Support:</strong> Users can disable specific notification types.</li>
+</ul>
+<hr>
+<h2 id="step-2-high-level-design">Step 2: High-Level Design</h2>
+<h3 id="components">Components</h3>
+<ol>
+<li>
+<p><strong>Notification Types:</strong>
+        - <strong>iOS Push Notifications:</strong> Use <strong>Apple Push Notification Service (APNS)</strong>.
+        - <strong>Android Push Notifications:</strong> Use <strong>Firebase Cloud Messaging (FCM)</strong>.
+        - <strong>SMS Messages:</strong> Third-party services like Twilio or Nexmo.
+        - <strong>Emails:</strong> Commercial email services like SendGrid or Mailchimp.</p>
+</li>
+<li>
+<p><strong>Contact Info Gathering:</strong>
+ <br>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/10. Notification System/images/contact-info-gathering.webp" alt="Contact Info Gathering" width="500">
+   </div>
+</p>
+<pre><code>- Collect device tokens, phone numbers, or email addresses during app installation or signup.
+- Store contact info in the database:
+- **Device Tokens Table:** For push notifications.
+- **User Table:** For emails and phone numbers.
+</code></pre>
+</li>
+<li>
+<p><strong>Notification Sending Flow:</strong></p>
+</li>
+</ol>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/10. Notification System/images/high-level-design.webp" alt="High Level Design" width="500">
+   </div>
+
+<pre><code>    - **Trigger Services:**
+        - Generate events to initiate notifications (e.g., billing reminders, shipping updates).
+        - A service can be a micro-service, a cron job, or a distributed system that triggers notification sending events.
+    - **Notification Server:** 
+        - Provide APIs for services to send notifications. 
+        - Carry out basic validations to verify emails, phone numbers.
+        - Query the database or cache to fetch data needed to render a notification.
+    - **Third-Party Services:** Deliver notifications to users.
+</code></pre>
+<h3 id="challenges-in-initial-design">Challenges in Initial Design</h3>
+<ul>
+<li><strong>Single Point of Failure (SPOF):</strong> One notification server can crash the entire system.</li>
+<li><strong>Scalability Issues:</strong> Hard to scale databases, caches, and processing components independently.</li>
+<li><strong>Performance Bottlenecks:</strong> High resource demands for sending notifications.</li>
+</ul>
+<h3 id="improved-design">Improved Design</h3>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/10. Notification System/images/improved-design.webp" alt="Improved Design" width="500">
+   </div>
+
+<ul>
+<li>Move databases and caches out of the notification server.</li>
+<li>Introduce <strong>horizontal scaling</strong> with multiple notification servers.</li>
+<li>Use <strong>message queues</strong> to decouple system components.
+        -  Message queues serve as buffers when high volumes of notifications are to be sent out.</li>
+<li>Add workers that pull notification events from message queues and send them to corresponding third party services.</li>
+</ul>
+<hr>
+<h2 id="step-3-design-deep-dive">Step 3: Design Deep Dive</h2>
+<h3 id="reliability">Reliability</h3>
+<ol>
+<li>
+<p><strong>Prevent Data Loss:</strong> 
+ <br>
+<div style="margin-left:3rem">
+   <img loading="lazy" src="../../img/system-design-notes/10. Notification System/images/data-loss.webp" alt="Data Loss" width="400">
+   </div>
+</p>
+<pre><code>- Persist notification data in a database and implement a retry mechanism. 
+- The Notification log database is included for data persistence.
+</code></pre>
+</li>
+<li>
+<p><strong>Deduplication:</strong> 
+        - Check event IDs to avoid sending duplicate notifications.
+        - When a notification event first arrives, check if it is seen before by checking the event ID.
+If seen before discard it, otherwise send out the notification. </p>
+</li>
+</ol>
+<h3 id="additional-components">Additional Components</h3>
+<div style="margin-left:3rem">
+   <img loading="lazy" src="../../img/system-design-notes/10. Notification System/images/events-tracking.webp" alt="Events Tracking" width="400">
+   </div>
+
+<ol>
+<li><strong>Notification Templates:</strong> Preformatted templates for consistent and efficient notifications.</li>
+<li><strong>Notification Settings:</strong>
+        - Users can opt-in or opt-out for specific channels (push, SMS, or email).
+        - Stored in a dedicated notification settings table.</li>
+<li><strong>Rate Limiting:</strong> Cap the frequency of notifications sent to users.</li>
+<li><strong>Retry Mechanism:</strong> Retry sending notifications if third-party services fail.</li>
+<li><strong>Monitoring Queues:</strong> Track queued notifications to scale workers dynamically.</li>
+<li><strong>Event Tracking:</strong> Collect metrics like open rate, click rate, and engagement.</li>
+</ol>
+<h3 id="security">Security</h3>
+<ul>
+<li>Use <strong>AppKey</strong> and <strong>AppSecret</strong> to authenticate and secure APIs for push notifications.</li>
+</ul>
+<h3 id="notification-flow">Notification Flow</h3>
+<div style="margin-left:3rem">
+   <img loading="lazy" src="../../img/system-design-notes/10. Notification System/images/updated-design.webp" alt="Updated Design" width="500">
+   </div>
+
+<ol>
+<li>Trigger services call APIs to send notifications.</li>
+<li>Notification servers validate requests and fetch metadata from caches or databases.</li>
+<li>Notification events are sent to message queues.</li>
+<li>Workers process events and interact with third-party services.</li>
+<li>Third-party services deliver notifications to users.</li>
+</ol>
+<hr>
+<h2 id="key-optimizations">Key Optimizations</h2>
+<ol>
+<li><strong>Horizontal Scaling:</strong> Add more notification servers for load distribution.</li>
+<li><strong>Message Queues:</strong> Decouple processing to handle high volumes.</li>
+<li><strong>Caching:</strong> Reduce latency by caching frequently accessed data.</li>
+<li><strong>Distributed Crawling:</strong> Optimize message delivery geographically for better performance.</li>
+</ol></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="notes/10/index.html">Mark as read</button></div>
+<nav class="band pn"><a href="../09/index.html"><span>Previous</span>9. Web Crawler</a><a href="../11/index.html"><span>Next</span>11. News Feed System</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

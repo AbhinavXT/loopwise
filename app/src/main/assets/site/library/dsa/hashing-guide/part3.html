@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hashing &amp; Hash Maps — Part 3: Easy Problems</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Hashing</p><h1>Hashing &amp; Hash Maps — Part 3: Easy Problems</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/hashing-guide/part-03"</p>
+<hr>
+<h1 id="hashing-hash-maps-part-3-easy-problems">Hashing &amp; Hash Maps — Part 3: Easy Problems</h1>
+<blockquote>
+<p>Ten warmups across the first four patterns. Series format: <strong>Core Insight</strong>, commented C++, a trace, complexity. The goal is to make the pattern→tool mapping reflexive so Part 4's combinations feel easy. Chapters: <strong>complement</strong> (1), <strong>existence</strong> (2–4), <strong>frequency</strong> (5–8), <strong>set ops &amp; cycles</strong> (9–10).</p>
+</blockquote>
+<hr>
+<h2 id="chapter-a-complement-lookup">Chapter A — Complement Lookup</h2>
+<h3 id="a1-two-sum">A1. Two Sum ★</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/two-sum/">LC 1 — Two Sum</a></p>
+<p><em>Return indices of the two numbers that add to <code>target</code>. <code>nums=[2,7,11,15], target=9 -&gt; [0,1]</code>.</em></p>
+<p><strong>Core Insight.</strong> For each number, the partner it needs is <code>target − x</code>. Store value→index as you go; when the needed partner is already in the map, you're done. One pass, because the earlier element of any valid pair is already stored by the time you reach the later one.</p>
+<pre><code class="language-cpp">vector&lt;int&gt; twoSum(vector&lt;int&gt;&amp; nums, int target) {
+    unordered_map&lt;int,int&gt; seen;          // value -&gt; index
+    for (int i = 0; i &lt; (int)nums.size(); ++i) {
+        int need = target - nums[i];
+        if (seen.count(need)) return {seen[need], i};   // check before insert
+        seen[nums[i]] = i;
+    }
+    return {};
+}
+</code></pre>
+<p><strong>Trace</strong> <code>[2,7,11,15], t=9</code>: i0 x2, need7 absent → store {2:0}; i1 x7, need2 present → return {0,1}.</p>
+<p><strong>Complexity.</strong> O(n) time, O(n) space. <em>The archetype of the store-and-lookup mindset. Internalize "check before insert" — it's why an element never pairs with itself.</em></p>
+<hr>
+<h2 id="chapter-b-existence-the-set">Chapter B — Existence (the set)</h2>
+<h3 id="b1-contains-duplicate">B1. Contains Duplicate</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/contains-duplicate/">LC 217 — Contains Duplicate</a></p>
+<p><em>Return true if any value appears at least twice.</em></p>
+<p><strong>Core Insight.</strong> A set remembers what you've passed; a repeat is a membership hit.</p>
+<pre><code class="language-cpp">bool containsDuplicate(vector&lt;int&gt;&amp; nums) {
+    unordered_set&lt;int&gt; seen;
+    for (int x : nums) {
+        if (!seen.insert(x).second) return true;   // insert returns {it,false} if already present
+        // (equivalently: if (seen.count(x)) return true; seen.insert(x);)
+    }
+    return false;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n) time, O(n) space. <em><code>insert().second</code> is a neat idiom — <code>false</code> means the key was already there, fusing check+insert into one call.</em></p>
+<hr>
+<h3 id="b2-contains-duplicate-ii">B2. Contains Duplicate II</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/contains-duplicate-ii/">LC 219 — Contains Duplicate II</a></p>
+<p><em>True if there are two equal values within index distance <code>k</code>. <code>[1,2,3,1], k=3 -&gt; true</code>.</em></p>
+<p><strong>Core Insight.</strong> Keep a map of <code>value → last index</code>; on a repeat, check the index gap. (A sliding window of a set, size k, also works.)</p>
+<pre><code class="language-cpp">bool containsNearbyDuplicate(vector&lt;int&gt;&amp; nums, int k) {
+    unordered_map&lt;int,int&gt; last;          // value -&gt; most recent index
+    for (int i = 0; i &lt; (int)nums.size(); ++i) {
+        auto it = last.find(nums[i]);
+        if (it != last.end() &amp;&amp; i - it-&gt;second &lt;= k) return true;
+        last[nums[i]] = i;                // update to the latest index
+    }
+    return false;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n) time, O(min(n,k)) space (window variant) or O(n) (map variant). <em>Storing the latest index, not the first, is the deliberate choice — you want the smallest possible gap.</em></p>
+<hr>
+<h3 id="b3-happy-number">B3. Happy Number</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/happy-number/">LC 202 — Happy Number</a></p>
+<p><em>Repeatedly replace n with the sum of squares of its digits; happy if it reaches 1. Detect non-happy via a cycle. <code>19 -&gt; true</code>.</em></p>
+<p><strong>Core Insight.</strong> The sequence either hits 1 or loops forever. A <strong>set of seen values</strong> detects the loop: if a value repeats, you're cycling and will never reach 1.</p>
+<pre><code class="language-cpp">int squareDigits(int n) {
+    int s = 0;
+    while (n) { int d = n % 10; s += d * d; n /= 10; }
+    return s;
+}
+bool isHappy(int n) {
+    unordered_set&lt;int&gt; seen;
+    while (n != 1 &amp;&amp; !seen.count(n)) {    // stop at 1 (happy) or a repeat (cycle)
+        seen.insert(n);
+        n = squareDigits(n);
+    }
+    return n == 1;
+}
+</code></pre>
+<p><strong>Trace</strong> <code>19 → 82 → 68 → 100 → 1</code> → true.</p>
+<p><strong>Complexity.</strong> O(log n) per step, bounded total, O(1)–O(k) space. <em>Set-as-cycle-detector reappears whenever a process might loop (also solvable with Floyd's tortoise-and-hare for O(1) space — worth mentioning).</em></p>
+<hr>
+<h2 id="chapter-c-frequency-the-count-map">Chapter C — Frequency (the count map)</h2>
+<h3 id="c1-valid-anagram">C1. Valid Anagram</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/valid-anagram/">LC 242 — Valid Anagram</a></p>
+<p><em>Are <code>s</code> and <code>t</code> anagrams? <code>"anagram","nagaram" -&gt; true</code>.</em></p>
+<p><strong>Core Insight.</strong> Anagrams have identical character multisets. Count one string up, count the other down; any negative means mismatch.</p>
+<pre><code class="language-cpp">bool isAnagram(string s, string t) {
+    if (s.size() != t.size()) return false;
+    int cnt[26] = {0};                    // small fixed alphabet -&gt; array, not map
+    for (char c : s) cnt[c - 'a']++;
+    for (char c : t) if (--cnt[c - 'a'] &lt; 0) return false;
+    return true;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n) time, O(1) space (26 fixed). <em>The length pre-check is a free early exit. For Unicode, swap the array for an <code>unordered_map&lt;char,int&gt;</code>.</em></p>
+<hr>
+<h3 id="c2-first-unique-character">C2. First Unique Character</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/first-unique-character-in-a-string/">LC 387 — First Unique Character in a String</a></p>
+<p><em>Index of the first non-repeating character, else −1. <code>"leetcode" -&gt; 0</code>.</em></p>
+<p><strong>Core Insight.</strong> Two passes: count all chars, then find the first with count 1.</p>
+<pre><code class="language-cpp">int firstUniqChar(string s) {
+    int cnt[26] = {0};
+    for (char c : s) cnt[c - 'a']++;
+    for (int i = 0; i &lt; (int)s.size(); ++i)
+        if (cnt[s[i] - 'a'] == 1) return i;
+    return -1;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n) time, O(1) space. <em>Two-pass count-then-scan is a reusable shape: gather statistics first, decide second.</em></p>
+<hr>
+<h3 id="c3-ransom-note">C3. Ransom Note</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/ransom-note/">LC 383 — Ransom Note</a></p>
+<p><em>Can <code>ransomNote</code> be built from the letters in <code>magazine</code> (each magazine letter used once)? <code>"aa","aab" -&gt; true</code>.</em></p>
+<p><strong>Core Insight.</strong> Frequency containment: every letter the note needs must be available in the magazine in sufficient count.</p>
+<pre><code class="language-cpp">bool canConstruct(string note, string mag) {
+    int cnt[26] = {0};
+    for (char c : mag) cnt[c - 'a']++;        // supply
+    for (char c : note) if (--cnt[c - 'a'] &lt; 0) return false;  // demand
+    return true;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n+m) time, O(1) space. <em>"Is multiset A ⊆ multiset B" is always count-up-the-supply, count-down-the-demand, watch for negative.</em></p>
+<hr>
+<h3 id="c4-jewels-and-stones">C4. Jewels and Stones</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/jewels-and-stones/">LC 771 — Jewels and Stones</a></p>
+<p><em>How many characters of <code>stones</code> are also in <code>jewels</code>? <code>jewels="aA", stones="aAAbbbb" -&gt; 3</code>.</em></p>
+<p><strong>Core Insight.</strong> Put the jewels in a set; scan stones; count membership.</p>
+<pre><code class="language-cpp">int numJewelsInStones(string jewels, string stones) {
+    unordered_set&lt;char&gt; j(jewels.begin(), jewels.end());
+    int cnt = 0;
+    for (char s : stones) if (j.count(s)) ++cnt;
+    return cnt;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n+m) time, O(m) space. <em>Range-constructing a set from a string is idiomatic. This is the "membership filter" in its simplest form.</em></p>
+<hr>
+<h2 id="chapter-d-set-operations-single-out">Chapter D — Set Operations &amp; Single-Out</h2>
+<h3 id="d1-intersection-of-two-arrays">D1. Intersection of Two Arrays</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/intersection-of-two-arrays/">LC 349 — Intersection of Two Arrays</a></p>
+<p><em>Return the unique common elements. <code>[1,2,2,1],[2,2] -&gt; [2]</code>.</em></p>
+<p><strong>Core Insight.</strong> One array → set; scan the other; collect members; dedupe via a result set.</p>
+<pre><code class="language-cpp">vector&lt;int&gt; intersection(vector&lt;int&gt;&amp; a, vector&lt;int&gt;&amp; b) {
+    unordered_set&lt;int&gt; sa(a.begin(), a.end());
+    unordered_set&lt;int&gt; res;
+    for (int x : b) if (sa.count(x)) res.insert(x);   // res dedupes automatically
+    return vector&lt;int&gt;(res.begin(), res.end());
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n+m) time, O(n) space. <em>Set membership + a set for the output handles both "common" and "unique" in one shot.</em></p>
+<hr>
+<h3 id="d2-single-number">D2. Single Number</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/single-number/">LC 136 — Single Number</a></p>
+<p><em>Every element appears twice except one. Find it. <code>[4,1,2,1,2] -&gt; 4</code>.</em></p>
+<p><strong>Core Insight.</strong> Two answers worth knowing. The <strong>hash</strong> answer: count and return the one with count 1. The <strong>XOR</strong> answer (better — O(1) space): XOR everything; pairs cancel (<code>x ^ x = 0</code>), leaving the loner.</p>
+<pre><code class="language-cpp">// O(1) space, the expected optimal:
+int singleNumber(vector&lt;int&gt;&amp; nums) {
+    int x = 0;
+    for (int v : nums) x ^= v;            // pairs annihilate, the unique survives
+    return x;
+}
+// Hash alternative (O(n) space): count, return the key with odd count.
+</code></pre>
+<p><strong>Complexity.</strong> O(n) time, O(1) space (XOR). <em>A great moment to show range: "I can hash it, but XOR gets O(1) space because equal values cancel." Interviewers love the upgrade.</em></p>
+<hr>
+<h2 id="pattern-recap">Pattern recap</h2>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Pattern</th>
+<th>Tool</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Two Sum</td>
+<td>complement lookup</td>
+<td><code>map&lt;val,idx&gt;</code></td>
+</tr>
+<tr>
+<td>Contains Duplicate (I/II)</td>
+<td>existence</td>
+<td><code>set</code> / <code>map&lt;val,idx&gt;</code></td>
+</tr>
+<tr>
+<td>Happy Number</td>
+<td>cycle via set</td>
+<td><code>set</code></td>
+</tr>
+<tr>
+<td>Valid Anagram</td>
+<td>frequency</td>
+<td><code>int[26]</code></td>
+</tr>
+<tr>
+<td>First Unique Char</td>
+<td>frequency</td>
+<td><code>int[26]</code></td>
+</tr>
+<tr>
+<td>Ransom Note</td>
+<td>frequency containment</td>
+<td><code>int[26]</code></td>
+</tr>
+<tr>
+<td>Jewels and Stones</td>
+<td>membership filter</td>
+<td><code>set</code></td>
+</tr>
+<tr>
+<td>Intersection</td>
+<td>set ops</td>
+<td><code>set</code> + <code>set</code></td>
+</tr>
+<tr>
+<td>Single Number</td>
+<td>XOR (or count)</td>
+<td>none (or <code>map</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>Write all of these blind in under five minutes each before moving on.</p>
+<h2 id="whats-next">What's Next</h2>
+<p><strong>Part 4 — Medium</strong> is the interview core: <strong>Subarray Sum Equals K</strong> (Pattern 5, the prefix-sum jewel), <strong>Longest Consecutive Sequence</strong> (set, O(n)), <strong>Group Anagrams</strong> and <strong>Top-K Frequent</strong> (grouping + selection), and the sliding-window-plus-map problems (Longest Substring Without Repeating, Find All Anagrams). Same patterns — now combined and under pressure.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/hashing-guide/part3.html">Mark as read</button></div>
+<nav class="band pn"><a href="part2.html"><span>Previous</span>Hashing &amp; Hash Maps — Part 2: Core Techniques</a><a href="part4.html"><span>Next</span>Hashing &amp; Hash Maps — Part 4: Medium Problems (The Interview Core)</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

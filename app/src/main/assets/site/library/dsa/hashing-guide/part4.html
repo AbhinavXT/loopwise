@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hashing &amp; Hash Maps — Part 4: Medium Problems (The Interview Core)</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Hashing</p><h1>Hashing &amp; Hash Maps — Part 4: Medium Problems (The Interview Core)</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/hashing-guide/part-04"</p>
+<hr>
+<h1 id="hashing-hash-maps-part-4-medium-problems-the-interview-core">Hashing &amp; Hash Maps — Part 4: Medium Problems (The Interview Core)</h1>
+<blockquote>
+<p>Eleven problems where the five patterns do real work. Chapters: <strong>prefix-sum + map</strong> (1–3, the highest-value cluster), <strong>grouping &amp; selection</strong> (4–5), <strong>sliding window + map</strong> (6–8), <strong>bijection &amp; design</strong> (9–11). Same format: Core Insight, commented code, trace, complexity.</p>
+</blockquote>
+<hr>
+<h2 id="chapter-a-prefix-sum-map">Chapter A — Prefix-Sum + Map</h2>
+<h3 id="a1-subarray-sum-equals-k-the-canonical-medium">A1. Subarray Sum Equals K ★★ (the canonical medium)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/subarray-sum-equals-k/">LC 560 — Subarray Sum Equals K</a></p>
+<p><em>Count contiguous subarrays summing to <code>k</code>. <code>[1,1,1], k=2 -&gt; 2</code>.</em></p>
+<p><strong>Core Insight.</strong> <code>sum(i..j) = prefix[j] − prefix[i−1]</code>, so <code>sum(i..j)=k</code> ⟺ an earlier prefix equals <code>prefix[j] − k</code>. Sweep once, keeping a map of how many times each prefix has occurred; at each <code>j</code>, add the count of <code>prefix − k</code>. Seed <code>cnt[0]=1</code> for subarrays that start at index 0.</p>
+<pre><code class="language-cpp">int subarraySum(vector&lt;int&gt;&amp; nums, int k) {
+    unordered_map&lt;long long,int&gt; cnt;
+    cnt[0] = 1;                            // empty prefix -- enables starts at index 0
+    long long prefix = 0; int res = 0;
+    for (int x : nums) {
+        prefix += x;
+        auto it = cnt.find(prefix - k);
+        if (it != cnt.end()) res += it-&gt;second;   // look up BEFORE inserting
+        cnt[prefix]++;
+    }
+    return res;
+}
+</code></pre>
+<p><strong>Trace</strong> <code>[1,1,1], k=2</code>:</p>
+<pre><code>cnt={0:1} prefix=0
+x1: prefix=1, need -1 absent; cnt={0:1,1:1}
+x1: prefix=2, need 0 present(1) res=1; cnt={0:1,1:1,2:1}
+x1: prefix=3, need 1 present(1) res=2; cnt+={3:1}
+-&gt; 2
+</code></pre>
+<p><strong>Complexity.</strong> O(n) time, O(n) space. <em>The jewel of the topic. Works with negatives (where sliding windows fail). Three reflexes: seed <code>cnt[0]=1</code>, look up before insert, use <code>long long</code>.</em></p>
+<hr>
+<h3 id="a2-continuous-subarray-sum">A2. Continuous Subarray Sum</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/continuous-subarray-sum/">LC 523 — Continuous Subarray Sum</a></p>
+<p><em>Is there a subarray of length ≥ 2 whose sum is a multiple of <code>k</code>? <code>[23,2,4,6,7], k=6 -&gt; true</code> (<code>[2,4]</code>).</em></p>
+<p><strong>Core Insight.</strong> Two prefixes with the <strong>same remainder mod k</strong> bound a subarray whose sum is divisible by k. Map <code>remainder → earliest index</code>; if the same remainder recurs at a distance ≥ 2, success.</p>
+<pre><code class="language-cpp">bool checkSubarraySum(vector&lt;int&gt;&amp; nums, int k) {
+    unordered_map&lt;int,int&gt; firstIdx;      // remainder -&gt; earliest index it appeared
+    firstIdx[0] = -1;                     // prefix-0 sits &quot;before&quot; index 0
+    int prefix = 0;
+    for (int i = 0; i &lt; (int)nums.size(); ++i) {
+        prefix += nums[i];
+        int r = ((prefix % k) + k) % k;   // normalize negatives
+        if (firstIdx.count(r)) {
+            if (i - firstIdx[r] &gt;= 2) return true;  // length &gt;= 2
+        } else firstIdx[r] = i;           // keep the EARLIEST index for max length
+    }
+    return false;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n) time, O(min(n,k)) space. <em>Two new ideas vs A1: the key is <code>prefix mod k</code>, and you store the </em><em>first</em><em> index (not a count) because you need a length. The negative-mod normalization is essential.</em></p>
+<hr>
+<h3 id="a3-longest-consecutive-sequence">A3. Longest Consecutive Sequence ★</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/longest-consecutive-sequence/">LC 128 — Longest Consecutive Sequence</a></p>
+<p><em>Length of the longest run of consecutive integers (any order). <code>[100,4,200,1,3,2] -&gt; 4</code> (<code>1,2,3,4</code>). Must be O(n).</em></p>
+<p><strong>Core Insight.</strong> Put everything in a set. Only <strong>start counting from a number that has no left neighbor</strong> (<code>x−1</code> absent) — that makes each sequence walked exactly once, giving O(n) total despite the inner loop.</p>
+<pre><code class="language-cpp">int longestConsecutive(vector&lt;int&gt;&amp; nums) {
+    unordered_set&lt;int&gt; s(nums.begin(), nums.end());
+    int best = 0;
+    for (int x : s) {
+        if (s.count(x - 1)) continue;     // not a sequence start -&gt; skip
+        int cur = x, len = 1;
+        while (s.count(cur + 1)) { ++cur; ++len; }   // walk right from the start
+        best = max(best, len);
+    }
+    return best;
+}
+</code></pre>
+<p><strong>Trace</strong> set <code>{100,4,200,1,3,2}</code>: start at 1 (no 0) → 1,2,3,4 len4; start at 100 (no 99) len1; start at 200 len1 → best 4.</p>
+<p><strong>Complexity.</strong> O(n) time, O(n) space. <em>The "only start from sequence beginnings" guard is the whole trick — without it, it's O(n²). Be ready to justify the amortized O(n).</em></p>
+<hr>
+<h2 id="chapter-b-grouping-selection">Chapter B — Grouping &amp; Selection</h2>
+<h3 id="b1-group-anagrams">B1. Group Anagrams</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/group-anagrams/">LC 49 — Group Anagrams</a></p>
+<p><em>Group words that are anagrams. (Part 2 §2.5.)</em></p>
+<p><strong>Core Insight.</strong> Canonical key = char-count signature (O(L)) or sorted string (O(L log L)). Push each word into <code>map[key]</code>.</p>
+<pre><code class="language-cpp">vector&lt;vector&lt;string&gt;&gt; groupAnagrams(vector&lt;string&gt;&amp; strs) {
+    unordered_map&lt;string, vector&lt;string&gt;&gt; g;
+    for (auto&amp; w : strs) {
+        int c[26] = {0}; for (char ch : w) c[ch - 'a']++;
+        string key; for (int x : c) { key += '#'; key += to_string(x); }  // delimited
+        g[key].push_back(w);
+    }
+    vector&lt;vector&lt;string&gt;&gt; res;
+    for (auto&amp; [k, v] : g) res.push_back(move(v));
+    return res;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(N·L) time, O(N·L) space. <em>The delimiter in the key prevents count-collisions. Grouping is always "name the equivalence as a key."</em></p>
+<hr>
+<h3 id="b2-top-k-frequent-elements">B2. Top K Frequent Elements</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/top-k-frequent-elements/">LC 347 — Top K Frequent Elements</a></p>
+<p><em>The k most frequent values. <code>[1,1,1,2,2,3], k=2 -&gt; [1,2]</code>.</em></p>
+<p><strong>Core Insight.</strong> Count with a map, then select the top k. <strong>Bucket sort by frequency</strong> gives O(n): a value can appear at most n times, so index an array of buckets by count and read from the high end.</p>
+<pre><code class="language-cpp">vector&lt;int&gt; topKFrequent(vector&lt;int&gt;&amp; nums, int k) {
+    unordered_map&lt;int,int&gt; freq;
+    for (int x : nums) freq[x]++;
+    int n = nums.size();
+    vector&lt;vector&lt;int&gt;&gt; bucket(n + 1);    // bucket[f] = values with frequency f
+    for (auto&amp; [val, f] : freq) bucket[f].push_back(val);
+    vector&lt;int&gt; res;
+    for (int f = n; f &gt;= 1 &amp;&amp; (int)res.size() &lt; k; --f)
+        for (int v : bucket[f]) {
+            res.push_back(v);
+            if ((int)res.size() == k) return res;
+        }
+    return res;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n) time, O(n) space. <em>Bucket-by-frequency beats the heap (<code>O(n log k)</code>) here because frequencies are bounded by n. Mentioning both — and why bucketing wins — is an interview point. (Heaps guide covers the priority-queue alternative.)</em></p>
+<hr>
+<h2 id="chapter-c-sliding-window-map">Chapter C — Sliding Window + Map</h2>
+<h3 id="c1-longest-substring-without-repeating-characters">C1. Longest Substring Without Repeating Characters ★</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/longest-substring-without-repeating-characters/">LC 3 — Longest Substring Without Repeating Characters</a></p>
+<p><em>Length of the longest substring with all distinct chars. <code>"abcabcbb" -&gt; 3</code>.</em></p>
+<p><strong>Core Insight.</strong> Sliding window with a map <code>char → last index</code>. When a repeat falls inside the window, jump the left edge to just past the previous occurrence.</p>
+<pre><code class="language-cpp">int lengthOfLongestSubstring(string s) {
+    unordered_map&lt;char,int&gt; last;         // char -&gt; most recent index
+    int left = 0, best = 0;
+    for (int right = 0; right &lt; (int)s.size(); ++right) {
+        char c = s[right];
+        if (last.count(c) &amp;&amp; last[c] &gt;= left)
+            left = last[c] + 1;           // shrink past the duplicate
+        last[c] = right;
+        best = max(best, right - left + 1);
+    }
+    return best;
+}
+</code></pre>
+<p><strong>Trace</strong> <code>"abcabcbb"</code>: window grows to "abc"(3); at second 'a', left jumps to 1; stays length 3 throughout → best 3.</p>
+<p><strong>Complexity.</strong> O(n) time, O(min(n,Σ)) space. <em>The <code>last[c] &gt;= left</code> guard is the subtle part — an old occurrence outside the window must not pull <code>left</code> backward.</em></p>
+<hr>
+<h3 id="c2-find-all-anagrams-in-a-string">C2. Find All Anagrams in a String</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/find-all-anagrams-in-a-string/">LC 438 — Find All Anagrams in a String</a></p>
+<p><em>All start indices where a substring of <code>s</code> is an anagram of <code>p</code>. <code>s="cbaebabacd", p="abc" -&gt; [0,6]</code>.</em></p>
+<p><strong>Core Insight.</strong> Fixed-size sliding window of length <code>|p|</code>. Maintain the window's char counts; compare to <code>p</code>'s counts. Slide by adding the entering char and removing the leaving one — O(1) per step (or compare 26-length arrays).</p>
+<pre><code class="language-cpp">vector&lt;int&gt; findAnagrams(string s, string p) {
+    vector&lt;int&gt; res;
+    if (s.size() &lt; p.size()) return res;
+    int need[26] = {0}, win[26] = {0};
+    for (char c : p) need[c - 'a']++;
+    int L = p.size();
+    for (int i = 0; i &lt; (int)s.size(); ++i) {
+        win[s[i] - 'a']++;                            // add entering char
+        if (i &gt;= L) win[s[i - L] - 'a']--;            // remove leaving char
+        if (i &gt;= L - 1 &amp;&amp; memcmp(need, win, sizeof need) == 0)
+            res.push_back(i - L + 1);
+    }
+    return res;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n·26) = O(n) time, O(1) space. <em>Fixed-window + frequency-match is a whole sub-pattern. The 26-array compare is O(1); slide by one in/one out.</em></p>
+<hr>
+<h2 id="chapter-d-bijection-design">Chapter D — Bijection &amp; Design</h2>
+<h3 id="d1-isomorphic-strings">D1. Isomorphic Strings</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/isomorphic-strings/">LC 205 — Isomorphic Strings</a></p>
+<p><em>Can characters of <code>s</code> be consistently remapped to <code>t</code>? <code>"egg","add" -&gt; true</code>, <code>"foo","bar" -&gt; false</code>.</em></p>
+<p><strong>Core Insight.</strong> A consistent mapping is a <strong>bijection</strong> — needs <strong>two</strong> maps (s→t and t→s). One map alone misses the "two source chars map to the same target" failure.</p>
+<pre><code class="language-cpp">bool isIsomorphic(string s, string t) {
+    if (s.size() != t.size()) return false;
+    unordered_map&lt;char,char&gt; st, ts;
+    for (int i = 0; i &lt; (int)s.size(); ++i) {
+        char a = s[i], b = t[i];
+        if (st.count(a) &amp;&amp; st[a] != b) return false;  // a already maps elsewhere
+        if (ts.count(b) &amp;&amp; ts[b] != a) return false;  // b already mapped from elsewhere
+        st[a] = b; ts[b] = a;
+    }
+    return true;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n) time, O(Σ) space. <em>Two maps for bijection is the lesson. Same shape solves Word Pattern (map word↔char both directions).</em></p>
+<hr>
+<h3 id="d2-4sum-ii">D2. 4Sum II</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/4sum-ii/">LC 454 — 4Sum II</a></p>
+<p><em>Count tuples <code>(i,j,k,l)</code> with <code>A[i]+B[j]+C[k]+D[l]=0</code>, one index per array.</em></p>
+<p><strong>Core Insight.</strong> Meet in the middle. Hash <strong>all pairwise sums of A and B</strong> into a map (<code>sum → count</code>); for each pair from C and D, look up the negation. Turns O(n⁴) into O(n²).</p>
+<pre><code class="language-cpp">int fourSumCount(vector&lt;int&gt;&amp; A, vector&lt;int&gt;&amp; B, vector&lt;int&gt;&amp; C, vector&lt;int&gt;&amp; D) {
+    unordered_map&lt;int,int&gt; ab;            // sum a+b -&gt; how many ways
+    for (int a : A) for (int b : B) ab[a + b]++;
+    int res = 0;
+    for (int c : C) for (int d : D) {
+        auto it = ab.find(-(c + d));      // need a+b = -(c+d)
+        if (it != ab.end()) res += it-&gt;second;
+    }
+    return res;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n²) time, O(n²) space. <em>"Split the work in half, hash one half, query with the other" (meet-in-the-middle) is a powerful generalization of complement-lookup.</em></p>
+<hr>
+<h3 id="d3-insert-delete-getrandom-o1">D3. Insert Delete GetRandom O(1)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/insert-delete-getrandom-o1/">LC 380 — Insert Delete GetRandom O(1)</a></p>
+<p><em>Design a set with <code>insert</code>, <code>remove</code>, and <code>getRandom</code> — all O(1) average.</em></p>
+<p><strong>Core Insight.</strong> A <strong>dynamic array</strong> (for O(1) random access) <strong>plus a map <code>value → its index</code></strong> (for O(1) locate). To remove in O(1), swap the target with the last element, pop the back, and fix the moved element's index in the map.</p>
+<pre><code class="language-cpp">class RandomizedSet {
+    vector&lt;int&gt; arr;
+    unordered_map&lt;int,int&gt; idx;           // value -&gt; position in arr
+public:
+    bool insert(int val) {
+        if (idx.count(val)) return false;
+        idx[val] = arr.size(); arr.push_back(val);
+        return true;
+    }
+    bool remove(int val) {
+        if (!idx.count(val)) return false;
+        int i = idx[val], last = arr.back();
+        arr[i] = last; idx[last] = i;     // move last into the hole
+        arr.pop_back(); idx.erase(val);   // then drop the hole
+        return true;
+    }
+    int getRandom() { return arr[rand() % arr.size()]; }
+};
+</code></pre>
+<p><strong>Complexity.</strong> O(1) average all ops, O(n) space. <em>The array-plus-index-map combo recurs in design problems. The swap-with-last removal trick is the part to rehearse.</em></p>
+<hr>
+<h2 id="pattern-recap">Pattern recap</h2>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Pattern</th>
+<th>Key idea</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Subarray Sum Equals K</td>
+<td>prefix-sum + map</td>
+<td><code>cnt[0]=1</code>, look up <code>prefix−k</code></td>
+</tr>
+<tr>
+<td>Continuous Subarray Sum</td>
+<td>prefix mod + map (index)</td>
+<td>same remainder, length ≥ 2</td>
+</tr>
+<tr>
+<td>Longest Consecutive Sequence</td>
+<td>set, start-of-run guard</td>
+<td>only count from sequence starts</td>
+</tr>
+<tr>
+<td>Group Anagrams</td>
+<td>grouping by canonical key</td>
+<td>count-signature key</td>
+</tr>
+<tr>
+<td>Top K Frequent</td>
+<td>frequency + bucket sort</td>
+<td>bucket by count, read high end</td>
+</tr>
+<tr>
+<td>Longest Substring w/o Repeat</td>
+<td>sliding window + index map</td>
+<td>jump left past duplicate</td>
+</tr>
+<tr>
+<td>Find All Anagrams</td>
+<td>fixed window + freq match</td>
+<td>one-in/one-out, compare arrays</td>
+</tr>
+<tr>
+<td>Isomorphic Strings</td>
+<td>bijection, two maps</td>
+<td>both directions</td>
+</tr>
+<tr>
+<td>4Sum II</td>
+<td>meet-in-the-middle hash</td>
+<td>hash A+B, query −(C+D)</td>
+</tr>
+<tr>
+<td>Insert/Delete/GetRandom O(1)</td>
+<td>array + index map</td>
+<td>swap-with-last removal</td>
+</tr>
+</tbody>
+</table>
+<h2 id="whats-next">What's Next</h2>
+<p><strong>Part 5 — Hard &amp; Advanced</strong> combines hashing with other structures and scales the window patterns: <strong>LRU/LFU Cache</strong> (map + linked list / map + buckets), <strong>Minimum Window Substring</strong> and <strong>Subarrays with K Distinct</strong> (frequency window with the "at most" trick), <strong>Substring with Concatenation of All Words</strong>, plus <strong>rolling hashes</strong> (Rabin-Karp, Repeated DNA) and the competitive-programming <strong>anti-hash defense</strong>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/hashing-guide/part4.html">Mark as read</button></div>
+<nav class="band pn"><a href="part3.html"><span>Previous</span>Hashing &amp; Hash Maps — Part 3: Easy Problems</a><a href="part5.html"><span>Next</span>Hashing &amp; Hash Maps — Part 5: Hard Problems &amp; Advanced Techniques</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

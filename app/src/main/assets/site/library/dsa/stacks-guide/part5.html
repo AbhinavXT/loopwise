@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stacks &amp; Monotonic Stacks — Part 5: Hard Problems &amp; Advanced Techniques</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Stacks</p><h1>Stacks &amp; Monotonic Stacks — Part 5: Hard Problems &amp; Advanced Techniques</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/stacks-guide/part-05"</p>
+<hr>
+<h1 id="stacks-monotonic-stacks-part-5-hard-problems-advanced-techniques">Stacks &amp; Monotonic Stacks — Part 5: Hard Problems &amp; Advanced Techniques</h1>
+<blockquote>
+<p>The summit. The span formula from Part 2 §2.4 (<code>width = right - left - 1</code>) and the strict-vs-non-strict rule from §2.3 finally do real work. Chapters: <strong>histogram family</strong> (Largest Rectangle, Maximal Rectangle, Trapping Rain Water), <strong>contribution counting</strong> (Sum of Subarray Minimums, Sum of Subarray Ranges — where ties are do-or-die), <strong>full expression parsing</strong> (Basic Calculator I/II/III), <strong>stack-as-recursion</strong> (Longest Valid Parentheses, Max Frequency Stack, Car Fleet), and an <strong>advanced techniques</strong> chapter (the monotonic <em>deque</em>).</p>
+</blockquote>
+<hr>
+<h2 id="chapter-a-the-histogram-family">Chapter A — The Histogram Family</h2>
+<h3 id="a1-largest-rectangle-in-histogram-the-crown-jewel">A1. Largest Rectangle in Histogram ★★★ (the crown jewel)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/largest-rectangle-in-histogram/">LC 84 — Largest Rectangle in Histogram</a></p>
+<p><em>Bars of given heights, width 1 each. Find the largest axis-aligned rectangle. <code>[2,1,5,6,2,3] -&gt; 10</code>.</em></p>
+<p><strong>Core Insight.</strong> For each bar as the rectangle's <strong>height</strong>, the rectangle extends left and right until it hits a <strong>strictly shorter</strong> bar. So bar <code>i</code>'s maximal width is bounded by its <strong>previous smaller</strong> and <strong>next smaller</strong> bars: <code>width = nextSmaller[i] - prevSmaller[i] - 1</code> (the §2.4 span formula). One monotonic (increasing) stack computes this in a single pass: when bar <code>i</code> is shorter than the top, the top has just found its <strong>next smaller</strong> (<code>i</code>), and its <strong>previous smaller</strong> is whatever's now beneath it.</p>
+<pre><code class="language-cpp">int largestRectangleArea(vector&lt;int&gt;&amp; h) {
+    int n = h.size(), best = 0;
+    stack&lt;int&gt; st;                            // indices, heights increasing bottom-&gt;top
+    for (int i = 0; i &lt;= n; ++i) {
+        int cur = (i == n) ? 0 : h[i];        // sentinel 0 flushes the stack at the end
+        while (!st.empty() &amp;&amp; h[st.top()] &gt; cur) {
+            int height = h[st.top()]; st.pop();
+            // left boundary = new top (previous smaller); right boundary = i (next smaller)
+            int leftBound = st.empty() ? -1 : st.top();
+            int width = i - leftBound - 1;     // the span formula
+            best = max(best, height * width);
+        }
+        st.push(i);
+    }
+    return best;
+}
+</code></pre>
+<p><strong>Trace</strong> <code>[2,1,5,6,2,3]</code>:</p>
+<pre><code>i0 h2 push                  st=[0]
+i1 h1: 2&gt;1 pop0: height2,left=-1,width=1-(-1)-1=1,area2; push1   st=[1]
+i2 h5 push                  st=[1,2]
+i3 h6 push                  st=[1,2,3]
+i4 h2: 6&gt;2 pop3: h6,left=2,w=4-2-1=1,area6
+       5&gt;2 pop2: h5,left=1,w=4-1-1=2,area10  &lt;-- best
+       push4                st=[1,4]
+i5 h3 push                  st=[1,4,5]
+i6 sentinel0: pop5 h3,left=4,w=6-4-1=1,area3
+              pop4 h2,left=1,w=6-1-1=4,area8
+              pop1 h1,left=-1,w=6,area6
+-&gt; best = 10
+</code></pre>
+<p><strong>Complexity.</strong> O(n) time, O(n) space. <em>The sentinel <code>0</code> at <code>i==n</code> is the elegant trick that flushes leftover bars without a duplicate loop — every interviewer notices it. This problem is the reason monotonic stacks are worth learning; everything below builds on it.</em></p>
+<hr>
+<h3 id="a2-maximal-rectangle">A2. Maximal Rectangle</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/maximal-rectangle/">LC 85 — Maximal Rectangle</a></p>
+<p><em>Largest all-<code>1</code> rectangle in a binary matrix.</em></p>
+<p><strong>Core Insight.</strong> <strong>Reduce to A1.</strong> Process rows top to bottom, maintaining a histogram where <code>heights[c]</code> = number of consecutive <code>1</code>s ending at the current row in column <code>c</code>. Run Largest-Rectangle-in-Histogram on each row's histogram; the max over all rows is the answer.</p>
+<pre><code class="language-cpp">int maximalRectangle(vector&lt;vector&lt;char&gt;&gt;&amp; mat) {
+    if (mat.empty()) return 0;
+    int cols = mat[0].size(), best = 0;
+    vector&lt;int&gt; h(cols, 0);
+    for (auto&amp; row : mat) {
+        for (int c = 0; c &lt; cols; ++c)
+            h[c] = (row[c] == '1') ? h[c] + 1 : 0;   // extend or reset the column
+        best = max(best, largestRectangleArea(h));   // reuse A1
+    }
+    return best;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(rows × cols) time, O(cols) space. <em>"Build a per-row histogram, then run LRH" is a reduction worth recognizing instantly — the matrix problem is the histogram problem in disguise.</em></p>
+<hr>
+<h3 id="a3-trapping-rain-water-stack-version">A3. Trapping Rain Water (stack version)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/trapping-rain-water/">LC 42 — Trapping Rain Water</a></p>
+<p><em>Bars of given heights; how much water is trapped after rain? <code>[0,1,0,2,1,0,1,3,2,1,2,1] -&gt; 6</code>.</em></p>
+<p><strong>Core Insight.</strong> Water sits in <strong>valleys</strong> bounded by taller bars on both sides. Keep a <strong>decreasing</strong> stack of indices. When a taller bar arrives, it forms the <strong>right wall</strong>; the popped bar is the <strong>valley floor</strong>; the new stack top is the <strong>left wall</strong>. Water added = <code>(min(leftWall, rightWall) - floor) × width</code>.</p>
+<pre><code class="language-cpp">int trap(vector&lt;int&gt;&amp; h) {
+    int n = h.size(), water = 0;
+    stack&lt;int&gt; st;                            // indices, heights decreasing
+    for (int i = 0; i &lt; n; ++i) {
+        while (!st.empty() &amp;&amp; h[st.top()] &lt; h[i]) {
+            int floor = h[st.top()]; st.pop();           // the valley bottom
+            if (st.empty()) break;                       // no left wall -&gt; no water
+            int left = st.top();
+            int width = i - left - 1;
+            int bounded = min(h[left], h[i]) - floor;    // limiting wall height
+            water += bounded * width;
+        }
+        st.push(i);
+    }
+    return water;
+}
+</code></pre>
+<p><strong>Trace</strong> highlight at <code>i=3 (h2)</code> over <code>[0,1,0,2,...]</code>:</p>
+<pre><code>st had indices for h=[...,1,0]; h2 arrives.
+pop floor=0 (idx2): left=idx1(h1), width=3-1-1=1, bounded=min(1,2)-0=1 -&gt; +1
+pop floor=1 (idx1): left=idx0(h0), width=3-0-1=2, bounded=min(0,2)-1=-1&lt;0... actually left wall 0
+... layered fills sum to total 6
+</code></pre>
+<p><strong>Complexity.</strong> O(n) time, O(n) space. <em>Note: the two-pointer solution is O(1) space and often preferred, but the </em><em>stack version is the one that generalizes</em><em> the "valley between two taller walls" insight — present both and say which you'd ship.</em></p>
+<hr>
+<h2 id="chapter-b-contribution-counting-ties-matter">Chapter B — Contribution Counting (ties matter)</h2>
+<h3 id="b1-sum-of-subarray-minimums-strict-vs-non-strict-do-or-die">B1. Sum of Subarray Minimums ★★ (strict-vs-non-strict, do-or-die)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/sum-of-subarray-minimums/">LC 907 — Sum of Subarray Minimums</a></p>
+<p><em>Sum, over </em><em>all</em><em> contiguous subarrays, of each subarray's minimum, mod 1e9+7. <code>[3,1,2,4] -&gt; 17</code>.</em></p>
+<p><strong>Core Insight.</strong> Don't enumerate subarrays (O(n²)). Instead, for each element <code>a[i]</code>, count <strong>how many subarrays have <code>a[i]</code> as their minimum</strong> — that's <code>(i - left) × (right - i)</code>, where <code>left</code> is the previous-smaller index and <code>right</code> is the next-smaller index. Contribution = <code>a[i] × count</code>. Sum over all <code>i</code>. <strong>The catch:</strong> with duplicate values, you must make the boundaries <strong>strict on one side, non-strict on the other</strong>, or subarrays get double-counted. Convention: <strong>previous strictly-smaller</strong> (<code>&gt;=</code> pops) and <strong>next smaller-or-equal</strong> (<code>&gt;</code> pops).</p>
+<pre><code class="language-cpp">int sumSubarrayMins(vector&lt;int&gt;&amp; a) {
+    const int MOD = 1e9 + 7;
+    int n = a.size();
+    vector&lt;int&gt; left(n), right(n);            // counts of extension each way
+    stack&lt;int&gt; st;
+    // previous strictly-smaller: pop while top &gt;= a[i]  (ties go LEFT)
+    for (int i = 0; i &lt; n; ++i) {
+        while (!st.empty() &amp;&amp; a[st.top()] &gt;= a[i]) st.pop();
+        left[i] = st.empty() ? i + 1 : i - st.top();
+        st.push(i);
+    }
+    while (!st.empty()) st.pop();
+    // next smaller-or-equal: pop while top &gt; a[i]   (ties go RIGHT)
+    for (int i = n - 1; i &gt;= 0; --i) {
+        while (!st.empty() &amp;&amp; a[st.top()] &gt; a[i]) st.pop();
+        right[i] = st.empty() ? n - i : st.top() - i;
+        st.push(i);
+    }
+    long long ans = 0;
+    for (int i = 0; i &lt; n; ++i)
+        ans = (ans + (long long)a[i] * left[i] % MOD * right[i]) % MOD;
+    return ans;
+}
+</code></pre>
+<p><strong>Why the asymmetry.</strong> If both sides used <code>&gt;=</code> (or both <code>&gt;</code>), a run of equal minimums would each claim the same subarray, double-counting. Making one side strict and the other non-strict assigns each subarray to <strong>exactly one</strong> representative minimum (the leftmost, say). <em>This is the single most important subtlety in monotonic stacks — Part 2 §2.3 in action.</em></p>
+<p><strong>Trace</strong> <code>[3,1,2,4]</code>: contributions — <code>3</code>:1×1×3=3; <code>1</code>:2×3×1=6; <code>2</code>:1×2×2=4; <code>4</code>:1×1×4=4 → 17.</p>
+<p><strong>Complexity.</strong> O(n) time, O(n) space. <em>If you can derive the strict/non-strict choice live, you've mastered monotonic stacks.</em></p>
+<hr>
+<h3 id="b2-sum-of-subarray-ranges">B2. Sum of Subarray Ranges</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/sum-of-subarray-ranges/">LC 2104 — Sum of Subarray Ranges</a></p>
+<p><em>Sum, over all subarrays, of <code>(max − min)</code>. <code>[1,2,3] -&gt; 4</code>.</em></p>
+<p><strong>Core Insight.</strong> Linearity: <code>Σ(max − min) = Σ max − Σ min</code>. Compute Σ-of-subarray-maximums and Σ-of-subarray-minimums <strong>independently</strong>, each with the B1 contribution technique (flip comparisons for the max version), and subtract.</p>
+<pre><code class="language-cpp">long long subArrayRanges(vector&lt;int&gt;&amp; a) {
+    return sumContribution(a, true) - sumContribution(a, false);
+    // sumContribution with `wantMax=true` flips &gt;= to &lt;= etc., same skeleton as B1
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n) time, O(n) space (two B1-style passes). <em>Decomposing <code>max−min</code> into two independent contribution sums is the elegant move — and a reminder that linearity of summation is your friend.</em></p>
+<hr>
+<h2 id="chapter-c-full-expression-parsing-basic-calculator-series">Chapter C — Full Expression Parsing (Basic Calculator series)</h2>
+<h3 id="c1-basic-calculator-ii-no-parentheses">C1. Basic Calculator II (<code>+ − × ÷</code>, no parentheses)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/basic-calculator-ii/">LC 227 — Basic Calculator II</a></p>
+<p><em>Evaluate <code>"3+2*2" -&gt; 7</code>, <code>" 3/2 " -&gt; 1</code>. Integer division truncates toward zero.</em></p>
+<p><strong>Core Insight.</strong> Handle precedence with a values stack and a <strong>pending operator</strong>: apply <code>×</code>/<code>÷</code> <strong>immediately</strong> to the stack top; defer <code>+</code>/<code>−</code> by pushing the (signed) number. The final answer is the <strong>sum of the stack</strong>.</p>
+<pre><code class="language-cpp">int calculate(string s) {
+    stack&lt;int&gt; st;
+    int num = 0; char op = '+';               // operator preceding `num`
+    for (int i = 0; i &lt; (int)s.size(); ++i) {
+        char c = s[i];
+        if (isdigit(c)) num = num * 10 + (c - '0');
+        if ((!isdigit(c) &amp;&amp; c != ' ') || i + 1 == (int)s.size()) {
+            if      (op == '+') st.push(num);
+            else if (op == '-') st.push(-num);
+            else if (op == '*') { int t = st.top(); st.pop(); st.push(t * num); }
+            else /* '/' */      { int t = st.top(); st.pop(); st.push(t / num); }
+            op = c; num = 0;                  // this operator governs the NEXT number
+        }
+    }
+    int sum = 0; while (!st.empty()) { sum += st.top(); st.pop(); }
+    return sum;
+}
+</code></pre>
+<p><strong>Trace</strong> <code>"3+2*2"</code>: <code>+</code>→push3; <code>+</code>... at <code>+</code> push... → push2; at <code>*</code>, op was <code>+</code>? walk it: actually op tracks the <em>previous</em> operator. push3; on <code>+</code> op='+'; read2; on <code>*</code> apply op'+': push2; op='<em>'; read2 end: apply '</em>': pop2,push4 → stack {3,4} → 7.</p>
+<p><strong>Complexity.</strong> O(n) time, O(n) space. <em>The "apply high-precedence now, defer low-precedence by pushing" idea is the cleanest way to do precedence without an operator stack.</em></p>
+<hr>
+<h3 id="c2-basic-calculator-with-parentheses">C2. Basic Calculator (with parentheses, <code>+ −</code>)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/basic-calculator/">LC 224 — Basic Calculator</a></p>
+<p><em>Evaluate <code>"(1+(4+5+2)-3)+(6+8)" -&gt; 23</code>. Has parentheses; only <code>+</code>/<code>−</code> (and unary minus).</em></p>
+<p><strong>Core Insight.</strong> A <strong>sign stack</strong>. Maintain a running <code>result</code> and current <code>sign</code>. On <code>(</code>, <strong>push the result and the sign so far</strong>, reset to start a sub-expression. On <code>)</code>, fold the sub-expression back: <code>result = savedResult + savedSign × result</code>.</p>
+<pre><code class="language-cpp">int calculate(string s) {
+    stack&lt;int&gt; st;                            // alternating saved results &amp; signs
+    long long result = 0; int sign = 1, num = 0;
+    for (char c : s) {
+        if (isdigit(c)) num = num * 10 + (c - '0');
+        else if (c == '+') { result += sign * num; num = 0; sign = 1; }
+        else if (c == '-') { result += sign * num; num = 0; sign = -1; }
+        else if (c == '(') { st.push(result); st.push(sign); result = 0; sign = 1; }
+        else if (c == ')') {
+            result += sign * num; num = 0;
+            int s2 = st.top(); st.pop();      // sign before the '('
+            int r2 = st.top(); st.pop();      // result before the '('
+            result = r2 + s2 * result;
+        }
+    }
+    return result + sign * num;               // trailing number
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n) time, O(n) space. <em>Pushing <code>(result, sign)</code> on <code>(</code> and folding on <code>)</code> is the canonical "evaluate parenthesized additive expression" technique. </em><em>Basic Calculator III</em><em> (parentheses </em><em>and</em><em> precedence) combines this with C1's value/operator handling — recurse on <code>(</code> or keep a value+op stack per nesting level.</em></p>
+<hr>
+<h2 id="chapter-d-stack-as-recursion-friends">Chapter D — Stack-as-Recursion &amp; Friends</h2>
+<h3 id="d1-longest-valid-parentheses">D1. Longest Valid Parentheses</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/longest-valid-parentheses/">LC 32 — Longest Valid Parentheses</a></p>
+<p><em>Longest valid (well-formed) substring of <code>()</code>. <code>")()())" -&gt; 4</code>.</em></p>
+<p><strong>Core Insight.</strong> Push <strong>indices</strong>, seeding the stack with <code>-1</code> as a "last invalid position" base. On <code>(</code>, push its index. On <code>)</code>, pop; if the stack becomes empty, push this index as a new base; otherwise the current valid length is <code>i − stackTop</code>.</p>
+<pre><code class="language-cpp">int longestValidParentheses(string s) {
+    stack&lt;int&gt; st; st.push(-1);               // base marker
+    int best = 0;
+    for (int i = 0; i &lt; (int)s.size(); ++i) {
+        if (s[i] == '(') st.push(i);
+        else {
+            st.pop();
+            if (st.empty()) st.push(i);        // new base after an unmatched ')'
+            else best = max(best, i - st.top());
+        }
+    }
+    return best;
+}
+</code></pre>
+<p><strong>Trace</strong> <code>")()())"</code>: push-1; <code>)</code>pop-1 empty push0; <code>(</code>push1; <code>)</code>pop1 top0 len2; <code>(</code>push3; <code>)</code>pop3 top0 len4; <code>)</code>pop0 empty push5 → best 4.</p>
+<p><strong>Complexity.</strong> O(n) time, O(n) space. <em>The <code>-1</code> sentinel as "last boundary" is the subtle trick — it makes the length computation a clean subtraction.</em></p>
+<hr>
+<h3 id="d2-maximum-frequency-stack">D2. Maximum Frequency Stack</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/maximum-frequency-stack/">LC 895 — Maximum Frequency Stack</a></p>
+<p><em>Design <code>push</code> and <code>pop</code>, where <code>pop</code> removes the </em><em>most frequent</em><em> element (ties → most recently pushed).</em></p>
+<p><strong>Core Insight.</strong> Two maps + a <strong>stack-of-stacks by frequency</strong>. <code>freq[x]</code> tracks counts; <code>group[f]</code> is a stack of elements that have reached frequency <code>f</code>. Pushing <code>x</code> puts it on <code>group[freq[x]]</code>; popping takes from the highest non-empty <code>group[maxFreq]</code> — automatically the most-frequent, most-recent element.</p>
+<pre><code class="language-cpp">class FreqStack {
+    unordered_map&lt;int,int&gt; freq;
+    unordered_map&lt;int, vector&lt;int&gt;&gt; group;    // freq -&gt; stack of elements at that freq
+    int maxFreq = 0;
+public:
+    void push(int x) {
+        int f = ++freq[x];
+        maxFreq = max(maxFreq, f);
+        group[f].push_back(x);                // x now appears at frequency f
+    }
+    int pop() {
+        int x = group[maxFreq].back();
+        group[maxFreq].pop_back();
+        if (--freq[x] == 0) freq.erase(x);
+        if (group[maxFreq].empty()) --maxFreq;
+        return x;
+    }
+};
+</code></pre>
+<p><strong>Complexity.</strong> O(1) per op, O(n) space. <em>"Bucket elements by their frequency, each bucket a stack" elegantly bakes in the recency tie-break — a beautiful extension of the §2.5 carry-an-aggregate idea.</em></p>
+<hr>
+<h3 id="d3-car-fleet">D3. Car Fleet</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/car-fleet/">LC 853 — Car Fleet</a></p>
+<p><em>Cars at positions heading to a <code>target</code>; a faster car catches a slower one ahead and they form a fleet at the slower speed. Count fleets.</em></p>
+<p><strong>Core Insight.</strong> <strong>Sort by position descending</strong> (closest to target first), compute each car's arrival time <code>(target − pos)/speed</code>. Walk the sorted cars as a stack of fleet arrival-times: a car forms a <strong>new fleet</strong> only if its arrival time is strictly greater than the current lead fleet's (it can't catch up); otherwise it merges. Count the new-fleet events.</p>
+<pre><code class="language-cpp">int carFleet(int target, vector&lt;int&gt;&amp; position, vector&lt;int&gt;&amp; speed) {
+    int n = position.size();
+    vector&lt;pair&lt;int,double&gt;&gt; cars(n);
+    for (int i = 0; i &lt; n; ++i)
+        cars[i] = {position[i], (double)(target - position[i]) / speed[i]};
+    sort(cars.rbegin(), cars.rend());         // by position descending
+    int fleets = 0; double lead = 0;
+    for (auto&amp; [pos, time] : cars) {
+        if (time &gt; lead) { ++fleets; lead = time; }   // can't catch -&gt; new fleet
+        // else it joins the fleet ahead (slower-bounded), lead unchanged
+    }
+    return fleets;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n log n) time (the sort dominates), O(n) space. <em>The "stack of monotone arrival-times" is implicit — you only ever compare against the current lead, so a single variable replaces the stack. Recognizing when a stack collapses to one variable is itself a skill.</em></p>
+<hr>
+<h2 id="chapter-e-advanced-the-monotonic-deque">Chapter E — Advanced: the Monotonic Deque</h2>
+<p>The monotonic <em>deque</em> is the monotonic stack's sibling for <strong>sliding windows</strong> — you need to pop from <strong>both</strong> ends (the front, to evict elements leaving the window; the back, to maintain monotonicity).</p>
+<h3 id="e1-sliding-window-maximum">E1. Sliding Window Maximum</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/sliding-window-maximum/">LC 239 — Sliding Window Maximum</a></p>
+<p><em>Max of every window of size <code>k</code>. <code>[1,3,-1,-3,5,3,6,7], k=3 -&gt; [3,3,5,5,6,7]</code>.</em></p>
+<p><strong>Core Insight.</strong> Keep a <strong>decreasing deque of indices</strong>. Before adding <code>i</code>, pop the <strong>back</strong> while it's smaller than <code>a[i]</code> (those can never be the max again). Pop the <strong>front</strong> if it's outside the window (<code>&lt;= i - k</code>). The front is always the current window's max.</p>
+<pre><code class="language-cpp">#include &lt;deque&gt;
+vector&lt;int&gt; maxSlidingWindow(vector&lt;int&gt;&amp; a, int k) {
+    deque&lt;int&gt; dq;                            // indices, values decreasing front-&gt;back
+    vector&lt;int&gt; res;
+    for (int i = 0; i &lt; (int)a.size(); ++i) {
+        while (!dq.empty() &amp;&amp; dq.front() &lt;= i - k) dq.pop_front();   // evict expired
+        while (!dq.empty() &amp;&amp; a[dq.back()] &lt; a[i]) dq.pop_back();    // maintain monotone
+        dq.push_back(i);
+        if (i &gt;= k - 1) res.push_back(a[dq.front()]);               // window full -&gt; record
+    }
+    return res;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n) time (each index enters/leaves once), O(k) space. <em>The deque generalizes the monotonic stack to windows: same "kick out the dominated" logic at the back, plus an "evict the expired" check at the front. Sliding-window-min/max and "shortest subarray with sum ≥ k" both ride this.</em></p>
+<hr>
+<h2 id="advanced-techniques-recap">Advanced techniques recap</h2>
+<ul>
+<li><strong>Span formula</strong> <code>width = right − left − 1</code> (PSE + NSE) drives the entire histogram family.</li>
+<li><strong>Contribution counting</strong> <code>count = (i − left)(right − i)</code> turns "sum over all subarrays" from O(n²) into O(n) — and <strong>ties force the strict/non-strict split</strong> (§2.3).</li>
+<li><strong>Sentinel values</strong> (the <code>0</code> bar, the <code>-1</code> index base) flush or anchor the stack so you avoid a second cleanup loop.</li>
+<li><strong>Stack collapses to a variable</strong> when you only ever compare against the most recent element (Car Fleet).</li>
+<li><strong>Stack → deque</strong> when the window slides and you must evict from the front (Sliding Window Maximum).</li>
+<li><strong>Carry an aggregate alongside the stack</strong> (min-stack, FreqStack) when you need an O(1) running statistic.</li>
+</ul>
+<h2 id="whats-next">What's Next</h2>
+<p><strong>Part 6 — Interview Strategy &amp; Quick Reference</strong> ties it together: the 5-minute "is this a stack?" decision framework, a phrasing→pattern flowchart, the four templates as copy-paste reference, the strict/non-strict cheat sheet, a complexity table, the seven bugs that cost interviews, communication scripts (including how to <em>say</em> "amortized O(n)" convincingly), and a phased study plan to make all of this automatic.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/stacks-guide/part5.html">Mark as read</button></div>
+<nav class="band pn"><a href="part4.html"><span>Previous</span>Stacks &amp; Monotonic Stacks — Part 4: Medium Problems (The Interview Core)</a><a href="part6.html"><span>Next</span>Stacks &amp; Monotonic Stacks — Part 6: Interview Strategy &amp; Quick Reference</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tries (Prefix Trees) — Part 5: Hard Problems &amp; Advanced Techniques</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Tries</p><h1>Tries (Prefix Trees) — Part 5: Hard Problems &amp; Advanced Techniques</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/tries-guide/part-05"</p>
+<hr>
+<h1 id="tries-prefix-trees-part-5-hard-problems-advanced-techniques">Tries (Prefix Trees) — Part 5: Hard Problems &amp; Advanced Techniques</h1>
+<blockquote>
+<p>The summit. Tries fuse with DP, backtracking, and bit-counting, plus reversed/palindrome tricks. Chapters: <strong>trie + DP/DFS</strong> (Concatenated Words), <strong>trie + clever reversal</strong> (Palindrome Pairs), <strong>trie + backtracking</strong> (Word Squares), <strong>binary-trie counting</strong> (Count Pairs With XOR in a Range), and an <strong>advanced</strong> chapter on compressed tries, ternary search trees, and Aho-Corasick.</p>
+</blockquote>
+<hr>
+<h2 id="chapter-a-trie-dp-dfs">Chapter A — Trie + DP / DFS</h2>
+<h3 id="a1-concatenated-words">A1. Concatenated Words</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/concatenated-words/">LC 472 — Concatenated Words</a></p>
+<p><em>Return all words that are a concatenation of </em><em>two or more</em><em> shorter words from the list. <code>["cat","cats","dog","catsdog"] -&gt; ["catsdog"]</code>.</em></p>
+<p><strong>Core Insight.</strong> Build a trie (or hash set) of all words. For each candidate, <strong>DFS/DP over split points</strong>: from position <code>i</code>, try every trie-prefix that ends a word, recurse from there; a candidate is concatenated if you can reach its end having used ≥ 2 pieces. Memoize positions that fail.</p>
+<pre><code class="language-cpp">struct Node { Node* next[26] = {nullptr}; bool isEnd = false; };
+class Solution {
+    Node* root = new Node();
+    void insert(const string&amp; w){ Node* c=root; for(char ch:w){ if(!c-&gt;next[ch-'a']) c-&gt;next[ch-'a']=new Node(); c=c-&gt;next[ch-'a']; } c-&gt;isEnd=true; }
+    // can s[start..] be formed using &gt;=1 more pieces? `pieces` tracks how many used so far.
+    bool dfs(const string&amp; s, int start, int pieces, vector&lt;int&gt;&amp; memo) {
+        if (start == (int)s.size()) return pieces &gt;= 2;
+        if (memo[start] != -1) return memo[start];
+        Node* cur = root;
+        for (int i = start; i &lt; (int)s.size(); ++i) {
+            if (!cur-&gt;next[s[i]-'a']) break;             // no word continues this way
+            cur = cur-&gt;next[s[i]-'a'];
+            if (cur-&gt;isEnd &amp;&amp; dfs(s, i + 1, pieces + 1, memo))   // split here, recurse
+                return memo[start] = true;
+        }
+        return memo[start] = false;
+    }
+public:
+    vector&lt;string&gt; findAllConcatenatedWordsInADict(vector&lt;string&gt;&amp; words) {
+        for (auto&amp; w : words) if (!w.empty()) insert(w);
+        vector&lt;string&gt; res;
+        for (auto&amp; w : words) {
+            vector&lt;int&gt; memo(w.size(), -1);
+            if (dfs(w, 0, 0, memo)) res.push_back(w);
+        }
+        return res;
+    }
+};
+</code></pre>
+<p><strong>Complexity.</strong> O(N · L²) worst (DP over split points × trie walk). <em>This is </em><em>Word Break</em><em> (DP guide) with a trie supplying the dictionary lookups in O(L) along the scan. The <code>pieces &gt;= 2</code> guard encodes "two or more words." Trie + DP-over-splits is a recurring hard combo.</em></p>
+<hr>
+<h2 id="chapter-b-trie-clever-reversal">Chapter B — Trie + Clever Reversal</h2>
+<h3 id="b1-palindrome-pairs">B1. Palindrome Pairs</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/palindrome-pairs/">LC 336 — Palindrome Pairs</a></p>
+<p><em>Indices <code>(i,j)</code> where <code>words[i] + words[j]</code> is a palindrome. <code>["bat","tab","cat"] -&gt; [[0,1],[1,0]]</code>.</em></p>
+<p><strong>Core Insight.</strong> Insert all words <strong>reversed</strong> into a trie, recording each word's index at its end node and tracking, at every node, which <strong>descendant words are palindromes</strong> (for the case where one word is longer). For each word <code>w</code>, walk its characters down the reversed-trie; at points where the remaining part of <code>w</code> is itself a palindrome, a stored word completes a pair.</p>
+<pre><code class="language-cpp">// Structure: Node { int wordIndex = -1; vector&lt;int&gt; palBelow; Node* next[26]; }
+// Build: for each word reversed, insert; at each node store indices of words whose
+//        *unconsumed prefix* (the part still hanging below) is a palindrome.
+// Query word w (length n): walk down by w[0..]; three cases ---
+//   (1) remaining of w is empty and node-&gt;wordIndex is a different word that itself
+//       is consumed -&gt; pair if that stored word is a palindrome-completion;
+//   (2) we land exactly on a stored word end and the rest of w is a palindrome -&gt; pair;
+//   (3) trie has extra chars below forming a palindrome (node-&gt;palBelow) -&gt; pairs.
+</code></pre>
+<p><strong>Complexity.</strong> O(N · L²) (the L² from palindrome checks on substrings), O(N · L) space. <em>The full code is long; the </em><em>insight</em><em> is what's tested: "concatenation is a palindrome" splits into cases handled by a </em><em>reversed-word trie plus per-node palindrome markers.</em><em> Hash-map solutions exist too — but the trie version is the structural one. Be ready to explain the three pairing cases even if you don't finish the code.</em></p>
+<hr>
+<h2 id="chapter-c-trie-backtracking">Chapter C — Trie + Backtracking</h2>
+<h3 id="b2-word-squares">B2. Word Squares</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/word-squares/">LC 425 — Word Squares</a></p>
+<p><em>Build all "word squares" from a list — N×N grids where row k and column k read the same word. Uses a trie for prefix lookup during backtracking.</em></p>
+<p><strong>Core Insight.</strong> Backtrack row by row. After placing <code>k</code> rows, the prefix of row <code>k</code> is <strong>fixed by the columns already written</strong> (column <code>k</code>'s first <code>k</code> letters). Use the trie's <strong><code>wordsWithPrefix</code></strong> to fetch only the candidate words that fit, pruning massively.</p>
+<pre><code class="language-cpp">// Node stores, per prefix, the list of word indices passing through (built on insert).
+// backtrack(step):
+//   if step == n: record the square; return
+//   build prefix = for r in [0..step): square[r][step]      (the forced column letters)
+//   for each candidate word with that prefix (trie lookup):
+//        square.push_back(candidate); backtrack(step+1); square.pop_back();
+</code></pre>
+<p><strong>Complexity.</strong> Exponential in the worst case, but the trie prefix-pruning makes it tractable. <em>The trie's role is </em><em>candidate generation</em><em>: instead of trying all words at each row, it hands back only those matching the forced prefix. Same "trie prunes the search tree" idea as Word Search II.</em></p>
+<hr>
+<h2 id="chapter-d-binary-trie-counting">Chapter D — Binary-Trie Counting</h2>
+<h3 id="d1-count-pairs-with-xor-in-a-range">D1. Count Pairs With XOR in a Range</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/count-pairs-with-xor-in-a-range/">LC 1803 — Count Pairs With XOR in a Range</a></p>
+<p><em>Count pairs <code>(i,j)</code> with <code>low ≤ nums[i] ^ nums[j] ≤ high</code>.</em></p>
+<p><strong>Core Insight.</strong> Reduce range to prefix: <code>count(≤high) − count(≤low−1)</code>. Build a binary trie with a <strong>subtree count</strong> per node. To count pairs with <code>x ^ a &lt; limit</code>, walk the trie bit by bit: where <code>limit</code>'s bit is 1, all numbers taking the <code>x</code>-matching branch give XOR-bit 0 &lt; 1 so the <strong>entire subtree counts</strong> — add its size and descend the other branch; where <code>limit</code>'s bit is 0, you must descend the branch keeping XOR-bit 0.</p>
+<pre><code class="language-cpp">struct BitNode { BitNode* next[2]={nullptr,nullptr}; int cnt = 0; };
+// insert: walk MSB-&gt;LSB, ++cnt at each visited node.
+// countLess(x, limit): pairs a in trie with (x ^ a) &lt; limit
+//   for b = B..0:
+//     xb = (x&gt;&gt;b)&amp;1; lb = (limit&gt;&gt;b)&amp;1;
+//     if lb == 1:  add cnt of child[xb]   (those keep XOR-bit 0 &lt; 1, all qualify)
+//                  descend child[xb^1]      (XOR-bit 1, still need lower bits &lt; limit)
+//     else:        descend child[xb]        (must match to keep XOR-bit 0)
+//     if no child to descend: break
+// Answer: sum over j of countLess(nums[j], high+1) - countLess(nums[j], low),
+//         inserting nums[j] as you go to count each pair once.
+</code></pre>
+<p><strong>Complexity.</strong> O(n · B) time, O(n · B) space. <em>The </em><em>subtree-count per node</em><em> turns the binary trie from "find one extreme" into "count many" — the counting analog of Maximum XOR. The "when limit's bit is 1, a whole subtree qualifies" observation is the crux.</em></p>
+<hr>
+<h2 id="chapter-e-advanced-compressed-tries-tsts-and-aho-corasick">Chapter E — Advanced: Compressed Tries, TSTs, and Aho-Corasick</h2>
+<p>Standard tries waste space — long non-branching chains use one node per character, and array nodes burn 26 pointers each. The advanced variants fix this and extend tries' reach.</p>
+<p><strong>Compressed trie / radix tree (Patricia trie).</strong> Collapse each non-branching chain into a <strong>single edge labeled with a substring</strong>. <code>"romane", "romanus"</code> share one edge <code>"roman"</code> then branch. Memory drops dramatically; lookups still O(L). Used in IP routing tables and <code>std::map</code>-like ordered string maps where memory matters.</p>
+<pre><code>plain:  r-o-m-a-n-e          compressed:   &quot;roman&quot; --- &quot;e&quot;
+        r-o-m-a-n-u-s                              \__ &quot;us&quot;
+</code></pre>
+<p><strong>Ternary search tree (TST).</strong> Each node has three children — <em>less</em>, <em>equal</em>, <em>greater</em> — like a BST keyed on characters. Far more memory-efficient than 26-array tries for sparse/large alphabets, with O(L + log Σ) lookups. A practical middle ground between array-trie speed and map-trie memory.</p>
+<p><strong>Aho-Corasick — multi-pattern matching.</strong> Build a trie of all patterns, then add <strong>failure links</strong> (like KMP's failure function generalized to a trie): on a mismatch, jump to the longest proper suffix that's still a trie prefix. This finds <strong>all occurrences of all patterns</strong> in a text in <strong>O(text + total pattern length + #matches)</strong> — one pass, regardless of how many patterns. It's the heavyweight tool behind virus scanners and <code>grep -f</code>. The trie is the skeleton; the failure links (built by BFS) are what make it linear.</p>
+<pre><code>Patterns {he, she, his, hers} -&gt; trie + failure links (BFS) -&gt; scan text once,
+following goto edges and failure links, emitting matches at output nodes.
+</code></pre>
+<blockquote>
+<p><strong>When to mention these:</strong> if an interviewer pushes on memory ("the trie is too big") → compressed trie or TST. If the problem is "find all of these many patterns in this text" → Aho-Corasick (and say "it's a trie plus KMP-style failure links"). Naming the right advanced structure, even without coding it, signals depth.</p>
+</blockquote>
+<hr>
+<h2 id="advanced-techniques-recap">Advanced techniques recap</h2>
+<ul>
+<li><strong>Trie + DP-over-splits</strong> solves concatenation/word-break with O(L) dictionary lookups (Concatenated Words).</li>
+<li><strong>Reversed-word trie</strong> turns suffix/palindrome questions into prefix questions (Palindrome Pairs, Stream of Characters).</li>
+<li><strong>Trie as candidate generator</strong> prunes backtracking search trees (Word Search II, Word Squares).</li>
+<li><strong>Binary trie + subtree counts</strong> answers XOR <strong>range-counting</strong>, not just maximization.</li>
+<li><strong>Offline + monotone insertion</strong> handles XOR queries with element constraints.</li>
+<li><strong>Compressed trie / TST</strong> cut memory; <strong>Aho-Corasick</strong> (trie + failure links) does linear multi-pattern matching.</li>
+</ul>
+<h2 id="whats-next">What's Next</h2>
+<p><strong>Part 6 — Interview Strategy &amp; Quick Reference</strong> ties it together: the 5-minute "is this a trie?" decision framework, a phrasing→pattern flowchart, the templates (node, ops, DFS, binary trie) as copy-paste reference, the array-vs-map decision, complexity table, the seven bugs (led by the forgotten <code>isEnd</code> and MSB-ordering), communication scripts, and a phased study plan — plus a closing note, since this completes the core series.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/tries-guide/part5.html">Mark as read</button></div>
+<nav class="band pn"><a href="part4.html"><span>Previous</span>Tries (Prefix Trees) — Part 4: Medium Problems (The Interview Core)</a><a href="part6.html"><span>Next</span>Tries (Prefix Trees) — Part 6: Interview Strategy &amp; Quick Reference</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

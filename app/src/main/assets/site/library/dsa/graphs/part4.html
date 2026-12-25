@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graph Algorithms Mastery Guide — Part 4: Medium Problems</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Graphs</p><h1>Graph Algorithms Mastery Guide — Part 4: Medium Problems</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/graphs/part-04"</p>
+<hr>
+<h1 id="graph-algorithms-mastery-guide-part-4-medium-problems">Graph Algorithms Mastery Guide — Part 4: Medium Problems</h1>
+<h2 id="introduction-the-interview-core">Introduction: The Interview Core</h2>
+<p>This part introduces the <em>named algorithms</em> that most interviews actually test: <strong>topological sort</strong>, <strong>cycle detection</strong>, <strong>bipartite checking</strong>, <strong>union-find (DSU)</strong>, and <strong>Dijkstra's algorithm</strong>. Each is a traversal with a specific piece of extra bookkeeping — in-degree counts, a recursion-color array, a parent-forest, or a priority queue. Learn the template and the <em>when</em>, and these stop being intimidating.</p>
+<p>The meta-skill: matching the question to the algorithm. "Valid order with prerequisites" → topological sort. "Same group / redundant edge" → union-find. "Shortest path with weights" → Dijkstra. We state the modeling for every problem so this mapping becomes reflexive.</p>
+<hr>
+<h2 id="chapter-1-topological-sort">Chapter 1: Topological Sort</h2>
+<p>A <strong>topological order</strong> of a DAG lists vertices so every edge <code>u → v</code> has <code>u</code> before <code>v</code>. It answers "in what order can I do tasks with dependencies?" Two standard methods.</p>
+<h3 id="kahns-algorithm-bfs-with-in-degrees">Kahn's Algorithm (BFS with in-degrees)</h3>
+<p>Repeatedly remove a vertex with in-degree 0 (no remaining prerequisites). If you can't process all vertices, the graph has a cycle.</p>
+<pre><code class="language-cpp">#include &lt;queue&gt;
+vector&lt;int&gt; topoSort(int V, vector&lt;vector&lt;int&gt;&gt;&amp; adj) {
+    vector&lt;int&gt; indeg(V, 0);
+    for (int u = 0; u &lt; V; u++)
+        for (int v : adj[u]) indeg[v]++;          // count incoming edges
+
+    queue&lt;int&gt; q;
+    for (int u = 0; u &lt; V; u++) if (indeg[u] == 0) q.push(u);   // sources
+
+    vector&lt;int&gt; order;
+    while (!q.empty()) {
+        int u = q.front(); q.pop();
+        order.push_back(u);
+        for (int v : adj[u])
+            if (--indeg[v] == 0) q.push(v);        // v's prerequisites are all done
+    }
+    return (int)order.size() == V ? order : vector&lt;int&gt;{};   // empty = cycle exists
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(V + E), <strong>Space</strong> O(V). The "did we process all V?" check is also a <strong>cycle detector</strong>: a leftover vertex always sits in a cycle.</li>
+</ul>
+<h3 id="dfs-based-topological-sort">DFS-Based Topological Sort</h3>
+<p>Run DFS; push each vertex onto a stack in <em>post-order</em> (after all its descendants). The reversed post-order is a valid topological order.</p>
+<pre><code class="language-cpp">void dfsTopo(int u, vector&lt;vector&lt;int&gt;&gt;&amp; adj, vector&lt;bool&gt;&amp; visited, vector&lt;int&gt;&amp; order) {
+    visited[u] = true;
+    for (int v : adj[u]) if (!visited[v]) dfsTopo(v, adj, visited, order);
+    order.push_back(u);                            // post-order: after descendants
+}
+vector&lt;int&gt; topoSortDFS(int V, vector&lt;vector&lt;int&gt;&gt;&amp; adj) {
+    vector&lt;bool&gt; visited(V, false);
+    vector&lt;int&gt; order;
+    for (int u = 0; u &lt; V; u++) if (!visited[u]) dfsTopo(u, adj, visited, order);
+    reverse(order.begin(), order.end());           // reverse post-order = topo order
+    return order;
+}
+</code></pre>
+<h3 id="problem-1-course-schedule-leetcode-207">Problem 1: Course Schedule (LeetCode 207)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/course-schedule/">LC 207 — Course Schedule</a></p>
+<p><strong>Problem</strong>: Can you finish all courses given prerequisite pairs <code>[a, b]</code> ("b before a")?</p>
+<p><strong>Modeling</strong>: courses are nodes; <code>b → a</code> are directed edges. You can finish iff the graph is a <strong>DAG</strong> (no cycle) — exactly Kahn's "processed all vertices" test.</p>
+<pre><code class="language-cpp">bool canFinish(int n, vector&lt;vector&lt;int&gt;&gt;&amp; prerequisites) {
+    vector&lt;vector&lt;int&gt;&gt; adj(n);
+    vector&lt;int&gt; indeg(n, 0);
+    for (auto&amp; p : prerequisites) { adj[p[1]].push_back(p[0]); indeg[p[0]]++; }
+    queue&lt;int&gt; q;
+    for (int i = 0; i &lt; n; i++) if (indeg[i] == 0) q.push(i);
+    int done = 0;
+    while (!q.empty()) {
+        int u = q.front(); q.pop(); done++;
+        for (int v : adj[u]) if (--indeg[v] == 0) q.push(v);
+    }
+    return done == n;                              // all processed -&gt; no cycle -&gt; possible
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(V + E), <strong>Space</strong> O(V + E).</li>
+</ul>
+<h3 id="problem-2-course-schedule-ii-leetcode-210">Problem 2: Course Schedule II (LeetCode 210)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/course-schedule-ii/">LC 210 — Course Schedule II</a></p>
+<p><strong>Problem</strong>: Return a valid order to take all courses, or empty if impossible.</p>
+<p><strong>The Core Insight</strong>: Kahn's algorithm — the processing order <em>is</em> the answer. Return it only if all courses were processed.</p>
+<pre><code class="language-cpp">vector&lt;int&gt; findOrder(int n, vector&lt;vector&lt;int&gt;&gt;&amp; prerequisites) {
+    vector&lt;vector&lt;int&gt;&gt; adj(n);
+    vector&lt;int&gt; indeg(n, 0);
+    for (auto&amp; p : prerequisites) { adj[p[1]].push_back(p[0]); indeg[p[0]]++; }
+    queue&lt;int&gt; q;
+    for (int i = 0; i &lt; n; i++) if (indeg[i] == 0) q.push(i);
+    vector&lt;int&gt; order;
+    while (!q.empty()) {
+        int u = q.front(); q.pop(); order.push_back(u);
+        for (int v : adj[u]) if (--indeg[v] == 0) q.push(v);
+    }
+    return (int)order.size() == n ? order : vector&lt;int&gt;{};
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(V + E), <strong>Space</strong> O(V + E).</li>
+</ul>
+<hr>
+<h2 id="chapter-2-cycle-detection">Chapter 2: Cycle Detection</h2>
+<h3 id="directed-graphs-three-color-dfs">Directed Graphs — Three-Color DFS</h3>
+<p>A cycle exists if DFS ever reaches a vertex currently <strong>on the recursion stack</strong> (gray). Colors: white (unvisited), gray (in progress), black (done).</p>
+<pre><code class="language-cpp">vector&lt;int&gt; color;   // 0 white, 1 gray (on stack), 2 black (finished)
+bool hasCycleDirected(int u, vector&lt;vector&lt;int&gt;&gt;&amp; adj) {
+    color[u] = 1;                                  // gray: entering
+    for (int v : adj[u]) {
+        if (color[v] == 1) return true;            // back-edge to a gray vertex = cycle
+        if (color[v] == 0 &amp;&amp; hasCycleDirected(v, adj)) return true;
+    }
+    color[u] = 2;                                  // black: done
+    return false;
+}
+</code></pre>
+<p>The distinction matters: reaching a <strong>black</strong> vertex is fine (already fully explored, no cycle through it); reaching a <strong>gray</strong> one means you've looped back onto your current path.</p>
+<h3 id="undirected-graphs-dfs-tracking-the-parent">Undirected Graphs — DFS Tracking the Parent</h3>
+<p>In an undirected graph, the edge back to where you came from isn't a cycle. A cycle exists only if you reach an already-visited vertex that <em>isn't</em> your parent.</p>
+<pre><code class="language-cpp">bool hasCycleUndirected(int u, int parent, vector&lt;vector&lt;int&gt;&gt;&amp; adj, vector&lt;bool&gt;&amp; visited) {
+    visited[u] = true;
+    for (int v : adj[u]) {
+        if (!visited[v]) {
+            if (hasCycleUndirected(v, u, adj, visited)) return true;
+        } else if (v != parent) {
+            return true;                           // visited, not parent -&gt; cycle
+        }
+    }
+    return false;
+}
+</code></pre>
+<h3 id="problem-3-graph-valid-tree-leetcode-261">Problem 3: Graph Valid Tree (LeetCode 261)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/graph-valid-tree/">LC 261 — Graph Valid Tree</a></p>
+<p><strong>Problem</strong>: Do <code>n</code> nodes and an edge list form a valid tree?</p>
+<p><strong>The Core Insight</strong>: A graph is a tree iff it is <strong>connected</strong> <em>and</em> has <strong>no cycle</strong> — equivalently, connected with exactly <code>n - 1</code> edges. Check the edge count, then verify connectivity with one traversal.</p>
+<pre><code class="language-cpp">bool validTree(int n, vector&lt;vector&lt;int&gt;&gt;&amp; edges) {
+    if ((int)edges.size() != n - 1) return false;  // tree has exactly n-1 edges
+    vector&lt;vector&lt;int&gt;&gt; adj(n);
+    for (auto&amp; e : edges) { adj[e[0]].push_back(e[1]); adj[e[1]].push_back(e[0]); }
+    vector&lt;bool&gt; visited(n, false);
+    stack&lt;int&gt; st; st.push(0); visited[0] = true; int count = 1;
+    while (!st.empty()) {
+        int u = st.top(); st.pop();
+        for (int v : adj[u]) if (!visited[v]) { visited[v] = true; count++; st.push(v); }
+    }
+    return count == n;                             // connected? (n-1 edges + connected = tree)
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(V + E), <strong>Space</strong> O(V + E). The <code>n-1</code> edges check makes the cycle check free — with exactly <code>n-1</code> edges, connected ⟺ acyclic.</li>
+</ul>
+<hr>
+<h2 id="chapter-3-bipartite-checking">Chapter 3: Bipartite Checking</h2>
+<h3 id="problem-4-is-graph-bipartite-leetcode-785">Problem 4: Is Graph Bipartite? (LeetCode 785)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/is-graph-bipartite/">LC 785 — Is Graph Bipartite</a></p>
+<p><strong>Problem</strong>: Can the vertices be 2-colored so no edge joins same-colored vertices?</p>
+<p><strong>The Core Insight</strong>: BFS/DFS, coloring each vertex the opposite of its parent. A conflict (a neighbor already has your color) means it's not bipartite. Handle disconnected components by looping over all vertices.</p>
+<pre><code class="language-cpp">bool isBipartite(vector&lt;vector&lt;int&gt;&gt;&amp; graph) {
+    int n = graph.size();
+    vector&lt;int&gt; color(n, -1);                      // -1 = uncolored
+    for (int start = 0; start &lt; n; start++) {
+        if (color[start] != -1) continue;
+        queue&lt;int&gt; q; q.push(start); color[start] = 0;
+        while (!q.empty()) {
+            int u = q.front(); q.pop();
+            for (int v : graph[u]) {
+                if (color[v] == -1) { color[v] = color[u] ^ 1; q.push(v); }   // opposite color
+                else if (color[v] == color[u]) return false;                   // conflict
+            }
+        }
+    }
+    return true;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(V + E), <strong>Space</strong> O(V). <code>color[u] ^ 1</code> flips 0↔1. Bipartite checking underlies matching problems and "split into two teams with no internal conflict" framings.</li>
+</ul>
+<hr>
+<h2 id="chapter-4-union-find-disjoint-set-union">Chapter 4: Union-Find (Disjoint Set Union)</h2>
+<p>DSU maintains a partition of elements into disjoint sets, supporting near-O(1) "are these two in the same set?" and "merge these two sets." It's <em>the</em> tool for connectivity, equivalence, and incremental edge-adding problems.</p>
+<h3 id="the-template-path-compression-union-by-rank">The Template (path compression + union by rank)</h3>
+<pre><code class="language-cpp">struct DSU {
+    vector&lt;int&gt; parent, rank_;
+    DSU(int n) : parent(n), rank_(n, 0) {
+        for (int i = 0; i &lt; n; i++) parent[i] = i;   // each element its own set
+    }
+    int find(int x) {
+        if (parent[x] != x) parent[x] = find(parent[x]);   // path compression
+        return parent[x];
+    }
+    bool unite(int a, int b) {                       // returns false if already united
+        int ra = find(a), rb = find(b);
+        if (ra == rb) return false;
+        if (rank_[ra] &lt; rank_[rb]) swap(ra, rb);     // attach smaller tree under larger
+        parent[rb] = ra;
+        if (rank_[ra] == rank_[rb]) rank_[ra]++;
+        return true;
+    }
+};
+</code></pre>
+<p>With both optimizations, <code>m</code> operations cost ~<strong>O(m · α(n))</strong>, where α (inverse Ackermann) is effectively a small constant. The <code>unite</code> returning <code>false</code> when two elements are <em>already</em> connected is the key to detecting redundant edges.</p>
+<h3 id="problem-5-number-of-provinces-leetcode-547">Problem 5: Number of Provinces (LeetCode 547)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/friend-circles/">LC 547 — Number of Provinces</a></p>
+<p><strong>Problem</strong>: Given an <code>n × n</code> "is-connected" matrix, count the connected groups of cities.</p>
+<p><strong>The Core Insight</strong>: Union every connected pair; the number of provinces is the number of distinct roots.</p>
+<pre><code class="language-cpp">int findCircleNum(vector&lt;vector&lt;int&gt;&gt;&amp; isConnected) {
+    int n = isConnected.size();
+    DSU dsu(n);
+    for (int i = 0; i &lt; n; i++)
+        for (int j = i + 1; j &lt; n; j++)
+            if (isConnected[i][j]) dsu.unite(i, j);
+    int provinces = 0;
+    for (int i = 0; i &lt; n; i++) if (dsu.find(i) == i) provinces++;   // count roots
+    return provinces;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n² · α), <strong>Space</strong> O(n).</li>
+</ul>
+<h3 id="problem-6-redundant-connection-leetcode-684">Problem 6: Redundant Connection (LeetCode 684)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/redundant-connection/">LC 684 — Redundant Connection</a></p>
+<p><strong>Problem</strong>: A tree had one extra edge added, forming exactly one cycle. Return that edge.</p>
+<p><strong>The Core Insight</strong>: Add edges one by one with DSU. The first edge whose endpoints are <em>already</em> in the same set is the redundant one.</p>
+<pre><code class="language-cpp">vector&lt;int&gt; findRedundantConnection(vector&lt;vector&lt;int&gt;&gt;&amp; edges) {
+    int n = edges.size();
+    DSU dsu(n + 1);                                // nodes are 1..n
+    for (auto&amp; e : edges)
+        if (!dsu.unite(e[0], e[1])) return e;      // already connected -&gt; this edge closes a cycle
+    return {};
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n · α), <strong>Space</strong> O(n). This "edge that fails to unite is the cycle-closer" idiom is pure DSU.</li>
+</ul>
+<h3 id="problem-7-number-of-operations-to-make-network-connected-leetcode-1319">Problem 7: Number of Operations to Make Network Connected (LeetCode 1319)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/number-of-operations-to-make-network-connected/">LC 1319 — Number of Operations to Make Network Connected</a></p>
+<p><strong>Problem</strong>: With <code>n</code> computers and some cables, you may move cables. Minimum moves to connect everyone (or -1 if impossible).</p>
+<p><strong>The Core Insight</strong>: You need at least <code>(components - 1)</code> cables to join <code>components</code> groups. You can only succeed if you have enough spare cables: <code>edges ≥ n - 1</code>.</p>
+<pre><code class="language-cpp">int makeConnected(int n, vector&lt;vector&lt;int&gt;&gt;&amp; connections) {
+    if ((int)connections.size() &lt; n - 1) return -1;   // not enough cables to ever connect
+    DSU dsu(n);
+    int components = n;
+    for (auto&amp; c : connections)
+        if (dsu.unite(c[0], c[1])) components--;       // each successful merge reduces count
+    return components - 1;                             // bridges needed to join the groups
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(E · α), <strong>Space</strong> O(n). Counting components by decrementing on each successful union is a clean DSU pattern.</li>
+</ul>
+<hr>
+<h2 id="chapter-5-dijkstras-algorithm-weighted-shortest-paths">Chapter 5: Dijkstra's Algorithm — Weighted Shortest Paths</h2>
+<p>When edges have <strong>non-negative weights</strong>, BFS no longer gives shortest paths (fewest edges ≠ least cost). <strong>Dijkstra</strong> fixes this: a BFS that always expands the <em>closest unfinalized</em> vertex next, using a min-priority-queue.</p>
+<h3 id="the-template">The Template</h3>
+<pre><code class="language-cpp">#include &lt;queue&gt;
+vector&lt;int&gt; dijkstra(int src, int V, vector&lt;vector&lt;pair&lt;int,int&gt;&gt;&gt;&amp; adj) {
+    // adj[u] = list of {neighbor, weight}
+    const int INF = 1e9;
+    vector&lt;int&gt; dist(V, INF);
+    priority_queue&lt;pair&lt;int,int&gt;, vector&lt;pair&lt;int,int&gt;&gt;, greater&lt;&gt;&gt; pq;  // min-heap {dist, node}
+    dist[src] = 0;
+    pq.push({0, src});
+    while (!pq.empty()) {
+        auto [d, u] = pq.top(); pq.pop();
+        if (d &gt; dist[u]) continue;                 // stale entry -&gt; skip
+        for (auto [v, w] : adj[u]) {
+            if (dist[u] + w &lt; dist[v]) {           // relax the edge
+                dist[v] = dist[u] + w;
+                pq.push({dist[v], v});
+            }
+        }
+    }
+    return dist;
+}
+</code></pre>
+<p>Two essentials: the <strong><code>if (d &gt; dist[u]) continue;</code></strong> guard discards outdated heap entries (we never decrease-key; we just push duplicates and skip stale ones), and Dijkstra <strong>requires non-negative weights</strong> — a negative edge can break the "finalized" invariant (use Bellman-Ford then, Part 5).</p>
+<ul>
+<li><strong>Time</strong> O((V + E) log V), <strong>Space</strong> O(V).</li>
+</ul>
+<h3 id="problem-8-network-delay-time-leetcode-743">Problem 8: Network Delay Time (LeetCode 743)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/network-delay-time/">LC 743 — Network Delay Time</a></p>
+<p><strong>Problem</strong>: A signal starts at node <code>k</code>; <code>times[i] = [u, v, w]</code> is a directed edge with travel time <code>w</code>. How long until every node receives it (or -1)?</p>
+<p><strong>The Core Insight</strong>: Dijkstra from <code>k</code>; the answer is the <strong>maximum</strong> shortest-distance over all nodes (the last to receive). -1 if any node is unreachable.</p>
+<pre><code class="language-cpp">int networkDelayTime(vector&lt;vector&lt;int&gt;&gt;&amp; times, int n, int k) {
+    vector&lt;vector&lt;pair&lt;int,int&gt;&gt;&gt; adj(n + 1);
+    for (auto&amp; t : times) adj[t[0]].push_back({t[1], t[2]});
+    vector&lt;int&gt; dist = dijkstra(k, n + 1, adj);    // (template above; ignore index 0)
+    int ans = 0;
+    for (int i = 1; i &lt;= n; i++) {
+        if (dist[i] &gt;= 1e9) return -1;             // unreachable
+        ans = max(ans, dist[i]);
+    }
+    return ans;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O((V + E) log V), <strong>Space</strong> O(V + E).</li>
+</ul>
+<h3 id="problem-9-path-with-minimum-effort-leetcode-1631">Problem 9: Path With Minimum Effort (LeetCode 1631)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/path-with-minimum-effort/">LC 1631 — Path With Minimum Effort</a></p>
+<p><strong>Problem</strong>: In a height grid, the "effort" of a path is the maximum absolute height difference between consecutive cells. Minimize it from top-left to bottom-right.</p>
+<p><strong>The Core Insight</strong>: A Dijkstra variant where "distance" is the <em>bottleneck</em> (max edge so far) rather than a sum. Relax with <code>max(effortSoFar, |height diff|)</code>.</p>
+<pre><code class="language-cpp">int minimumEffortPath(vector&lt;vector&lt;int&gt;&gt;&amp; h) {
+    int rows = h.size(), cols = h[0].size();
+    vector&lt;vector&lt;int&gt;&gt; effort(rows, vector&lt;int&gt;(cols, 1e9));
+    priority_queue&lt;tuple&lt;int,int,int&gt;, vector&lt;tuple&lt;int,int,int&gt;&gt;, greater&lt;&gt;&gt; pq;
+    pq.push({0, 0, 0});                            // {effort, r, c}
+    effort[0][0] = 0;
+    int dr[] = {-1,1,0,0}, dc[] = {0,0,-1,1};
+    while (!pq.empty()) {
+        auto [e, r, c] = pq.top(); pq.pop();
+        if (r == rows-1 &amp;&amp; c == cols-1) return e;
+        if (e &gt; effort[r][c]) continue;
+        for (int d = 0; d &lt; 4; d++) {
+            int nr = r + dr[d], nc = c + dc[d];
+            if (nr &gt;= 0 &amp;&amp; nr &lt; rows &amp;&amp; nc &gt;= 0 &amp;&amp; nc &lt; cols) {
+                int ne = max(e, abs(h[nr][nc] - h[r][c]));   // bottleneck relaxation
+                if (ne &lt; effort[nr][nc]) { effort[nr][nc] = ne; pq.push({ne, nr, nc}); }
+            }
+        }
+    }
+    return 0;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(rows·cols·log), <strong>Space</strong> O(rows·cols). Dijkstra generalizes to any relaxation that's <em>monotonic</em> — sum, max, or product — not just sums.</li>
+</ul>
+<hr>
+<h2 id="chapter-6-bfs-on-implicit-graphs">Chapter 6: BFS on Implicit Graphs</h2>
+<h3 id="problem-10-word-ladder-leetcode-127">Problem 10: Word Ladder (LeetCode 127)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/word-ladder/">LC 127 — Word Ladder</a></p>
+<p><strong>Problem</strong>: Transform <code>beginWord</code> to <code>endWord</code> one letter at a time, each intermediate word in the dictionary. Return the shortest transformation length.</p>
+<p><strong>Modeling</strong>: words are nodes; an edge joins two words differing by one letter. Unweighted → <strong>BFS</strong> gives the shortest chain. Generate neighbors by trying every letter at every position.</p>
+<pre><code class="language-cpp">#include &lt;unordered_set&gt;
+int ladderLength(string beginWord, string endWord, vector&lt;string&gt;&amp; wordList) {
+    unordered_set&lt;string&gt; dict(wordList.begin(), wordList.end());
+    if (!dict.count(endWord)) return 0;
+    queue&lt;string&gt; q; q.push(beginWord);
+    int steps = 1;
+    while (!q.empty()) {
+        int sz = q.size();
+        for (int i = 0; i &lt; sz; i++) {
+            string word = q.front(); q.pop();
+            if (word == endWord) return steps;
+            for (int p = 0; p &lt; (int)word.size(); p++) {
+                char orig = word[p];
+                for (char ch = 'a'; ch &lt;= 'z'; ch++) {
+                    word[p] = ch;
+                    if (dict.count(word)) { q.push(word); dict.erase(word); }  // erase = visited
+                }
+                word[p] = orig;                    // restore
+            }
+        }
+        steps++;
+    }
+    return 0;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(N · L · 26) where N words of length L, <strong>Space</strong> O(N·L). Erasing from the dictionary on visit is the visited-set. The lesson: <strong>the graph can be implicit</strong> — never materialize it; generate neighbors on demand.</li>
+</ul>
+<h3 id="problem-11-pacific-atlantic-water-flow-leetcode-417">Problem 11: Pacific Atlantic Water Flow (LeetCode 417)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/pacific-atlantic-water-flow/">LC 417 — Pacific Atlantic Water Flow</a></p>
+<p><strong>Problem</strong>: Water flows from a cell to lower-or-equal neighbors. Find cells from which water can reach <em>both</em> the Pacific (top/left edges) and Atlantic (bottom/right edges).</p>
+<p><strong>The Core Insight (reverse the flow)</strong>: Instead of asking "can this cell reach the ocean," flood <em>inward from each ocean</em>, moving to neighbors of <em>equal-or-higher</em> height. Cells reachable from both floods are the answer.</p>
+<pre><code class="language-cpp">void dfs(vector&lt;vector&lt;int&gt;&gt;&amp; h, int r, int c, vector&lt;vector&lt;bool&gt;&gt;&amp; reach) {
+    int rows = h.size(), cols = h[0].size();
+    reach[r][c] = true;
+    int dr[] = {-1,1,0,0}, dc[] = {0,0,-1,1};
+    for (int d = 0; d &lt; 4; d++) {
+        int nr = r + dr[d], nc = c + dc[d];
+        if (nr &gt;= 0 &amp;&amp; nr &lt; rows &amp;&amp; nc &gt;= 0 &amp;&amp; nc &lt; cols
+            &amp;&amp; !reach[nr][nc] &amp;&amp; h[nr][nc] &gt;= h[r][c])   // uphill in reverse
+            dfs(h, nr, nc, reach);
+    }
+}
+vector&lt;vector&lt;int&gt;&gt; pacificAtlantic(vector&lt;vector&lt;int&gt;&gt;&amp; h) {
+    int rows = h.size(), cols = h[0].size();
+    vector&lt;vector&lt;bool&gt;&gt; pac(rows, vector&lt;bool&gt;(cols, false)), atl = pac;
+    for (int r = 0; r &lt; rows; r++) { dfs(h, r, 0, pac); dfs(h, r, cols-1, atl); }
+    for (int c = 0; c &lt; cols; c++) { dfs(h, 0, c, pac); dfs(h, rows-1, c, atl); }
+    vector&lt;vector&lt;int&gt;&gt; res;
+    for (int r = 0; r &lt; rows; r++)
+        for (int c = 0; c &lt; cols; c++)
+            if (pac[r][c] &amp;&amp; atl[r][c]) res.push_back({r, c});
+    return res;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(rows·cols), <strong>Space</strong> O(rows·cols). Flooding from the destinations backward — the same "solve from the boundary" idea from Part 3.</li>
+</ul>
+<h3 id="problem-12-minimum-height-trees-leetcode-310">Problem 12: Minimum Height Trees (LeetCode 310)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/minimum-height-trees/">LC 310 — Minimum Height Trees</a></p>
+<p><strong>Problem</strong>: Find all roots that minimize a tree's height.</p>
+<p><strong>The Core Insight</strong>: The answer is the 1 or 2 "center" nodes. Peel leaves layer by layer (like reverse-BFS / topological trimming) until 1 or 2 nodes remain.</p>
+<pre><code class="language-cpp">vector&lt;int&gt; findMinHeightTrees(int n, vector&lt;vector&lt;int&gt;&gt;&amp; edges) {
+    if (n == 1) return {0};
+    vector&lt;vector&lt;int&gt;&gt; adj(n);
+    vector&lt;int&gt; degree(n, 0);
+    for (auto&amp; e : edges) {
+        adj[e[0]].push_back(e[1]); adj[e[1]].push_back(e[0]);
+        degree[e[0]]++; degree[e[1]]++;
+    }
+    queue&lt;int&gt; leaves;
+    for (int i = 0; i &lt; n; i++) if (degree[i] == 1) leaves.push(i);
+    int remaining = n;
+    while (remaining &gt; 2) {
+        int sz = leaves.size();
+        remaining -= sz;
+        for (int i = 0; i &lt; sz; i++) {
+            int leaf = leaves.front(); leaves.pop();
+            for (int nb : adj[leaf])
+                if (--degree[nb] == 1) leaves.push(nb);   // new leaf
+        }
+    }
+    vector&lt;int&gt; res;
+    while (!leaves.empty()) { res.push_back(leaves.front()); leaves.pop(); }
+    return res;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(V + E), <strong>Space</strong> O(V + E). Leaf-peeling is Kahn's algorithm adapted to undirected trees.</li>
+</ul>
+<hr>
+<h2 id="chapter-7-practice-problems-summary">Chapter 7: Practice Problems Summary</h2>
+<h3 id="core-medium-problems-must-solve">Core Medium Problems (Must Solve)</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>LeetCode</th>
+<th>Algorithm</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Course Schedule</td>
+<td>207</td>
+<td>topo sort / cycle detect</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Course Schedule II</td>
+<td>210</td>
+<td>topo order (Kahn)</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Graph Valid Tree</td>
+<td>261</td>
+<td>connectivity + edge count</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Is Graph Bipartite?</td>
+<td>785</td>
+<td>2-coloring BFS</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Number of Provinces</td>
+<td>547</td>
+<td>union-find</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Redundant Connection</td>
+<td>684</td>
+<td>union-find (cycle edge)</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Make Network Connected</td>
+<td>1319</td>
+<td>union-find (count components)</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Network Delay Time</td>
+<td>743</td>
+<td>Dijkstra</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Path With Minimum Effort</td>
+<td>1631</td>
+<td>Dijkstra (bottleneck)</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Word Ladder</td>
+<td>127</td>
+<td>BFS on implicit graph</td>
+</tr>
+<tr>
+<td>11</td>
+<td>Pacific Atlantic Water Flow</td>
+<td>417</td>
+<td>reverse multi-source flood</td>
+</tr>
+<tr>
+<td>12</td>
+<td>Minimum Height Trees</td>
+<td>310</td>
+<td>leaf-peeling (Kahn for trees)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="additional-medium-problems">Additional Medium Problems</h3>
+<ul>
+<li>Rotting Oranges (994) — multi-source BFS (revisit with timing)</li>
+<li>Accounts Merge (721) — union-find on emails</li>
+<li>Cheapest Flights Within K Stops (787) — Bellman-Ford (opens Part 5)</li>
+<li>Evaluate Division (399) — weighted union-find / DFS</li>
+<li>Surrounded Regions (130) — boundary flood (revisit)</li>
+</ul>
+<hr>
+<h2 id="summary-key-patterns-from-medium-problems">Summary: Key Patterns from Medium Problems</h2>
+<ul>
+<li><strong>Topological sort</strong> orders a DAG; Kahn's "processed all V?" check doubles as a <strong>directed cycle detector</strong>. The processing order is the answer for "find a valid order."</li>
+<li><strong>Cycle detection differs by graph type</strong>: directed uses three-color DFS (gray = on stack); undirected tracks the parent.</li>
+<li><strong>Bipartite = 2-coloring</strong>; a same-color neighbor is a contradiction.</li>
+<li><strong>Union-Find</strong> is the tool for connectivity, equivalence, and incremental edges; a union that <em>fails</em> reveals a redundant/cycle edge, and counting roots counts components. Memorize the path-compression + union-by-rank template.</li>
+<li><strong>Dijkstra</strong> is BFS with a min-heap for <strong>non-negative weighted</strong> shortest paths; the stale-entry skip is essential, and the relaxation generalizes to bottleneck/product, not just sums.</li>
+<li><strong>The graph is often implicit</strong> (Word Ladder) — generate neighbors on demand, never build the whole thing.</li>
+<li><strong>Flooding backward from destinations</strong> (Pacific Atlantic) and <strong>peeling leaves</strong> (Min Height Trees) are reframings that turn awkward forward problems into clean traversals.</li>
+</ul>
+<hr>
+<h2 id="whats-next-in-part-5">What's Next in Part 5</h2>
+<p>Part 5 is the expert tier: <strong>Bellman-Ford</strong> (shortest paths with negative edges) and <strong>Floyd-Warshall</strong> (all-pairs), <strong>minimum spanning trees</strong> (Kruskal and Prim), <strong>strongly connected components</strong> (Tarjan and Kosaraju), <strong>bridges and articulation points</strong> (Tarjan's low-link), and a look at <strong>0-1 BFS</strong> and <strong>DP on DAGs</strong>. These reward total fluency with the traversals and union-find from Parts 2–4, so make sure those are reflexes first.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/graphs/part4.html">Mark as read</button></div>
+<nav class="band pn"><a href="part3.html"><span>Previous</span>Graph Algorithms Mastery Guide — Part 3: Easy Problems</a><a href="part5.html"><span>Next</span>Graph Algorithms Mastery Guide — Part 5: Hard Problems &amp; Advanced Techniques</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

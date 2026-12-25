@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>13. Search Autocomplete</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design notes / Volume 1</p><h1>13. Search Autocomplete</h1></header>
+<main class="band doc"><h2 id="introduction">Introduction</h2>
+<p>Autocomplete, also known as typeahead or incremental search, provides real-time suggestions to users as they type in search boxes. The system must efficiently deliver top-k relevant and popular suggestions based on historical query data.</p>
+<h3 id="key-features">Key Features</h3>
+<ul>
+<li>Suggest up to <strong>5 autocomplete results</strong>.</li>
+<li>Based on <strong>query popularity</strong> (frequency).</li>
+<li>Support only <strong>lowercase English characters</strong>.</li>
+<li>Fast response time (&lt;100 ms) and scalable.</li>
+</ul>
+<hr>
+<h2 id="step-1-understanding-the-problem">Step 1: Understanding the Problem</h2>
+<h3 id="requirements">Requirements</h3>
+<ol>
+<li><strong>Real-Time Suggestions:</strong> Display relevant matches as the user types.</li>
+<li><strong>Top-k Results:</strong> Return up to 5 results sorted by popularity.</li>
+<li><strong>Scalability:</strong> Handle <strong>10 million DAU</strong> with a peak QPS of <strong>48,000</strong>.</li>
+<li><strong>High Availability:</strong> Handle failures without system downtime.</li>
+<li><strong>Data Growth:</strong> Support daily storage growth of <strong>0.4 GB</strong> for new query data.</li>
+</ol>
+<hr>
+<h2 id="step-2-high-level-design">Step 2: High-Level Design</h2>
+<p>At the high-level, the system is broken down into two services:</p>
+<ol>
+<li>
+<p><strong>Data Gathering Service:</strong> </p>
+<ul>
+<li>Collects user queries and aggregates them for frequency analysis in real-time.</li>
+<li>Real-time processing is not practical for large data sets; however, it is a good starting point</li>
+</ul>
+</li>
+<li>
+<p><strong>Query Service:</strong> Provides the top-k suggestions based on the user’s input.</p>
+</li>
+</ol>
+<hr>
+<h3 id="data-gathering-service">Data Gathering Service</h3>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/13. Search Autocomplete/images/data-gathering.webp" alt="Data Gathering" width="600">
+</div>
+
+<ul>
+<li>Aggregates query data from analytics logs and updates the frequency table.</li>
+<li>Processes historical data weekly to build a <strong>trie</strong> (prefix tree).</li>
+</ul>
+<h3 id="query-service">Query Service</h3>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/13. Search Autocomplete/images/frequency-table.webp" alt="Frequency Table" width="400">
+<img loading="lazy" src="../../img/system-design-notes/13. Search Autocomplete/images/basic-search-suggestions.webp" alt="Search Suggestions" width="360">
+</div>
+
+<ul>
+<li>Uses the frequency table from data gathering service.</li>
+<li>Processes user input and retrieves top-k suggestions from the frequency table using a Trie.</li>
+<li>Optimized for fast lookups using caching and efficient data structures.</li>
+<li>For example when a user types “tw” in the search box, the following top 5 searched queries are displayed.</li>
+</ul>
+<hr>
+<h2 id="step-3-design-deep-dive">Step 3: Design Deep Dive</h2>
+<h3 id="trie-data-structure">Trie Data Structure</h3>
+<p>The <strong>trie</strong> is a tree-like data structure used to store and retrieve query strings efficiently.</p>
+<h4 id="key-features_1">Key Features</h4>
+<ol>
+<li><strong>Compact Storage:</strong> Represents prefixes hierarchically to minimize redundancy.</li>
+<li>
+<p><strong>Frequency Information:</strong> Stores the popularity of queries at each node.</p>
+</li>
+<li>
+<p><strong>Steps to get top k most searched queries</strong>
+ <br>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/13. Search Autocomplete/images/trie-structure.webp" alt="Trie Structure" width="500">
+   </div>
+</p>
+<ul>
+<li>Find the prefix</li>
+<li>Traverse the subtree from prefix node to get all valid children</li>
+<li>Sort the children and get top k </li>
+</ul>
+</li>
+<li>
+<p><strong>Optimizations:</strong></p>
+<ul>
+<li>Cache top-k queries at each node to speed up retrieval and avoid traversing the whole trie.</li>
+</ul>
+</li>
+</ol>
+<p><img loading="lazy" src="../../img/system-design-notes/13. Search Autocomplete/images/cached-trie.webp" alt="Cached Trie" width="600"></p>
+<pre><code>- Limit prefix length to reduce search space as users rarely type a loong search query (say 50).
+</code></pre>
+<h4 id="trie-operations">Trie Operations</h4>
+<ol>
+<li><strong>Create:</strong> <ul>
+<li>Built weekly using aggregated query data.</li>
+<li>The source of data is from Analytics Log/DB.</li>
+</ul>
+</li>
+<li><strong>Update:</strong> Rarely updated in real-time; weekly updates replace old data.</li>
+<li><strong>Delete:</strong> </li>
+</ol>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/13. Search Autocomplete/images/delete-kv.webp" alt="Delete KV" width="500">
+      </div>
+
+<pre><code>- Filters remove unwanted or harmful suggestions (e.g., hate speech).
+- Having a filter layer gives us the flexibility of removing results based on different filter rules.
+- Unwanted suggestions are removed physically from the database asynchronically.
+</code></pre>
+<hr>
+<h3 id="query-processing-flow">Query Processing Flow</h3>
+<ol>
+<li><strong>Prefix Search:</strong><ul>
+<li>Identify the prefix node corresponding to the user’s input.</li>
+<li>Traverse the subtree to collect valid suggestions.</li>
+</ul>
+</li>
+<li><strong>Top-k Sorting:</strong><ul>
+<li>Cache top-k suggestions at each node to minimize sorting overhead.</li>
+</ul>
+</li>
+<li><strong>Response Construction:</strong><ul>
+<li>Construct results using cached data for fast response times.</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h3 id="optimizations">Optimizations</h3>
+<ol>
+<li><strong>Cache at Each Node:</strong><ul>
+<li>Store the top-k queries to avoid redundant traversals.</li>
+</ul>
+</li>
+<li><strong>Limit Prefix Length:</strong><ul>
+<li>Cap prefix length to a small value (e.g., 50 characters) for faster lookups.</li>
+</ul>
+</li>
+<li><strong>AJAX Requests:</strong><ul>
+<li>Use lightweight asynchronous requests for real-time responses.</li>
+</ul>
+</li>
+<li><strong>Browser Caching:</strong><ul>
+<li>Save autocomplete results in the browser cache for frequently searched terms.</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h3 id="data-gathering-pipeline">Data Gathering Pipeline</h3>
+<p>In the high-level design, whenever a user types a search query, data is updated in real-time. This appraoch is not practical.</p>
+<ul>
+<li>Users may enter billions of queries per day. Updating the trie on every query is not feasible.</li>
+<li>Top suggestions may not change much one the trie is built.</li>
+</ul>
+<h4 id="updated-design">Updated Design</h4>
+<div style="margin-left:3rem">
+   <img loading="lazy" src="../../img/system-design-notes/13. Search Autocomplete/images/data-gathering-flow.webp" alt="Updated Data Gathering Flow" width="600">
+</div>
+
+<ol>
+<li><strong>Analytics Logs:</strong><ul>
+<li>Stores raw query data as logs for weekly aggregation.</li>
+<li>Logs are append-only and are not indexed</li>
+</ul>
+</li>
+<li><strong>Aggregators:</strong><ul>
+<li>Process logs into frequency tables, suitable for trie construction.</li>
+<li>For real-time applications such as Twitter, aggregate data in a shorter time interval.</li>
+<li>For other cases, aggregating data less frequently, say once per week is good enough.</li>
+</ul>
+</li>
+<li><strong>Workers:</strong><ul>
+<li>Asynchronous servers rebuild the trie and store it in persistent storage.</li>
+</ul>
+</li>
+<li><strong>Storage Options:</strong><ul>
+<li><strong>Trie Cache</strong>: Trie Cache is a distributed cache system that keeps trie in memory for fast read.</li>
+<li><strong>Trie DB</strong> 
+        1. <strong>Document Store (e.g., MongoDB)</strong>: Since a new trie is built weekly, we can periodically take a snapshot of it, serialize it, and store the serialized data in the database like MongoDB
+        2. <strong>Key-Value Store:</strong> 
+            - Maps prefixes to node data for fast access.
+            - Every prefix in the trie is mapped to a key in a hash table.
+            - Data on each trie node is mapped to a value in a hash table.</li>
+</ul>
+</li>
+</ol>
+<h2 id="_1"><img loading="lazy" src="../../img/system-design-notes/13. Search Autocomplete/images/trie-db.webp" alt="Trie DB" width="600"></h2>
+<h3 id="scalability">Scalability</h3>
+<ol>
+<li><strong>Sharding:</strong><ul>
+<li>Distribute trie nodes across servers based on prefix ranges (e.g., <code>a-m</code>, <code>n-z</code>).</li>
+<li>Further shard within prefixes to balance uneven distributions (e.g., <code>aa-ag</code>, <code>ah-an</code>).</li>
+</ul>
+</li>
+<li>
+<p><strong>Load Balancing:</strong>
+ <br>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/13. Search Autocomplete/images/sharding.webp" alt="Sharding" width="400">
+   </div>
+</p>
+<ul>
+<li>Use a shard map manager to route requests to the appropriate server.</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="step-4-advanced-features">Step 4: Advanced Features</h2>
+<h3 id="multi-language-support">Multi-Language Support</h3>
+<ol>
+<li><strong>Unicode Characters:</strong> Use Unicode to support non-English languages.</li>
+<li><strong>Country-Specific Tries:</strong> Build separate tries for different countries or regions.</li>
+</ol>
+<h3 id="trending-queries">Trending Queries</h3>
+<ul>
+<li>Handle real-time events by dynamically updating trie nodes or weighting recent queries more heavily.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="notes/13/index.html">Mark as read</button></div>
+<nav class="band pn"><a href="../12/index.html"><span>Previous</span>12. Chat System</a><a href="../14/index.html"><span>Next</span>14. Youtube</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tree Mastery Guide (Adjacency List) — Part 2: Core DFS Patterns &amp; Tree DP</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Adjacency list</p><h1>Tree Mastery Guide (Adjacency List) — Part 2: Core DFS Patterns &amp; Tree DP</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/adjacency_list/part-02"</p>
+<hr>
+<h1 id="tree-mastery-guide-adjacency-list-part-2-core-dfs-patterns-tree-dp">Tree Mastery Guide (Adjacency List) — Part 2: Core DFS Patterns &amp; Tree DP</h1>
+<h2 id="introduction-beyond-basic-traversal">Introduction: Beyond Basic Traversal</h2>
+<p>In Part 1, you learned to traverse trees and compute simple values like subtree sizes and depths. Now we'll explore the <strong>patterns</strong> that unlock harder problems:</p>
+<ol>
+<li><strong>Returning multiple values</strong> from DFS</li>
+<li><strong>The global variable pattern</strong> for tracking best answers</li>
+<li><strong>Tree DP with states</strong> — the foundation of medium/hard problems</li>
+<li><strong>Computing parent arrays</strong> for ancestor queries</li>
+</ol>
+<p>These patterns appear in 80% of tree problems. Master them here, and harder problems become combinations of familiar pieces.</p>
+<hr>
+<h2 id="chapter-1-returning-multiple-values-from-dfs">Chapter 1: Returning Multiple Values from DFS</h2>
+<h3 id="the-problem-with-single-return-values">The Problem with Single Return Values</h3>
+<p>Sometimes a node needs to report multiple pieces of information to its parent. Consider this problem:</p>
+<p><strong>Problem</strong>: For each node, compute both:</p>
+<ol>
+<li>The size of its subtree</li>
+<li>The sum of all values in its subtree</li>
+</ol>
+<p>You could write two separate DFS functions, but that's wasteful — you'd traverse the tree twice!</p>
+<h3 id="solution-return-a-pair-or-struct">Solution: Return a Pair (or Struct)</h3>
+<pre><code class="language-cpp">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+vector&lt;vector&lt;int&gt;&gt; adj;
+vector&lt;int&gt; value;  // value[i] = the value stored at node i
+
+// Returns {subtree_size, subtree_sum}
+pair&lt;int, int&gt; dfs(int node, int parent) {
+    int size = 1;          // This node
+    int sum = value[node]; // This node's value
+
+    for (int child : adj[node]) {
+        if (child != parent) {
+            auto [childSize, childSum] = dfs(child, node);
+            size += childSize;
+            sum += childSum;
+        }
+    }
+
+    return {size, sum};
+}
+
+int main() {
+    // ... input parsing ...
+    auto [totalSize, totalSum] = dfs(1, -1);
+    cout &lt;&lt; &quot;Tree has &quot; &lt;&lt; totalSize &lt;&lt; &quot; nodes with sum &quot; &lt;&lt; totalSum &lt;&lt; &quot;\n&quot;;
+}
+</code></pre>
+<h3 id="the-c17-structured-bindings">The C++17 Structured Bindings</h3>
+<p>The syntax <code>auto [a, b] = pair_or_tuple;</code> is called <strong>structured binding</strong>. It unpacks the pair/tuple into separate variables.</p>
+<pre><code class="language-cpp">// These are equivalent:
+auto [childSize, childSum] = dfs(child, node);
+
+// Old way (still valid):
+pair&lt;int, int&gt; result = dfs(child, node);
+int childSize = result.first;
+int childSum = result.second;
+</code></pre>
+<h3 id="when-to-use-multiple-return-values">When to Use Multiple Return Values</h3>
+<table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>What to Return</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Need size AND sum</td>
+<td><code>pair&lt;int, int&gt;</code></td>
+</tr>
+<tr>
+<td>Need height AND diameter</td>
+<td><code>pair&lt;int, int&gt;</code></td>
+</tr>
+<tr>
+<td>Need min, max, AND sum</td>
+<td><code>tuple&lt;int, int, int&gt;</code> or custom struct</td>
+</tr>
+<tr>
+<td>Need many values</td>
+<td>Define a struct</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Example struct for complex returns:</strong></p>
+<pre><code class="language-cpp">struct SubtreeInfo {
+    int size;
+    long long sum;
+    int height;
+    int minVal;
+    int maxVal;
+};
+
+SubtreeInfo dfs(int node, int parent) {
+    SubtreeInfo info = {1, value[node], 0, value[node], value[node]};
+
+    for (int child : adj[node]) {
+        if (child != parent) {
+            SubtreeInfo childInfo = dfs(child, node);
+            info.size += childInfo.size;
+            info.sum += childInfo.sum;
+            info.height = max(info.height, childInfo.height + 1);
+            info.minVal = min(info.minVal, childInfo.minVal);
+            info.maxVal = max(info.maxVal, childInfo.maxVal);
+        }
+    }
+
+    return info;
+}
+</code></pre>
+<hr>
+<h2 id="chapter-2-the-global-variable-pattern">Chapter 2: The Global Variable Pattern</h2>
+<h3 id="the-problem">The Problem</h3>
+<p>Many problems ask: "Find the best X across the entire tree" where X might be:</p>
+<ul>
+<li>The longest path (diameter)</li>
+<li>The maximum sum path</li>
+<li>The optimal split point</li>
+</ul>
+<p>The return value goes to the parent, but the <strong>best answer</strong> might not involve the parent at all!</p>
+<h3 id="the-pattern-track-two-things-separately">The Pattern: Track Two Things Separately</h3>
+<ol>
+<li><strong>Return value</strong> → What the parent needs to continue its computation</li>
+<li><strong>Global variable</strong> → The best answer found so far (updated at each node)</li>
+</ol>
+<h3 id="example-tree-diameter-revisited">Example: Tree Diameter (Revisited)</h3>
+<pre><code class="language-cpp">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+vector&lt;vector&lt;int&gt;&gt; adj;
+int diameter = 0;  // GLOBAL: best answer found anywhere
+
+// RETURN: height of subtree (what parent needs)
+// SIDE EFFECT: update global diameter
+int dfs(int node, int parent) {
+    int maxHeight = 0;     // Longest path going down
+    int secondMax = 0;     // Second longest
+
+    for (int child : adj[node]) {
+        if (child != parent) {
+            int childHeight = dfs(child, node) + 1;
+
+            // Update top two heights
+            if (childHeight &gt; maxHeight) {
+                secondMax = maxHeight;
+                maxHeight = childHeight;
+            } else if (childHeight &gt; secondMax) {
+                secondMax = childHeight;
+            }
+        }
+    }
+
+    // Path THROUGH this node (doesn't go to parent)
+    // This is a &quot;complete&quot; path — can't be extended further up
+    diameter = max(diameter, maxHeight + secondMax);
+
+    // Return ONLY maxHeight — parent can only extend one path
+    return maxHeight;
+}
+
+int main() {
+    int n;
+    cin &gt;&gt; n;
+
+    adj.resize(n + 1);
+    for (int i = 0; i &lt; n - 1; i++) {
+        int u, v;
+        cin &gt;&gt; u &gt;&gt; v;
+        adj[u].push_back(v);
+        adj[v].push_back(u);
+    }
+
+    dfs(1, -1);
+    cout &lt;&lt; diameter &lt;&lt; &quot;\n&quot;;
+
+    return 0;
+}
+</code></pre>
+<h3 id="why-this-pattern-works">Why This Pattern Works</h3>
+<pre><code>Consider this tree:
+          1
+         / \
+        2   3
+       / \
+      4   5
+         / \
+        6   7
+
+At node 5:
+- maxHeight through 6: 1
+- maxHeight through 7: 1
+- Path THROUGH 5: 6-5-7 = length 2
+
+At node 2:
+- maxHeight through 4: 1
+- maxHeight through 5: 3 (5→6 or 5→7, then back through 5)
+  Wait, that's not right...
+
+Let me re-trace more carefully:
+
+dfs(6, 5): returns 0 (leaf)
+dfs(7, 5): returns 0 (leaf)
+dfs(5, 2): 
+    childHeight from 6: 0 + 1 = 1
+    childHeight from 7: 0 + 1 = 1
+    maxHeight = 1, secondMax = 1
+    diameter = max(0, 1 + 1) = 2  ← Path 6-5-7
+    returns 1
+
+dfs(4, 2): returns 0 (leaf)
+dfs(2, 1):
+    childHeight from 4: 0 + 1 = 1
+    childHeight from 5: 1 + 1 = 2
+    maxHeight = 2, secondMax = 1
+    diameter = max(2, 2 + 1) = 3  ← Path 6-5-2-4 (or 7-5-2-4)
+    returns 2
+
+dfs(3, 1): returns 0 (leaf)
+dfs(1, -1):
+    childHeight from 2: 2 + 1 = 3
+    childHeight from 3: 0 + 1 = 1
+    maxHeight = 3, secondMax = 1
+    diameter = max(3, 3 + 1) = 4  ← Path 6-5-2-1-3 (or 7-5-2-1-3)
+    returns 3
+
+Final diameter = 4
+</code></pre>
+<h3 id="the-key-insight">The Key Insight</h3>
+<p><strong>Return value</strong>: The longest path that can be <strong>extended upward</strong> (only one direction down)</p>
+<p><strong>Global update</strong>: The longest path that <strong>terminates here</strong> (uses multiple directions down)</p>
+<p>This separation is what makes the pattern work. The parent can only extend <strong>one</strong> of our downward paths (paths can't fork going up), but <strong>locally</strong> we can consider paths that use multiple children.</p>
+<hr>
+<h2 id="chapter-3-tree-dp-with-states-the-foundation">Chapter 3: Tree DP with States — The Foundation</h2>
+<h3 id="what-is-tree-dp">What Is Tree DP?</h3>
+<p>Tree DP (Dynamic Programming on Trees) assigns <strong>states</strong> to each node and computes values based on children's states.</p>
+<p>The most common pattern: <strong>"Take or Skip"</strong> — at each node, decide whether to include it in some selection.</p>
+<h3 id="example-maximum-independent-set">Example: Maximum Independent Set</h3>
+<p><strong>Problem</strong>: Select nodes such that no two selected nodes are adjacent (connected by an edge). Maximize the sum of selected node values.</p>
+<p><strong>States for each node:</strong></p>
+<ul>
+<li><code>dp[node][0]</code> = maximum sum if we <strong>skip</strong> this node</li>
+<li><code>dp[node][1]</code> = maximum sum if we <strong>take</strong> this node</li>
+</ul>
+<p><strong>Transitions:</strong></p>
+<ul>
+<li>If we <strong>skip</strong> node: children can be taken OR skipped (we pick the better option for each)</li>
+<li>If we <strong>take</strong> node: children MUST be skipped (can't be adjacent to us)</li>
+</ul>
+<pre><code class="language-cpp">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+vector&lt;vector&lt;int&gt;&gt; adj;
+vector&lt;int&gt; value;
+vector&lt;array&lt;long long, 2&gt;&gt; dp;  // dp[node] = {skip, take}
+
+void dfs(int node, int parent) {
+    dp[node][0] = 0;           // Skip this node: gain nothing from it
+    dp[node][1] = value[node]; // Take this node: gain its value
+
+    for (int child : adj[node]) {
+        if (child != parent) {
+            dfs(child, node);  // Compute child first (bottom-up!)
+
+            // If we skip node, child can be taken or skipped
+            dp[node][0] += max(dp[child][0], dp[child][1]);
+
+            // If we take node, child MUST be skipped
+            dp[node][1] += dp[child][0];
+        }
+    }
+}
+
+int main() {
+    int n;
+    cin &gt;&gt; n;
+
+    adj.resize(n + 1);
+    value.resize(n + 1);
+    dp.resize(n + 1);
+
+    for (int i = 1; i &lt;= n; i++) {
+        cin &gt;&gt; value[i];
+    }
+
+    for (int i = 0; i &lt; n - 1; i++) {
+        int u, v;
+        cin &gt;&gt; u &gt;&gt; v;
+        adj[u].push_back(v);
+        adj[v].push_back(u);
+    }
+
+    dfs(1, -1);
+
+    cout &lt;&lt; max(dp[1][0], dp[1][1]) &lt;&lt; &quot;\n&quot;;
+
+    return 0;
+}
+</code></pre>
+<h3 id="detailed-trace">Detailed Trace</h3>
+<pre><code>Tree with values:
+       10 (node 1)
+      /  \
+     5    8 (nodes 2, 3)
+    / \
+   3   7 (nodes 4, 5)
+
+dfs(4, 2):
+    dp[4][0] = 0   (skip node 4)
+    dp[4][1] = 3   (take node 4)
+    No children, return
+
+dfs(5, 2):
+    dp[5][0] = 0
+    dp[5][1] = 7
+    No children, return
+
+dfs(2, 1):
+    dp[2][0] = 0
+    dp[2][1] = 5
+
+    Process child 4:
+        dp[2][0] += max(dp[4][0], dp[4][1]) = max(0, 3) = 3
+        dp[2][1] += dp[4][0] = 0
+
+    Process child 5:
+        dp[2][0] += max(dp[5][0], dp[5][1]) = max(0, 7) = 7
+        dp[2][1] += dp[5][0] = 0
+
+    Final: dp[2][0] = 10, dp[2][1] = 5
+
+dfs(3, 1):
+    dp[3][0] = 0
+    dp[3][1] = 8
+    No children, return
+
+dfs(1, -1):
+    dp[1][0] = 0
+    dp[1][1] = 10
+
+    Process child 2:
+        dp[1][0] += max(dp[2][0], dp[2][1]) = max(10, 5) = 10
+        dp[1][1] += dp[2][0] = 10
+
+    Process child 3:
+        dp[1][0] += max(dp[3][0], dp[3][1]) = max(0, 8) = 8
+        dp[1][1] += dp[3][0] = 0
+
+    Final: dp[1][0] = 18, dp[1][1] = 20
+
+Answer = max(18, 20) = 20
+
+Selection: Take 1 (value 10), skip 2, take 4 (3), take 5 (7)
+Wait, that's 10 + 3 + 7 = 20? But 4 and 5 are children of 2, and we skipped 2...
+Let me verify: 1-2 edge exists, 2-4 edge exists, 2-5 edge exists.
+If we take 1, we must skip 2.
+If we skip 2, we can take or skip 4 and 5 independently.
+So taking 1, 4, 5 gives: 10 + 3 + 7 = 20. ✓
+
+Alternative: Skip 1, take 2, skip 4 and 5, take 3 = 5 + 8 = 13
+Alternative: Skip 1, skip 2, take 4, take 5, take 3 = 3 + 7 + 8 = 18
+
+20 is indeed optimal!
+</code></pre>
+<h3 id="cses-problem-tree-matching">CSES Problem: Tree Matching</h3>
+<p><strong>Problem</strong> (CSES 1130): Find the maximum matching — select edges such that no two edges share a node.</p>
+<p>This is similar but we track whether a node is <strong>matched</strong> (part of a selected edge) or <strong>unmatched</strong>.</p>
+<pre><code class="language-cpp">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+vector&lt;vector&lt;int&gt;&gt; adj;
+// dp[node][0] = max matching in subtree if node is NOT matched
+// dp[node][1] = max matching in subtree if node IS matched (with some child)
+vector&lt;array&lt;int, 2&gt;&gt; dp;
+
+void dfs(int node, int parent) {
+    dp[node][0] = 0;
+    dp[node][1] = 0;
+
+    for (int child : adj[node]) {
+        if (child != parent) {
+            dfs(child, node);
+
+            // If node is unmatched, take best from each child
+            dp[node][0] += max(dp[child][0], dp[child][1]);
+        }
+    }
+
+    // To compute dp[node][1], try matching with each child
+    for (int child : adj[node]) {
+        if (child != parent) {
+            // Match edge node-child: 
+            // - Child must be unmatched (so edge is valid)
+            // - Other children contribute their best
+            // - We gain 1 edge from this match
+            int matchWithThis = 1 + dp[child][0];
+            int othersContribution = dp[node][0] - max(dp[child][0], dp[child][1]);
+
+            dp[node][1] = max(dp[node][1], matchWithThis + othersContribution);
+        }
+    }
+}
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    int n;
+    cin &gt;&gt; n;
+
+    adj.resize(n + 1);
+    dp.resize(n + 1);
+
+    for (int i = 0; i &lt; n - 1; i++) {
+        int u, v;
+        cin &gt;&gt; u &gt;&gt; v;
+        adj[u].push_back(v);
+        adj[v].push_back(u);
+    }
+
+    dfs(1, -1);
+
+    cout &lt;&lt; max(dp[1][0], dp[1][1]) &lt;&lt; &quot;\n&quot;;
+
+    return 0;
+}
+</code></pre>
+<hr>
+<h2 id="chapter-4-computing-parent-arrays">Chapter 4: Computing Parent Arrays</h2>
+<h3 id="why-we-need-parents">Why We Need Parents</h3>
+<p>Many algorithms need quick access to a node's parent:</p>
+<ul>
+<li>Finding ancestors</li>
+<li>Computing LCA (Lowest Common Ancestor)</li>
+<li>Path queries</li>
+</ul>
+<h3 id="building-the-parent-array">Building the Parent Array</h3>
+<pre><code class="language-cpp">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+vector&lt;vector&lt;int&gt;&gt; adj;
+vector&lt;int&gt; parent_node;
+vector&lt;int&gt; depth;
+
+void dfs(int node, int parent, int d) {
+    parent_node[node] = parent;
+    depth[node] = d;
+
+    for (int child : adj[node]) {
+        if (child != parent) {
+            dfs(child, node, d + 1);
+        }
+    }
+}
+
+int main() {
+    int n;
+    cin &gt;&gt; n;
+
+    adj.resize(n + 1);
+    parent_node.resize(n + 1);
+    depth.resize(n + 1);
+
+    for (int i = 0; i &lt; n - 1; i++) {
+        int u, v;
+        cin &gt;&gt; u &gt;&gt; v;
+        adj[u].push_back(v);
+        adj[v].push_back(u);
+    }
+
+    dfs(1, -1, 0);  // Root's parent is -1 (or 0)
+
+    // Now parent_node[i] gives the parent of node i
+    // depth[i] gives the depth of node i
+
+    return 0;
+}
+</code></pre>
+<h3 id="using-parents-finding-the-k-th-ancestor">Using Parents: Finding the k-th Ancestor</h3>
+<p>To find the k-th ancestor of a node (the node that is k steps up toward the root):</p>
+<pre><code class="language-cpp">int kthAncestor(int node, int k) {
+    while (k &gt; 0 &amp;&amp; node != -1) {
+        node = parent_node[node];
+        k--;
+    }
+    return node;  // Returns -1 if k &gt; depth of node
+}
+</code></pre>
+<p><strong>Time complexity</strong>: O(k) per query. This is too slow if k can be large (up to n-1).</p>
+<p>We'll learn <strong>Binary Lifting</strong> in Part 4 to answer this in O(log k).</p>
+<h3 id="using-parents-simple-lca">Using Parents: Simple LCA</h3>
+<p>The <strong>Lowest Common Ancestor</strong> of two nodes is their deepest common ancestor.</p>
+<p><strong>Naive approach</strong>: Bring both nodes to the same depth, then move up together.</p>
+<pre><code class="language-cpp">int lca(int a, int b) {
+    // First, bring both to the same depth
+    while (depth[a] &gt; depth[b]) a = parent_node[a];
+    while (depth[b] &gt; depth[a]) b = parent_node[b];
+
+    // Now move up together until they meet
+    while (a != b) {
+        a = parent_node[a];
+        b = parent_node[b];
+    }
+
+    return a;
+}
+</code></pre>
+<p><strong>Visual example:</strong></p>
+<pre><code>       1
+      / \
+     2   3
+    /|   |\
+   4 5   6 7
+  /
+ 8
+
+Find LCA(8, 6):
+- depth[8] = 3, depth[6] = 2
+- Bring 8 up: 8 → 4, now depth = 2
+- Same depth. Move both up:
+  - 4 → 2, 6 → 3
+  - 2 → 1, 3 → 1
+- They meet at 1!
+- LCA(8, 6) = 1
+</code></pre>
+<p><strong>Time complexity</strong>: O(depth difference + distance to LCA) = O(n) worst case.</p>
+<hr>
+<h2 id="chapter-5-combining-patterns-maximum-path-sum">Chapter 5: Combining Patterns — Maximum Path Sum</h2>
+<h3 id="the-problem_1">The Problem</h3>
+<p>Find the maximum sum of values along any path in the tree. (Similar to LeetCode 124 but for general trees with adjacency lists.)</p>
+<h3 id="analysis">Analysis</h3>
+<p>This combines:</p>
+<ol>
+<li><strong>Multiple return tracking</strong> (best single path down)</li>
+<li><strong>Global variable pattern</strong> (best complete path)</li>
+<li><strong>Handling negative values</strong> (might not want to include some subtrees)</li>
+</ol>
+<pre><code class="language-cpp">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+vector&lt;vector&lt;int&gt;&gt; adj;
+vector&lt;long long&gt; value;
+long long maxPathSum;  // Global best
+
+// Returns: max path sum starting at node going down (single direction)
+// Returns 0 if best option is to not include anything below
+long long dfs(int node, int parent) {
+    long long maxDown = 0;      // Best path going down (could be 0 = don't go down)
+    long long secondMax = 0;    // Second best
+
+    for (int child : adj[node]) {
+        if (child != parent) {
+            long long childPath = dfs(child, node);
+
+            if (childPath &gt; maxDown) {
+                secondMax = maxDown;
+                maxDown = childPath;
+            } else if (childPath &gt; secondMax) {
+                secondMax = childPath;
+            }
+        }
+    }
+
+    // Path that terminates at this node (uses up to two directions down)
+    long long pathHere = value[node] + maxDown + secondMax;
+    maxPathSum = max(maxPathSum, pathHere);
+
+    // Path that can be extended upward (only one direction down)
+    // If value[node] + maxDown is negative, parent is better off not using us
+    return max(0LL, value[node] + maxDown);
+}
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    int n;
+    cin &gt;&gt; n;
+
+    adj.resize(n + 1);
+    value.resize(n + 1);
+
+    for (int i = 1; i &lt;= n; i++) {
+        cin &gt;&gt; value[i];
+    }
+
+    for (int i = 0; i &lt; n - 1; i++) {
+        int u, v;
+        cin &gt;&gt; u &gt;&gt; v;
+        adj[u].push_back(v);
+        adj[v].push_back(u);
+    }
+
+    maxPathSum = LLONG_MIN;  // Handle all-negative case
+
+    // Special handling: max single node if all paths are negative
+    for (int i = 1; i &lt;= n; i++) {
+        maxPathSum = max(maxPathSum, value[i]);
+    }
+
+    dfs(1, -1);
+
+    cout &lt;&lt; maxPathSum &lt;&lt; &quot;\n&quot;;
+
+    return 0;
+}
+</code></pre>
+<h3 id="the-tricky-part-handling-negatives">The Tricky Part: Handling Negatives</h3>
+<p>When node values can be negative:</p>
+<ul>
+<li>We might not want to extend a path into a subtree (if it makes the sum worse)</li>
+<li>We must still consider single nodes as valid paths</li>
+<li>The function returns <code>max(0, value[node] + maxDown)</code> to signal "don't use me" to parent</li>
+</ul>
+<hr>
+<h2 id="chapter-6-bfs-on-trees-level-order-processing">Chapter 6: BFS on Trees — Level-Order Processing</h2>
+<h3 id="when-to-use-bfs-instead-of-dfs">When to Use BFS Instead of DFS</h3>
+<table>
+<thead>
+<tr>
+<th>Use DFS</th>
+<th>Use BFS</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Subtree computations</td>
+<td>Level-by-level processing</td>
+</tr>
+<tr>
+<td>Path problems</td>
+<td>Finding shortest path (unweighted)</td>
+</tr>
+<tr>
+<td>Tree DP</td>
+<td>Multi-source "spreading"</td>
+</tr>
+<tr>
+<td>Most tree problems</td>
+<td>Fewer tree problems</td>
+</tr>
+</tbody>
+</table>
+<h3 id="bfs-template-for-trees">BFS Template for Trees</h3>
+<pre><code class="language-cpp">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+vector&lt;vector&lt;int&gt;&gt; adj;
+vector&lt;int&gt; dist;  // Distance from root
+
+void bfs(int root) {
+    queue&lt;int&gt; q;
+    q.push(root);
+    dist[root] = 0;
+
+    while (!q.empty()) {
+        int node = q.front();
+        q.pop();
+
+        for (int neighbor : adj[node]) {
+            if (dist[neighbor] == -1) {  // Not visited
+                dist[neighbor] = dist[node] + 1;
+                q.push(neighbor);
+            }
+        }
+    }
+}
+
+int main() {
+    int n;
+    cin &gt;&gt; n;
+
+    adj.resize(n + 1);
+    dist.assign(n + 1, -1);  // -1 means unvisited
+
+    for (int i = 0; i &lt; n - 1; i++) {
+        int u, v;
+        cin &gt;&gt; u &gt;&gt; v;
+        adj[u].push_back(v);
+        adj[v].push_back(u);
+    }
+
+    bfs(1);  // Compute distances from node 1
+
+    // Find farthest node from root
+    int farthest = 1;
+    for (int i = 1; i &lt;= n; i++) {
+        if (dist[i] &gt; dist[farthest]) {
+            farthest = i;
+        }
+    }
+
+    cout &lt;&lt; &quot;Farthest node from 1: &quot; &lt;&lt; farthest &lt;&lt; &quot;\n&quot;;
+    cout &lt;&lt; &quot;Distance: &quot; &lt;&lt; dist[farthest] &lt;&lt; &quot;\n&quot;;
+
+    return 0;
+}
+</code></pre>
+<h3 id="finding-diameter-with-two-bfs">Finding Diameter with Two BFS</h3>
+<p>An alternative to the DFS approach for finding diameter:</p>
+<ol>
+<li>BFS from any node → find the farthest node (call it <code>a</code>)</li>
+<li>BFS from <code>a</code> → find the farthest node (call it <code>b</code>)</li>
+<li>Distance from <code>a</code> to <code>b</code> is the diameter!</li>
+</ol>
+<pre><code class="language-cpp">int findFarthest(int start) {
+    dist.assign(n + 1, -1);
+    queue&lt;int&gt; q;
+    q.push(start);
+    dist[start] = 0;
+
+    int farthest = start;
+    while (!q.empty()) {
+        int node = q.front();
+        q.pop();
+
+        if (dist[node] &gt; dist[farthest]) {
+            farthest = node;
+        }
+
+        for (int neighbor : adj[node]) {
+            if (dist[neighbor] == -1) {
+                dist[neighbor] = dist[node] + 1;
+                q.push(neighbor);
+            }
+        }
+    }
+
+    return farthest;
+}
+
+int diameter() {
+    int a = findFarthest(1);    // Farthest from node 1
+    int b = findFarthest(a);    // Farthest from a
+    return dist[b];             // Distance a to b
+}
+</code></pre>
+<p><strong>Why this works</strong>: Any endpoint of a diameter path is the farthest node from <strong>some</strong> other node. Starting from anywhere and going to the farthest point gets us to one endpoint. From there, going farthest gives the other endpoint.</p>
+<hr>
+<h2 id="chapter-7-practice-problems-for-part-2">Chapter 7: Practice Problems for Part 2</h2>
+<h3 id="coding-exercises">Coding Exercises</h3>
+<p><strong>Exercise 1: House Robber on Tree</strong>
+Given a tree where each node has a value, select nodes such that no two are adjacent. Maximize sum.
+(This is the Maximum Independent Set problem we covered — implement it yourself!)</p>
+<p><strong>Exercise 2: Edge Coloring Count</strong>
+Given a tree, count how many edges can be selected such that no two selected edges share a vertex.
+(This is the Tree Matching problem — implement it!)</p>
+<p><strong>Exercise 3: Dual-Metric Computation</strong>
+Compute both the sum of subtree sizes AND the sum of depths for all nodes in a single DFS.</p>
+<pre><code class="language-cpp">// Return: {subtree_size, sum_of_depths_in_subtree}
+// Also populate global arrays for each node
+pair&lt;int, long long&gt; dfs(int node, int parent, int currentDepth) {
+    // Your implementation
+}
+</code></pre>
+<h3 id="cses-problems-to-solve">CSES Problems to Solve</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Link</th>
+<th>Key Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Tree Matching</strong></td>
+<td>https://cses.fi/problemset/task/1130</td>
+<td>Tree DP with states</td>
+</tr>
+<tr>
+<td><strong>Tree Diameter</strong></td>
+<td>https://cses.fi/problemset/task/1131</td>
+<td>Global variable pattern or 2-BFS</td>
+</tr>
+</tbody>
+</table>
+<h3 id="codeforces-problems">Codeforces Problems</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Link</th>
+<th>Rating</th>
+<th>Key Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Kefa and Park</strong></td>
+<td>codeforces.com/problemset/problem/580/C</td>
+<td>1500</td>
+<td>DFS with constraints</td>
+</tr>
+<tr>
+<td><strong>Party</strong></td>
+<td>codeforces.com/problemset/problem/115/A</td>
+<td>900</td>
+<td>Basic depth/height</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="summary-key-takeaways-from-part-2">Summary: Key Takeaways from Part 2</h2>
+<ol>
+<li><strong>Return multiple values</strong> using <code>pair</code>, <code>tuple</code>, or custom structs</li>
+<li><strong>Global variable pattern</strong>: Return what parent needs, update global with complete answers</li>
+<li><strong>Tree DP states</strong>: Track "take/skip" or "matched/unmatched" at each node</li>
+<li><strong>Parent arrays</strong>: Built during DFS, enable ancestor queries</li>
+<li><strong>BFS on trees</strong>: Useful for level-order and "spreading" problems</li>
+<li><strong>Two-BFS diameter</strong>: Alternative approach, sometimes simpler</li>
+</ol>
+<hr>
+<h2 id="whats-next-in-part-3">What's Next in Part 3</h2>
+<p>Part 3 covers <strong>Easy-Medium Problems in Depth</strong>:</p>
+<ul>
+<li>Detailed solutions to foundational problems</li>
+<li>Multiple approaches to each problem</li>
+<li>CSES Tree Distances I (introduction to rerooting concept)</li>
+<li>Common mistakes and debugging tips</li>
+</ul>
+<p><strong>Proceed to Part 3 when you can solve Tree Matching from CSES.</strong></p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/adjacency_list/part2.html">Mark as read</button></div>
+<nav class="band pn"><a href="part1.html"><span>Previous</span>Tree Mastery Guide (Adjacency List) — Part 1: Foundations</a><a href="part3.html"><span>Next</span>Tree Mastery Guide (Adjacency List) — Part 3: Easy-Medium Problems</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

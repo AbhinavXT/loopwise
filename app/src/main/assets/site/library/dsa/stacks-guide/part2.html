@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stacks &amp; Monotonic Stacks — Part 2: Core Techniques</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Stacks</p><h1>Stacks &amp; Monotonic Stacks — Part 2: Core Techniques</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/stacks-guide/part-02"</p>
+<hr>
+<h1 id="stacks-monotonic-stacks-part-2-core-techniques">Stacks &amp; Monotonic Stacks — Part 2: Core Techniques</h1>
+<blockquote>
+<p>This is the engine room. Master five things here and Parts 3–5 become applications: <strong>(1)</strong> the four monotonic-stack templates, <strong>(2)</strong> the strict-vs-non-strict rule for duplicates, <strong>(3)</strong> store-the-index discipline, <strong>(4)</strong> the two-stack patterns (min-stack, queue-from-stacks), <strong>(5)</strong> the parsing skeleton. If you only memorize one page of this guide, make it this one.</p>
+</blockquote>
+<hr>
+<h2 id="21-the-single-most-important-decision-store-the-index-not-the-value">2.1 The single most important decision: store the index, not the value</h2>
+<p>In almost every monotonic-stack problem, <strong>push indices onto the stack, not values.</strong> From an index you can always recover the value (<code>arr[i]</code>), but from a value you cannot recover the position — and position is what you need to compute distances, spans, and widths (Daily Temperatures wants <em>how many days</em>, Largest Rectangle wants <em>how wide</em>).</p>
+<pre><code class="language-cpp">stack&lt;int&gt; st;          // holds INDICES
+// to compare values:  arr[st.top()]  vs  arr[i]
+// to compute a span:  i - st.top()   (a distance, only possible with indices)
+</code></pre>
+<p>Make this a reflex. The few problems where you store values (like Next Greater Element I, where you just need the value) are the exception, and you'll know them because they never ask about distance.</p>
+<hr>
+<h2 id="22-the-four-monotonic-stack-templates">2.2 The four monotonic-stack templates</h2>
+<p>There are exactly four questions a monotonic stack answers, formed by two binary choices:</p>
+<ul>
+<li><strong>Direction:</strong> <strong>next</strong> (nearest to the right) or <strong>previous</strong> (nearest to the left)</li>
+<li><strong>Comparison:</strong> <strong>greater</strong> or <strong>smaller</strong></li>
+</ul>
+<p>That's 2 × 2 = four templates. Learn the structure once; the four differ only in (a) which way you iterate and (b) the comparison operator.</p>
+<p>The mechanical rule that generates all four:</p>
+<blockquote>
+<p><strong>You keep on the stack the elements that are still "waiting." A new element pops everything it "defeats." The element it pops has just found its answer (the new element), and the new element's own answer (if previous-direction) is whatever's left on the stack after popping.</strong></p>
+</blockquote>
+<h3 id="template-1-next-greater-element-nge">Template 1 — Next Greater Element (NGE)</h3>
+<p>For each <code>i</code>, find the <strong>nearest index <code>j &gt; i</code> with <code>arr[j] &gt; arr[i]</code></strong>. Iterate <strong>left → right</strong>, keep a <strong>decreasing</strong> stack.</p>
+<pre><code class="language-cpp">vector&lt;int&gt; nextGreater(const vector&lt;int&gt;&amp; a) {
+    int n = a.size();
+    vector&lt;int&gt; res(n, -1);              // -1 = none found
+    stack&lt;int&gt; st;                        // indices, values decreasing bottom-&gt;top
+    for (int i = 0; i &lt; n; ++i) {
+        // a[i] is greater than the top -&gt; top just found its next-greater
+        while (!st.empty() &amp;&amp; a[st.top()] &lt; a[i]) {
+            res[st.top()] = a[i];         // or store i for the *index* of next greater
+            st.pop();
+        }
+        st.push(i);
+    }
+    return res;                           // leftovers keep -1
+}
+</code></pre>
+<h3 id="template-2-next-smaller-element-nse">Template 2 — Next Smaller Element (NSE)</h3>
+<p>Flip the comparison. Iterate <strong>left → right</strong>, keep an <strong>increasing</strong> stack.</p>
+<pre><code class="language-cpp">vector&lt;int&gt; nextSmaller(const vector&lt;int&gt;&amp; a) {
+    int n = a.size();
+    vector&lt;int&gt; res(n, -1);
+    stack&lt;int&gt; st;                        // values increasing bottom-&gt;top
+    for (int i = 0; i &lt; n; ++i) {
+        while (!st.empty() &amp;&amp; a[st.top()] &gt; a[i]) {   // only the &gt; flipped
+            res[st.top()] = a[i];
+            st.pop();
+        }
+        st.push(i);
+    }
+    return res;
+}
+</code></pre>
+<h3 id="template-3-previous-greater-element-pge">Template 3 — Previous Greater Element (PGE)</h3>
+<p>For each <code>i</code>, find the <strong>nearest index <code>j &lt; i</code> with <code>arr[j] &gt; arr[i]</code></strong>. Two equivalent ways: iterate right→left, or — cleaner — iterate left→right and read the answer <em>off the stack before pushing</em>.</p>
+<pre><code class="language-cpp">vector&lt;int&gt; prevGreater(const vector&lt;int&gt;&amp; a) {
+    int n = a.size();
+    vector&lt;int&gt; res(n, -1);
+    stack&lt;int&gt; st;                        // values decreasing bottom-&gt;top
+    for (int i = 0; i &lt; n; ++i) {
+        // pop everything &lt;= a[i]; whatever remains is the previous greater
+        while (!st.empty() &amp;&amp; a[st.top()] &lt;= a[i]) st.pop();
+        res[i] = st.empty() ? -1 : a[st.top()];   // answer read BEFORE pushing
+        st.push(i);
+    }
+    return res;
+}
+</code></pre>
+<h3 id="template-4-previous-smaller-element-pse">Template 4 — Previous Smaller Element (PSE)</h3>
+<pre><code class="language-cpp">vector&lt;int&gt; prevSmaller(const vector&lt;int&gt;&amp; a) {
+    int n = a.size();
+    vector&lt;int&gt; res(n, -1);
+    stack&lt;int&gt; st;                        // values increasing bottom-&gt;top
+    for (int i = 0; i &lt; n; ++i) {
+        while (!st.empty() &amp;&amp; a[st.top()] &gt;= a[i]) st.pop();   // &gt;= flipped
+        res[i] = st.empty() ? -1 : a[st.top()];
+        st.push(i);
+    }
+    return res;
+}
+</code></pre>
+<h3 id="the-cheat-grid">The cheat grid</h3>
+<table>
+<thead>
+<tr>
+<th>Template</th>
+<th>Iterate</th>
+<th>Stack order (bottom→top)</th>
+<th>Pop while</th>
+<th>Answer is...</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>NGE</strong></td>
+<td>left → right</td>
+<td>decreasing</td>
+<td><code>a[top] &lt; a[i]</code></td>
+<td>the popper <code>a[i]</code></td>
+</tr>
+<tr>
+<td><strong>NSE</strong></td>
+<td>left → right</td>
+<td>increasing</td>
+<td><code>a[top] &gt; a[i]</code></td>
+<td>the popper <code>a[i]</code></td>
+</tr>
+<tr>
+<td><strong>PGE</strong></td>
+<td>left → right</td>
+<td>decreasing</td>
+<td><code>a[top] &lt;= a[i]</code></td>
+<td>what's left after popping</td>
+</tr>
+<tr>
+<td><strong>PSE</strong></td>
+<td>left → right</td>
+<td>increasing</td>
+<td><code>a[top] &gt;= a[i]</code></td>
+<td>what's left after popping</td>
+</tr>
+</tbody>
+</table>
+<p>Two patterns to internalize:</p>
+<ol>
+<li><strong>"Next" problems write the answer when they POP</strong> (the popper is the answer). <strong>"Previous" problems read the answer from what REMAINS</strong> (peek the top before pushing).</li>
+<li><strong>"Greater" keeps a decreasing stack; "smaller" keeps an increasing stack.</strong> (The stack is monotone in the <em>opposite</em> sense of the word in the problem name. Greater→decreasing feels backwards but it's right: you keep the big ones waiting, kicking out the small.)</li>
+</ol>
+<blockquote>
+<p><strong>Memory hook:</strong> <em>Next pops the answer, Previous peeks the answer. Greater stacks decrease, Smaller stacks increase.</em></p>
+</blockquote>
+<hr>
+<h2 id="23-the-strict-vs-non-strict-rule-duplicates-where-bugs-live">2.3 The strict-vs-non-strict rule (duplicates — where bugs live)</h2>
+<p>Look again at Templates 1–4: NGE/NSE use <strong>strict</strong> comparisons (<code>&lt;</code>, <code>&gt;</code>) in the pop condition, while PGE/PSE use <strong>non-strict</strong> (<code>&lt;=</code>, <code>&gt;=</code>). That difference is not arbitrary — it's the <strong>duplicate-handling rule</strong>, and getting it wrong is the #1 monotonic-stack bug.</p>
+<p>The question is: when <code>a[i] == a[top]</code>, do you pop or not?</p>
+<ul>
+<li><strong>Pop on equal (<code>&lt;=</code> / <code>&gt;=</code>)</strong> → duplicates do <strong>not</strong> count as "greater/smaller"; you skip past equal elements to find a <em>strictly</em> different one.</li>
+<li><strong>Keep on equal (<code>&lt;</code> / <code>&gt;</code>)</strong> → equal elements stay; the "next greater-or-equal" is found.</li>
+</ul>
+<p>Why the asymmetry in the four templates? It's a <strong>deliberate convention to avoid double-counting</strong> in the most common downstream use (histogram / subarray-contribution problems, Part 5). The standard trick:</p>
+<blockquote>
+<p><strong>For Sum-of-Subarray-Minimums–style contribution problems, use strict on one side and non-strict on the other.</strong> Treat the previous-smaller as "strictly smaller" (<code>&gt;=</code> pops, so ties go left) and the next-smaller as "smaller-or-equal" (<code>&gt;</code> pops, so ties go right). This makes each subarray counted by <em>exactly one</em> element when values repeat. Get it backwards and you either double-count or miss subarrays.</p>
+</blockquote>
+<p>You don't need to memorize which side is which yet — Part 5 derives it on the actual problem. For now, lock in the principle: <strong>when the array has duplicates, the strict/non-strict choice changes the answer, and you must decide it consciously, not by reflex.</strong> Say it out loud in interviews.</p>
+<hr>
+<h2 id="24-the-span-idea-turning-two-templates-into-a-width">2.4 The "span" idea — turning two templates into a width</h2>
+<p>Many hard problems (Largest Rectangle, Sum of Subarray Minimums) need, for each element <code>i</code>, the <strong>span where <code>a[i]</code> is the minimum</strong> (or maximum). That span is bounded by:</p>
+<ul>
+<li><strong>left</strong> = index of the previous smaller element (PSE)</li>
+<li><strong>right</strong> = index of the next smaller element (NSE)</li>
+</ul>
+<pre><code>        prev smaller        i        next smaller
+            (left)                      (right)
+   ... [3] ............ [a[i]=2] ............ [1] ...
+            ^                                  ^
+   the region where a[i]=2 is the strict minimum spans
+   (left, right) exclusive  =&gt;  width = right - left - 1
+</code></pre>
+<p>So a huge class of problems is just: <strong>run PSE, run NSE, combine.</strong> Width that element <code>i</code> "dominates" = <code>right[i] - left[i] - 1</code>. Hold that formula — it's the heart of Part 5.</p>
+<p>You can compute left and right in <strong>two separate passes</strong> (clear and bug-resistant) or fuse them into one clever pass (faster to write once mastered). For interviews, <strong>two passes is the right call</strong> — it's obviously correct and easy to debug. Optimize to one pass only if asked.</p>
+<hr>
+<h2 id="25-two-stack-pattern-a-min-stack-o1-minimum">2.5 Two-stack pattern A: Min-Stack (O(1) minimum)</h2>
+<p>Problem: support <code>push</code>, <code>pop</code>, <code>top</code>, <strong>and <code>getMin</code>, all in O(1)</strong>. A plain stack can't tell you its min without scanning. The fix: a <strong>second stack that tracks the running minimum.</strong></p>
+<pre><code class="language-cpp">class MinStack {
+    stack&lt;int&gt; s;        // the real stack
+    stack&lt;int&gt; mins;     // mins[k] = minimum of s at that depth
+public:
+    void push(int x) {
+        s.push(x);
+        // push the smaller of x and the current min
+        mins.push(mins.empty() ? x : min(x, mins.top()));
+    }
+    void pop() { s.pop(); mins.pop(); }       // keep them in lockstep
+    int top()    { return s.top(); }
+    int getMin() { return mins.top(); }        // O(1)
+};
+</code></pre>
+<p><strong>Core insight:</strong> the minimum <em>up to each depth</em> is itself a stack-shaped quantity — when you pop a value, the min reverts to what it was before that value was pushed. So you can record "the min at the moment I pushed this" alongside each element. The auxiliary stack moves in perfect lockstep with the main one. This "carry an aggregate alongside the stack" idea reappears in Maximum Frequency Stack (Part 5).</p>
+<p>A space optimization (single stack storing <code>(value, minSoFar)</code> pairs, or an encoding trick storing deltas) exists, but the two-stack version is the one to present first — it's obviously correct.</p>
+<hr>
+<h2 id="26-two-stack-pattern-b-queue-from-two-stacks">2.6 Two-stack pattern B: Queue from two stacks</h2>
+<p>Problem: build a FIFO queue using only LIFO stacks. <strong>One stack reverses; two stacks reverse twice = original order.</strong></p>
+<pre><code class="language-cpp">class MyQueue {
+    stack&lt;int&gt; in;    // newest items land here
+    stack&lt;int&gt; out;   // items flow here in FIFO order
+    void shift() {    // move in -&gt; out only when out is empty
+        if (out.empty())
+            while (!in.empty()) { out.push(in.top()); in.pop(); }
+    }
+public:
+    void push(int x) { in.push(x); }
+    int pop()  { shift(); int v = out.top(); out.pop(); return v; }
+    int peek() { shift(); return out.top(); }
+    bool empty() { return in.empty() &amp;&amp; out.empty(); }
+};
+</code></pre>
+<p><strong>Core insight:</strong> pushing onto <code>in</code> then moving everything to <code>out</code> reverses the order <em>twice</em>, restoring front-to-back order. The <code>shift()</code> only fires when <code>out</code> is empty, so each element moves between stacks at most once → <strong>amortized O(1)</strong> per operation even though a single <code>pop</code> can be O(n). This "lazy transfer, amortized O(1)" reasoning is itself a frequently-tested talking point.</p>
+<hr>
+<h2 id="27-the-parsing-expression-skeleton">2.7 The parsing / expression skeleton</h2>
+<p>Calculators, Reverse Polish Notation, Decode String, Basic Calculator — they share one skeleton: <strong>walk the tokens; push things that must wait; pop and combine when you hit a closing trigger.</strong></p>
+<pre><code class="language-cpp">// Skeleton — the specifics change per problem, the shape doesn't
+stack&lt;...&gt; st;
+for (token in input) {
+    if (token is an opener / operand)  st.push(token);     // defer
+    else if (token is a closer / operator) {
+        // pop the operands/segment this token needs
+        auto b = st.top(); st.pop();
+        auto a = st.top(); st.pop();
+        st.push(combine(a, token, b));                     // fold result back
+    }
+}
+// answer is what's left on the stack
+</code></pre>
+<p>Three reflexes for parsing problems:</p>
+<ol>
+<li><strong>Operands and partial results live on the stack until an operator/closer consumes them.</strong> Nesting depth = stack depth.</li>
+<li><strong>For infix with precedence</strong> (<code>2 + 3 * 4</code>), the standard trick is to <strong>keep the pending operator and only apply <code>+</code>/<code>-</code> lazily, applying <code>*</code>/<code>/</code> immediately</strong> — or use two stacks (values + operators) with a precedence comparison. Part 5's Basic Calculator series does this in full.</li>
+<li><strong>For nested structures</strong> (<code>3[a2[c]]</code>), push the <em>context</em> (count, accumulated string) when you hit <code>[</code>, and restore it when you hit <code>]</code>. Decode String in Part 4 is the canonical example.</li>
+</ol>
+<hr>
+<h2 id="28-sanity-habits-that-prevent-90-of-stack-bugs">2.8 Sanity habits that prevent 90% of stack bugs</h2>
+<ul>
+<li><strong>Always guard <code>top()</code>/<code>pop()</code> with <code>!st.empty()</code>.</strong> Calling <code>top()</code> on an empty <code>std::stack</code> is undefined behavior, not an exception. The pop-condition <code>while (!st.empty() &amp;&amp; ...)</code> exists for this reason — the empty check must come <em>first</em> (short-circuit).</li>
+<li><strong>After the loop, the stack is often not empty.</strong> Leftover elements usually mean "no answer found" (keep their default <code>-1</code>) or "still unbalanced" (parentheses problems). Decide what leftovers mean <em>before</em> you write the loop.</li>
+<li><strong>Decide index-vs-value up front.</strong> Changing your mind halfway is how you get <code>arr[arr[i]]</code> bugs.</li>
+<li><strong>For circular arrays</strong> (Next Greater Element II), iterate <code>i</code> from <code>0</code> to <code>2n-1</code> and index with <code>i % n</code>. Push only on the first pass, or push always but compute answers using the modulo index. (Part 4.)</li>
+</ul>
+<hr>
+<h2 id="whats-next">What's Next</h2>
+<p><strong>Part 3 — Easy Problems</strong> warms up the plain-stack patterns (Valid Parentheses, Min Stack, Queue-from-Stacks, Backspace Compare, Next Greater Element I) so the mechanics are automatic. Then <strong>Part 4 — Medium</strong> is the interview core, where the four templates from §2.2 do real work (Daily Temperatures, Asteroid Collision, Decode String, Remove K Digits). <strong>Part 5 — Hard</strong> is where §2.4's span formula pays off (Largest Rectangle, Trapping Rain Water, Sum of Subarray Minimums) and §2.7's skeleton scales to a full calculator.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/stacks-guide/part2.html">Mark as read</button></div>
+<nav class="band pn"><a href="part1.html"><span>Previous</span>Stacks &amp; Monotonic Stacks — Part 1: Foundations</a><a href="part3.html"><span>Next</span>Stacks &amp; Monotonic Stacks — Part 3: Easy Problems</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Intervals — Part 7: Recognition Training + CSES/CF Ladder</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Intervals</p><h1>Intervals — Part 7: Recognition Training + CSES/CF Ladder</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/intervals-guide/part-07"</p>
+<hr>
+<h1 id="intervals-part-7-recognition-training-csescf-ladder">Intervals — Part 7: Recognition Training + CSES/CF Ladder</h1>
+<blockquote>
+<p>Intervals are the most <em>story-heavy</em> pattern: meetings, movies, trains, balloons, tasks, attacks. Strip the story and there are only four moves: <strong>sort-by-start + merge</strong>, <strong>sort-by-end + greedy pick</strong>, <strong>min-heap of end times</strong>, and <strong>sweep line (+1/−1 events)</strong>. Recognition = mapping the story to one of these four.</p>
+</blockquote>
+<hr>
+<h2 id="71-recognition-signals-the-four-moves">7.1 Recognition signals — the four moves</h2>
+<table>
+<thead>
+<tr>
+<th>Question the story asks</th>
+<th>Move</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"Combine overlapping ranges / total covered length"</td>
+<td>Sort by start, merge</td>
+</tr>
+<tr>
+<td>"Maximum number of non-overlapping things I can attend/keep" (or min removals — same thing)</td>
+<td><strong>Sort by END</strong>, greedily take what ends first</td>
+</tr>
+<tr>
+<td>"Minimum rooms/machines/platforms needed to host everything"</td>
+<td>Min-heap of end times (or sweep)</td>
+</tr>
+<tr>
+<td>"At time t, how many are active? / peak load / any point covered ≥ k times"</td>
+<td>Sweep line: (+1 at start, −1 at end), sort events, running sum</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Boundary discipline decides correctness:</strong> does [1,3] overlap [3,5]? Meetings usually no (end == start is fine); painting/covering usually yes. Decide before coding; encode in the comparison (<code>&lt;</code> vs <code>&lt;=</code>) and in event sort order (at equal time, does −1 come before +1?).</p>
+<p><strong>Anti-signals:</strong></p>
+<ul>
+<li>"Choose intervals to maximize total <em>weight</em>" → greedy fails; weighted interval scheduling = <strong>sort + DP + binary search</strong>.</li>
+<li>"Query: how many intervals contain point x, many queries offline" → sweep + sort queries, or BIT.</li>
+<li>Circular timeline (round-the-clock) → cut the circle: duplicate events +24h or try each rotation.</li>
+</ul>
+<hr>
+<h2 id="72-disguise-gallery">7.2 Disguise gallery</h2>
+<p><strong>D1.</strong> <em>"Archers shoot arrows straight up; each balloon spans [x1,x2]; one arrow pops every balloon it passes through. Minimum arrows?"</em>
+→ Minimum points to stab all intervals = sort by END, shoot at each first-ending balloon (<a href="https://leetcode.com/problems/minimum-number-of-arrows-to-burst-balloons/">LC 452</a>). Dual of "max non-overlapping."</p>
+<p><strong>D2.</strong> <em>"A railway station: given train arrival/departure times, minimum platforms?"</em>
+→ Min-heap of departures, or sweep +1/−1. The most re-skinned interval problem in existence (Meeting Rooms II).</p>
+<p><strong>D3.</strong> <em>"n movies with start/end; you watch one at a time; maximize movies watched."</em>
+→ Sort by end, greedy. (<a href="https://cses.fi/problemset/task/1629">CSES Movie Festival</a> — the canonical clean version.)</p>
+<p><strong>D4.</strong> <em>"Street lamps each light [l,r]; is the whole street [0,L] lit? If not, min lamps to add?"</em>
+→ Coverage: sort by start, extend the covered frontier greedily; count gaps. "Jump-style" coverage greedy (<a href="https://leetcode.com/problems/video-stitching/">LC 1024</a> Video Stitching family).</p>
+<p><strong>D5.</strong> <em>"Employees have busy calendars; find free slots common to all."</em>
+→ Flatten all busy intervals → merge → gaps between merged blocks are the answer. Merge in disguise.</p>
+<p><strong>D6.</strong> <em>"Given n tasks with [start, deadline] and unit duration each"</em> — careful!
+→ NOT plain intervals: scheduling with deadlines → sort + heap exchange greedy. Recognizing when a story <em>leaves</em> interval territory matters as much as when it enters.</p>
+<hr>
+<h2 id="73-the-ladder">7.3 The ladder</h2>
+<h3 id="tier-1-cses-clean">Tier 1 — CSES / clean</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1629">CSES — Movie Festival</a></td>
+<td>sort-by-end greedy (D3)</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1619">CSES — Restaurant Customers</a></td>
+<td>sweep line +1/−1, peak load</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1164">CSES — Room Allocation</a></td>
+<td>min-heap of ends + assigning labels</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/2168">CSES — Nested Ranges Check</a>/Count</td>
+<td>sort by (start asc, end desc) — the containment trick</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/merge-intervals/">LC 56</a> / 57</td>
+<td>merge + insert</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tier-2-disguise-layer">Tier 2 — disguise layer</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Rating</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://leetcode.com/problems/non-overlapping-intervals/">LC 435</a> / 452</td>
+<td>—</td>
+<td>min-removals = max-kept dual; stabbing (D1)</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/meeting-rooms-ii/">LC 253</a> — Meeting Rooms II</td>
+<td>—</td>
+<td>D2, both solutions (heap AND sweep)</td>
+</tr>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/1029/C">CF 1029C</a> — Maximal Intersection</td>
+<td>1400</td>
+<td>remove one interval to maximize common intersection (prefix/suffix of max-start/min-end)</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/video-stitching/">LC 1024</a> — Video Stitching</td>
+<td>—</td>
+<td>coverage greedy (D4)</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1632">CSES — Movie Festival II</a></td>
+<td>—</td>
+<td>k watchers → multiset of "last end per watcher"</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tier-3-expert">Tier 3 — expert</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://leetcode.com/problems/maximum-profit-in-job-scheduling/">LC 1235</a> — Max Profit Job Scheduling</td>
+<td>weighted intervals = DP + binary search (greedy's failure case)</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/the-skyline-problem/">LC 218</a> — The Skyline Problem</td>
+<td>sweep + multiset of active heights — the interval boss</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/employee-free-time/">LC 759</a> — Employee Free Time</td>
+<td>D5 at scale (k-way merge crossover)</td>
+</tr>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/1132/C">CF 1132C</a> — Painting the Fence (~1600)</td>
+<td>coverage + "remove two painters" prefix reasoning</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/2169">CSES — Nested Ranges Count</a></td>
+<td>containment + BIT (bridge to range-query topics)</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="74-self-test">7.4 Self-test</h2>
+<ul>
+<li>[ ] You can name the four moves and match any ladder story to one in &lt;1 minute.</li>
+<li>[ ] You always state the touching-endpoints convention out loud before coding.</li>
+<li>[ ] You know exactly where greedy breaks (weights) and what replaces it.</li>
+<li>[ ] You can write the sweep event sort — including the tie-break rule — from memory.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/intervals-guide/part7.html">Mark as read</button></div>
+<nav class="band pn"><a href="part6.html"><span>Previous</span>Intervals — Part 6: Interview Strategy &amp; Quick Reference</a><a href="readme.html"><span>Next</span>Intervals — Complete Interview Guide</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

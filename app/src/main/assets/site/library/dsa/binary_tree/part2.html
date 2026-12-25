@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binary Tree Mastery Guide — Part 2: Core Traversals</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Binary tree</p><h1>Binary Tree Mastery Guide — Part 2: Core Traversals</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/binary_tree/part-02"</p>
+<hr>
+<h1 id="binary-tree-mastery-guide-part-2-core-traversals">Binary Tree Mastery Guide — Part 2: Core Traversals</h1>
+<h2 id="introduction-why-traversals-are-everything">Introduction: Why Traversals Are Everything</h2>
+<p>Every binary tree problem ultimately boils down to visiting nodes in some order and doing something at each node. The order in which you visit nodes is called a <strong>traversal</strong>. Master traversals, and you've mastered 50% of tree problems.</p>
+<p>There are two fundamental approaches:</p>
+<ol>
+<li><strong>DFS (Depth-First Search)</strong>: Go as deep as possible before backtracking</li>
+<li><strong>BFS (Breadth-First Search)</strong>: Visit all nodes at current depth before going deeper</li>
+</ol>
+<p>Within DFS, the timing of when you "process" a node creates three traversals:</p>
+<ul>
+<li><strong>Preorder</strong>: Process node, then children</li>
+<li><strong>Inorder</strong>: Process left, then node, then right  </li>
+<li><strong>Postorder</strong>: Process children, then node</li>
+</ul>
+<hr>
+<h2 id="chapter-1-dfs-traversals-the-deep-dive">Chapter 1: DFS Traversals — The Deep Dive</h2>
+<h3 id="the-three-orderings-visualized">The Three Orderings Visualized</h3>
+<p>Consider this tree:</p>
+<pre><code>        1
+       / \
+      2   3
+     / \
+    4   5
+</code></pre>
+<p><strong>Preorder (Root → Left → Right)</strong>: <code>1, 2, 4, 5, 3</code></p>
+<ul>
+<li>Visit the root first, then recursively visit left subtree, then right subtree</li>
+<li>You see a node the moment you arrive</li>
+</ul>
+<p><strong>Inorder (Left → Root → Right)</strong>: <code>4, 2, 5, 1, 3</code></p>
+<ul>
+<li>Recursively visit left subtree, then process root, then right subtree</li>
+<li>For a BST, this gives sorted order</li>
+</ul>
+<p><strong>Postorder (Left → Right → Root)</strong>: <code>4, 5, 2, 3, 1</code></p>
+<ul>
+<li>Recursively visit both subtrees, then process root</li>
+<li>Process a node only after all descendants are processed</li>
+</ul>
+<h3 id="mental-model-the-tour-around-the-tree">Mental Model: The Tour Around the Tree</h3>
+<p>Imagine walking around the tree, tracing its outline:</p>
+<pre><code>        1
+       / \
+      2   3
+     / \
+    4   5
+
+Walking path (starting from root, going left):
+
+                1
+        ┌───────┴───────┐
+        ↓               ↑
+        2               3
+    ┌───┴───┐       ┌───┘
+    ↓       ↑       ↓
+    4       5       
+    └───────┘       
+
+Visit sequence as you walk:
+- PREORDER:  Mark nodes when you first arrive (left side of node)
+- INORDER:   Mark nodes when you're below them (bottom of node)
+- POSTORDER: Mark nodes when you're leaving (right side of node)
+</code></pre>
+<hr>
+<h2 id="chapter-2-recursive-implementations">Chapter 2: Recursive Implementations</h2>
+<h3 id="preorder-traversal">Preorder Traversal</h3>
+<pre><code class="language-cpp">// LeetCode 144: Binary Tree Preorder Traversal
+
+// Intuition: &quot;Process yourself first, then delegate to children&quot;
+// Think of it as: Announce yourself, then let your team report
+
+class Solution {
+public:
+    vector&lt;int&gt; preorderTraversal(TreeNode* root) {
+        vector&lt;int&gt; result;
+        preorder(root, result);
+        return result;
+    }
+
+private:
+    void preorder(TreeNode* node, vector&lt;int&gt;&amp; result) {
+        // Base case: empty tree
+        if (node == nullptr) {
+            return;
+        }
+
+        // PREORDER: Process current node FIRST
+        result.push_back(node-&gt;val);
+
+        // Then traverse left subtree
+        preorder(node-&gt;left, result);
+
+        // Finally traverse right subtree
+        preorder(node-&gt;right, result);
+    }
+};
+</code></pre>
+<p><strong>Call Stack Trace for tree <code>{1, 2, 3, 4, 5}</code>:</strong></p>
+<pre><code>preorder(1):
+    result.push_back(1)    → result = [1]
+    preorder(2):
+        result.push_back(2) → result = [1,2]
+        preorder(4):
+            result.push_back(4) → result = [1,2,4]
+            preorder(nullptr) → returns
+            preorder(nullptr) → returns
+        preorder(5):
+            result.push_back(5) → result = [1,2,4,5]
+            preorder(nullptr) → returns
+            preorder(nullptr) → returns
+    preorder(3):
+        result.push_back(3) → result = [1,2,4,5,3]
+        preorder(nullptr) → returns
+        preorder(nullptr) → returns
+
+Final: [1, 2, 4, 5, 3]
+</code></pre>
+<h3 id="inorder-traversal">Inorder Traversal</h3>
+<pre><code class="language-cpp">// LeetCode 94: Binary Tree Inorder Traversal
+
+// Intuition: &quot;Left team reports first, then I report, then right team&quot;
+// For BST: This gives elements in sorted order!
+
+class Solution {
+public:
+    vector&lt;int&gt; inorderTraversal(TreeNode* root) {
+        vector&lt;int&gt; result;
+        inorder(root, result);
+        return result;
+    }
+
+private:
+    void inorder(TreeNode* node, vector&lt;int&gt;&amp; result) {
+        if (node == nullptr) {
+            return;
+        }
+
+        // First, traverse left subtree completely
+        inorder(node-&gt;left, result);
+
+        // INORDER: Process current node in the MIDDLE
+        result.push_back(node-&gt;val);
+
+        // Finally, traverse right subtree
+        inorder(node-&gt;right, result);
+    }
+};
+</code></pre>
+<p><strong>Why Inorder on BST gives sorted order:</strong></p>
+<pre><code>BST:        5
+           / \
+          3   7
+         / \   \
+        1   4   9
+
+Inorder: Go as left as possible first
+
+inorder(5):
+    inorder(3):
+        inorder(1):
+            inorder(nullptr)
+            push(1)           → [1]
+            inorder(nullptr)
+        push(3)               → [1,3]
+        inorder(4):
+            inorder(nullptr)
+            push(4)           → [1,3,4]
+            inorder(nullptr)
+    push(5)                   → [1,3,4,5]
+    inorder(7):
+        inorder(nullptr)
+        push(7)               → [1,3,4,5,7]
+        inorder(9):
+            inorder(nullptr)
+            push(9)           → [1,3,4,5,7,9]
+            inorder(nullptr)
+
+Result: [1, 3, 4, 5, 7, 9]  ← SORTED!
+</code></pre>
+<h3 id="postorder-traversal">Postorder Traversal</h3>
+<pre><code class="language-cpp">// LeetCode 145: Binary Tree Postorder Traversal
+
+// Intuition: &quot;Children must finish before parent can conclude&quot;
+// Think of it as: Gather all reports before making final decision
+
+class Solution {
+public:
+    vector&lt;int&gt; postorderTraversal(TreeNode* root) {
+        vector&lt;int&gt; result;
+        postorder(root, result);
+        return result;
+    }
+
+private:
+    void postorder(TreeNode* node, vector&lt;int&gt;&amp; result) {
+        if (node == nullptr) {
+            return;
+        }
+
+        // First, traverse left subtree completely
+        postorder(node-&gt;left, result);
+
+        // Then, traverse right subtree completely
+        postorder(node-&gt;right, result);
+
+        // POSTORDER: Process current node LAST
+        result.push_back(node-&gt;val);
+    }
+};
+</code></pre>
+<p><strong>When to use Postorder:</strong></p>
+<ul>
+<li>When you need information from children before making a decision about parent</li>
+<li>Calculating heights, sizes, sums</li>
+<li>Deleting a tree (must delete children before parent)</li>
+<li>Any "bottom-up" computation</li>
+</ul>
+<hr>
+<h2 id="chapter-3-iterative-implementations-mastering-the-stack">Chapter 3: Iterative Implementations — Mastering the Stack</h2>
+<p>Recursive solutions use the system's call stack implicitly. Iterative solutions use an explicit stack, giving you more control.</p>
+<h3 id="iterative-preorder-the-easiest-one">Iterative Preorder — The Easiest One</h3>
+<pre><code class="language-cpp">// Preorder iterative: Stack mimics the call stack
+// Key insight: Push right child first so left is processed first (LIFO)
+
+class Solution {
+public:
+    vector&lt;int&gt; preorderTraversal(TreeNode* root) {
+        vector&lt;int&gt; result;
+        if (root == nullptr) return result;
+
+        stack&lt;TreeNode*&gt; stk;
+        stk.push(root);
+
+        while (!stk.empty()) {
+            TreeNode* node = stk.top();
+            stk.pop();
+
+            // Process current node (preorder: root first)
+            result.push_back(node-&gt;val);
+
+            // Push right first, so left is processed first (stack is LIFO)
+            if (node-&gt;right) stk.push(node-&gt;right);
+            if (node-&gt;left) stk.push(node-&gt;left);
+        }
+
+        return result;
+    }
+};
+</code></pre>
+<p><strong>Stack Visualization for <code>{1, 2, 3, 4, 5}</code>:</strong></p>
+<pre><code>Tree:       1
+           / \
+          2   3
+         / \
+        4   5
+
+Step 1: Push root
+Stack: [1]
+Result: []
+
+Step 2: Pop 1, process it, push children (right first!)
+Stack: [3, 2]      ← 3 pushed first, so 2 is on top
+Result: [1]
+
+Step 3: Pop 2, process it, push children
+Stack: [3, 5, 4]   ← 5 pushed first, so 4 is on top
+Result: [1, 2]
+
+Step 4: Pop 4, process it (no children)
+Stack: [3, 5]
+Result: [1, 2, 4]
+
+Step 5: Pop 5, process it (no children)
+Stack: [3]
+Result: [1, 2, 4, 5]
+
+Step 6: Pop 3, process it (no children in this tree)
+Stack: []
+Result: [1, 2, 4, 5, 3]
+</code></pre>
+<h3 id="iterative-inorder-the-important-one">Iterative Inorder — The Important One</h3>
+<pre><code class="language-cpp">// Inorder iterative: More complex because we can't process immediately
+// Key insight: Go left as far as possible, then process, then go right
+
+class Solution {
+public:
+    vector&lt;int&gt; inorderTraversal(TreeNode* root) {
+        vector&lt;int&gt; result;
+        stack&lt;TreeNode*&gt; stk;
+        TreeNode* current = root;
+
+        while (current != nullptr || !stk.empty()) {
+            // Go left as far as possible, pushing all nodes onto stack
+            while (current != nullptr) {
+                stk.push(current);
+                current = current-&gt;left;
+            }
+
+            // Current is nullptr, so we've gone as far left as possible
+            // Pop from stack (this is the leftmost unprocessed node)
+            current = stk.top();
+            stk.pop();
+
+            // Process this node (inorder: after left, before right)
+            result.push_back(current-&gt;val);
+
+            // Now go right (if right is nullptr, next iteration will pop from stack)
+            current = current-&gt;right;
+        }
+
+        return result;
+    }
+};
+</code></pre>
+<p><strong>Detailed Trace for BST <code>{5, 3, 7, 1, 4}</code>:</strong></p>
+<pre><code>Tree:       5
+           / \
+          3   7
+         / \
+        1   4
+
+Initial: current = 5, stack = []
+
+═══ Phase 1: Go left from root ═══
+Iteration 1: current = 5
+  Inner while: push 5, go left → current = 3
+               push 3, go left → current = 1
+               push 1, go left → current = nullptr
+  Stack: [5, 3, 1]
+  Pop: current = 1
+  Process: result = [1]
+  Go right: current = nullptr
+
+Iteration 2: current = nullptr, stack not empty
+  Inner while: skipped (current is nullptr)
+  Stack: [5, 3]
+  Pop: current = 3
+  Process: result = [1, 3]
+  Go right: current = 4
+
+Iteration 3: current = 4
+  Inner while: push 4, go left → current = nullptr
+  Stack: [5, 4]
+  Pop: current = 4
+  Process: result = [1, 3, 4]
+  Go right: current = nullptr
+
+Iteration 4: current = nullptr, stack not empty
+  Inner while: skipped
+  Stack: [5]
+  Pop: current = 5
+  Process: result = [1, 3, 4, 5]
+  Go right: current = 7
+
+Iteration 5: current = 7
+  Inner while: push 7, go left → current = nullptr
+  Stack: [7]
+  Pop: current = 7
+  Process: result = [1, 3, 4, 5, 7]
+  Go right: current = nullptr
+
+Iteration 6: current = nullptr, stack empty → DONE!
+
+Final: [1, 3, 4, 5, 7]
+</code></pre>
+<h3 id="iterative-postorder-the-tricky-one">Iterative Postorder — The Tricky One</h3>
+<p>Postorder is trickiest because we need to process a node AFTER both children. There are multiple approaches — here's the most elegant one using two stacks:</p>
+<pre><code class="language-cpp">// Postorder using two stacks
+// Insight: Postorder is reverse of (Root → Right → Left)
+// So we do modified preorder pushing to stack2, then reverse
+
+class Solution {
+public:
+    vector&lt;int&gt; postorderTraversal(TreeNode* root) {
+        vector&lt;int&gt; result;
+        if (root == nullptr) return result;
+
+        stack&lt;TreeNode*&gt; stk1, stk2;
+        stk1.push(root);
+
+        while (!stk1.empty()) {
+            TreeNode* node = stk1.top();
+            stk1.pop();
+
+            // Instead of adding to result, push to second stack
+            stk2.push(node);
+
+            // Push left first (opposite of preorder)
+            // So right goes to stk2 before left
+            if (node-&gt;left) stk1.push(node-&gt;left);
+            if (node-&gt;right) stk1.push(node-&gt;right);
+        }
+
+        // Pop all from stk2 to get postorder
+        while (!stk2.empty()) {
+            result.push_back(stk2.top()-&gt;val);
+            stk2.pop();
+        }
+
+        return result;
+    }
+};
+</code></pre>
+<p><strong>Why this works:</strong></p>
+<ul>
+<li>First loop creates: Root → Right → Left order in stk2</li>
+<li>Reversing gives: Left → Right → Root = Postorder!</li>
+</ul>
+<h3 id="single-stack-postorder-advanced">Single-Stack Postorder (Advanced)</h3>
+<pre><code class="language-cpp">// Single stack postorder — tracks whether right child has been processed
+class Solution {
+public:
+    vector&lt;int&gt; postorderTraversal(TreeNode* root) {
+        vector&lt;int&gt; result;
+        stack&lt;TreeNode*&gt; stk;
+        TreeNode* current = root;
+        TreeNode* lastVisited = nullptr;
+
+        while (current != nullptr || !stk.empty()) {
+            // Go left as far as possible
+            while (current != nullptr) {
+                stk.push(current);
+                current = current-&gt;left;
+            }
+
+            // Peek at top (don't pop yet — might need to go right)
+            TreeNode* peekNode = stk.top();
+
+            // If right child exists and we haven't visited it yet
+            if (peekNode-&gt;right != nullptr &amp;&amp; peekNode-&gt;right != lastVisited) {
+                current = peekNode-&gt;right;
+            } else {
+                // Both children processed, now process this node
+                result.push_back(peekNode-&gt;val);
+                lastVisited = peekNode;
+                stk.pop();
+            }
+        }
+
+        return result;
+    }
+};
+</code></pre>
+<hr>
+<h2 id="chapter-4-bfs-level-order-traversal">Chapter 4: BFS — Level Order Traversal</h2>
+<p>BFS visits nodes level by level, using a <strong>queue</strong> instead of a stack.</p>
+<h3 id="basic-level-order">Basic Level Order</h3>
+<pre><code class="language-cpp">// LeetCode 102: Binary Tree Level Order Traversal
+
+class Solution {
+public:
+    vector&lt;vector&lt;int&gt;&gt; levelOrder(TreeNode* root) {
+        vector&lt;vector&lt;int&gt;&gt; result;
+        if (root == nullptr) return result;
+
+        queue&lt;TreeNode*&gt; q;
+        q.push(root);
+
+        while (!q.empty()) {
+            int levelSize = q.size();  // Number of nodes at current level
+            vector&lt;int&gt; currentLevel;
+
+            // Process all nodes at current level
+            for (int i = 0; i &lt; levelSize; i++) {
+                TreeNode* node = q.front();
+                q.pop();
+
+                currentLevel.push_back(node-&gt;val);
+
+                // Add children to queue (they'll be processed in next level)
+                if (node-&gt;left) q.push(node-&gt;left);
+                if (node-&gt;right) q.push(node-&gt;right);
+            }
+
+            result.push_back(currentLevel);
+        }
+
+        return result;
+    }
+};
+</code></pre>
+<p><strong>Queue Visualization for <code>{1, 2, 3, 4, 5}</code>:</strong></p>
+<pre><code>Tree:       1
+           / \
+          2   3
+         / \
+        4   5
+
+═══ Level 0 ═══
+Queue: [1]
+levelSize = 1
+Process 1, add children 2 and 3
+Queue: [2, 3]
+currentLevel = [1]
+result = [[1]]
+
+═══ Level 1 ═══
+Queue: [2, 3]
+levelSize = 2
+Process 2, add children 4 and 5 → Queue: [3, 4, 5]
+Process 3, no children → Queue: [4, 5]
+currentLevel = [2, 3]
+result = [[1], [2, 3]]
+
+═══ Level 2 ═══
+Queue: [4, 5]
+levelSize = 2
+Process 4, no children → Queue: [5]
+Process 5, no children → Queue: []
+currentLevel = [4, 5]
+result = [[1], [2, 3], [4, 5]]
+
+Queue empty → DONE!
+</code></pre>
+<h3 id="key-insight-levelsize-captures-the-level">Key Insight: levelSize Captures the Level</h3>
+<p>The magic line is <code>int levelSize = q.size()</code>. At the start of each iteration:</p>
+<ul>
+<li>The queue contains EXACTLY all nodes of the current level</li>
+<li>We capture this count before adding children</li>
+<li>We process exactly <code>levelSize</code> nodes, adding their children for the next level</li>
+</ul>
+<h3 id="bfs-variations">BFS Variations</h3>
+<p><strong>Bottom-Up Level Order</strong> (LeetCode 107):</p>
+<pre><code class="language-cpp">// Just reverse the result at the end
+reverse(result.begin(), result.end());
+</code></pre>
+<p><strong>Zigzag Level Order</strong> (LeetCode 103):</p>
+<pre><code class="language-cpp">vector&lt;vector&lt;int&gt;&gt; zigzagLevelOrder(TreeNode* root) {
+    vector&lt;vector&lt;int&gt;&gt; result;
+    if (!root) return result;
+
+    queue&lt;TreeNode*&gt; q;
+    q.push(root);
+    bool leftToRight = true;
+
+    while (!q.empty()) {
+        int levelSize = q.size();
+        vector&lt;int&gt; currentLevel(levelSize);
+
+        for (int i = 0; i &lt; levelSize; i++) {
+            TreeNode* node = q.front();
+            q.pop();
+
+            // Key: Insert at different positions based on direction
+            int index = leftToRight ? i : (levelSize - 1 - i);
+            currentLevel[index] = node-&gt;val;
+
+            if (node-&gt;left) q.push(node-&gt;left);
+            if (node-&gt;right) q.push(node-&gt;right);
+        }
+
+        result.push_back(currentLevel);
+        leftToRight = !leftToRight;  // Flip direction
+    }
+
+    return result;
+}
+</code></pre>
+<p><strong>Right Side View</strong> (LeetCode 199):</p>
+<pre><code class="language-cpp">vector&lt;int&gt; rightSideView(TreeNode* root) {
+    vector&lt;int&gt; result;
+    if (!root) return result;
+
+    queue&lt;TreeNode*&gt; q;
+    q.push(root);
+
+    while (!q.empty()) {
+        int levelSize = q.size();
+
+        for (int i = 0; i &lt; levelSize; i++) {
+            TreeNode* node = q.front();
+            q.pop();
+
+            // Only add the last node of each level
+            if (i == levelSize - 1) {
+                result.push_back(node-&gt;val);
+            }
+
+            if (node-&gt;left) q.push(node-&gt;left);
+            if (node-&gt;right) q.push(node-&gt;right);
+        }
+    }
+
+    return result;
+}
+</code></pre>
+<hr>
+<h2 id="chapter-5-when-to-use-which-traversal">Chapter 5: When to Use Which Traversal</h2>
+<p>This is the critical decision-making skill. Here's your guide:</p>
+<h3 id="use-preorder-when">Use Preorder When:</h3>
+<ul>
+<li>You need to explore roots before leaves (creating a copy, serialization)</li>
+<li>You're making decisions at a node that affect how children are processed</li>
+<li>You need to "announce" something before diving deeper</li>
+</ul>
+<p><strong>Classic Preorder Problems:</strong></p>
+<ul>
+<li>Serialize and Deserialize Binary Tree</li>
+<li>Construct BST from Preorder Traversal</li>
+<li>Path Sum (checking paths from root)</li>
+</ul>
+<h3 id="use-inorder-when">Use Inorder When:</h3>
+<ul>
+<li>Working with BST and need sorted order</li>
+<li>Need to process nodes in a specific sequence relative to structure</li>
+<li>Converting BST to sorted list</li>
+</ul>
+<p><strong>Classic Inorder Problems:</strong></p>
+<ul>
+<li>Validate Binary Search Tree</li>
+<li>Kth Smallest Element in BST</li>
+<li>Convert BST to Sorted Doubly Linked List</li>
+</ul>
+<h3 id="use-postorder-when">Use Postorder When:</h3>
+<ul>
+<li>Need information from children before processing parent (bottom-up)</li>
+<li>Calculating aggregates: height, size, sum</li>
+<li>Deleting or modifying tree (children first)</li>
+</ul>
+<p><strong>Classic Postorder Problems:</strong></p>
+<ul>
+<li>Maximum Depth / Height</li>
+<li>Diameter of Binary Tree</li>
+<li>Balanced Binary Tree check</li>
+<li>Maximum Path Sum</li>
+</ul>
+<h3 id="use-bfslevel-order-when">Use BFS/Level Order When:</h3>
+<ul>
+<li>Need level-by-level processing</li>
+<li>Finding minimum depth (BFS stops at first leaf)</li>
+<li>Level-based questions (averages, right side view)</li>
+<li>Shortest path problems</li>
+</ul>
+<p><strong>Classic BFS Problems:</strong></p>
+<ul>
+<li>Level Order Traversal variations</li>
+<li>Minimum Depth</li>
+<li>Connect nodes at same level</li>
+</ul>
+<hr>
+<h2 id="chapter-6-n-ary-tree-traversals">Chapter 6: N-ary Tree Traversals</h2>
+<p>N-ary trees have multiple children instead of just left/right. The concepts are identical, just iterate over children.</p>
+<h3 id="n-ary-preorder-leetcode-589">N-ary Preorder (LeetCode 589)</h3>
+<pre><code class="language-cpp">/*
+// Definition for a Node.
+class Node {
+public:
+    int val;
+    vector&lt;Node*&gt; children;
+};
+*/
+
+class Solution {
+public:
+    vector&lt;int&gt; preorder(Node* root) {
+        vector&lt;int&gt; result;
+        preorderHelper(root, result);
+        return result;
+    }
+
+private:
+    void preorderHelper(Node* node, vector&lt;int&gt;&amp; result) {
+        if (node == nullptr) return;
+
+        result.push_back(node-&gt;val);  // Process root first
+
+        // Then process all children left to right
+        for (Node* child : node-&gt;children) {
+            preorderHelper(child, result);
+        }
+    }
+};
+
+// Iterative version
+class Solution {
+public:
+    vector&lt;int&gt; preorder(Node* root) {
+        vector&lt;int&gt; result;
+        if (!root) return result;
+
+        stack&lt;Node*&gt; stk;
+        stk.push(root);
+
+        while (!stk.empty()) {
+            Node* node = stk.top();
+            stk.pop();
+            result.push_back(node-&gt;val);
+
+            // Push children in REVERSE order (so leftmost is processed first)
+            for (int i = node-&gt;children.size() - 1; i &gt;= 0; i--) {
+                stk.push(node-&gt;children[i]);
+            }
+        }
+
+        return result;
+    }
+};
+</code></pre>
+<h3 id="n-ary-postorder-leetcode-590">N-ary Postorder (LeetCode 590)</h3>
+<pre><code class="language-cpp">class Solution {
+public:
+    vector&lt;int&gt; postorder(Node* root) {
+        vector&lt;int&gt; result;
+        postorderHelper(root, result);
+        return result;
+    }
+
+private:
+    void postorderHelper(Node* node, vector&lt;int&gt;&amp; result) {
+        if (node == nullptr) return;
+
+        // Process all children first
+        for (Node* child : node-&gt;children) {
+            postorderHelper(child, result);
+        }
+
+        result.push_back(node-&gt;val);  // Process root last
+    }
+};
+</code></pre>
+<hr>
+<h2 id="chapter-7-complexity-analysis">Chapter 7: Complexity Analysis</h2>
+<h3 id="time-complexity">Time Complexity</h3>
+<p>All traversals visit each node exactly once:</p>
+<ul>
+<li><strong>Time</strong>: O(n) where n is the number of nodes</li>
+</ul>
+<h3 id="space-complexity">Space Complexity</h3>
+<p><strong>Recursive:</strong></p>
+<ul>
+<li>Depends on tree height (call stack depth)</li>
+<li><strong>Balanced tree</strong>: O(log n)</li>
+<li><strong>Skewed tree</strong>: O(n)</li>
+</ul>
+<p><strong>Iterative with stack:</strong></p>
+<ul>
+<li>Same as recursive — stack stores ancestors</li>
+<li><strong>Balanced tree</strong>: O(log n)</li>
+<li><strong>Skewed tree</strong>: O(n)</li>
+</ul>
+<p><strong>BFS with queue:</strong></p>
+<ul>
+<li>Stores nodes at current level and next level</li>
+<li><strong>Worst case</strong> (perfect tree): O(n/2) ≈ O(n) for bottom level</li>
+<li><strong>Skewed tree</strong>: O(1) — only one node per level</li>
+</ul>
+<hr>
+<h2 id="chapter-8-practice-problems">Chapter 8: Practice Problems</h2>
+<h3 id="basic-traversals-must-solve-before-proceeding">Basic Traversals (Must solve before proceeding)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Key Learning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://leetcode.com/problems/binary-tree-inorder-traversal/">94. Binary Tree Inorder Traversal</a></td>
+<td>LeetCode Easy</td>
+<td>Implement both recursive and iterative</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/binary-tree-preorder-traversal/">144. Binary Tree Preorder Traversal</a></td>
+<td>LeetCode Easy</td>
+<td>Stack-based iteration</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/binary-tree-postorder-traversal/">145. Binary Tree Postorder Traversal</a></td>
+<td>LeetCode Easy</td>
+<td>Two-stack or single-stack approach</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/n-ary-tree-preorder-traversal/">589. N-ary Tree Preorder Traversal</a></td>
+<td>LeetCode Easy</td>
+<td>Extend to multiple children</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/n-ary-tree-postorder-traversal/">590. N-ary Tree Postorder Traversal</a></td>
+<td>LeetCode Easy</td>
+<td>Reverse children order for iterative</td>
+</tr>
+</tbody>
+</table>
+<h3 id="level-order-bfs">Level Order (BFS)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Key Learning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://leetcode.com/problems/binary-tree-level-order-traversal/">102. Binary Tree Level Order Traversal</a></td>
+<td>LeetCode Medium</td>
+<td>Foundation BFS pattern</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/binary-tree-level-order-traversal-ii/">107. Binary Tree Level Order Traversal II</a></td>
+<td>LeetCode Medium</td>
+<td>Reverse result</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/binary-tree-zigzag-level-order-traversal/">103. Binary Tree Zigzag Level Order Traversal</a></td>
+<td>LeetCode Medium</td>
+<td>Alternating direction</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/binary-tree-right-side-view/">199. Binary Tree Right Side View</a></td>
+<td>LeetCode Medium</td>
+<td>Rightmost per level</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/average-of-levels-in-binary-tree/">637. Average of Levels in Binary Tree</a></td>
+<td>LeetCode Easy</td>
+<td>Per-level aggregation</td>
+</tr>
+</tbody>
+</table>
+<h3 id="advanced-traversals">Advanced Traversals</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Key Learning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://leetcode.com/problems/binary-tree-vertical-order-traversal/">314. Binary Tree Vertical Order Traversal</a></td>
+<td>LeetCode Medium</td>
+<td>Column indexing</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/vertical-order-traversal-of-a-binary-tree/">987. Vertical Order Traversal of a Binary Tree</a></td>
+<td>LeetCode Hard</td>
+<td>Row + column with tiebreaking</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/boundary-of-binary-tree/">545. Boundary of Binary Tree</a></td>
+<td>LeetCode Medium</td>
+<td>Combine multiple traversals</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="summary-key-takeaways-from-part-2">Summary: Key Takeaways from Part 2</h2>
+<ol>
+<li><strong>DFS uses a stack</strong> (implicit in recursion, explicit in iteration)</li>
+<li><strong>BFS uses a queue</strong> — perfect for level-by-level processing</li>
+<li><strong>Preorder</strong>: Root first — good for top-down, serialization</li>
+<li><strong>Inorder</strong>: Left-Root-Right — gives sorted order for BST</li>
+<li><strong>Postorder</strong>: Children first — good for bottom-up computations</li>
+<li><strong>The <code>levelSize</code> trick</strong> captures exactly one level in BFS</li>
+<li><strong>Iterative inorder</strong> is the most common interview question — master it!</li>
+</ol>
+<hr>
+<h2 id="whats-next-in-part-3">What's Next in Part 3</h2>
+<p>Part 3 covers <strong>Easy Problems</strong> organized by pattern:</p>
+<ul>
+<li>Height and Depth calculations</li>
+<li>Structural validation (Same Tree, Symmetric, Balanced)</li>
+<li>BST fundamentals</li>
+<li>Basic path problems</li>
+</ul>
+<p><strong>Proceed to Part 3 when you can implement all traversals both recursively and iteratively from memory.</strong></p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/binary_tree/part2.html">Mark as read</button></div>
+<nav class="band pn"><a href="part1.html"><span>Previous</span>Binary Tree Mastery Guide — Part 1: Foundations</a><a href="part3.html"><span>Next</span>Part3 Easy Problems</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

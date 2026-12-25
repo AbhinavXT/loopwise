@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graph Algorithms Mastery Guide — Part 1: Foundations</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Graphs</p><h1>Graph Algorithms Mastery Guide — Part 1: Foundations</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/graphs/part-01"</p>
+<hr>
+<h1 id="graph-algorithms-mastery-guide-part-1-foundations">Graph Algorithms Mastery Guide — Part 1: Foundations</h1>
+<h2 id="welcome-what-this-guide-will-transform-you-into">Welcome: What This Guide Will Transform You Into</h2>
+<p>By the end of this six-part guide, you will:</p>
+<ul>
+<li><strong>Model</strong> real problems as graphs — including the ones that don't <em>look</em> like graphs (grids, states, word ladders, dependencies)</li>
+<li><strong>Choose the right representation</strong> (adjacency list, matrix, edge list) for the constraints in front of you</li>
+<li><strong>Implement</strong> every core algorithm from memory: BFS, DFS, topological sort, union-find, Dijkstra, Bellman-Ford, Floyd-Warshall, MST, and the SCC/bridge family</li>
+<li><strong>Solve</strong> 100+ curated problems from LeetCode, CSES, and Codeforces</li>
+</ul>
+<p>This is not a guide you skim — it's one you work through with pen, paper, and IDE open. Graphs are where modeling matters most: once you see the right graph, the algorithm is usually a template you already know. We'll spend as much energy on <em>recognizing the graph</em> as on the algorithms themselves.</p>
+<p>The single most important sentence in this guide: <strong>most graph problems are a traversal (BFS/DFS) in disguise, and the hard part is seeing what the nodes and edges are.</strong></p>
+<hr>
+<h2 id="chapter-1-what-is-a-graph-building-mental-models">Chapter 1: What Is a Graph? Building Mental Models</h2>
+<h3 id="the-intuitive-picture">The Intuitive Picture</h3>
+<p>A graph is just <strong>things and the connections between them</strong>. The "things" are <strong>vertices</strong> (nodes); the "connections" are <strong>edges</strong>.</p>
+<pre><code>    A --- B          Vertices: A, B, C, D, E
+    |     |          Edges: A-B, A-C, B-C, B-D, D-E
+    C --- ?          (this is an undirected graph)
+     \
+      D --- E
+</code></pre>
+<p>That's the entire concept. A social network (people + friendships), a road map (intersections + roads), a course catalog (courses + prerequisites), a maze (cells + passages), the states of a puzzle (configurations + legal moves) — all graphs. The art is noticing the graph hiding in a problem statement.</p>
+<h3 id="why-graphs-matter">Why Graphs Matter</h3>
+<p>Graphs are the most general data structure in the canon — trees are graphs (acyclic, connected), linked lists are graphs (each node one edge), grids are graphs (cells connected to neighbors). Almost any problem about <em>relationships, reachability, connectivity, ordering, or shortest distance</em> is a graph problem.</p>
+<p>In interviews, graph problems test whether you can:</p>
+<ul>
+<li><strong>Model</strong> a fuzzy problem precisely (what are the nodes? the edges? directed or not? weighted?)</li>
+<li><strong>Pick</strong> the right traversal or algorithm for the question being asked</li>
+<li><strong>Implement</strong> it correctly, with the visited-set and edge-case discipline that graphs demand</li>
+<li><strong>Analyze</strong> complexity in terms of V (vertices) and E (edges)</li>
+</ul>
+<h3 id="the-questions-graphs-answer">The Questions Graphs Answer</h3>
+<ul>
+<li><strong>Reachability</strong>: can I get from A to B? (DFS/BFS)</li>
+<li><strong>Shortest path</strong>: what's the fewest steps / least cost from A to B? (BFS, Dijkstra, Bellman-Ford)</li>
+<li><strong>Connectivity</strong>: how many separate pieces are there? (components via DFS/union-find)</li>
+<li><strong>Ordering</strong>: in what order can I do tasks with dependencies? (topological sort)</li>
+<li><strong>Cycles</strong>: is there a loop? (cycle detection)</li>
+<li><strong>Optimal structure</strong>: cheapest way to connect everything? (minimum spanning tree)</li>
+</ul>
+<p>Each question maps to a small set of algorithms. Learn the mapping and graph problems become classification exercises.</p>
+<hr>
+<h2 id="chapter-2-graph-terminology-you-must-know">Chapter 2: Graph Terminology You Must Know</h2>
+<h3 id="core-vocabulary">Core Vocabulary</h3>
+<ul>
+<li><strong>Vertex (node)</strong>: a thing. We usually label vertices <code>0..V-1</code> for array indexing.</li>
+<li><strong>Edge</strong>: a connection between two vertices.</li>
+<li><strong>Directed vs undirected</strong>: a directed edge <code>A → B</code> goes one way (Twitter follows); an undirected edge <code>A — B</code> goes both (Facebook friends).</li>
+<li><strong>Weighted vs unweighted</strong>: a weighted edge carries a number (distance, cost, time); unweighted edges all count the same.</li>
+<li><strong>Degree</strong>: the number of edges touching a vertex. For directed graphs, <strong>in-degree</strong> (arrows in) and <strong>out-degree</strong> (arrows out) — these drive topological sort.</li>
+<li><strong>Path</strong>: a sequence of vertices connected by edges. <strong>Simple path</strong>: no repeated vertex.</li>
+<li><strong>Cycle</strong>: a path that returns to its start. A graph with no cycle is <strong>acyclic</strong>.</li>
+<li><strong>Connected</strong>: in an undirected graph, every vertex is reachable from every other. A maximal connected piece is a <strong>connected component</strong>.</li>
+<li><strong>DAG</strong>: Directed Acyclic Graph — directed, no cycles. The structure behind scheduling, dependencies, and dynamic programming on graphs.</li>
+<li><strong>Tree</strong>: a connected, acyclic, undirected graph with exactly <code>V-1</code> edges. (Every tree is a graph; not every graph is a tree.)</li>
+</ul>
+<h3 id="dense-vs-sparse-this-drives-representation-choice">Dense vs Sparse (this drives representation choice)</h3>
+<ul>
+<li><strong>Sparse</strong>: <code>E</code> is roughly <code>O(V)</code> — few edges per vertex (most real graphs). Favor adjacency lists.</li>
+<li><strong>Dense</strong>: <code>E</code> is roughly <code>O(V²)</code> — most pairs connected. An adjacency matrix is fine and sometimes simpler.</li>
+</ul>
+<p>The maximum number of edges is <code>V(V-1)/2</code> (undirected) or <code>V(V-1)</code> (directed). Knowing where you are on the sparse–dense spectrum tells you which representation and which algorithms will be efficient.</p>
+<hr>
+<h2 id="chapter-3-representing-a-graph-in-c">Chapter 3: Representing a Graph in C++</h2>
+<p>There are three standard representations. Know all three and when to use each.</p>
+<h3 id="1-adjacency-list-the-default-use-this-unless-told-otherwise">1. Adjacency List (the default — use this unless told otherwise)</h3>
+<p>For each vertex, store a list of its neighbors. Compact for sparse graphs, fast to iterate a vertex's neighbors.</p>
+<pre><code class="language-cpp">#include &lt;vector&gt;
+using namespace std;
+
+int V;                                  // number of vertices
+vector&lt;vector&lt;int&gt;&gt; adj;                // adj[u] = list of neighbors of u
+
+void addEdgeUndirected(int u, int v) {
+    adj[u].push_back(v);
+    adj[v].push_back(u);                // both directions for undirected
+}
+void addEdgeDirected(int u, int v) {
+    adj[u].push_back(v);                // u -&gt; v only
+}
+// init: adj.assign(V, {});
+</code></pre>
+<p>For a <strong>weighted</strong> graph, store <code>(neighbor, weight)</code> pairs:</p>
+<pre><code class="language-cpp">vector&lt;vector&lt;pair&lt;int,int&gt;&gt;&gt; adj;      // adj[u] = list of {v, weight}
+void addEdgeWeighted(int u, int v, int w) {
+    adj[u].push_back({v, w});
+    adj[v].push_back({u, w});           // omit this line for a directed graph
+}
+</code></pre>
+<ul>
+<li><strong>Space</strong>: O(V + E). <strong>Iterate neighbors of u</strong>: O(degree(u)). <strong>Check if edge (u,v) exists</strong>: O(degree(u)).</li>
+</ul>
+<h3 id="2-adjacency-matrix-for-dense-graphs-or-o1-edge-lookups">2. Adjacency Matrix (for dense graphs or O(1) edge lookups)</h3>
+<p>A <code>V × V</code> table where <code>m[u][v]</code> is 1 (or the weight) if an edge exists.</p>
+<pre><code class="language-cpp">vector&lt;vector&lt;int&gt;&gt; m(V, vector&lt;int&gt;(V, 0));   // 0 = no edge
+m[u][v] = 1;                                    // and m[v][u] = 1 if undirected
+</code></pre>
+<ul>
+<li><strong>Space</strong>: O(V²) — wasteful for sparse graphs. <strong>Edge lookup</strong>: O(1). <strong>Iterate neighbors</strong>: O(V) even if a vertex has few. Use when <code>V</code> is small (≤ ~500) or the graph is dense, or an algorithm needs O(1) edge tests (Floyd-Warshall).</li>
+</ul>
+<h3 id="3-edge-list-for-algorithms-that-process-all-edges">3. Edge List (for algorithms that process all edges)</h3>
+<p>Just a list of all edges. Minimal, and exactly what Kruskal's MST and Bellman-Ford want.</p>
+<pre><code class="language-cpp">struct Edge { int u, v, w; };
+vector&lt;Edge&gt; edges;
+edges.push_back({u, v, w});
+</code></pre>
+<ul>
+<li><strong>Space</strong>: O(E). Ideal when the algorithm iterates over edges rather than neighbors.</li>
+</ul>
+<h3 id="quick-reference">Quick Reference</h3>
+<table>
+<thead>
+<tr>
+<th>Representation</th>
+<th>Space</th>
+<th>Edge lookup</th>
+<th>Iterate neighbors</th>
+<th>Best for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Adjacency list</td>
+<td>O(V+E)</td>
+<td>O(deg)</td>
+<td>O(deg)</td>
+<td>most problems (sparse)</td>
+</tr>
+<tr>
+<td>Adjacency matrix</td>
+<td>O(V²)</td>
+<td>O(1)</td>
+<td>O(V)</td>
+<td>dense / small V / Floyd-Warshall</td>
+</tr>
+<tr>
+<td>Edge list</td>
+<td>O(E)</td>
+<td>O(E)</td>
+<td>—</td>
+<td>Kruskal, Bellman-Ford</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Default to the adjacency list.</strong> Reach for the matrix only when V is small or you need O(1) edge tests; reach for the edge list only when the algorithm is edge-centric.</p>
+<hr>
+<h2 id="chapter-4-grids-are-graphs-the-most-common-disguise">Chapter 4: Grids Are Graphs (The Most Common Disguise)</h2>
+<p>A huge fraction of "graph" interview problems are grids. A 2D grid is an <em>implicit</em> graph: each cell is a vertex, and each cell connects to its orthogonal (and sometimes diagonal) neighbors. You never build an adjacency list — you compute neighbors on the fly.</p>
+<pre><code class="language-cpp">// The 4-directional movement idiom — memorize this.
+int dr[] = {-1, 1, 0, 0};
+int dc[] = {0, 0, -1, 1};
+
+// For each cell (r, c), its neighbors are:
+for (int d = 0; d &lt; 4; d++) {
+    int nr = r + dr[d];
+    int nc = c + dc[d];
+    if (nr &gt;= 0 &amp;&amp; nr &lt; rows &amp;&amp; nc &gt;= 0 &amp;&amp; nc &lt; cols /* &amp;&amp; passable */) {
+        // (nr, nc) is a valid neighbor
+    }
+}
+// For 8 directions (include diagonals):
+// int dr[] = {-1,-1,-1,0,0,1,1,1}; int dc[] = {-1,0,1,-1,1,-1,0,1};
+</code></pre>
+<p>When you read "grid," "matrix," "island," "maze," "region," or "flood fill," translate immediately: <em>cells are nodes, adjacent passable cells are edges.</em> Then it's just BFS/DFS. We lean on this constantly in Part 3.</p>
+<hr>
+<h2 id="chapter-5-other-common-disguises-implicit-graphs">Chapter 5: Other Common Disguises (Implicit Graphs)</h2>
+<p>The graph isn't always given as nodes and edges. Train yourself to spot these:</p>
+<ul>
+<li><strong>States + moves</strong>: each configuration of a puzzle is a node; each legal move is an edge. (Word Ladder: words are nodes, one-letter changes are edges. The 8-puzzle, lock combinations, etc.)</li>
+<li><strong>Dependencies + prerequisites</strong>: tasks are nodes; "A must precede B" is a directed edge. (Course schedule, build systems → topological sort on a DAG.)</li>
+<li><strong>Items + equivalence</strong>: things that must be grouped are nodes; "these two are the same" is an edge. (Accounts merge, friend circles → union-find.)</li>
+<li><strong>Positions + transitions</strong>: in DP-on-graphs, board cells or indices are nodes and allowed transitions are edges. (Jump games, Snakes and Ladders.)</li>
+</ul>
+<p>The recurring move: <em>name the nodes, name the edges, name the question.</em> Once those three are clear, the algorithm is almost always one you already know. This modeling step is where graph problems are won or lost — far more than in the coding.</p>
+<hr>
+<h2 id="chapter-6-building-and-inspecting-a-graph-helpers-for-testing">Chapter 6: Building and Inspecting a Graph (Helpers for Testing)</h2>
+<p>Keep these in your scratch file.</p>
+<pre><code class="language-cpp">#include &lt;vector&gt;
+#include &lt;iostream&gt;
+using namespace std;
+
+// Build an undirected adjacency list from an edge list.
+vector&lt;vector&lt;int&gt;&gt; buildGraph(int V, vector&lt;pair&lt;int,int&gt;&gt;&amp; edges) {
+    vector&lt;vector&lt;int&gt;&gt; adj(V);
+    for (auto&amp; [u, v] : edges) {
+        adj[u].push_back(v);
+        adj[v].push_back(u);
+    }
+    return adj;
+}
+
+// Print the adjacency list so you can see what you built.
+void printGraph(vector&lt;vector&lt;int&gt;&gt;&amp; adj) {
+    for (int u = 0; u &lt; (int)adj.size(); u++) {
+        cout &lt;&lt; u &lt;&lt; &quot;:&quot;;
+        for (int v : adj[u]) cout &lt;&lt; &quot; &quot; &lt;&lt; v;
+        cout &lt;&lt; &quot;\n&quot;;
+    }
+}
+
+// Compute degrees (undirected).
+vector&lt;int&gt; degrees(vector&lt;vector&lt;int&gt;&gt;&amp; adj) {
+    vector&lt;int&gt; deg(adj.size());
+    for (int u = 0; u &lt; (int)adj.size(); u++) deg[u] = adj[u].size();
+    return deg;
+}
+</code></pre>
+<hr>
+<h2 id="chapter-7-complexity-in-terms-of-v-and-e">Chapter 7: Complexity in Terms of V and E</h2>
+<p>Graph complexity is almost always stated using <code>V</code> (vertices) and <code>E</code> (edges). Anchor these now:</p>
+<table>
+<thead>
+<tr>
+<th>Operation / Algorithm</th>
+<th>Time</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BFS / DFS (adjacency list)</td>
+<td>O(V + E)</td>
+<td>visit each vertex and edge once</td>
+</tr>
+<tr>
+<td>BFS / DFS (adjacency matrix)</td>
+<td>O(V²)</td>
+<td>scanning a full row per vertex</td>
+</tr>
+<tr>
+<td>Topological sort</td>
+<td>O(V + E)</td>
+<td>a traversal in dependency order</td>
+</tr>
+<tr>
+<td>Union-Find (m operations)</td>
+<td>~O(m · α(V))</td>
+<td>α = inverse Ackermann ≈ constant</td>
+</tr>
+<tr>
+<td>Dijkstra (binary heap)</td>
+<td>O((V + E) log V)</td>
+<td>weighted, non-negative</td>
+</tr>
+<tr>
+<td>Bellman-Ford</td>
+<td>O(V · E)</td>
+<td>handles negative edges</td>
+</tr>
+<tr>
+<td>Floyd-Warshall</td>
+<td>O(V³)</td>
+<td>all-pairs shortest paths</td>
+</tr>
+<tr>
+<td>Kruskal / Prim (MST)</td>
+<td>O(E log E) / O(E log V)</td>
+<td>minimum spanning tree</td>
+</tr>
+</tbody>
+</table>
+<p>The key intuition: a plain traversal is <strong>O(V + E)</strong> — linear in the size of the graph. That's the gold standard, and a surprising number of problems hit it. When you exceed it, it's because the question demands more (weights → Dijkstra's log factor; all-pairs → cubic).</p>
+<hr>
+<h2 id="chapter-8-how-to-recognize-a-graph-problem">Chapter 8: How to Recognize a Graph Problem</h2>
+<p>Train yourself to spot the signals:</p>
+<ul>
+<li><strong>Explicit</strong>: the input is edges, a grid, a list of pairs, an adjacency list, or "n nodes labeled 0..n-1."</li>
+<li><strong>Reachability / connectivity language</strong>: "can you reach," "connected," "how many groups/islands/provinces," "is there a path."</li>
+<li><strong>Ordering with constraints</strong>: "must be done before," "prerequisites," "valid order" → topological sort.</li>
+<li><strong>Shortest / cheapest</strong>: "minimum steps," "shortest path," "least cost," "fewest moves" → BFS (unweighted) or Dijkstra/Bellman-Ford (weighted).</li>
+<li><strong>Spreading / simultaneous</strong>: "rots over time," "spreads each minute," "infection" → multi-source BFS.</li>
+<li><strong>Grouping by equivalence</strong>: "merge," "same group," "redundant connection" → union-find.</li>
+</ul>
+<p>Constraints hint at the intended algorithm too:</p>
+<table>
+<thead>
+<tr>
+<th>Constraint</th>
+<th>Likely intended approach</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>V ≤ ~500</td>
+<td>O(V³) Floyd-Warshall or O(V²) okay</td>
+</tr>
+<tr>
+<td>V, E up to ~10⁵–10⁶</td>
+<td>O(V+E) traversal or O(E log V) Dijkstra</td>
+</tr>
+<tr>
+<td>weighted, non-negative</td>
+<td>Dijkstra</td>
+</tr>
+<tr>
+<td>weighted with negatives</td>
+<td>Bellman-Ford</td>
+</tr>
+<tr>
+<td>"connect all at min cost"</td>
+<td>MST (Kruskal/Prim)</td>
+</tr>
+<tr>
+<td>many union/"same group" ops</td>
+<td>union-find</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="chapter-9-practice-problems-for-part-1">Chapter 9: Practice Problems for Part 1</h2>
+<h3 id="conceptual-exercises-answer-without-coding">Conceptual Exercises (answer without coding)</h3>
+<ol>
+<li>A social network has 10⁶ users averaging 200 friends each. Which representation should you use, and roughly how much memory does it take? Why would an adjacency matrix be a disaster here?</li>
+<li>For a 1000×1000 grid maze, how many vertices and (4-directional) edges does the implicit graph have? What's the BFS complexity?</li>
+<li>"Courses with prerequisites; find a valid order to take them." Name the nodes, the edges, the direction, and the algorithm.</li>
+<li>You need O(1) "is there an edge between u and v?" lookups and V is only 300. Which representation, and why is the O(V²) space acceptable?</li>
+</ol>
+<h3 id="coding-exercises-warm-up-before-part-2">Coding Exercises (warm-up before Part 2)</h3>
+<ol start="5">
+<li>Build an undirected adjacency list from <code>V</code> and an edge list, then print each vertex's neighbors.</li>
+<li>Write a function returning the degree of every vertex (undirected), and separately in-degree/out-degree (directed).</li>
+<li>Given a grid of <code>'.'</code> (open) and <code>'#'</code> (wall), write a function that returns the list of valid 4-directional neighbors of cell <code>(r, c)</code>.</li>
+<li>Convert a list of word pairs (each pair differs by one letter) into an adjacency list keyed by word index.</li>
+<li>Detect whether an undirected graph (given as an edge list) has any vertex of degree 0 (isolated vertex).</li>
+</ol>
+<hr>
+<h2 id="summary-key-takeaways-from-part-1">Summary: Key Takeaways from Part 1</h2>
+<ul>
+<li>A graph is <strong>things (vertices) and their connections (edges)</strong> — the most general structure; trees, lists, and grids are all special cases.</li>
+<li>The hard part is usually <strong>modeling</strong>: name the nodes, the edges, and the question. Once those are clear, the algorithm is often a known template.</li>
+<li><strong>Default to the adjacency list</strong> (O(V+E) space). Use a matrix for dense/small-V graphs or O(1) edge tests; use an edge list for edge-centric algorithms (Kruskal, Bellman-Ford).</li>
+<li><strong>Grids are implicit graphs</strong> — cells are nodes, adjacent cells are edges; compute neighbors with the <code>dr/dc</code> direction arrays.</li>
+<li>Watch for <strong>implicit graphs</strong>: states + moves, dependencies, equivalence groups.</li>
+<li><strong>A plain traversal is O(V + E)</strong> — the linear gold standard. Heavier algorithms exist only because heavier questions (weights, all-pairs) demand them.</li>
+<li><strong>Read the constraints</strong> — they telegraph which representation and algorithm are intended.</li>
+</ul>
+<hr>
+<h2 id="whats-next-in-part-2">What's Next in Part 2</h2>
+<p>Part 2 is the engine room: the two traversals every graph algorithm is built on — <strong>BFS</strong> and <strong>DFS</strong>, recursive and iterative, on adjacency lists and on grids. We'll nail the visited-set discipline, use BFS for shortest paths in unweighted graphs, count connected components, and introduce multi-source BFS. Once these traversals are automatic, the entire rest of the field — topological sort, Dijkstra, SCCs — is a traversal with extra bookkeeping.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/graphs/part1.html">Mark as read</button></div>
+<nav class="band pn"><a href="../dynamic_programming/part7.html"><span>Previous</span>Dynamic Programming — Part 7: Recognition Training + CSES/CF Ladder</a><a href="part2.html"><span>Next</span>Graph Algorithms Mastery Guide — Part 2: Core Traversals</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

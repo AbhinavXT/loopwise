@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arrays, Two Pointers &amp; Sliding Window Mastery Guide — Part 6: Interview Strategy &amp; Quick Reference</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Arrays and strings</p><h1>Arrays, Two Pointers &amp; Sliding Window Mastery Guide — Part 6: Interview Strategy &amp; Quick Reference</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/arrays_and_strings/part-06"</p>
+<hr>
+<h1 id="arrays-two-pointers-sliding-window-mastery-guide-part-6-interview-strategy-quick-reference">Arrays, Two Pointers &amp; Sliding Window Mastery Guide — Part 6: Interview Strategy &amp; Quick Reference</h1>
+<h2 id="introduction-turning-knowledge-into-performance">Introduction: Turning Knowledge Into Performance</h2>
+<p>Knowing the templates and <em>deploying</em> them under pressure are different skills. With arrays, the gap is usually two things: picking the right technique fast, and then not botching the index bookkeeping. This part is the bridge — a repeatable attack for any unseen array/string problem, a flowchart from phrasing to technique, templates to reproduce from memory, the bugs that sink most candidates, and what to actually say out loud. Read it the week before an interview, then again the night before.</p>
+<hr>
+<h2 id="chapter-1-the-5-minute-analysis-framework">Chapter 1: The 5-Minute Analysis Framework</h2>
+<h3 id="step-1-contiguous-or-not-30-seconds">Step 1: Contiguous or Not? (30 seconds)</h3>
+<p>The first fork. <strong>Subarray/substring (contiguous)</strong> → two pointers, sliding window, or prefix sums are in play. <strong>Subsequence/subset (skippable)</strong> → this is probably DP or backtracking, not this toolkit. Ask explicitly: <em>does the answer have to be a contiguous block?</em></p>
+<h3 id="step-2-sorted-or-sortable-30-seconds">Step 2: Sorted or Sortable? (30 seconds)</h3>
+<p>If the array is sorted — or sorting it doesn't destroy the answer (pair sums, triplets, closest) — <strong>opposite-ends two pointers</strong> become available, often turning O(n²) into O(n) (after an O(n log n) sort). If order must be preserved, sorting is off the table.</p>
+<h3 id="step-3-classify-the-question-technique-2-minutes">Step 3: Classify the Question → Technique (2 minutes)</h3>
+<ul>
+<li>"find a pair/triplet to a target" + sorted → <strong>opposite-ends two pointers</strong></li>
+<li>"longest/shortest/contains contiguous span with a condition" → <strong>sliding window</strong> (variable)</li>
+<li>"max/min/aggregate of every window of size k" → <strong>fixed window</strong> (or monotonic deque for extrema)</li>
+<li>"count/find subarray with sum = / divisible by k" → <strong>prefix sums (+ hash map)</strong></li>
+<li>"remove/move/dedupe/partition in place" → <strong>read/write two pointers</strong></li>
+<li>"count subarrays with <em>exactly</em> k of X" → <strong>atMost(k) − atMost(k−1)</strong></li>
+<li>"many range updates" → <strong>difference array</strong>; "many range queries" → <strong>prefix sums</strong></li>
+</ul>
+<h3 id="step-4-define-the-window-state-discard-rule-1-minute">Step 4: Define the Window State / Discard Rule (1 minute)</h3>
+<p>For a window: <em>what do I track</em> (a sum, a count map, a max-frequency) and <em>when is the window invalid</em> (sum too big, &gt; k distinct, a duplicate)? For two pointers: <em>which pointer do I move, and why is discarding the other end safe?</em> Stating these is the actual problem-solving.</p>
+<h3 id="step-5-state-approach-and-complexity-1-minute">Step 5: State Approach and Complexity (1 minute)</h3>
+<p>One sentence: <em>"Variable window tracking a count map; invalid when more than k distinct; expand right, shrink left while invalid, record the max length. O(n) because each pointer moves forward at most n times."</em> If you can say it, you're ready to code.</p>
+<hr>
+<h2 id="chapter-2-pattern-recognition-flowchart">Chapter 2: Pattern Recognition Flowchart</h2>
+<pre><code>Is the answer a CONTIGUOUS block (subarray/substring)?
+│
+├─ NO (can skip elements) ........... not this toolkit -&gt; DP / backtracking / greedy
+│
+└─ YES
+   │
+   ├─ &quot;pair/triplet sums to target&quot; ?
+   │     └─ sort if needed -&gt; OPPOSITE-ENDS TWO POINTERS (3Sum: fix one + two pointers)
+   │
+   ├─ &quot;palindrome / reverse / two walls / water&quot; ?
+   │     └─ OPPOSITE-ENDS TWO POINTERS (move the bottleneck side)
+   │
+   ├─ &quot;remove / move / dedupe / partition, in place, O(1) space&quot; ?
+   │     └─ READ/WRITE TWO POINTERS  (Dutch flag for 3-way partition)
+   │
+   ├─ &quot;longest / shortest / smallest contiguous span with a CONDITION&quot; ?
+   │     └─ VARIABLE SLIDING WINDOW (expand, contract, record)
+   │        longest  -&gt; record AFTER shrinking while invalid
+   │        shortest -&gt; record WHILE shrinking while valid
+   │
+   ├─ &quot;every window of size k&quot; (max / min / sum / anagram) ?
+   │     ├─ sum/count ... FIXED WINDOW (+new, -old)
+   │     └─ max / min ... MONOTONIC DEQUE
+   │
+   ├─ &quot;subarray sum = k / divisible by k / balanced counts&quot; ?
+   │     └─ PREFIX SUMS + HASH MAP  (transform first: 0-&gt;-1, mod k, etc.)
+   │
+   ├─ &quot;count subarrays with EXACTLY k of something&quot; ?
+   │     └─ atMost(k) - atMost(k-1)
+   │
+   └─ &quot;many range updates / 2D region sums&quot; ?
+         ├─ updates then read .... DIFFERENCE ARRAY
+         └─ many region queries .. PREFIX SUMS (2D inclusion-exclusion)
+</code></pre>
+<hr>
+<h2 id="chapter-3-the-template-library">Chapter 3: The Template Library</h2>
+<p>Reproduce these from memory. They cover the large majority of problems.</p>
+<h3 id="template-1-opposite-ends-two-pointers">Template 1: Opposite-Ends Two Pointers</h3>
+<pre><code class="language-cpp">int left = 0, right = n - 1;
+while (left &lt; right) {
+    if (cond(a[left], a[right]) &lt; 0) left++;
+    else if (cond(a[left], a[right]) &gt; 0) right--;
+    else { /* record */ left++; right--; }
+}
+</code></pre>
+<h3 id="template-2-readwrite-in-place-filter">Template 2: Read/Write (in-place filter)</h3>
+<pre><code class="language-cpp">int write = 0;
+for (int read = 0; read &lt; n; read++)
+    if (keep(a[read])) a[write++] = a[read];
+return write;
+</code></pre>
+<h3 id="template-3-fixed-sliding-window">Template 3: Fixed Sliding Window</h3>
+<pre><code class="language-cpp">long long agg = 0;
+for (int i = 0; i &lt; n; i++) {
+    agg += a[i];
+    if (i &gt;= k) agg -= a[i - k];
+    if (i &gt;= k - 1) best = combine(best, agg);
+}
+</code></pre>
+<h3 id="template-4-variable-sliding-window-the-workhorse">Template 4: Variable Sliding Window (the workhorse)</h3>
+<pre><code class="language-cpp">int left = 0;
+for (int right = 0; right &lt; n; right++) {
+    add(a[right]);                          // expand
+    while (invalid()) { remove(a[left]); left++; }   // contract
+    best = max(best, right - left + 1);     // record (longest); for shortest, record inside the while
+}
+</code></pre>
+<h3 id="template-5-prefix-sums-hash-map">Template 5: Prefix Sums + Hash Map</h3>
+<pre><code class="language-cpp">unordered_map&lt;long long,int&gt; seen; seen[0] = 1;
+long long prefix = 0; int count = 0;
+for (int x : a) {
+    prefix += x;
+    count += seen[prefix - k];              // earlier prefix completing a sum of k
+    seen[prefix]++;
+}
+</code></pre>
+<h3 id="template-6-monotonic-deque-window-maximum">Template 6: Monotonic Deque (window maximum)</h3>
+<pre><code class="language-cpp">deque&lt;int&gt; dq;                              // indices, values decreasing
+for (int i = 0; i &lt; n; i++) {
+    if (!dq.empty() &amp;&amp; dq.front() &lt;= i - k) dq.pop_front();
+    while (!dq.empty() &amp;&amp; a[dq.back()] &lt;= a[i]) dq.pop_back();
+    dq.push_back(i);
+    if (i &gt;= k - 1) res.push_back(a[dq.front()]);
+}
+</code></pre>
+<h3 id="template-7-atmost-for-exactly-k">Template 7: atMost (for "exactly k")</h3>
+<pre><code class="language-cpp">int atMost(vector&lt;int&gt;&amp; a, int k) {
+    int left = 0, res = 0; /* window state */;
+    for (int right = 0; right &lt; n; right++) {
+        add(a[right]);
+        while (/* more than k */) { remove(a[left]); left++; }
+        res += right - left + 1;            // subarrays ending at right
+    }
+    return res;
+}
+// exactly(k) = atMost(k) - atMost(k - 1)
+</code></pre>
+<hr>
+<h2 id="chapter-4-complexity-cheat-sheet">Chapter 4: Complexity Cheat Sheet</h2>
+<table>
+<thead>
+<tr>
+<th>Technique</th>
+<th>Time</th>
+<th>Space</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Opposite-ends two pointers</td>
+<td>O(n) (+O(n log n) if sorting)</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>Read/write two pointers</td>
+<td>O(n)</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>Fixed sliding window</td>
+<td>O(n)</td>
+<td>O(1) or O(k)</td>
+</tr>
+<tr>
+<td>Variable sliding window</td>
+<td>O(n)</td>
+<td>O(1) or O(window)</td>
+</tr>
+<tr>
+<td>Prefix sums (1D)</td>
+<td>O(n) build, O(1) query</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Prefix sums + hash map</td>
+<td>O(n)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Monotonic deque</td>
+<td>O(n)</td>
+<td>O(k)</td>
+</tr>
+<tr>
+<td>atMost(k) − atMost(k−1)</td>
+<td>O(n)</td>
+<td>O(k)</td>
+</tr>
+<tr>
+<td>2D prefix sums</td>
+<td>O(mn) build, O(1) query</td>
+<td>O(mn)</td>
+</tr>
+<tr>
+<td>Difference array</td>
+<td>O(updates + n)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Submatrix sum (fix rows)</td>
+<td>O(m²·n)</td>
+<td>O(mn)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="quick-rules-of-thumb">Quick Rules of Thumb</h3>
+<ul>
+<li>The target is <strong>O(n)</strong>. If your first idea is O(n²) nested loops over (start, end) or all pairs, a window or two-pointer almost certainly collapses it.</li>
+<li>Justify O(n) with "<strong>each pointer moves forward at most n times</strong>" / "each element enters and leaves the window once" — the nested <code>while</code> doesn't make it O(n²).</li>
+<li>Sorting first is fine when order doesn't matter (pair/triplet problems): O(n log n) dominated by the sort.</li>
+<li>Reach for a <strong>monotonic deque</strong> the moment a window needs its max/min, not its sum.</li>
+</ul>
+<hr>
+<h2 id="chapter-5-common-mistakes-and-how-to-avoid-them">Chapter 5: Common Mistakes and How to Avoid Them</h2>
+<h3 id="mistake-1-sliding-window-on-a-subsequence-problem">Mistake 1: Sliding Window on a Subsequence Problem</h3>
+<p>A window is contiguous. If the problem lets you <strong>skip</strong> elements, a window gives wrong answers. Confirm contiguity in Step 1 before reaching for a window.</p>
+<h3 id="mistake-2-recording-the-answer-in-the-wrong-place">Mistake 2: Recording the Answer in the Wrong Place</h3>
+<p><strong>Longest</strong> → record <em>after</em> the shrink loop (window is the largest valid). <strong>Shortest</strong> → record <em>inside</em> the shrink loop (window is the smallest valid). Swapping these is the most common window bug.</p>
+<h3 id="mistake-3-forgetting-the-seen0-1-prefix-seed">Mistake 3: Forgetting the <code>seen[0] = 1</code> Prefix Seed</h3>
+<p>In prefix-sum + hash-map problems, a subarray starting at index 0 needs the empty prefix (sum 0) to exist. Forgetting to seed it under-counts. (Analogously, <code>firstIndex[0] = -1</code> for longest-balanced problems.)</p>
+<h3 id="mistake-4-off-by-one-in-window-length">Mistake 4: Off-by-One in Window Length</h3>
+<p>The window <code>[left, right]</code> has length <code>right - left + 1</code> — the <code>+1</code> is forgotten constantly. For a fixed window, the element leaving is <code>a[i - k]</code> and the window is full once <code>i &gt;= k - 1</code>. Trace a tiny example to lock the boundaries.</p>
+<h3 id="mistake-5-moving-the-wrong-pointer-opposite-ends">Mistake 5: Moving the Wrong Pointer (Opposite Ends)</h3>
+<p>In Container With Most Water / Trapping Rain Water, you must move the <strong>shorter/bottleneck</strong> side. Moving the taller side can't improve the answer and may skip the optimum. Be able to justify <em>why</em> the discard is safe.</p>
+<h3 id="mistake-6-integer-overflow-negative-modulo">Mistake 6: Integer Overflow / Negative Modulo</h3>
+<p>Sums of large arrays overflow <code>int</code> — use <code>long long</code>. In C++, <code>%</code> of a negative number is negative, so for "divisible by k" normalize with <code>((x % k) + k) % k</code>.</p>
+<h3 id="mistake-7-not-advancing-mid-correctly-in-dutch-flag">Mistake 7: Not Advancing <code>mid</code> Correctly in Dutch Flag</h3>
+<p>On a swap with the <code>high</code> end, the incoming value is unexamined — <strong>don't advance <code>mid</code></strong>. On a swap with <code>low</code>, the incoming value is known, so advancing is safe. Getting this backward corrupts the partition.</p>
+<hr>
+<h2 id="chapter-6-communication-during-interviews">Chapter 6: Communication During Interviews</h2>
+<h3 id="how-to-explain-your-approach">How to Explain Your Approach</h3>
+<p>Lead with the classification, not the code: <em>"The answer is a contiguous substring and I want the longest one satisfying a condition, so this is a variable sliding window. I'll track a character-count map, shrink while there's a duplicate, and record the max length. O(n) time, O(min(n, alphabet)) space."</em> Naming contiguity → technique → window state → complexity before coding is the strongest signal you can send.</p>
+<h3 id="show-the-on2-on-improvement">Show the O(n²) → O(n) Improvement</h3>
+<p>Say it explicitly: <em>"Brute force tries every (start, end) pair — O(n²). But as the window slides I can update its state incrementally instead of recomputing, so each element is processed a constant number of times — O(n)."</em> Demonstrating <em>why</em> it's linear (not just that it is) shows real understanding.</p>
+<h3 id="when-youre-stuck">When You're Stuck</h3>
+<ul>
+<li>"Let me check: does the answer need to be contiguous? That decides whether a window even applies."</li>
+<li>"Can I sort without losing the answer? That would unlock the two-pointer approach."</li>
+<li>"What exactly makes a window invalid here? Once I name that, the shrink condition writes itself."</li>
+</ul>
+<h3 id="recovering-from-a-bug">Recovering From a Bug</h3>
+<p>Trace a 4–5 element example by hand, out loud, watching <code>left</code>, <code>right</code>, and the window state. <em>"My window length is off — I wrote <code>right - left</code>, but it should be <code>right - left + 1</code>."</em> Catching your own off-by-one by tracing is a positive signal; calm correction beats silent panic.</p>
+<hr>
+<h2 id="chapter-7-the-phased-study-plan">Chapter 7: The Phased Study Plan</h2>
+<h3 id="phase-1-the-templates-days-15">Phase 1: The Templates (Days 1–5)</h3>
+<ul>
+<li>Two Sum II (167), Valid Palindrome (125), Reverse String (344)</li>
+<li>Move Zeroes (283), Remove Duplicates from Sorted Array (26)</li>
+<li>Maximum Average Subarray I (643)</li>
+<li>Longest Substring Without Repeating Characters (3)</li>
+</ul>
+<h3 id="phase-2-two-pointers-prefix-basics-days-611">Phase 2: Two Pointers &amp; Prefix Basics (Days 6–11)</h3>
+<ul>
+<li>Squares of a Sorted Array (977), Merge Sorted Array (88)</li>
+<li>Container With Most Water (11), 3Sum (15)</li>
+<li>Sort Colors (75)</li>
+<li>Subarray Sum Equals K (560), Find Pivot Index (724)</li>
+</ul>
+<h3 id="phase-3-variable-window-mastery-days-1218">Phase 3: Variable Window Mastery (Days 12–18)</h3>
+<ul>
+<li>Minimum Size Subarray Sum (209)</li>
+<li>Longest Repeating Character Replacement (424)</li>
+<li>Max Consecutive Ones III (1004), Fruit Into Baskets (904)</li>
+<li>Permutation in String (567), Find All Anagrams (438)</li>
+</ul>
+<h3 id="phase-4-transformed-prefix-sums-days-1923">Phase 4: Transformed Prefix Sums (Days 19–23)</h3>
+<ul>
+<li>Contiguous Array (525), Subarray Sums Divisible by K (974)</li>
+<li>Product of Array Except Self (238)</li>
+<li>Range Sum Query 2D (304), Corporate Flight Bookings (1109)</li>
+</ul>
+<h3 id="phase-5-advanced-days-24">Phase 5: Advanced (Days 24+)</h3>
+<ul>
+<li>Minimum Window Substring (76)</li>
+<li>Sliding Window Maximum (239) — monotonic deque</li>
+<li>Shortest Subarray with Sum at Least K (862)</li>
+<li>Subarrays with K Different Integers (992), Count Nice Subarrays (1248)</li>
+<li>Trapping Rain Water (42), Number of Submatrices That Sum to Target (1074)</li>
+</ul>
+<hr>
+<h2 id="chapter-8-final-checklist-before-your-interview">Chapter 8: Final Checklist Before Your Interview</h2>
+<h3 id="the-night-before">The Night Before</h3>
+<ul>
+<li>Reproduce all seven templates (Ch. 3) from a blank page, no reference.</li>
+<li>Re-derive <em>why</em> the variable window is O(n) (each pointer forward ≤ n times) and <em>why</em> opposite-ends discarding is safe.</li>
+<li>Re-solve one problem from each family: opposite-ends, read/write, variable window, prefix-hash.</li>
+</ul>
+<h3 id="30-minutes-before">30 Minutes Before</h3>
+<ul>
+<li>Recite the first fork: <strong>contiguous? then two pointers / window / prefix. Skippable? then DP.</strong></li>
+<li>Recite the longest/shortest record rule: <strong>longest → record after shrinking; shortest → record while shrinking.</strong></li>
+<li>Recite the seeds: <strong><code>seen[0] = 1</code> (prefix counts), <code>firstIndex[0] = -1</code> (balanced spans).</strong></li>
+</ul>
+<h3 id="during-the-problem">During the Problem</h3>
+<ul>
+<li>Confirm contiguity and sortability first.</li>
+<li>Name the window state and the invalidity condition (or the discard rule) out loud.</li>
+<li>Write the template, then fill in the two problem-specific pieces.</li>
+<li>Trace a tiny example, watching <code>left</code>, <code>right</code>, and the window length (<code>right - left + 1</code>).</li>
+</ul>
+<h3 id="if-you-get-stuck">If You Get Stuck</h3>
+<ul>
+<li>Start from the brute force, then ask which inner loop a window/pointer can remove.</li>
+<li>Try transforming the array (0→−1, mod k, products) so a standard prefix-sum applies.</li>
+<li>For "exactly k," compute <code>atMost(k) − atMost(k−1)</code>.</li>
+</ul>
+<hr>
+<h2 id="conclusion-youre-ready">Conclusion: You're Ready</h2>
+<p>Array, two-pointer, and sliding-window problems reward one habit above all: <strong>classifying fast, then keeping your indices honest.</strong> Almost every problem in this guide is one of a handful of moves — converge from the ends, filter with read/write, slide a window that expands and contracts, or precompute a prefix sum. The conditions change (a target sum, ≤ k distinct, a covering set, exactly k odds), but the templates never do, and the goal is always the same: turn O(n²) into O(n) by maintaining a moving frontier instead of re-scanning.</p>
+<p>The candidates who do well aren't the ones with the most memorized solutions. They're the ones who, faced with something unfamiliar, calmly ask "is this contiguous? is it sorted? what's the window state, and when is it invalid?" — and then reach for the matching template with the off-by-one discipline that arrays demand.</p>
+<p>Now close the guide, open a blank file, and rebuild the seven templates from memory. When you can write each one — and explain <em>why</em> the window is O(n), <em>where</em> to record for longest vs shortest, and <em>why</em> you move the shorter wall — you're ready.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/arrays_and_strings/part6.html">Mark as read</button></div>
+<nav class="band pn"><a href="part5.html"><span>Previous</span>Arrays, Two Pointers &amp; Sliding Window Mastery Guide — Part 5: Hard Problems &amp; Advanced Techniques</a><a href="part7.html"><span>Next</span>Arrays &amp; Strings — Part 7: Recognition Training + CSES/CF Ladder</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

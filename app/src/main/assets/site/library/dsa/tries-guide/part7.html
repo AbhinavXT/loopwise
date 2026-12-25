@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tries — Part 7: Recognition Training + CSES/CF Ladder</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Tries</p><h1>Tries — Part 7: Recognition Training + CSES/CF Ladder</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/tries-guide/part-07"</p>
+<hr>
+<h1 id="tries-part-7-recognition-training-csescf-ladder">Tries — Part 7: Recognition Training + CSES/CF Ladder</h1>
+<blockquote>
+<p>Tries have exactly two lives: (1) the obvious one — prefixes, dictionaries, autocomplete; (2) the disguised one — the <strong>bitwise trie</strong>, which turns "maximize XOR" problems from O(n²) to O(n·32). Contest recognition is almost entirely about spotting life #2.</p>
+</blockquote>
+<hr>
+<h2 id="71-recognition-signals">7.1 Recognition signals</h2>
+<p><strong>String trie when:</strong></p>
+<ul>
+<li>"Prefix" appears anywhere: count words with prefix, autocomplete, longest common prefix of a set.</li>
+<li>Many words matched simultaneously against text (word squares, word search on a grid with a dictionary → trie-guided DFS).</li>
+<li>"Replace words with their shortest root."</li>
+</ul>
+<p><strong>Bitwise trie when (the big one):</strong></p>
+<ul>
+<li>"<strong>Maximum XOR</strong> of any pair" / "max XOR of element with query value ≤ limit"</li>
+<li>"XOR of a subarray" + optimization → prefix-XOR array + bitwise trie (the two-pattern fusion: <code>xor(l..r) = P[r]^P[l-1]</code>, so max subarray XOR = max pair XOR over prefixes).</li>
+<li>Insert numbers, query "closest number under XOR metric."</li>
+</ul>
+<p><strong>How to walk it:</strong> to maximize x⊕y, walk from bit 30 (or 63) down, at each bit try to go to the <strong>opposite</strong> bit of x; fall back to the same bit. Greedy is provably correct because higher bits dominate all lower bits combined.</p>
+<p><strong>Anti-signals:</strong></p>
+<ul>
+<li>Small fixed dictionary + membership only → hash set is simpler and faster.</li>
+<li>"Substring" (not prefix) matching → suffix structures / hashing / KMP, not a plain trie.</li>
+<li>XOR of <em>all</em> pairs / parity counting → bit-by-bit counting, no trie needed.</li>
+<li>Memory limits tight + alphabet 26 + 10⁶ chars → array-of-26 children nodes blow memory; use map children or a static pool.</li>
+</ul>
+<hr>
+<h2 id="72-disguise-gallery">7.2 Disguise gallery</h2>
+<p><strong>D1.</strong> <em>"A network router matches IPs to the longest matching prefix rule."</em>
+→ Bitwise trie, walk the IP's bits, remember the last rule seen. Longest-prefix-match IS a trie walk.</p>
+<p><strong>D2.</strong> <em>"Given an array, find the maximum XOR of any two elements."</em>
+→ Insert all into a bitwise trie; for each x query the greedy opposite-bit walk. (<a href="https://leetcode.com/problems/maximum-xor-of-two-numbers-in-an-array/">LC 421</a>.)</p>
+<p><strong>D3.</strong> <em>"Find the subarray whose XOR is maximum."</em>
+→ Prefix-XOR + D2. The disguise: 'subarray' hides 'pair of prefixes.'</p>
+<p><strong>D4.</strong> <em>"Autocomplete: after each typed character, show the top-3 lexicographically smallest matching products."</em>
+→ Trie where each node caches up to 3 indices (or binary search on a sorted list — know both; sorted-list + lower_bound is often less code).</p>
+<p><strong>D5.</strong> <em>"Count pairs with XOR less than k"</em> (CF/CSES flavored).
+→ Bitwise trie with subtree counts; walk k's bits, accumulate counts where you can go 'below.' Trie-with-counts = the expert upgrade.</p>
+<p><strong>D6.</strong> <em>"A crossword helper: does the dictionary contain any word matching 'c.t' where . is any letter?"</em>
+→ Trie + DFS branching on wildcards (<a href="https://leetcode.com/problems/add-and-search-word-data-structure-design/">LC 211</a>). Wildcard search = trie's killer feature over hash sets.</p>
+<hr>
+<h2 id="73-the-ladder">7.3 The ladder</h2>
+<h3 id="tier-1-string-trie-canon">Tier 1 — string trie canon</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://leetcode.com/problems/implement-trie-prefix-tree/">LC 208</a> — Implement Trie</td>
+<td>node struct, insert/search/startsWith cold</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/add-and-search-word-data-structure-design/">LC 211</a> — Add &amp; Search Word</td>
+<td>wildcard DFS (D6)</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/replace-words/">LC 648</a> — Replace Words</td>
+<td>shortest-root walk</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/search-suggestions-system/">LC 1268</a> — Search Suggestions</td>
+<td>D4, both solutions</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/longest-common-prefix/">LC 14</a> — Longest Common Prefix</td>
+<td>do it with AND without a trie</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tier-2-the-bitwise-awakening">Tier 2 — the bitwise awakening</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Rating</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://leetcode.com/problems/maximum-xor-of-two-numbers-in-an-array/">LC 421</a> — Max XOR of Two Numbers</td>
+<td>—</td>
+<td>D2, the core walk</td>
+</tr>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/706/D">CF 706D</a> — Vasiliy's Multiset</td>
+<td>1800</td>
+<td>bitwise trie with insert/delete (counts on nodes)</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/maximum-xor-with-an-element-from-array/">LC 1707</a> — Max XOR With Element ≤ mᵢ</td>
+<td>—</td>
+<td>offline sort + trie, or trie with min-leaf pruning</td>
+</tr>
+<tr>
+<td>CSES — (String Section) Word Combinations</td>
+<td>—</td>
+<td>trie + DP over text positions (fusion)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tier-3-expert">Tier 3 — expert</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Max subarray XOR (classic; GFG/SPOJ SUBXOR family)</td>
+<td>D3 prefix fusion</td>
+</tr>
+<tr>
+<td>Count pairs with XOR &lt; k (SPOJ SUBXOR proper)</td>
+<td>trie with subtree counts (D5)</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/word-search-ii/">LC 212</a> — Word Search II</td>
+<td>trie-guided grid DFS + pruning (delete matched words) — the interview boss</td>
+</tr>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/842/D">CF 842D</a> — Vitya and Strange Lesson (~2200, optional)</td>
+<td>XOR-mex on a trie — where this rabbit hole leads</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="74-self-test">7.4 Self-test</h2>
+<ul>
+<li>[ ] You can write the bitwise-trie max-XOR walk from memory, including which bit to start from and why.</li>
+<li>[ ] "Subarray XOR" instantly expands to "pair of prefix-XORs" in your head.</li>
+<li>[ ] You can argue in one sentence why the greedy high-bit-first walk is optimal.</li>
+<li>[ ] You know the two cases where a trie is the WRONG tool (membership-only, substring matching).</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/tries-guide/part7.html">Mark as read</button></div>
+<nav class="band pn"><a href="part6.html"><span>Previous</span>Tries (Prefix Trees) — Part 6: Interview Strategy &amp; Quick Reference</a><a href="readme.html"><span>Next</span>Tries (Prefix Trees) — Complete Interview Guide</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

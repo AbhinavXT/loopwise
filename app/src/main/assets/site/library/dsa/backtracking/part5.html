@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backtracking Mastery Guide — Part 5: Hard Problems &amp; Advanced Techniques</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Backtracking</p><h1>Backtracking Mastery Guide — Part 5: Hard Problems &amp; Advanced Techniques</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/backtracking/part-05"</p>
+<hr>
+<h1 id="backtracking-mastery-guide-part-5-hard-problems-advanced-techniques">Backtracking Mastery Guide — Part 5: Hard Problems &amp; Advanced Techniques</h1>
+<h2 id="introduction-the-expert-level">Introduction: The Expert Level</h2>
+<p>These problems reward total fluency with the generators and pruning from Parts 2–4. The hard tier adds three escalations: <strong>full constraint satisfaction</strong> with O(1) validity checks (N-Queens, Sudoku), <strong>backtracking fused with a supporting structure</strong> (Word Search II + trie), and <strong>expression/search problems</strong> where the choices and pruning take real thought (Expression Add Operators, Remove Invalid Parentheses, 24 Game). We close with the advanced optimizations — bitmask state, constraint propagation, memoized backtracking, and heuristics. If Parts 2–4 are reflexes, these are tractable. If they're not, go back.</p>
+<hr>
+<h2 id="chapter-1-constraint-satisfaction">Chapter 1: Constraint Satisfaction</h2>
+<h3 id="problem-1-n-queens-leetcode-51">Problem 1: N-Queens (LeetCode 51)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/n-queens/">LC 51 — N-Queens</a></p>
+<p><strong>Problem</strong>: Place <code>n</code> queens on an <code>n×n</code> board so none attack each other; return all solutions.</p>
+<p><strong>The Core Insight</strong>: Place one queen per row. A column and the two diagonals through a cell are uniquely identified by <code>col</code>, <code>row - col</code>, and <code>row + col</code>. Track occupied columns and diagonals in sets for <strong>O(1) attack checks</strong> — far better than scanning the board.</p>
+<pre><code class="language-cpp">vector&lt;vector&lt;string&gt;&gt; solveNQueens(int n) {
+    vector&lt;vector&lt;string&gt;&gt; res;
+    vector&lt;int&gt; queenCol(n);                          // queenCol[r] = column of the queen in row r
+    vector&lt;bool&gt; cols(n,false), diag1(2*n,false), diag2(2*n,false);  // diag1: r-c+n, diag2: r+c
+    function&lt;void(int)&gt; bt = [&amp;](int r) {
+        if (r == n) {                                 // all rows placed -&gt; build the board
+            vector&lt;string&gt; board(n, string(n, '.'));
+            for (int i = 0; i &lt; n; i++) board[i][queenCol[i]] = 'Q';
+            res.push_back(board);
+            return;
+        }
+        for (int c = 0; c &lt; n; c++) {
+            if (cols[c] || diag1[r-c+n] || diag2[r+c]) continue;      // O(1) attack check
+            cols[c] = diag1[r-c+n] = diag2[r+c] = true; queenCol[r] = c;   // choose
+            bt(r + 1);                                               // explore next row
+            cols[c] = diag1[r-c+n] = diag2[r+c] = false;             // unchoose
+        }
+    };
+    bt(0);
+    return res;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n!) bounded by pruning, <strong>Space</strong> O(n). Encoding attack lines as <code>r-c</code> and <code>r+c</code> is the key trick — it turns the validity check from O(n) into O(1), and the three boolean arrays are choose/unchoose-symmetric.</li>
+</ul>
+<h3 id="problem-2-sudoku-solver-leetcode-37">Problem 2: Sudoku Solver (LeetCode 37)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/sudoku-solver/">LC 37 — Sudoku Solver</a></p>
+<p><strong>Problem</strong>: Fill a 9×9 Sudoku in place (one valid solution exists).</p>
+<p><strong>The Core Insight</strong>: Find the next empty cell, try digits 1–9, keep those valid in the cell's row, column, and 3×3 box, recurse, and undo on failure. Returning <code>true</code> up the stack stops at the first complete solution.</p>
+<pre><code class="language-cpp">bool solveSudoku(vector&lt;vector&lt;char&gt;&gt;&amp; board) {
+    auto valid = [&amp;](int r, int c, char d) {
+        for (int i = 0; i &lt; 9; i++) {
+            if (board[r][i] == d || board[i][c] == d) return false;        // row, column
+            if (board[3*(r/3)+i/3][3*(c/3)+i%3] == d) return false;        // 3x3 box
+        }
+        return true;
+    };
+    function&lt;bool()&gt; bt = [&amp;]() -&gt; bool {
+        for (int r = 0; r &lt; 9; r++)
+            for (int c = 0; c &lt; 9; c++)
+                if (board[r][c] == '.') {              // next empty cell
+                    for (char d = '1'; d &lt;= '9'; d++)
+                        if (valid(r, c, d)) {
+                            board[r][c] = d;            // choose
+                            if (bt()) return true;      // explore; stop at first full solution
+                            board[r][c] = '.';          // unchoose
+                        }
+                    return false;                       // no digit fits -&gt; dead end
+                }
+        return true;                                    // no empty cells -&gt; solved
+    };
+    bt();
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> exponential in the worst case, fast in practice, <strong>Space</strong> O(1) (fixed board). The "return true to halt" idiom suits <em>find one</em> problems; for <em>count all</em>, you'd recurse without early return. (Maintaining incremental row/col/box bitsets, instead of the O(9) <code>valid</code> scan, is the standard speedup — see Chapter 5.)</li>
+</ul>
+<hr>
+<h2 id="chapter-2-backtracking-fused-with-a-trie">Chapter 2: Backtracking Fused With a Trie</h2>
+<h3 id="problem-3-word-search-ii-leetcode-212">Problem 3: Word Search II (LeetCode 212)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/word-search-ii/">LC 212 — Word Search II</a></p>
+<p><strong>Problem</strong>: Find all words from a dictionary that appear in the grid (as adjacent-cell paths).</p>
+<p><strong>The Core Insight</strong>: Running Word Search once per word is too slow. Build a <strong>trie</strong> of all words, then DFS the grid <strong>once</strong>, walking the trie in lockstep — each grid step must follow a trie edge. When a trie node marks a complete word, record it. The trie prunes massively: a path dies the moment its prefix leaves the trie.</p>
+<pre><code class="language-cpp">struct TrieNode {
+    TrieNode* children[26] = {};
+    string word;                                       // non-empty at a word's end node
+};
+vector&lt;string&gt; findWords(vector&lt;vector&lt;char&gt;&gt;&amp; board, vector&lt;string&gt;&amp; words) {
+    TrieNode* root = new TrieNode();
+    for (auto&amp; w : words) {                            // build the trie
+        TrieNode* node = root;
+        for (char c : w) {
+            if (!node-&gt;children[c-'a']) node-&gt;children[c-'a'] = new TrieNode();
+            node = node-&gt;children[c-'a'];
+        }
+        node-&gt;word = w;
+    }
+    int rows = board.size(), cols = board[0].size();
+    vector&lt;string&gt; res;
+    function&lt;void(int,int,TrieNode*)&gt; dfs = [&amp;](int r, int c, TrieNode* node) {
+        if (r &lt; 0 || r &gt;= rows || c &lt; 0 || c &gt;= cols || board[r][c] == '#') return;
+        char ch = board[r][c];
+        TrieNode* next = node-&gt;children[ch-'a'];
+        if (!next) return;                             // prefix not in trie -&gt; prune
+        if (!next-&gt;word.empty()) { res.push_back(next-&gt;word); next-&gt;word.clear(); }  // found (dedupe)
+        board[r][c] = '#';                             // mark visited
+        dfs(r+1,c,next); dfs(r-1,c,next); dfs(r,c+1,next); dfs(r,c-1,next);
+        board[r][c] = ch;                              // restore
+    };
+    for (int r = 0; r &lt; rows; r++)
+        for (int c = 0; c &lt; cols; c++)
+            dfs(r, c, root);
+    return res;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(rows·cols·4·3^(L-1)) with L = max word length, <strong>Space</strong> O(total trie nodes). Walking the trie alongside the grid means one traversal handles <em>all</em> words, and <code>next == nullptr</code> prunes dead prefixes instantly. Clearing <code>node-&gt;word</code> after recording dedupes. This trie-plus-backtracking fusion is a signature hard-problem technique.</li>
+</ul>
+<hr>
+<h2 id="chapter-3-expression-construction">Chapter 3: Expression Construction</h2>
+<h3 id="problem-4-expression-add-operators-leetcode-282">Problem 4: Expression Add Operators (LeetCode 282)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/expression-add-operators/">LC 282 — Expression Add Operators</a></p>
+<p><strong>Problem</strong>: Insert <code>+</code>, <code>-</code>, <code>*</code> (or nothing) between digits of <code>num</code> so the expression evaluates to <code>target</code>; return all such expressions.</p>
+<p><strong>The Core Insight</strong>: Backtrack over where to split the next operand and which operator precedes it. The trap is <strong>multiplication precedence</strong>: track the <em>previous operand</em> so that on a <code>*</code>, you can undo its additive contribution and re-apply it multiplicatively. Also forbid multi-digit operands with leading zeros.</p>
+<pre><code class="language-cpp">vector&lt;string&gt; addOperators(string num, int target) {
+    vector&lt;string&gt; res;
+    int n = num.size();
+    // bt(index, currentExpr, evaluatedValue, prevOperand)
+    function&lt;void(int,string,long long,long long)&gt; bt =
+        [&amp;](int i, string expr, long long val, long long prev) {
+        if (i == n) { if (val == target) res.push_back(expr); return; }
+        for (int j = i; j &lt; n; j++) {
+            if (j &gt; i &amp;&amp; num[i] == '0') break;             // no leading-zero operands
+            long long cur = stoll(num.substr(i, j - i + 1));
+            string s = num.substr(i, j - i + 1);
+            if (i == 0) {
+                bt(j + 1, s, cur, cur);                    // first operand: no leading operator
+            } else {
+                bt(j + 1, expr + &quot;+&quot; + s, val + cur, cur);
+                bt(j + 1, expr + &quot;-&quot; + s, val - cur, -cur);
+                // multiplication: undo prev's additive effect, re-apply multiplicatively
+                bt(j + 1, expr + &quot;*&quot; + s, val - prev + prev * cur, prev * cur);
+            }
+        }
+    };
+    bt(0, &quot;&quot;, 0, 0);
+    return res;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(4ⁿ) worst, <strong>Space</strong> O(n) depth. The <code>val - prev + prev * cur</code> line is the precedence fix: it removes the last operand's <code>+prev</code> and replaces it with <code>prev*cur</code>, so <code>2+3*4</code> correctly becomes <code>2+12</code>. Carrying <code>prev</code> through the recursion is what makes multiplication associate correctly.</li>
+</ul>
+<hr>
+<h2 id="chapter-4-hard-search-with-pruning">Chapter 4: Hard Search With Pruning</h2>
+<h3 id="problem-5-remove-invalid-parentheses-leetcode-301">Problem 5: Remove Invalid Parentheses (LeetCode 301)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/remove-invalid-parentheses/">LC 301 — Remove Invalid Parentheses</a></p>
+<p><strong>Problem</strong>: Remove the <strong>minimum</strong> number of parentheses to make the string valid; return all distinct results.</p>
+<p><strong>The Core Insight</strong>: First compute how many <code>(</code> and <code>)</code> must be removed (one scan). Then backtrack, at each parenthesis choosing to keep or remove it, only removing exactly the required counts, and only emitting valid strings. Skipping consecutive identical removals dedupes.</p>
+<pre><code class="language-cpp">vector&lt;string&gt; removeInvalidParentheses(string s) {
+    int rmOpen = 0, rmClose = 0;
+    for (char c : s) {                                 // minimum removals needed
+        if (c == '(') rmOpen++;
+        else if (c == ')') { if (rmOpen &gt; 0) rmOpen--; else rmClose++; }
+    }
+    set&lt;string&gt; res;
+    function&lt;void(int,string,int,int,int)&gt; bt =
+        [&amp;](int i, string cur, int open, int ro, int rc) {
+        if (i == (int)s.size()) { if (ro == 0 &amp;&amp; rc == 0 &amp;&amp; open == 0) res.insert(cur); return; }
+        char c = s[i];
+        if (c == '(' &amp;&amp; ro &gt; 0) bt(i+1, cur, open, ro-1, rc);            // remove this '('
+        if (c == ')' &amp;&amp; rc &gt; 0) bt(i+1, cur, open, ro, rc-1);           // remove this ')'
+        if (c == '(') bt(i+1, cur+c, open+1, ro, rc);                   // keep '('
+        else if (c == ')') { if (open &gt; 0) bt(i+1, cur+c, open-1, ro, rc); }  // keep ')' if valid
+        else bt(i+1, cur+c, open, ro, rc);                             // other chars
+    };
+    bt(0, &quot;&quot;, 0, rmOpen, rmClose);
+    return vector&lt;string&gt;(res.begin(), res.end());
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(2ⁿ) worst, pruned by the exact removal budget, <strong>Space</strong> O(n). Pre-computing the <em>exact</em> number to remove turns an open-ended search into a budgeted one; the <code>set</code> dedupes equal results. (A BFS-by-removal-count alternative also works.)</li>
+</ul>
+<h3 id="problem-6-word-break-ii-leetcode-140">Problem 6: Word Break II (LeetCode 140)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/word-break-ii/">LC 140 — Word Break II</a></p>
+<p><strong>Problem</strong>: Return <strong>all</strong> sentences formed by breaking <code>s</code> into dictionary words.</p>
+<p><strong>The Core Insight</strong>: Backtracking over split points — but with overlapping subproblems, so <strong>memoize</strong>: cache, for each start index, the list of all sentences for the suffix. This fuses backtracking with DP-style caching (the suffix's answers don't depend on the prefix).</p>
+<pre><code class="language-cpp">vector&lt;string&gt; wordBreak(string s, vector&lt;string&gt;&amp; wordDict) {
+    unordered_set&lt;string&gt; dict(wordDict.begin(), wordDict.end());
+    unordered_map&lt;int, vector&lt;string&gt;&gt; memo;           // start -&gt; all sentences for s[start:]
+    function&lt;vector&lt;string&gt;(int)&gt; bt = [&amp;](int start) -&gt; vector&lt;string&gt; {
+        if (memo.count(start)) return memo[start];
+        vector&lt;string&gt; result;
+        if (start == (int)s.size()) { result.push_back(&quot;&quot;); return memo[start] = result; }
+        for (int end = start + 1; end &lt;= (int)s.size(); end++) {
+            string word = s.substr(start, end - start);
+            if (!dict.count(word)) continue;
+            for (string&amp; sub : bt(end)) {              // all sentences for the rest
+                result.push_back(word + (sub.empty() ? &quot;&quot; : &quot; &quot; + sub));
+            }
+        }
+        return memo[start] = result;
+    };
+    return bt(0);
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> depends on the number of valid sentences (can be exponential), but memoization avoids recomputing shared suffixes, <strong>Space</strong> O(n · results). <strong>Memoized backtracking</strong> is the key idea: when a subproblem (here, "sentences for the suffix from index <code>i</code>") recurs, cache it. This is exactly the backtracking↔DP bridge from Part 1.</li>
+</ul>
+<h3 id="problem-7-24-game-leetcode-679">Problem 7: 24 Game (LeetCode 679)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/24-game/">LC 679 — 24 Game</a></p>
+<p><strong>Problem</strong>: Using four cards and <code>+ − × ÷</code>, can you make 24?</p>
+<p><strong>The Core Insight</strong>: Repeatedly pick <strong>two</strong> numbers from the current set, combine them with each operator, and recurse on the smaller set (now with one fewer number). When one number remains, check if it's ≈ 24 (floating-point tolerance).</p>
+<pre><code class="language-cpp">bool judgePoint24(vector&lt;int&gt;&amp; cards) {
+    vector&lt;double&gt; nums(cards.begin(), cards.end());
+    function&lt;bool(vector&lt;double&gt;&amp;)&gt; bt = [&amp;](vector&lt;double&gt;&amp; list) -&gt; bool {
+        if (list.size() == 1) return abs(list[0] - 24.0) &lt; 1e-6;
+        int n = list.size();
+        for (int i = 0; i &lt; n; i++)
+            for (int j = 0; j &lt; n; j++) {
+                if (i == j) continue;
+                vector&lt;double&gt; next;                   // all numbers except i and j
+                for (int k = 0; k &lt; n; k++) if (k != i &amp;&amp; k != j) next.push_back(list[k]);
+                for (double r : {list[i]+list[j], list[i]-list[j], list[i]*list[j],
+                                 (list[j] != 0 ? list[i]/list[j] : 1e9)}) {
+                    next.push_back(r);                 // combine i and j
+                    if (bt(next)) return true;
+                    next.pop_back();                   // unchoose this combination
+                }
+            }
+        return false;
+    };
+    return bt(nums);
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(1) (bounded: at most 4 numbers), <strong>Space</strong> O(1). Reducing the set by one each step (pick two → one result) is the structural insight; floating-point tolerance handles division. The search space is tiny, so correctness over the operator/order combinations matters more than pruning.</li>
+</ul>
+<hr>
+<h2 id="chapter-5-advanced-techniques">Chapter 5: Advanced Techniques</h2>
+<p>The hard problems above hint at the optimizations that separate "works" from "works fast":</p>
+<ul>
+<li><strong>Bitmask state for O(1) checks</strong>: represent occupied columns/diagonals (N-Queens) or used digits per row/col/box (Sudoku) as integer bitmasks. A check is <code>mask &amp; (1&lt;&lt;d)</code>, a set is <code>mask |= (1&lt;&lt;d)</code>, an undo is <code>mask ^= (1&lt;&lt;d)</code> — all O(1), and cheaper than boolean arrays. N-Queens with three bitmasks (<code>col</code>, <code>diag1</code>, <code>diag2</code>) is the classic example and counts solutions blazingly fast.</li>
+<li><strong>Constraint propagation</strong>: after placing a value, <em>eliminate</em> it from the candidate sets of related cells (Sudoku's peers). When a cell's candidates drop to one, fill it immediately. This shrinks the tree before you even branch.</li>
+<li><strong>Most-Constrained-Variable (MRV) heuristic</strong>: branch on the cell/position with the <strong>fewest</strong> legal options next, not the first empty one. Fewer branches near the top of the tree means smaller subtrees — a large speedup for Sudoku and graph coloring.</li>
+<li><strong>Memoized backtracking</strong>: when subproblems recur (Word Break II's suffixes), cache their results. This is the precise point where backtracking becomes top-down DP.</li>
+<li><strong>Iterative deepening</strong>: for "minimum number of moves" search, run depth-limited DFS with increasing limits — DFS memory with BFS's shortest-path guarantee (used in puzzle solvers like the 15-puzzle).</li>
+<li><strong>Symmetry breaking</strong>: skip choices equivalent to ones already tried (the equal-bucket skip in Matchsticks; fixing the first queen to half the columns and mirroring). Cutting symmetric branches can halve or better the work.</li>
+</ul>
+<p>The meta-skill: once a correct backtracking solution times out, reach for these — bitmask the state, propagate constraints, branch on the most-constrained choice, or memoize recurring subproblems — rather than abandoning the approach.</p>
+<hr>
+<h2 id="chapter-6-practice-problems-summary">Chapter 6: Practice Problems Summary</h2>
+<h3 id="hard-advanced-problems">Hard / Advanced Problems</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>LeetCode</th>
+<th>Technique</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>N-Queens</td>
+<td>51</td>
+<td>constraint satisfaction, O(1) diagonal checks</td>
+</tr>
+<tr>
+<td>N-Queens II</td>
+<td>52</td>
+<td>same + bitmask counting</td>
+</tr>
+<tr>
+<td>Sudoku Solver</td>
+<td>37</td>
+<td>constraint satisfaction + propagation</td>
+</tr>
+<tr>
+<td>Word Search II</td>
+<td>212</td>
+<td>backtracking + trie</td>
+</tr>
+<tr>
+<td>Expression Add Operators</td>
+<td>282</td>
+<td>expression build + precedence carry</td>
+</tr>
+<tr>
+<td>Remove Invalid Parentheses</td>
+<td>301</td>
+<td>budgeted removal search</td>
+</tr>
+<tr>
+<td>Word Break II</td>
+<td>140</td>
+<td>memoized backtracking</td>
+</tr>
+<tr>
+<td>24 Game</td>
+<td>679</td>
+<td>combine-two-reduce search</td>
+</tr>
+</tbody>
+</table>
+<h3 id="stretch-goals">Stretch Goals</h3>
+<ul>
+<li>Robot Room Cleaner (489) — backtracking with relative movement + visited set</li>
+<li>Sudoku Solver with bitmask + MRV — the optimized version</li>
+<li>Palindrome Partitioning II (132) — <em>minimum</em> cuts → DP, not backtracking (good contrast)</li>
+<li>Word Squares (425) — trie + backtracking on a grid of words</li>
+<li>Number of Squareful Arrays (996) — permutations + adjacency constraint</li>
+</ul>
+<hr>
+<h2 id="summary-advanced-technique-selection-guide">Summary: Advanced Technique Selection Guide</h2>
+<table>
+<thead>
+<tr>
+<th>When you see…</th>
+<th>Reach for…</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"place items so none conflict" (queens, coloring)</td>
+<td>constraint satisfaction with O(1) checks via sets/bitmasks (Ch. 1)</td>
+</tr>
+<tr>
+<td>"fill a board under row/col/box rules"</td>
+<td>Sudoku-style: next empty, try valid, recurse; add propagation/MRV (Ch. 1, 5)</td>
+</tr>
+<tr>
+<td>"find all dictionary words in a grid"</td>
+<td><strong>trie + backtracking</strong>, walk both in lockstep (Ch. 2)</td>
+</tr>
+<tr>
+<td>"insert operators to reach a target"</td>
+<td>expression build, <strong>carry the previous operand</strong> for <code>*</code> precedence (Ch. 3)</td>
+</tr>
+<tr>
+<td>"minimum removals/edits, return all results"</td>
+<td>compute the budget first, then budgeted backtracking (Ch. 4)</td>
+</tr>
+<tr>
+<td>"return all ways to break/split" with overlap</td>
+<td><strong>memoized backtracking</strong> (Ch. 4)</td>
+</tr>
+<tr>
+<td>a correct solution that's too slow</td>
+<td>bitmask state, constraint propagation, MRV, memoization, symmetry breaking (Ch. 5)</td>
+</tr>
+</tbody>
+</table>
+<p>The meta-lesson of Part 5: the choose/explore/unchoose rhythm never changes — hard problems just demand a tighter validity check (bitmasks), a supporting structure (trie), a precedence trick (carry prev), or caching (memoized backtracking). Fluency with Parts 2–4 is exactly what makes them tractable.</p>
+<hr>
+<h2 id="whats-next-in-part-6">What's Next in Part 6</h2>
+<p>Part 6 turns all of this into interview performance: a 5-minute problem-analysis framework, a flowchart from phrasing to template, the template library you can reproduce from memory, the complexity cheat sheet, the seven backtracking bugs that sink most candidates (missing undo first among them), scripts for thinking out loud, and a phased study plan. Read it the week before any interview.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/backtracking/part5.html">Mark as read</button></div>
+<nav class="band pn"><a href="part4.html"><span>Previous</span>Backtracking Mastery Guide — Part 4: Medium Problems</a><a href="part6.html"><span>Next</span>Backtracking Mastery Guide — Part 6: Interview Strategy &amp; Quick Reference</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

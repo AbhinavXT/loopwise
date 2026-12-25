@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hashing &amp; Hash Maps — Part 1: Foundations</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Hashing</p><h1>Hashing &amp; Hash Maps — Part 1: Foundations</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/hashing-guide/part-01"</p>
+<hr>
+<h1 id="hashing-hash-maps-part-1-foundations">Hashing &amp; Hash Maps — Part 1: Foundations</h1>
+<blockquote>
+<p><strong>The series so far:</strong> trees, linked lists, DP, graphs, arrays/sliding-window, binary search, heaps, backtracking, stacks. This is hashing — the most interview-common topic of them all. A huge share of "easy" and "medium" problems are secretly one of five hashing patterns. Part 1 builds the mental model and the C++ reality. Part 2 builds the five patterns. Then we grind.</p>
+</blockquote>
+<hr>
+<h2 id="11-the-one-idea-behind-hashing">1.1 The one idea behind hashing</h2>
+<p>A <strong>hash table</strong> answers two questions in <strong>O(1) average time</strong>:</p>
+<ul>
+<li><em>"Have I seen this thing before?"</em> → a <strong>set</strong>.</li>
+<li><em>"How many times have I seen it / what's associated with it?"</em> → a <strong>map</strong>.</li>
+</ul>
+<p>That's the whole value proposition. The brute-force way to ask "have I seen <code>x</code>?" is to scan everything you've seen — O(n). A hash table makes it O(1) by <strong>trading space for time</strong>: it keeps a big array and computes, from the key itself, <em>which slot</em> that key belongs in. No scanning. You jump straight to the answer.</p>
+<pre><code>key &quot;apple&quot;  --[ hash function ]--&gt;  37  --&gt;  bucket[37]  --&gt;  found / not found
+key  42      --[ hash function ]--&gt;   8  --&gt;  bucket[8]
+</code></pre>
+<p>The <strong>hash function</strong> turns any key (a string, an int, a pair) into an array index. A good one scatters keys evenly so each bucket holds roughly one item. When that holds, every lookup is essentially a single array access.</p>
+<blockquote>
+<p><strong>The mindset that solves most hashing problems:</strong> <em>store what you've seen as you go, and query the table for what you need.</em> One pass, O(1) per step, O(n) total — replacing a nested O(n²) scan. Hold onto that sentence; it's the spine of Part 2.</p>
+</blockquote>
+<hr>
+<h2 id="12-collisions-and-why-o1-has-an-asterisk">1.2 Collisions — and why "O(1)" has an asterisk</h2>
+<p>Two different keys can hash to the same bucket. That's a <strong>collision</strong>, and it's unavoidable (there are more possible keys than buckets). How a hash table handles collisions is what separates "O(1) average" from "O(n) worst case."</p>
+<p><strong>Chaining</strong> (what most implementations conceptually use): each bucket holds a small list of all keys that landed there. Lookup = hash to the bucket, then walk its short list.</p>
+<pre><code>bucket[8] -&gt; [&quot;cat&quot;] -&gt; [&quot;dog&quot;]        two keys collided at bucket 8;
+bucket[9] -&gt; [&quot;bird&quot;]                   you walk the chain to find yours
+</code></pre>
+<p><strong>Open addressing</strong>: on collision, probe to the next free slot by some rule (linear, quadratic, double hashing). No lists; everything lives in the array itself. Better cache behavior, trickier deletion.</p>
+<p>If the hash function is good and the table isn't overfull, chains stay length ~1 and lookups are O(1). If everything collides into one bucket (adversarial input or a bad hash), the chain is length n and lookup degrades to <strong>O(n)</strong>. This is why the honest complexity is <strong>"O(1) average, O(n) worst case."</strong> It matters in interviews and <em>really</em> matters in competitive programming (§1.6 and Part 5 cover the anti-hash-test problem).</p>
+<p><strong>Load factor</strong> = items / buckets. When it crosses a threshold (~0.75 typically), the table <strong>rehashes</strong>: allocates a bigger array and re-inserts everything. Rehashing is O(n) but happens rarely enough that inserts are still <strong>amortized O(1)</strong>.</p>
+<hr>
+<h2 id="13-the-c-containers-four-of-them-and-when-to-use-each">1.3 The C++ containers — four of them, and when to use each</h2>
+<p>This is the part people get wrong. C++ has <strong>two families</strong>: hash-based (<code>unordered_*</code>) and tree-based (ordered, <code>map</code>/<code>set</code>). They look similar and behave very differently.</p>
+<table>
+<thead>
+<tr>
+<th>Container</th>
+<th>Backing</th>
+<th>Lookup</th>
+<th>Ordered?</th>
+<th>Use when…</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>unordered_set&lt;K&gt;</code></td>
+<td>hash table</td>
+<td>O(1) avg</td>
+<td>no</td>
+<td>"have I seen this key?"</td>
+</tr>
+<tr>
+<td><code>unordered_map&lt;K,V&gt;</code></td>
+<td>hash table</td>
+<td>O(1) avg</td>
+<td>no</td>
+<td>"what value goes with this key / count?"</td>
+</tr>
+<tr>
+<td><code>set&lt;K&gt;</code></td>
+<td>red-black tree</td>
+<td>O(log n)</td>
+<td><strong>yes</strong></td>
+<td>need sorted iteration / floor / ceiling</td>
+</tr>
+<tr>
+<td><code>map&lt;K,V&gt;</code></td>
+<td>red-black tree</td>
+<td>O(log n)</td>
+<td><strong>yes</strong></td>
+<td>sorted keys, ranges, ordered traversal</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Default to <code>unordered_map</code>/<code>unordered_set</code></strong> for hashing problems — they're the O(1) tools. Reach for the <strong>ordered</strong> <code>map</code>/<code>set</code> only when you actually need order: sorted output, "smallest key ≥ x" (<code>lower_bound</code>), or range queries. Don't pay O(log n) for ordering you don't use.</p>
+<pre><code class="language-cpp">#include &lt;unordered_map&gt;
+#include &lt;unordered_set&gt;
+
+unordered_set&lt;int&gt; seen;
+seen.insert(5);
+bool has = seen.count(5);          // 1 if present, 0 if not  (the idiomatic membership test)
+
+unordered_map&lt;string,int&gt; freq;
+freq[&quot;apple&quot;]++;                    // count occurrences (see the gotcha in §1.4)
+int n = freq[&quot;apple&quot;];             // 1
+</code></pre>
+<hr>
+<h2 id="14-the-unordered_map-gotchas-that-bite-everyone">1.4 The <code>unordered_map</code> gotchas that bite everyone</h2>
+<p>These are not edge cases — they're the bugs that cost interview points and silent failures.</p>
+<p><strong>1. <code>operator[]</code> inserts a default-constructed value if the key is missing.</strong> Just <em>reading</em> <code>m[k]</code> for an absent key creates <code>m[k] = 0</code> (for int) and grows the map.</p>
+<pre><code class="language-cpp">unordered_map&lt;int,int&gt; m;
+if (m[42] == 0) { ... }            // BUG: this INSERTED key 42 with value 0!
+// to test membership without inserting:
+if (m.count(42)) { ... }           // correct
+if (m.find(42) != m.end()) { ... } // also correct
+</code></pre>
+<p>Use <code>count</code>/<code>find</code> to <strong>query</strong>; use <code>operator[]</code> only when you intend to <strong>insert-or-update</strong>. The <code>freq[x]++</code> idiom is fine <em>because</em> you want the insert (count starts at 0, becomes 1).</p>
+<p><strong>2. Worst case is O(n), not O(1).</strong> A crafted set of keys can collide everything into one bucket. For most interviews you state "O(1) average"; for competitive programming you defend against it (Part 5 §E).</p>
+<p><strong>3. Custom types need a custom hash.</strong> <code>unordered_map&lt;pair&lt;int,int&gt;, ...&gt;</code> <strong>does not compile</strong> out of the box — the standard library provides no hash for <code>pair</code>. You must supply one (Part 2 §2.5). <code>map&lt;pair&lt;int,int&gt;,...&gt;</code> <em>does</em> work, because it only needs <code>&lt;</code>, which <code>pair</code> has.</p>
+<p><strong>4. <code>reserve</code> to avoid rehashing.</strong> If you know you'll insert ~n items, <code>m.reserve(n)</code> pre-sizes the table and skips the incremental rehashes — a real speedup on large inputs.</p>
+<hr>
+<h2 id="15-choosing-the-key-the-skill-that-actually-matters">1.5 Choosing the key — the skill that actually matters</h2>
+<p>Most hashing problems aren't hard because of the table; they're hard because of <strong>what you choose as the key.</strong> The table is trivial. The art is collapsing each item into a <strong>canonical form</strong> so that "the same in the way the problem cares about" maps to the same key.</p>
+<p>Three canonicalization tricks you'll use constantly:</p>
+<ul>
+<li><strong>Sorted string</strong> as an anagram key: <code>"eat"</code>, <code>"tea"</code>, <code>"ate"</code> all → <code>"aet"</code>. Anagrams collide on purpose.</li>
+<li><strong>Character-count signature</strong> as an anagram key (faster than sorting): <code>[1,0,1,...]</code> of 26 counts, encoded as a string. O(n) per word vs O(n log n).</li>
+<li><strong>Encoded tuple</strong> for multi-field keys: pack <code>(row, col)</code> into <code>row * COLS + col</code>, or use a <code>string</code> like <code>to_string(r) + "," + to_string(c)</code>, or supply a custom hash for <code>pair</code>.</li>
+</ul>
+<blockquote>
+<p>Whenever a problem says <em>"group the ones that are the same after some transformation,"</em> your job is to <strong>name that transformation as a key</strong>. Get the key right and the rest is <code>map[key].push_back(item)</code>.</p>
+</blockquote>
+<hr>
+<h2 id="16-hashing-vs-the-structures-you-already-know">1.6 Hashing vs the structures you already know</h2>
+<table>
+<thead>
+<tr>
+<th>You need to…</th>
+<th>Reach for</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"Have I seen this exact thing?"</td>
+<td><code>unordered_set</code></td>
+<td>O(1) membership</td>
+</tr>
+<tr>
+<td>"How many of each?"</td>
+<td><code>unordered_map&lt;K,int&gt;</code></td>
+<td>O(1) frequency</td>
+</tr>
+<tr>
+<td>"Does a partner/complement exist?"</td>
+<td><code>unordered_map</code></td>
+<td>store-and-lookup, Two Sum family</td>
+</tr>
+<tr>
+<td>"Group items that share a signature"</td>
+<td><code>unordered_map&lt;K,vec&gt;</code></td>
+<td>canonical key → bucket</td>
+</tr>
+<tr>
+<td>Smallest key ≥ x / sorted order / ranges</td>
+<td><strong>ordered</strong> <code>map</code>/<code>set</code></td>
+<td>trees give order; hashing doesn't</td>
+</tr>
+<tr>
+<td>Most frequent / top-K</td>
+<td>hash map <strong>+ heap</strong></td>
+<td>count with map, select with heap</td>
+</tr>
+<tr>
+<td>Subarray sum / count over a range</td>
+<td><strong>prefix sum + map</strong></td>
+<td>the O(n²)→O(n) transform (Part 4)</td>
+</tr>
+</tbody>
+</table>
+<p>The line to remember: <strong>a hash table gives you O(1) "exact-match" answers but no order.</strong> The instant you need "nearest," "sorted," or "range," switch to a tree-based container or a different structure. Confusing the two is a classic mistake — "find the closest value" is <em>not</em> a hash problem.</p>
+<hr>
+<h2 id="17-complexity-summary">1.7 Complexity summary</h2>
+<table>
+<thead>
+<tr>
+<th>Operation / pattern</th>
+<th>Average</th>
+<th>Worst</th>
+<th>Space</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>insert / erase / find (hash)</td>
+<td>O(1)</td>
+<td>O(n)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>insert / erase / find (tree)</td>
+<td>O(log n)</td>
+<td>O(log n)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Build a frequency map over n items</td>
+<td>O(n)</td>
+<td>O(n·?)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Two-Sum-style one pass</td>
+<td>O(n)</td>
+<td>O(n²)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Prefix-sum + map subarray count</td>
+<td>O(n)</td>
+<td>O(n²)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Group-anagrams (count-signature)</td>
+<td>O(n·L)</td>
+<td>—</td>
+<td>O(n·L)</td>
+</tr>
+</tbody>
+</table>
+<p>The recurring win is the same across the whole guide: a hash table converts a <strong>nested O(n²) scan into a single O(n) pass</strong> by remembering what it has already seen. Recognizing <em>which</em> of the five patterns a problem is — and stating the average-vs-worst caveat — is the interview skill.</p>
+<hr>
+<h2 id="whats-next">What's Next</h2>
+<p><strong>Part 2 — Core Techniques</strong> is the engine room: the <strong>five patterns</strong> (existence, frequency, complement-lookup, grouping, prefix-sum+map), how to choose and encode keys, how to hash custom types in C++ (the <code>pair</code>/<code>tuple</code> custom-hash recipe), and the <code>unordered_map</code> performance gotchas in depth. Every problem in Parts 3–5 is one of those five patterns wearing a costume.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/hashing-guide/part1.html">Mark as read</button></div>
+<nav class="band pn"><a href="../greedy-guide/readme.html"><span>Previous</span>Greedy Algorithms — Complete Interview Guide</a><a href="part2.html"><span>Next</span>Hashing &amp; Hash Maps — Part 2: Core Techniques</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

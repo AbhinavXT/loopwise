@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heaps &amp; Priority Queues Mastery Guide — Part 5: Hard Problems &amp; Advanced Techniques</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Heaps priority queues</p><h1>Heaps &amp; Priority Queues Mastery Guide — Part 5: Hard Problems &amp; Advanced Techniques</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/heaps_priority_queues/part-05"</p>
+<hr>
+<h1 id="heaps-priority-queues-mastery-guide-part-5-hard-problems-advanced-techniques">Heaps &amp; Priority Queues Mastery Guide — Part 5: Hard Problems &amp; Advanced Techniques</h1>
+<h2 id="introduction-the-expert-level">Introduction: The Expert Level</h2>
+<p>These problems reward total fluency with the four patterns from Parts 2–4 — but they add the wrinkles that separate fluent from rote: <strong>lazy deletion</strong> (removing an arbitrary element from a heap that can't do it directly), <strong>heap-driven BFS</strong> (a priority queue replacing the queue in a graph traversal), and <strong>sweep line + heap</strong> (processing events in order while a heap tracks the current best). If Parts 2–4 are reflexes, these are tractable. If they're not, go back — struggling here usually means a pattern or the comparator mechanics aren't automatic yet.</p>
+<hr>
+<h2 id="chapter-1-two-heaps-lazy-deletion">Chapter 1: Two Heaps + Lazy Deletion</h2>
+<h3 id="problem-1-find-median-from-data-stream-leetcode-295-the-foundation">Problem 1: Find Median from Data Stream (LeetCode 295) — the foundation</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/find-median-from-data-stream/">LC 295 — Find Median from Data Stream</a></p>
+<p>The two-heaps technique (Part 2) in its canonical form: a max-heap for the lower half, a min-heap for the upper half, kept balanced. The median is at the tops.</p>
+<pre><code class="language-cpp">class MedianFinder {
+    priority_queue&lt;int&gt; lo;                              // max-heap (lower half)
+    priority_queue&lt;int, vector&lt;int&gt;, greater&lt;int&gt;&gt; hi;  // min-heap (upper half)
+public:
+    void addNum(int num) {
+        lo.push(num);
+        hi.push(lo.top()); lo.pop();            // push then shift maintains ordering
+        if (hi.size() &gt; lo.size()) { lo.push(hi.top()); hi.pop(); }   // rebalance sizes
+    }
+    double findMedian() {
+        return lo.size() &gt; hi.size() ? lo.top() : (lo.top() + hi.top()) / 2.0;
+    }
+};
+</code></pre>
+<ul>
+<li><strong>addNum</strong> O(log n), <strong>findMedian</strong> O(1).</li>
+</ul>
+<h3 id="problem-2-sliding-window-median-leetcode-480-two-heaps-with-lazy-deletion">Problem 2: Sliding Window Median (LeetCode 480) — two heaps with lazy deletion</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/sliding-window-median/">LC 480 — Sliding Window Median</a></p>
+<p><strong>Problem</strong>: Report the median of every window of size <code>k</code> as it slides.</p>
+<p><strong>The Core Insight</strong>: Two heaps as before — but now elements must <em>leave</em> the window, and a heap can't remove an arbitrary element. The fix is <strong>lazy deletion</strong>: record which values are "to be removed," and discard them only when they surface at a heap's top. Track the two heaps' <em>effective</em> sizes separately from their physical sizes.</p>
+<pre><code class="language-cpp">#include &lt;unordered_map&gt;
+vector&lt;double&gt; medianSlidingWindow(vector&lt;int&gt;&amp; nums, int k) {
+    priority_queue&lt;int&gt; lo;                              // max-heap (lower half)
+    priority_queue&lt;int, vector&lt;int&gt;, greater&lt;int&gt;&gt; hi;  // min-heap (upper half)
+    unordered_map&lt;int,int&gt; deleted;                      // value -&gt; pending deletions
+    vector&lt;double&gt; res;
+    int balance = 0;                                     // effective lo-size minus hi-size
+
+    auto pruneLo = [&amp;]() { while (!lo.empty() &amp;&amp; deleted[lo.top()] &gt; 0) { deleted[lo.top()]--; lo.pop(); } };
+    auto pruneHi = [&amp;]() { while (!hi.empty() &amp;&amp; deleted[hi.top()] &gt; 0) { deleted[hi.top()]--; hi.pop(); } };
+
+    for (int i = 0; i &lt; (int)nums.size(); i++) {
+        // 1. Insert nums[i] into the right heap.
+        if (lo.empty() || nums[i] &lt;= lo.top()) { lo.push(nums[i]); balance++; }
+        else { hi.push(nums[i]); balance--; }
+
+        // 2. Remove the element leaving the window (lazily).
+        if (i &gt;= k) {
+            int out = nums[i - k];
+            deleted[out]++;
+            if (out &lt;= lo.top()) balance--; else balance++;   // adjust effective balance
+        }
+
+        // 3. Rebalance effective sizes (|balance| should be 0 or 1).
+        if (balance &gt; 1) { hi.push(lo.top()); lo.pop(); balance -= 2; pruneLo(); }
+        else if (balance &lt; 0) { lo.push(hi.top()); hi.pop(); balance += 2; pruneHi(); }
+        pruneLo(); pruneHi();
+
+        // 4. Record the median once the window is full.
+        if (i &gt;= k - 1)
+            res.push_back(k % 2 ? (double)lo.top()
+                                : ((double)lo.top() + hi.top()) / 2.0);
+    }
+    return res;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n log k), <strong>Space</strong> O(k). Lazy deletion is the key trick: don't fight the heap's lack of arbitrary removal — mark stale elements and skip them when they reach the top. (A <code>multiset</code> with iterators is a cleaner alternative; know both.)</li>
+</ul>
+<hr>
+<h2 id="chapter-2-k-way-merge-hard">Chapter 2: K-Way Merge (Hard)</h2>
+<h3 id="problem-3-merge-k-sorted-lists-leetcode-23">Problem 3: Merge k Sorted Lists (LeetCode 23)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/merge-k-sorted-lists/">LC 23 — Merge k Sorted Lists</a></p>
+<p><strong>Problem</strong>: Merge <code>k</code> sorted linked lists into one.</p>
+<p><strong>The Core Insight</strong>: K-way merge with a <strong>min-heap of the current head node of each list</strong>. Pop the smallest, append it, push its successor.</p>
+<pre><code class="language-cpp">struct ListNode { int val; ListNode* next; };
+ListNode* mergeKLists(vector&lt;ListNode*&gt;&amp; lists) {
+    auto cmp = [](ListNode* a, ListNode* b) { return a-&gt;val &gt; b-&gt;val; };   // min-heap by val
+    priority_queue&lt;ListNode*, vector&lt;ListNode*&gt;, decltype(cmp)&gt; pq(cmp);
+    for (ListNode* l : lists) if (l) pq.push(l);
+
+    ListNode dummy(0); ListNode* tail = &amp;dummy;
+    while (!pq.empty()) {
+        ListNode* node = pq.top(); pq.pop();
+        tail-&gt;next = node; tail = node;
+        if (node-&gt;next) pq.push(node-&gt;next);     // push the successor from the same list
+    }
+    return dummy.next;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(N log k), <strong>Space</strong> O(k). The heap holds at most k nodes (one per list) at any time.</li>
+</ul>
+<h3 id="problem-4-smallest-range-covering-elements-from-k-lists-leetcode-632">Problem 4: Smallest Range Covering Elements from K Lists (LeetCode 632)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/smallest-range-covering-elements-from-k-lists/">LC 632 — Smallest Range Covering Elements from K Lists</a></p>
+<p><strong>Problem</strong>: Find the smallest range <code>[a, b]</code> that includes at least one number from each of the <code>k</code> sorted lists.</p>
+<p><strong>The Core Insight</strong>: A k-way merge that tracks both ends. A <strong>min-heap of one element per list</strong> gives the current minimum; track the current <strong>maximum</strong> separately. The range is <code>[heap.top, currentMax]</code>; advance the list owning the minimum to try to shrink it. Stop when any list is exhausted.</p>
+<pre><code class="language-cpp">vector&lt;int&gt; smallestRange(vector&lt;vector&lt;int&gt;&gt;&amp; lists) {
+    using T = tuple&lt;int,int,int&gt;;                       // {value, listIdx, elemIdx}
+    priority_queue&lt;T, vector&lt;T&gt;, greater&lt;&gt;&gt; pq;
+    int curMax = INT_MIN;
+    for (int i = 0; i &lt; (int)lists.size(); i++) {
+        pq.push({lists[i][0], i, 0});
+        curMax = max(curMax, lists[i][0]);
+    }
+    int bestLo = 0, bestHi = INT_MAX;
+    while (true) {
+        auto [val, li, ei] = pq.top(); pq.pop();
+        if (curMax - val &lt; bestHi - bestLo) { bestLo = val; bestHi = curMax; }   // smaller range
+        if (ei + 1 == (int)lists[li].size()) break;     // a list ran out -&gt; can't cover anymore
+        int nxt = lists[li][ei + 1];
+        curMax = max(curMax, nxt);
+        pq.push({nxt, li, ei + 1});                      // advance the min's list
+    }
+    return {bestLo, bestHi};
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(N log k), <strong>Space</strong> O(k). Keeping the min in a heap and the max in a variable lets you slide a "range covering all lists" minimally — a clever k-way-merge extension.</li>
+</ul>
+<hr>
+<h2 id="chapter-3-sort-heap-greedy-hard">Chapter 3: Sort + Heap Greedy (Hard)</h2>
+<h3 id="problem-5-ipo-leetcode-502">Problem 5: IPO (LeetCode 502)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/ipo/">LC 502 — IPO</a></p>
+<p><strong>Problem</strong>: With starting capital <code>w</code>, complete at most <code>k</code> projects to maximize final capital. Each project needs <code>capital[i]</code> and yields <code>profit[i]</code>.</p>
+<p><strong>The Core Insight</strong>: At each step, among projects you can <em>afford</em>, take the most profitable. Sort projects by capital; a <strong>max-heap of profits</strong> holds all currently affordable projects. Pop the best, gain its profit (which may unlock more projects), repeat <code>k</code> times.</p>
+<pre><code class="language-cpp">int findMaximizedCapital(int k, int w, vector&lt;int&gt;&amp; profits, vector&lt;int&gt;&amp; capital) {
+    int n = profits.size();
+    vector&lt;pair&lt;int,int&gt;&gt; projects(n);                  // {capital, profit}
+    for (int i = 0; i &lt; n; i++) projects[i] = {capital[i], profits[i]};
+    sort(projects.begin(), projects.end());             // by capital ascending
+
+    priority_queue&lt;int&gt; affordable;                     // max-heap of profits
+    int i = 0;
+    for (int t = 0; t &lt; k; t++) {
+        while (i &lt; n &amp;&amp; projects[i].first &lt;= w) { affordable.push(projects[i].second); i++; }
+        if (affordable.empty()) break;                  // nothing affordable -&gt; stop
+        w += affordable.top(); affordable.pop();        // take the most profitable
+    }
+    return w;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n log n), <strong>Space</strong> O(n). Sort by the <em>gate</em> (capital), heap by the <em>value</em> (profit) — as capital grows, more projects pour into the heap. A canonical "two-criteria greedy" via sort + heap.</li>
+</ul>
+<h3 id="problem-6-minimum-cost-to-hire-k-workers-leetcode-857">Problem 6: Minimum Cost to Hire K Workers (LeetCode 857)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/minimum-cost-to-hire-k-workers/">LC 857 — Minimum Cost to Hire K Workers</a></p>
+<p><strong>Problem</strong>: Hire exactly <code>k</code> workers. Each is paid in proportion to their <code>quality</code> but at least their <code>wage</code> expectation. Minimize total pay.</p>
+<p><strong>The Core Insight</strong>: Pay is governed by the highest <strong>wage/quality ratio</strong> among the hired group. Sort workers by ratio ascending; for each worker as the "ratio setter," the others must be the <code>k-1</code> <em>lowest-quality</em> workers seen so far (to minimize total quality × ratio). A <strong>max-heap of qualities</strong> maintains the k smallest qualities and their running sum.</p>
+<pre><code class="language-cpp">double mincostToHireWorkers(vector&lt;int&gt;&amp; quality, int wage, int k) {
+    int n = quality.size();
+    vector&lt;pair&lt;double,int&gt;&gt; workers(n);                // {ratio, quality}
+    for (int i = 0; i &lt; n; i++) workers[i] = {(double)wage[i] / quality[i], quality[i]};
+    sort(workers.begin(), workers.end());               // by ratio ascending
+
+    priority_queue&lt;int&gt; maxHeap;                        // qualities of the chosen group
+    long long sumQ = 0;
+    double best = 1e18;
+    for (auto&amp; [ratio, q] : workers) {
+        maxHeap.push(q); sumQ += q;
+        if ((int)maxHeap.size() &gt; k) { sumQ -= maxHeap.top(); maxHeap.pop(); }   // drop highest quality
+        if ((int)maxHeap.size() == k) best = min(best, sumQ * ratio);            // ratio sets the price
+    }
+    return best;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n log n), <strong>Space</strong> O(n). The current <code>ratio</code> is the maximum of the group (since sorted), so total cost is <code>sumQ × ratio</code>; the max-heap keeps <code>sumQ</code> as small as possible. (<code>wage[i]</code> here means the per-worker minimum-wage array.)</li>
+</ul>
+<hr>
+<h2 id="chapter-4-heap-driven-bfs">Chapter 4: Heap-Driven BFS</h2>
+<p>When a traversal must always expand the <strong>cheapest/lowest frontier cell</strong> rather than the nearest by steps, swap BFS's queue for a <strong>priority queue</strong>. (This is Dijkstra's idea, applied to grids.)</p>
+<h3 id="problem-7-trapping-rain-water-ii-leetcode-407">Problem 7: Trapping Rain Water II (LeetCode 407)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/trapping-rain-water-ii/">LC 407 — Trapping Rain Water II</a></p>
+<p><strong>Problem</strong>: Given a 2D height map, compute the water trapped after rain.</p>
+<p><strong>The Core Insight</strong>: Water level at a cell is bounded by the <strong>lowest point on its surrounding wall</strong>. Process cells from the boundary inward, <strong>always expanding the lowest wall cell</strong> (min-heap). When you reach an interior cell lower than the current wall, it traps <code>wall - height</code> water; the new wall height is <code>max(wall, cell)</code>.</p>
+<pre><code class="language-cpp">int trapRainWater(vector&lt;vector&lt;int&gt;&gt;&amp; h) {
+    int m = h.size(), n = h[0].size();
+    if (m &lt; 3 || n &lt; 3) return 0;
+    using T = tuple&lt;int,int,int&gt;;                       // {height, row, col}
+    priority_queue&lt;T, vector&lt;T&gt;, greater&lt;&gt;&gt; pq;         // min-heap by height
+    vector&lt;vector&lt;bool&gt;&gt; visited(m, vector&lt;bool&gt;(n, false));
+    for (int r = 0; r &lt; m; r++)                         // seed all boundary cells
+        for (int c = 0; c &lt; n; c++)
+            if (r == 0 || r == m-1 || c == 0 || c == n-1) { pq.push({h[r][c], r, c}); visited[r][c] = true; }
+
+    int water = 0, dr[] = {-1,1,0,0}, dc[] = {0,0,-1,1};
+    while (!pq.empty()) {
+        auto [wall, r, c] = pq.top(); pq.pop();
+        for (int d = 0; d &lt; 4; d++) {
+            int nr = r + dr[d], nc = c + dc[d];
+            if (nr &lt; 0 || nr &gt;= m || nc &lt; 0 || nc &gt;= n || visited[nr][nc]) continue;
+            visited[nr][nc] = true;
+            water += max(0, wall - h[nr][nc]);          // trapped if lower than the wall
+            pq.push({max(wall, h[nr][nc]), nr, nc});    // new wall height for this cell
+        }
+    }
+    return water;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(mn log(mn)), <strong>Space</strong> O(mn). Expanding the lowest wall first guarantees that when you reach a cell, the surrounding minimum wall height is finalized — the heap enforces that order.</li>
+</ul>
+<h3 id="problem-8-swim-in-rising-water-leetcode-778">Problem 8: Swim in Rising Water (LeetCode 778)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/swim-in-rising-water/">LC 778 — Swim in Rising Water</a></p>
+<p><strong>Problem</strong>: At time <code>t</code>, you can be on any cell with elevation <code>≤ t</code>. Find the least time to travel from top-left to bottom-right.</p>
+<p><strong>The Core Insight</strong>: A Dijkstra-like search where a path's "cost" is the <strong>maximum elevation</strong> along it. A <strong>min-heap</strong> always expands the cell reachable with the lowest elevation-so-far; the first time you pop the destination, that's the answer.</p>
+<pre><code class="language-cpp">int swimInWater(vector&lt;vector&lt;int&gt;&gt;&amp; grid) {
+    int n = grid.size();
+    priority_queue&lt;tuple&lt;int,int,int&gt;, vector&lt;tuple&lt;int,int,int&gt;&gt;, greater&lt;&gt;&gt; pq;  // {elevation, r, c}
+    vector&lt;vector&lt;bool&gt;&gt; visited(n, vector&lt;bool&gt;(n, false));
+    pq.push({grid[0][0], 0, 0}); visited[0][0] = true;
+    int dr[] = {-1,1,0,0}, dc[] = {0,0,-1,1};
+    while (!pq.empty()) {
+        auto [t, r, c] = pq.top(); pq.pop();
+        if (r == n-1 &amp;&amp; c == n-1) return t;             // reached the end
+        for (int d = 0; d &lt; 4; d++) {
+            int nr = r + dr[d], nc = c + dc[d];
+            if (nr &lt; 0 || nr &gt;= n || nc &lt; 0 || nc &gt;= n || visited[nr][nc]) continue;
+            visited[nr][nc] = true;
+            pq.push({max(t, grid[nr][nc]), nr, nc});    // path cost = max elevation so far
+        }
+    }
+    return -1;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n² log n), <strong>Space</strong> O(n²). The "cost is the max edge on the path" relaxation (bottleneck shortest path) is exactly the heap-driven BFS pattern from the graph guide.</li>
+</ul>
+<hr>
+<h2 id="chapter-5-sweep-line-heap">Chapter 5: Sweep Line + Heap</h2>
+<h3 id="problem-9-the-skyline-problem-leetcode-218">Problem 9: The Skyline Problem (LeetCode 218)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/the-skyline-problem/">LC 218 — The Skyline Problem</a></p>
+<p><strong>Problem</strong>: Given buildings <code>[left, right, height]</code>, output the skyline as a list of key points.</p>
+<p><strong>The Core Insight</strong>: Sweep across x-coordinates. At each event (a building starts or ends), maintain the set of <strong>currently active heights</strong> in a <strong>max-heap</strong>. A key point occurs wherever the maximum active height <em>changes</em>. Use <strong>lazy deletion</strong> for buildings that have ended.</p>
+<pre><code class="language-cpp">#include &lt;map&gt;
+vector&lt;vector&lt;int&gt;&gt; getSkyline(vector&lt;vector&lt;int&gt;&gt;&amp; buildings) {
+    vector&lt;pair&lt;int,int&gt;&gt; events;                       // {x, height}: start = -h, end = +h
+    for (auto&amp; b : buildings) {
+        events.push_back({b[0], -b[2]});                // start (negative marks a start)
+        events.push_back({b[1], b[2]});                 // end
+    }
+    sort(events.begin(), events.end());                 // by x; starts before ends; taller starts first
+
+    multiset&lt;int&gt; active = {0};                         // active heights (0 = ground); multiset for easy removal
+    vector&lt;vector&lt;int&gt;&gt; res;
+    int prevMax = 0;
+    for (auto&amp; [x, h] : events) {
+        if (h &lt; 0) active.insert(-h);                   // building starts -&gt; add its height
+        else active.erase(active.find(h));              // building ends -&gt; remove one instance
+        int curMax = *active.rbegin();                  // tallest active building
+        if (curMax != prevMax) { res.push_back({x, curMax}); prevMax = curMax; }
+    }
+    return res;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n log n), <strong>Space</strong> O(n). A <code>multiset</code> is used here for its O(log n) arbitrary removal — the cleaner alternative to a heap with lazy deletion when you need to delete by value. The sweep-line + "track the current max over an active set" structure is the reusable idea; it also solves Meeting Rooms, interval overlaps, and CPU-load problems.</li>
+</ul>
+<hr>
+<h2 id="chapter-6-advanced-techniques-knowing-the-heaps-limits">Chapter 6: Advanced Techniques — Knowing the Heap's Limits</h2>
+<p>The hard problems above reveal where a plain heap falls short, and the standard workarounds:</p>
+<ul>
+<li><strong>No arbitrary deletion</strong>: a heap can only remove its top. To delete a specific element (sliding-window median, skyline), use <strong>lazy deletion</strong> — mark it stale and skip it when it surfaces — or switch to a <strong><code>multiset</code>/balanced BST</strong>, which deletes by value in O(log n).</li>
+<li><strong>No decrease-key (in the STL)</strong>: textbook Dijkstra uses decrease-key, but C++ <code>priority_queue</code> lacks it. The idiom is to <strong>push a new (smaller) entry and skip stale ones</strong> when popped (<code>if (d &gt; dist[u]) continue;</code>) — you saw this in the graph guide.</li>
+<li><strong>No efficient search</strong>: a heap can't tell you if a value is present, or its rank. Pair it with a hash map (for membership) or use a different structure.</li>
+<li><strong>Heap vs <code>multiset</code> vs two heaps</strong>: for a running median or a sliding extreme, a <code>multiset</code> with iterators is often simpler than two heaps with lazy deletion; pick whichever you can write correctly under pressure. Know that both exist.</li>
+<li><strong><code>make_heap</code> / <code>push_heap</code> / <code>pop_heap</code></strong>: when you need to heapify a <code>vector</code> in place or want index access, the <code>&lt;algorithm&gt;</code> heap functions operate directly on a container — handy when <code>priority_queue</code>'s opaque interface is too restrictive.</li>
+</ul>
+<p>The meta-skill: recognize when the problem needs an operation the heap <em>doesn't</em> support, and reach for lazy deletion, a companion hash map, or a <code>multiset</code> rather than forcing the heap to do something it can't.</p>
+<hr>
+<h2 id="chapter-7-practice-problems-summary">Chapter 7: Practice Problems Summary</h2>
+<h3 id="hard-advanced-problems">Hard / Advanced Problems</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>LeetCode</th>
+<th>Technique</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Find Median from Data Stream</td>
+<td>295</td>
+<td>two heaps</td>
+</tr>
+<tr>
+<td>Sliding Window Median</td>
+<td>480</td>
+<td>two heaps + lazy deletion</td>
+</tr>
+<tr>
+<td>Merge k Sorted Lists</td>
+<td>23</td>
+<td>k-way merge (node heap)</td>
+</tr>
+<tr>
+<td>Smallest Range Covering K Lists</td>
+<td>632</td>
+<td>k-way merge + track max</td>
+</tr>
+<tr>
+<td>IPO</td>
+<td>502</td>
+<td>sort by capital + max-heap of profits</td>
+</tr>
+<tr>
+<td>Minimum Cost to Hire K Workers</td>
+<td>857</td>
+<td>sort by ratio + max-heap of qualities</td>
+</tr>
+<tr>
+<td>Trapping Rain Water II</td>
+<td>407</td>
+<td>heap-driven BFS (lowest wall)</td>
+</tr>
+<tr>
+<td>Swim in Rising Water</td>
+<td>778</td>
+<td>heap-driven BFS (bottleneck)</td>
+</tr>
+<tr>
+<td>The Skyline Problem</td>
+<td>218</td>
+<td>sweep line + max active height</td>
+</tr>
+</tbody>
+</table>
+<h3 id="stretch-goals">Stretch Goals</h3>
+<ul>
+<li>Process Tasks Using Servers (1882) — two heaps (free/busy)</li>
+<li>Maximum Performance of a Team (1383) — sort + size-k heap</li>
+<li>Find K-th Smallest Pair Distance (719) — binary search (heap is too slow here)</li>
+<li>Rearrange String k Distance Apart (358) — max-heap + cooldown queue</li>
+<li>Constrained Subsequence Sum (1425) — monotonic deque (when a heap would be O(n log n), deque is O(n))</li>
+</ul>
+<hr>
+<h2 id="summary-advanced-technique-selection-guide">Summary: Advanced Technique Selection Guide</h2>
+<table>
+<thead>
+<tr>
+<th>When you see…</th>
+<th>Reach for…</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>running / sliding-window median</td>
+<td>two heaps; <strong>lazy deletion</strong> or a <code>multiset</code> for the sliding case (Ch. 1)</td>
+</tr>
+<tr>
+<td>merge / cover across k sorted sequences</td>
+<td>k-way merge: min-heap of heads, track extra state (Ch. 2)</td>
+</tr>
+<tr>
+<td>"pick k to optimize, gated by a second criterion"</td>
+<td><strong>sort by the gate, heap by the value</strong> (IPO, Hire Workers) (Ch. 3)</td>
+</tr>
+<tr>
+<td>shortest/least-cost path where cost is a max or a fill level</td>
+<td><strong>heap-driven BFS</strong> (Trapping Rain Water II, Swim) (Ch. 4)</td>
+</tr>
+<tr>
+<td>intervals / events with a changing maximum</td>
+<td><strong>sweep line + max-heap (or multiset)</strong> (Skyline) (Ch. 5)</td>
+</tr>
+<tr>
+<td>need to delete an arbitrary element</td>
+<td>lazy deletion, or switch to a <code>multiset</code> (Ch. 6)</td>
+</tr>
+<tr>
+<td>need decrease-key (Dijkstra)</td>
+<td>push a new entry, skip stale on pop (Ch. 6)</td>
+</tr>
+</tbody>
+</table>
+<p>The meta-lesson of Part 5: the four patterns still rule, but hard problems expose the heap's limits — no arbitrary deletion, no decrease-key, no search. Fluency means knowing the workaround (lazy deletion, a companion map, or a <code>multiset</code>) and reaching for it without breaking stride.</p>
+<hr>
+<h2 id="whats-next-in-part-6">What's Next in Part 6</h2>
+<p>Part 6 turns all of this into interview performance: a 5-minute problem-analysis framework, a flowchart from phrasing to pattern, the template library you can reproduce from memory, the complexity cheat sheet, the seven heap bugs that sink most candidates (wrong heap direction first among them), scripts for thinking out loud, and a phased study plan. Read it the week before any interview.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/heaps_priority_queues/part5.html">Mark as read</button></div>
+<nav class="band pn"><a href="part4.html"><span>Previous</span>Heaps &amp; Priority Queues Mastery Guide — Part 4: Medium Problems</a><a href="part6.html"><span>Next</span>Heaps &amp; Priority Queues Mastery Guide — Part 6: Interview Strategy &amp; Quick Reference</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

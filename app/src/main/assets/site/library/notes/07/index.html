@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>7. Unique-Id Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design notes / Volume 1</p><h1>7. Unique-Id Generator</h1></header>
+<main class="band doc"><h2 id="introduction">Introduction</h2>
+<p>This chapter addresses the challenge of designing a <strong>unique ID generator</strong> for distributed systems. Traditional auto-increment keys are unsuitable in distributed environments due to scalability and synchronization challenges. The focus is on creating unique, sortable, 64-bit numerical IDs that meet the following requirements:</p>
+<ul>
+<li>IDs must be <strong>unique</strong> and <strong>ordered by date</strong>.</li>
+<li>IDs must fit within <strong>64 bits</strong>.</li>
+<li>The system should generate <strong>over 10,000 IDs per second</strong>.</li>
+</ul>
+<hr>
+<h2 id="step-1-understanding-the-problem">Step 1: Understanding the Problem</h2>
+<h3 id="basic-requirements">Basic Requirements</h3>
+<ul>
+<li>IDs must be unique and numerical and should fit in 64 bits.</li>
+<li>IDs increment with time but not strictly by <code>+1</code>.</li>
+<li>IDs should be sortable by date.</li>
+<li>System must handle high throughput (10,000 IDs/sec).</li>
+</ul>
+<hr>
+<h2 id="step-2-high-level-design-options">Step 2: High-Level Design Options</h2>
+<h3 id="1-multi-master-replication">1. Multi-Master Replication</h3>
+<ul>
+<li><strong>Approach:</strong> Use database <code>auto_increment</code> with step increments (e.g., <code>+k</code> for k servers).</li>
+</ul>
+<p align="left">
+<img loading="lazy" src="../../img/system-design-notes/07. Unique-Id Generator/images/multi-master.webp"  alt="Multi Master" width="400">
+    </p>
+
+<ul>
+<li><strong>Drawbacks:</strong><ul>
+<li>Hard to scale across data centers.</li>
+<li>IDs do not always increase with time.</li>
+<li>Scaling issues when servers are added/removed.</li>
+</ul>
+</li>
+</ul>
+<h3 id="2-uuid-universally-unique-identifier">2. UUID (Universally Unique Identifier)</h3>
+<ul>
+<li><strong>Approach:</strong> 
+        - Generate 128-bit unique identifiers independently on each server using UUID.
+        - UUIDs can be generated independently without coordination between servers</li>
+</ul>
+<p align="left">
+<img loading="lazy" src="../../img/system-design-notes/07. Unique-Id Generator/images/uuid.webp"  alt="UUID generator" width="600">
+        </p>
+
+<ul>
+<li><strong>Advantages:</strong><ul>
+<li>No coordination needed between servers.</li>
+<li>Scales easily with web servers.</li>
+</ul>
+</li>
+<li><strong>Drawbacks:</strong><ul>
+<li>Exceeds 64-bit requirement.</li>
+<li>IDs are not sortable by time and may be non-numeric.</li>
+</ul>
+</li>
+</ul>
+<h3 id="3-ticket-server">3. Ticket Server</h3>
+<ul>
+<li><strong>Approach:</strong> Use a centralized database server to increment and assign IDs.</li>
+</ul>
+<p align="left">
+<img loading="lazy" src="../../img/system-design-notes/07. Unique-Id Generator/images/ticket-server.webp"  alt="UUID generator" width="500">
+    </p>
+
+<ul>
+<li><strong>Advantages:</strong><ul>
+<li>Simple to implement for small-scale systems.</li>
+<li>Generates numeric IDs.</li>
+</ul>
+</li>
+<li><strong>Drawbacks:</strong><ul>
+<li>Single point of failure.</li>
+<li>Synchronization challenges in multi-server setups.</li>
+</ul>
+</li>
+</ul>
+<h3 id="4-twitter-snowflake-approach">4. Twitter Snowflake Approach</h3>
+<ul>
+<li><strong>Approach:</strong> </li>
+</ul>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/07. Unique-Id Generator/images/twitter-snowflake.webp"  alt="Snowflake approach" width="500">
+    </div>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/07. Unique-Id Generator/images/snowflake-id-breakdown.webp"  alt="Snowflake ID breakdow" width="500">
+    </div>
+
+<pre><code>    - Divide IDs into sections to ensure uniqueness and scalability.
+    - **Sign Bit (1 bit):** Always `0`, potentially distinguishing signed and unsigned numbers.
+    - **Timestamp (41 bits):** Milliseconds since a custom epoch (Twitter's default is `1288834974657`, equivalent to Nov 04, 2010, 01:42:54 UTC). Ensures IDs are time-ordered.
+    - **Datacenter ID (5 bits):** Identifies up to `2^5 = 32` datacenters.
+    - **Machine ID (5 bits):** Identifies up to `2^5 = 32` machines within each datacenter.
+    - **Sequence Number (12 bits):** Tracks IDs generated on a machine within the same millisecond, supporting up to `2^12 = 4096` IDs per millisecond. The sequence resets to `0` every millisecond.
+</code></pre>
+<ul>
+<li><strong>Advantages:</strong>
+        - <strong>Scalability:</strong> Handles 10,000+ IDs per second across multiple servers.
+        - <strong>Time-Order:</strong> Ensures IDs are sortable by time.
+        - <strong>Decentralization:</strong> No single point of failure.</li>
+</ul>
+<h2 id="step-4-additional-considerations">Step 4: Additional Considerations</h2>
+<h3 id="1-clock-synchronization">1. Clock Synchronization</h3>
+<ul>
+<li><strong>Challenge:</strong> ID generation assumes synchronized clocks across servers.</li>
+<li><strong>Solution:</strong> Use <strong>Network Time Protocol (NTP)</strong> to minimize drift.</li>
+</ul>
+<h3 id="2-section-length-tuning">2. Section Length Tuning</h3>
+<ul>
+<li>Adjust section sizes (e.g., fewer sequence bits, more timestamp bits) based on use case.</li>
+</ul>
+<h3 id="3-high-availability">3. High Availability</h3>
+<ul>
+<li>ID generators are mission-critical and must be fault-tolerant.</li>
+<li>Consider redundancy and failover mechanisms.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="notes/07/index.html">Mark as read</button></div>
+<nav class="band pn"><a href="../06/index.html"><span>Previous</span>6. Key-Value Store</a><a href="../08/index.html"><span>Next</span>8. URL Shortener</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

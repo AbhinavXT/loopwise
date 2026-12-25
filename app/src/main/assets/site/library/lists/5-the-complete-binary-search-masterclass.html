@@ -1,0 +1,1549 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>5. The Complete Binary Search Masterclass</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../../practice/">Practice</a><a href="../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / Pattern guides and checklists / Guides</p><h1>5. The Complete Binary Search Masterclass</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: list
+tags: []</p>
+<hr>
+<p>Binary search is arguably the most powerful algorithmic pattern in competitive programming and technical interviews. <strong>Any problem where you can verify a candidate answer faster than you can compute it directly is likely a binary search problem.</strong> This guide covers every variant from basic array searches to parallel binary search, with 115+ curated problems organized by pattern and difficulty.</p>
+<hr>
+<h2 id="part-1-foundational-concepts-and-templates">Part 1: Foundational concepts and templates</h2>
+<h3 id="the-core-insight-behind-binary-search">The core insight behind binary search</h3>
+<p>Binary search works whenever a <strong>monotonic predicate</strong> exists—a condition that transitions from false to true (or vice versa) exactly once across a search space. The algorithm repeatedly halves the search space by testing the midpoint, achieving <strong>O(log n)</strong> complexity. This principle extends far beyond sorted arrays to optimization problems, answer spaces, and multi-dimensional structures.</p>
+<p><strong>Key recognition signals</strong>: "find minimum/maximum satisfying condition," "first/last occurrence," "minimize the maximum," "maximize the minimum," sorted or monotonic data, feasibility checks.</p>
+<h3 id="template-1-standard-binary-search">Template 1: Standard binary search</h3>
+<p>Use when searching for an <strong>exact value</strong> in a sorted array.</p>
+<pre><code class="language-python">def binary_search(nums, target):
+    left, right = 0, len(nums) - 1
+    while left &lt;= right:
+        mid = left + (right - left) // 2  # Prevents integer overflow
+        if nums[mid] == target:
+            return mid
+        elif nums[mid] &lt; target:
+            left = mid + 1
+        else:
+            right = mid - 1
+    return -1  # Target not found
+</code></pre>
+<p><strong>Critical details</strong>: The <code>left &lt;= right</code> condition allows returning from inside the loop. Using <code>left + (right - left) // 2</code> instead of <code>(left + right) // 2</code> prevents overflow when indices are large.</p>
+<h3 id="template-2-lower-bound-first-element-target">Template 2: Lower bound (first element ≥ target)</h3>
+<pre><code class="language-python">def lower_bound(nums, target):
+    &quot;&quot;&quot;Returns index of first element &gt;= target, or len(nums) if none exists&quot;&quot;&quot;
+    left, right = 0, len(nums)  # Note: right = len(nums), not len(nums)-1
+    while left &lt; right:
+        mid = left + (right - left) // 2
+        if nums[mid] &gt;= target:
+            right = mid       # mid could be the answer, search left
+        else:
+            left = mid + 1    # mid too small, search right
+    return left
+</code></pre>
+<h3 id="template-3-upper-bound-first-element-target">Template 3: Upper bound (first element &gt; target)</h3>
+<pre><code class="language-python">def upper_bound(nums, target):
+    &quot;&quot;&quot;Returns index of first element &gt; target&quot;&quot;&quot;
+    left, right = 0, len(nums)
+    while left &lt; right:
+        mid = left + (right - left) // 2
+        if nums[mid] &lt;= target:
+            left = mid + 1    # mid is equal or smaller, search right
+        else:
+            right = mid       # mid could be the answer
+    return left
+</code></pre>
+<p><strong>Counting occurrences</strong>: <code>upper_bound(target) - lower_bound(target)</code> gives the count of elements equal to target.</p>
+<h3 id="template-4-binary-search-on-answer-the-universal-optimization-template">Template 4: Binary search on answer (the universal optimization template)</h3>
+<p>This is the most important template for competitive programming. Use when the answer lies in a known range and you can efficiently verify if a candidate answer is feasible.</p>
+<pre><code class="language-python">def binary_search_on_answer(lo, hi, is_feasible):
+    &quot;&quot;&quot;
+    Find MINIMUM k such that is_feasible(k) returns True.
+    Assumes: is_feasible is monotonic (False...False, True...True)
+    &quot;&quot;&quot;
+    while lo &lt; hi:
+        mid = lo + (hi - lo) // 2
+        if is_feasible(mid):
+            hi = mid          # mid works, try smaller
+        else:
+            lo = mid + 1      # mid doesn't work, need larger
+    return lo
+
+def binary_search_maximize(lo, hi, is_feasible):
+    &quot;&quot;&quot;
+    Find MAXIMUM k such that is_feasible(k) returns True.
+    Assumes: is_feasible is monotonic (True...True, False...False)
+    &quot;&quot;&quot;
+    while lo &lt; hi:
+        mid = lo + (hi - lo + 1) // 2  # CRITICAL: Round UP to avoid infinite loop
+        if is_feasible(mid):
+            lo = mid          # mid works, try larger
+        else:
+            hi = mid - 1      # mid doesn't work, need smaller
+    return lo
+</code></pre>
+<p><strong>The infinite loop trap</strong>: When using <code>lo = mid</code>, you <strong>must</strong> round up with <code>(lo + hi + 1) // 2</code>. Otherwise, when <code>lo = 0, hi = 1</code>, mid computes to 0, and if <code>is_feasible(0)</code> is true, lo stays at 0 forever.</p>
+<h3 id="template-5-floating-point-binary-search">Template 5: Floating-point binary search</h3>
+<pre><code class="language-python">def float_binary_search(lo, hi, condition):
+    &quot;&quot;&quot;For continuous search spaces—use fixed iterations for reliability&quot;&quot;&quot;
+    for _ in range(100):  # 100 iterations gives ~10^-30 precision
+        mid = (lo + hi) / 2
+        if condition(mid):
+            hi = mid
+        else:
+            lo = mid
+    return lo
+</code></pre>
+<h3 id="common-pitfalls-checklist">Common pitfalls checklist</h3>
+<table>
+<thead>
+<tr>
+<th>Pitfall</th>
+<th>Solution</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Integer overflow in mid</td>
+<td>Use <code>lo + (hi - lo) // 2</code></td>
+</tr>
+<tr>
+<td>Infinite loop with <code>lo = mid</code></td>
+<td>Round up: <code>(lo + hi + 1) // 2</code></td>
+</tr>
+<tr>
+<td>Off-by-one on boundaries</td>
+<td>Test: empty array, single element, target at ends</td>
+</tr>
+<tr>
+<td>Wrong loop condition</td>
+<td><code>&lt;=</code> when returning inside; <code>&lt;</code> when returning after</td>
+</tr>
+<tr>
+<td>Negative number floor division</td>
+<td>Stick to <code>lo + (hi - lo) // 2</code> pattern</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-2-standard-binary-search-problems">Part 2: Standard binary search problems</h2>
+<h3 id="finding-exact-values-and-boundaries">Finding exact values and boundaries</h3>
+<p>These problems form the foundation. Master them before moving to optimization variants.</p>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Link</th>
+<th>Pattern</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Binary Search</td>
+<td>LeetCode 704</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/binary-search/</td>
+<td>Standard search</td>
+<td>Done</td>
+</tr>
+<tr>
+<td>Search Insert Position</td>
+<td>LeetCode 35</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/search-insert-position/</td>
+<td>Lower bound</td>
+<td>Done</td>
+</tr>
+<tr>
+<td>First Bad Version</td>
+<td>LeetCode 278</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/first-bad-version/</td>
+<td>First true predicate</td>
+<td>Done</td>
+</tr>
+<tr>
+<td>Guess Number Higher or Lower</td>
+<td>LeetCode 374</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/guess-number-higher-or-lower/</td>
+<td>Interactive search</td>
+<td>Done</td>
+</tr>
+<tr>
+<td>Sqrt(x)</td>
+<td>LeetCode 69</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/sqrtx/</td>
+<td>Search on answer</td>
+<td>Done</td>
+</tr>
+<tr>
+<td>Valid Perfect Square</td>
+<td>LeetCode 367</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/valid-perfect-square/</td>
+<td>Search on answer</td>
+<td>Done</td>
+</tr>
+<tr>
+<td>Arranging Coins</td>
+<td>LeetCode 441</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/arranging-coins/</td>
+<td>Math + binary search</td>
+<td>done</td>
+</tr>
+<tr>
+<td>Find Smallest Letter Greater Than Target</td>
+<td>LeetCode 744</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/find-smallest-letter-greater-than-target/</td>
+<td>Upper bound (circular)</td>
+<td>Done(again)</td>
+</tr>
+<tr>
+<td>Kth Missing Positive Number</td>
+<td>LeetCode 1539</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/kth-missing-positive-number/</td>
+<td>Binary search on count</td>
+<td>Done(again)</td>
+</tr>
+<tr>
+<td>Special Array With X Elements</td>
+<td>LeetCode 1608</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/special-array-with-x-elements-greater-than-or-equal-x/</td>
+<td>Search on X value</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="first-and-last-position-problems">First and last position problems</h3>
+<p>These problems require finding boundaries, not just existence. The key insight is running two separate binary searches or using lower/upper bound.</p>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Link</th>
+<th>Pattern</th>
+<th>status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Find First and Last Position</td>
+<td>LeetCode 34</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/find-first-and-last-position-of-element-in-sorted-array/</td>
+<td>Two binary searches</td>
+<td>done</td>
+</tr>
+<tr>
+<td>Check If Majority Element</td>
+<td>LeetCode 1150</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/check-if-a-number-is-majority-element-in-a-sorted-array/</td>
+<td>Count via bounds</td>
+<td>premium</td>
+</tr>
+<tr>
+<td>Count Negative Numbers</td>
+<td>LeetCode 1351</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/count-negative-numbers-in-a-sorted-matrix/</td>
+<td>Binary search per row</td>
+<td></td>
+</tr>
+<tr>
+<td>Interesting Drink</td>
+<td>CF 706B</td>
+<td>1100</td>
+<td>https://codeforces.com/problemset/problem/706/B</td>
+<td>Upper bound counting</td>
+<td>Done(again)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Algorithm for first/last position</strong>:</p>
+<pre><code class="language-python">def search_range(nums, target):
+    def find_left():
+        lo, hi = 0, len(nums)
+        while lo &lt; hi:
+            mid = (lo + hi) // 2
+            if nums[mid] &gt;= target: hi = mid
+            else: lo = mid + 1
+        return lo
+
+    def find_right():
+        lo, hi = 0, len(nums)
+        while lo &lt; hi:
+            mid = (lo + hi) // 2
+            if nums[mid] &gt; target: hi = mid
+            else: lo = mid + 1
+        return lo - 1
+
+    left = find_left()
+    if left == len(nums) or nums[left] != target: return [-1, -1]
+    return [left, find_right()]
+</code></pre>
+<hr>
+<h2 id="part-3-rotated-and-modified-arrays">Part 3: Rotated and modified arrays</h2>
+<h3 id="search-in-rotated-sorted-array">Search in rotated sorted array</h3>
+<p>A sorted array rotated at some pivot creates two sorted segments. The key insight: <strong>at least one half is always sorted</strong>. Identify which half is sorted, check if target lies in that range, then recurse.</p>
+<pre><code class="language-python">def search_rotated(nums, target):
+    lo, hi = 0, len(nums) - 1
+    while lo &lt;= hi:
+        mid = (lo + hi) // 2
+        if nums[mid] == target:
+            return mid
+
+        # Left half is sorted
+        if nums[lo] &lt;= nums[mid]:
+            if nums[lo] &lt;= target &lt; nums[mid]:
+                hi = mid - 1  # Target in left half
+            else:
+                lo = mid + 1  # Target in right half
+        # Right half is sorted
+        else:
+            if nums[mid] &lt; target &lt;= nums[hi]:
+                lo = mid + 1  # Target in right half
+            else:
+                hi = mid - 1  # Target in left half
+    return -1
+</code></pre>
+<p><strong>Handling duplicates</strong>: When <code>nums[lo] == nums[mid] == nums[hi]</code>, you cannot determine which half is sorted. Increment lo and decrement hi to eliminate duplicates. Worst case becomes <strong>O(n)</strong>.</p>
+<h3 id="finding-minimum-in-rotated-array">Finding minimum in rotated array</h3>
+<p>Compare mid with the rightmost element. If <code>nums[mid] &gt; nums[hi]</code>, the minimum is in the right half. Otherwise, it's in the left half (including mid).</p>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Link</th>
+<th>Pattern</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Search in Rotated Sorted Array</td>
+<td>LeetCode 33</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/search-in-rotated-sorted-array/</td>
+<td>Identify sorted half</td>
+<td>done</td>
+</tr>
+<tr>
+<td>Search in Rotated Sorted Array II</td>
+<td>LeetCode 81</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/search-in-rotated-sorted-array-ii/</td>
+<td>Handle duplicates</td>
+<td>done(again)</td>
+</tr>
+<tr>
+<td>Find Minimum in Rotated Sorted Array</td>
+<td>LeetCode 153</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/find-minimum-in-rotated-sorted-array/</td>
+<td>Compare mid with right</td>
+<td>done</td>
+</tr>
+<tr>
+<td>Find Minimum in Rotated Sorted Array II</td>
+<td>LeetCode 154</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/find-minimum-in-rotated-sorted-array-ii/</td>
+<td>Duplicates + rotation</td>
+<td>done(again)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="peak-finding-and-bitonic-arrays">Peak finding and bitonic arrays</h3>
+<p>A <strong>peak element</strong> is greater than its neighbors. A <strong>bitonic array</strong> strictly increases then strictly decreases (or vice versa).</p>
+<p><strong>Key insight</strong>: Compare <code>nums[mid]</code> with <code>nums[mid + 1]</code>. If <code>nums[mid] &lt; nums[mid + 1]</code>, a peak exists on the right. Otherwise, a peak exists on the left (including mid).</p>
+<pre><code class="language-python">def find_peak(nums):
+    lo, hi = 0, len(nums) - 1
+    while lo &lt; hi:
+        mid = (lo + hi) // 2
+        if nums[mid] &lt; nums[mid + 1]:
+            lo = mid + 1    # Peak is to the right
+        else:
+            hi = mid        # Peak is at mid or left
+    return lo
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Link</th>
+<th>Pattern</th>
+<th>status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Find Peak Element</td>
+<td>LeetCode 162</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/find-peak-element/</td>
+<td>Compare with neighbor</td>
+<td>done</td>
+</tr>
+<tr>
+<td>Peak Index in Mountain Array</td>
+<td>LeetCode 852</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/peak-index-in-a-mountain-array/</td>
+<td>Bitonic peak</td>
+<td>done</td>
+</tr>
+<tr>
+<td>Find in Mountain Array</td>
+<td>LeetCode 1095</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/find-in-mountain-array/</td>
+<td>Find peak + search both halves</td>
+<td>done</td>
+</tr>
+<tr>
+<td>Single Element in Sorted Array</td>
+<td>LeetCode 540</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/single-element-in-a-sorted-array/</td>
+<td>Index parity pattern</td>
+<td>done(again)</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-4-binary-search-on-answer-optimization-problems">Part 4: Binary search on answer (optimization problems)</h2>
+<p>This is where binary search becomes truly powerful. Instead of searching an array, you search the <strong>space of possible answers</strong>. The pattern applies whenever:</p>
+<ol>
+<li>The answer lies in a bounded range [lo, hi]</li>
+<li>A <strong>monotonic feasibility function</strong> exists: if answer X works, then X±1 also works (depending on minimize/maximize)</li>
+<li>You can efficiently verify if a candidate answer is achievable</li>
+</ol>
+<h3 id="minimize-the-maximum-pattern">Minimize the maximum pattern</h3>
+<p><strong>Canonical problem</strong>: Split array into k subarrays to minimize the largest subarray sum.</p>
+<p><strong>Insight</strong>: Binary search on the maximum allowed sum. For each candidate, greedily check if you can partition the array into ≤ k parts.</p>
+<pre><code class="language-python">def split_array(nums, k):
+    def can_split(max_sum):
+        parts, current = 1, 0
+        for num in nums:
+            if current + num &gt; max_sum:
+                parts += 1
+                current = num
+            else:
+                current += num
+        return parts &lt;= k
+
+    lo, hi = max(nums), sum(nums)
+    while lo &lt; hi:
+        mid = (lo + hi) // 2
+        if can_split(mid):
+            hi = mid      # Can achieve this max, try smaller
+        else:
+            lo = mid + 1  # Need larger max sum
+    return lo
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Link</th>
+<th>Pattern</th>
+<th>status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Koko Eating Bananas</td>
+<td>LeetCode 875</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/koko-eating-bananas/</td>
+<td>Minimize eating speed</td>
+<td>done</td>
+</tr>
+<tr>
+<td>Capacity To Ship Packages</td>
+<td>LeetCode 1011</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/capacity-to-ship-packages-within-d-days/</td>
+<td>Minimize ship capacity</td>
+<td>done</td>
+</tr>
+<tr>
+<td>Split Array Largest Sum</td>
+<td>LeetCode 410</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/split-array-largest-sum/</td>
+<td>Minimize max subarray</td>
+<td>done</td>
+</tr>
+<tr>
+<td>Minimum Days for Bouquets</td>
+<td>LeetCode 1482</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/minimum-number-of-days-to-make-m-bouquets/</td>
+<td>Minimize days</td>
+<td>done</td>
+</tr>
+<tr>
+<td>Minimized Maximum of Products</td>
+<td>LeetCode 2064</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/minimized-maximum-of-products-distributed-to-any-store/</td>
+<td>Minimize max per store</td>
+<td>done(again)</td>
+</tr>
+<tr>
+<td>Minimum Time to Complete Trips</td>
+<td>LeetCode 2187</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/minimum-time-to-complete-trips/</td>
+<td>Minimize time</td>
+<td>done</td>
+</tr>
+<tr>
+<td>Smallest Divisor Given Threshold</td>
+<td>LeetCode 1283</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/find-the-smallest-divisor-given-a-threshold/</td>
+<td>Minimize divisor</td>
+<td>done</td>
+</tr>
+<tr>
+<td>Minimum Speed to Arrive on Time</td>
+<td>LeetCode 1870</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/minimum-speed-to-arrive-on-time/</td>
+<td>Minimize speed</td>
+<td>done(again)</td>
+</tr>
+<tr>
+<td>Array Division</td>
+<td>CSES 1085</td>
+<td>Easy</td>
+<td>https://cses.fi/problemset/task/1085</td>
+<td>Classic partition</td>
+<td>done</td>
+</tr>
+<tr>
+<td>Factory Machines</td>
+<td>CSES 1620</td>
+<td>Easy</td>
+<td>https://cses.fi/problemset/task/1620</td>
+<td>Minimize time</td>
+<td>done</td>
+</tr>
+<tr>
+<td>Hamburgers</td>
+<td>CF 371C</td>
+<td>1600</td>
+<td>https://codeforces.com/problemset/problem/371/C</td>
+<td>Maximize count</td>
+<td>done(again)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="maximize-the-minimum-pattern">Maximize the minimum pattern</h3>
+<p><strong>Canonical problem</strong>: Place k cows in stalls to maximize the minimum distance between any two cows (Aggressive Cows).</p>
+<p><strong>Insight</strong>: Binary search on the minimum distance. Greedily place cows as far apart as the candidate distance allows.</p>
+<pre><code class="language-python">def aggressive_cows(stalls, k):
+    stalls.sort()
+
+    def can_place(min_dist):
+        count, last = 1, stalls[0]
+        for s in stalls[1:]:
+            if s - last &gt;= min_dist:
+                count += 1
+                last = s
+        return count &gt;= k
+
+    lo, hi = 1, stalls[-1] - stalls[0]
+    while lo &lt; hi:
+        mid = (lo + hi + 1) // 2  # Round UP for maximize
+        if can_place(mid):
+            lo = mid      # Can achieve this distance, try larger
+        else:
+            hi = mid - 1  # Distance too large
+    return lo
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Link</th>
+<th>Pattern</th>
+<th>satus</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Magnetic Force Between Two Balls</td>
+<td>LeetCode 1552</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/magnetic-force-between-two-balls/</td>
+<td>Maximize min distance</td>
+<td>done</td>
+</tr>
+<tr>
+<td>Cutting Ribbons</td>
+<td>LeetCode 1891</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/cutting-ribbons/</td>
+<td>Maximize ribbon length</td>
+<td>premium</td>
+</tr>
+<tr>
+<td>Divide Chocolate</td>
+<td>LeetCode 1231</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/divide-chocolate/</td>
+<td>Maximize min sweetness</td>
+<td>premium</td>
+</tr>
+<tr>
+<td>Maximize Min Difference of Pairs</td>
+<td>LeetCode 2616</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/minimize-the-maximum-difference-of-pairs/</td>
+<td>Min-max optimization</td>
+<td>done(again)</td>
+</tr>
+<tr>
+<td>Present</td>
+<td>CF 460C</td>
+<td>1700</td>
+<td>https://codeforces.com/problemset/problem/460/C</td>
+<td>Maximize min height</td>
+<td>done(again)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="threshold-and-allocation-problems">Threshold and allocation problems</h3>
+<p>These problems often involve resource allocation, scheduling, or achieving a threshold with limited operations.</p>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Link</th>
+<th>Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Maximum Value at Given Index</td>
+<td>LeetCode 1802</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/maximum-value-at-a-given-index-in-a-bounded-array/</td>
+<td>Peak value search</td>
+</tr>
+<tr>
+<td>Path With Minimum Effort</td>
+<td>LeetCode 1631</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/path-with-minimum-effort/</td>
+<td>BS + BFS/DFS</td>
+</tr>
+<tr>
+<td>Swim in Rising Water</td>
+<td>LeetCode 778</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/swim-in-rising-water/</td>
+<td>BS + BFS</td>
+</tr>
+<tr>
+<td>Minimize Max Distance to Gas Station</td>
+<td>LeetCode 774</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/minimize-max-distance-to-gas-station/</td>
+<td>Float BS</td>
+</tr>
+<tr>
+<td>Magic Ship</td>
+<td>CF 1117C</td>
+<td>1900</td>
+<td>https://codeforces.com/problemset/problem/1117/C</td>
+<td>BS + simulation</td>
+</tr>
+<tr>
+<td>GukiZ hates Boxes</td>
+<td>CF 551C</td>
+<td>2200</td>
+<td>https://codeforces.com/problemset/problem/551/C</td>
+<td>BS + greedy</td>
+</tr>
+<tr>
+<td>Read Time</td>
+<td>CF 343C</td>
+<td>1900</td>
+<td>https://codeforces.com/problemset/problem/343/C</td>
+<td>BS + greedy</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-5-finding-kth-elements">Part 5: Finding kth elements</h2>
+<h3 id="kth-element-problems">Kth element problems</h3>
+<p>These problems require finding the kth smallest/largest element. Binary search on the <strong>value range</strong>, counting elements ≤ mid.</p>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Link</th>
+<th>Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Kth Smallest in Sorted Matrix</td>
+<td>LeetCode 378</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/kth-smallest-element-in-a-sorted-matrix/</td>
+<td>BS on value + count</td>
+</tr>
+<tr>
+<td>Kth Smallest in Multiplication Table</td>
+<td>LeetCode 668</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/kth-smallest-number-in-multiplication-table/</td>
+<td>BS on value</td>
+</tr>
+<tr>
+<td>Find K-th Smallest Pair Distance</td>
+<td>LeetCode 719</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/find-k-th-smallest-pair-distance/</td>
+<td>BS + two pointers</td>
+</tr>
+<tr>
+<td>K-th Smallest Prime Fraction</td>
+<td>LeetCode 786</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/k-th-smallest-prime-fraction/</td>
+<td>BS on fraction</td>
+</tr>
+<tr>
+<td>Median of Two Sorted Arrays</td>
+<td>LeetCode 4</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/median-of-two-sorted-arrays/</td>
+<td>BS on partition</td>
+</tr>
+<tr>
+<td>Multiplication Table</td>
+<td>CSES 2422</td>
+<td>Medium</td>
+<td>https://cses.fi/problemset/task/2422</td>
+<td>BS on value</td>
+</tr>
+<tr>
+<td>Multiplication Table</td>
+<td>CF 448D</td>
+<td>1800</td>
+<td>https://codeforces.com/problemset/problem/448/D</td>
+<td>BS on value</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Algorithm for kth in sorted matrix</strong>:</p>
+<pre><code class="language-python">def kth_smallest_matrix(matrix, k):
+    n = len(matrix)
+
+    def count_less_equal(x):
+        count, col = 0, n - 1
+        for row in range(n):
+            while col &gt;= 0 and matrix[row][col] &gt; x:
+                col -= 1
+            count += col + 1
+        return count
+
+    lo, hi = matrix[0][0], matrix[n-1][n-1]
+    while lo &lt; hi:
+        mid = (lo + hi) // 2
+        if count_less_equal(mid) &lt; k:
+            lo = mid + 1
+        else:
+            hi = mid
+    return lo
+</code></pre>
+<hr>
+<h2 id="part-6-2d-binary-search">Part 6: 2D binary search</h2>
+<h3 id="search-in-sorted-matrices">Search in sorted matrices</h3>
+<p><strong>Fully sorted matrix</strong> (each row starts after previous row ends): Treat as 1D array, compute row/col from index.</p>
+<p><strong>Row-wise and column-wise sorted</strong> (rows sorted, columns sorted independently): Use staircase search from top-right or bottom-left corner.</p>
+<pre><code class="language-python">def search_matrix_2d(matrix, target):
+    &quot;&quot;&quot;For matrix where each row and column is sorted&quot;&quot;&quot;
+    if not matrix: return False
+    row, col = 0, len(matrix[0]) - 1
+    while row &lt; len(matrix) and col &gt;= 0:
+        if matrix[row][col] == target:
+            return True
+        elif matrix[row][col] &gt; target:
+            col -= 1  # Move left
+        else:
+            row += 1  # Move down
+    return False
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Link</th>
+<th>Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Search a 2D Matrix</td>
+<td>LeetCode 74</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/search-a-2d-matrix/</td>
+<td>Treat as 1D</td>
+</tr>
+<tr>
+<td>Search a 2D Matrix II</td>
+<td>LeetCode 240</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/search-a-2d-matrix-ii/</td>
+<td>Staircase search</td>
+</tr>
+<tr>
+<td>Leftmost Column with a One</td>
+<td>LeetCode 1428</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/leftmost-column-with-at-least-a-one/</td>
+<td>Interactive + staircase</td>
+</tr>
+<tr>
+<td>K Weakest Rows in Matrix</td>
+<td>LeetCode 1337</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/the-k-weakest-rows-in-a-matrix/</td>
+<td>BS per row + heap</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-7-binary-search-combined-with-other-techniques">Part 7: Binary search combined with other techniques</h2>
+<h3 id="binary-search-prefix-sums">Binary search + prefix sums</h3>
+<p>Prefix sums enable O(1) range queries. When elements are non-negative, prefix sums are monotonically increasing, making binary search applicable.</p>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Link</th>
+<th>Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Random Pick with Weight</td>
+<td>LeetCode 528</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/random-pick-with-weight/</td>
+<td>Prefix sum + BS</td>
+</tr>
+<tr>
+<td>Find K Closest Elements</td>
+<td>LeetCode 658</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/find-k-closest-elements/</td>
+<td>BS on window start</td>
+</tr>
+<tr>
+<td>Frequency of Most Frequent Element</td>
+<td>LeetCode 1838</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/frequency-of-the-most-frequent-element/</td>
+<td>BS + prefix sum</td>
+</tr>
+<tr>
+<td>Max Median</td>
+<td>CF 1486D</td>
+<td>2100</td>
+<td>https://codeforces.com/problemset/problem/1486/D</td>
+<td>BS + prefix transform</td>
+</tr>
+</tbody>
+</table>
+<h3 id="binary-search-greedy-validation">Binary search + greedy validation</h3>
+<p>The most common pattern in competitive programming. Binary search the answer, validate with a greedy O(n) pass.</p>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Link</th>
+<th>Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sagheer and Nubian Market</td>
+<td>CF 812C</td>
+<td>1500</td>
+<td>https://codeforces.com/problemset/problem/812/C</td>
+<td>Dynamic pricing</td>
+</tr>
+<tr>
+<td>Cutting Out</td>
+<td>CF 1077D</td>
+<td>1600</td>
+<td>https://codeforces.com/problemset/problem/1077/D</td>
+<td>Frequency validation</td>
+</tr>
+<tr>
+<td>Keshi Is Throwing a Party</td>
+<td>CF 1610C</td>
+<td>1600</td>
+<td>https://codeforces.com/problemset/problem/1610/C</td>
+<td>Guest selection</td>
+</tr>
+<tr>
+<td>Balanced Stone Heaps</td>
+<td>CF 1623C</td>
+<td>1900</td>
+<td>https://codeforces.com/problemset/problem/1623/C</td>
+<td>Backward simulation</td>
+</tr>
+<tr>
+<td>Tracking Segments</td>
+<td>CF 1843E</td>
+<td>1600</td>
+<td>https://codeforces.com/problemset/problem/1843/E</td>
+<td>Prefix sum validation</td>
+</tr>
+</tbody>
+</table>
+<h3 id="binary-search-on-lis-patience-sorting">Binary search on LIS (patience sorting)</h3>
+<p>The O(n log n) LIS algorithm maintains an array <code>tails</code> where <code>tails[i]</code> is the smallest ending element of all increasing subsequences of length i+1. Since <code>tails</code> is always sorted, binary search finds where to place each element.</p>
+<pre><code class="language-python">def length_of_lis(nums):
+    tails = []
+    for x in nums:
+        # Find leftmost position where tails[pos] &gt;= x
+        lo, hi = 0, len(tails)
+        while lo &lt; hi:
+            mid = (lo + hi) // 2
+            if tails[mid] &gt;= x:
+                hi = mid
+            else:
+                lo = mid + 1
+
+        if lo == len(tails):
+            tails.append(x)
+        else:
+            tails[lo] = x
+    return len(tails)
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Link</th>
+<th>Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Longest Increasing Subsequence</td>
+<td>LeetCode 300</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/longest-increasing-subsequence/</td>
+<td>Patience sorting</td>
+</tr>
+<tr>
+<td>Russian Doll Envelopes</td>
+<td>LeetCode 354</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/russian-doll-envelopes/</td>
+<td>Sort + LIS</td>
+</tr>
+<tr>
+<td>Number of LIS</td>
+<td>LeetCode 673</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/number-of-longest-increasing-subsequence/</td>
+<td>DP + counting</td>
+</tr>
+<tr>
+<td>Towers</td>
+<td>CSES 1073</td>
+<td>Medium</td>
+<td>https://cses.fi/problemset/task/1073</td>
+<td>Multiset + BS</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-8-advanced-applications">Part 8: Advanced applications</h2>
+<h3 id="real-number-binary-search">Real-number binary search</h3>
+<p>For continuous optimization, use floating-point binary search with fixed iterations (100 iterations gives ~30 decimal precision).</p>
+<pre><code class="language-python">def sqrt_with_precision(x, eps=1e-9):
+    lo, hi = 0, max(1, x)
+    for _ in range(100):
+        mid = (lo + hi) / 2
+        if mid * mid &gt;= x:
+            hi = mid
+        else:
+            lo = mid
+    return lo
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Link</th>
+<th>Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Meeting Place Cannot Be Changed</td>
+<td>CF 782B</td>
+<td>1600</td>
+<td>https://codeforces.com/problemset/problem/782/B</td>
+<td>Float BS on time</td>
+</tr>
+<tr>
+<td>Meeting on the Line</td>
+<td>CF 1730B</td>
+<td>1600</td>
+<td>https://codeforces.com/problemset/problem/1730/B</td>
+<td>Float/ternary search</td>
+</tr>
+</tbody>
+</table>
+<h3 id="ternary-search-for-unimodal-functions">Ternary search for unimodal functions</h3>
+<p>When a function increases then decreases (or vice versa), ternary search finds the extremum by comparing values at two internal points.</p>
+<pre><code class="language-python">def ternary_search_max(lo, hi, f):
+    &quot;&quot;&quot;Find maximum of unimodal function f&quot;&quot;&quot;
+    for _ in range(100):
+        m1 = lo + (hi - lo) / 3
+        m2 = hi - (hi - lo) / 3
+        if f(m1) &lt; f(m2):
+            lo = m1  # Maximum is in right portion
+        else:
+            hi = m2  # Maximum is in left portion
+    return (lo + hi) / 2
+</code></pre>
+<p><strong>Key insight</strong>: Many ternary search problems can be solved with binary search by checking if f(mid) &lt; f(mid+1).</p>
+<h3 id="interactive-binary-search">Interactive binary search</h3>
+<p>Problems where you query an oracle to gather information. Use binary search to minimize queries.</p>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Link</th>
+<th>Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Guess Number Higher or Lower</td>
+<td>LeetCode 374</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/guess-number-higher-or-lower/</td>
+<td>Basic interactive</td>
+</tr>
+<tr>
+<td>Guessing the Greatest</td>
+<td>CF 1486C2</td>
+<td>1900</td>
+<td>https://codeforces.com/problemset/problem/1486/C2</td>
+<td>Interactive max finding</td>
+</tr>
+<tr>
+<td>Guess the K-th Zero</td>
+<td>CF 1520F1</td>
+<td>2000</td>
+<td>https://codeforces.com/problemset/problem/1520/F1</td>
+<td>Query optimization</td>
+</tr>
+<tr>
+<td>Fixed Point Guessing</td>
+<td>CF 1698D</td>
+<td>1600</td>
+<td>https://codeforces.com/problemset/problem/1698/D</td>
+<td>Swap parity</td>
+</tr>
+</tbody>
+</table>
+<h3 id="binary-search-on-trees-and-graphs">Binary search on trees and graphs</h3>
+<ul>
+<li><strong>Kth ancestor queries</strong>: Binary lifting preprocesses 2^i ancestors, then binary search finds kth ancestor in O(log n)</li>
+<li><strong>Minimum bottleneck path</strong>: Binary search on edge weight, BFS/DFS to check connectivity</li>
+<li><strong>Tree diameter optimization</strong>: Binary search on answer with tree DP validation</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Link</th>
+<th>Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Kth Ancestor of Tree Node</td>
+<td>LeetCode 1483</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/kth-ancestor-of-a-tree-node/</td>
+<td>Binary lifting</td>
+</tr>
+</tbody>
+</table>
+<h3 id="parallel-binary-search">Parallel binary search</h3>
+<p>When N entities each need binary search over Q events, naive approach is O(N × Q log Q). Parallel binary search reduces to O((N + Q) log Q) by processing all queries at the same midpoint simultaneously.</p>
+<p><strong>When to use</strong>: Multiple entities tracking different thresholds against the same sequence of events.</p>
+<hr>
+<h2 id="part-9-cses-binary-search-problems">Part 9: CSES binary search problems</h2>
+<p>The CSES problem set offers excellent practice for binary search patterns.</p>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Task ID</th>
+<th>Link</th>
+<th>Pattern</th>
+<th>Difficulty</th>
+<th>status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Factory Machines</td>
+<td>1620</td>
+<td>https://cses.fi/problemset/task/1620</td>
+<td>BS on answer</td>
+<td>Easy</td>
+<td>done</td>
+</tr>
+<tr>
+<td>Array Division</td>
+<td>1085</td>
+<td>https://cses.fi/problemset/task/1085</td>
+<td>Minimize max</td>
+<td>Easy</td>
+<td>done</td>
+</tr>
+<tr>
+<td>Concert Tickets</td>
+<td>1091</td>
+<td>https://cses.fi/problemset/task/1091</td>
+<td>Multiset + BS</td>
+<td>Easy-Medium</td>
+<td></td>
+</tr>
+<tr>
+<td>Sum of Two Values</td>
+<td>1640</td>
+<td>https://cses.fi/problemset/task/1640</td>
+<td>Two pointers/BS</td>
+<td>Easy</td>
+<td></td>
+</tr>
+<tr>
+<td>Sum of Three Values</td>
+<td>1641</td>
+<td>https://cses.fi/problemset/task/1641</td>
+<td>Fix one + BS</td>
+<td>Medium</td>
+<td></td>
+</tr>
+<tr>
+<td>Towers</td>
+<td>1073</td>
+<td>https://cses.fi/problemset/task/1073</td>
+<td>Multiset + BS</td>
+<td>Medium</td>
+<td></td>
+</tr>
+<tr>
+<td>Traffic Lights</td>
+<td>1163</td>
+<td>https://cses.fi/problemset/task/1163</td>
+<td>Set + BS</td>
+<td>Medium</td>
+<td></td>
+</tr>
+<tr>
+<td>Multiplication Table</td>
+<td>2422</td>
+<td>https://cses.fi/problemset/task/2422</td>
+<td>BS on value</td>
+<td>Medium</td>
+<td></td>
+</tr>
+<tr>
+<td>Nested Ranges Check</td>
+<td>2168</td>
+<td>https://cses.fi/problemset/task/2168</td>
+<td>BS + BIT</td>
+<td>Medium-Hard</td>
+<td></td>
+</tr>
+<tr>
+<td>Sliding Median</td>
+<td>1076</td>
+<td>https://cses.fi/problemset/task/1076</td>
+<td>Ordered set</td>
+<td>Hard</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-10-codeforces-problems-by-rating">Part 10: Codeforces problems by rating</h2>
+<h3 id="beginner-1100-1400">Beginner (1100-1400)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Rating</th>
+<th>Link</th>
+<th>Pattern</th>
+<th>status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Interesting Drink</td>
+<td>1100</td>
+<td>https://codeforces.com/problemset/problem/706/B</td>
+<td>Upper bound</td>
+<td>done</td>
+</tr>
+<tr>
+<td>K-th Not Divisible</td>
+<td>1200</td>
+<td>https://codeforces.com/problemset/problem/1352/C</td>
+<td>BS on answer</td>
+<td></td>
+</tr>
+<tr>
+<td>Points on Line</td>
+<td>1200</td>
+<td>https://codeforces.com/problemset/problem/251/A</td>
+<td>Count pairs</td>
+<td></td>
+</tr>
+<tr>
+<td>Doremy's IQ</td>
+<td>1200</td>
+<td>https://codeforces.com/problemset/problem/1707/A</td>
+<td>BS on start</td>
+<td></td>
+</tr>
+<tr>
+<td>Ntarsis' Set</td>
+<td>1400</td>
+<td>https://codeforces.com/problemset/problem/1853/C</td>
+<td>Position tracking</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="intermediate-1500-1600">Intermediate (1500-1600)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Rating</th>
+<th>Link</th>
+<th>Pattern</th>
+<th>status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Magic Powder - 2</td>
+<td>1500</td>
+<td>https://codeforces.com/problemset/problem/670/D2</td>
+<td>BS on count</td>
+<td></td>
+</tr>
+<tr>
+<td>Sagheer and Nubian Market</td>
+<td>1500</td>
+<td>https://codeforces.com/problemset/problem/812/C</td>
+<td>Dynamic pricing</td>
+<td></td>
+</tr>
+<tr>
+<td>Hamburgers</td>
+<td>1600</td>
+<td>https://codeforces.com/problemset/problem/371/C</td>
+<td>Budget optimization</td>
+<td>done</td>
+</tr>
+<tr>
+<td>Vasya and Robot</td>
+<td>1600</td>
+<td>https://codeforces.com/problemset/problem/1073/C</td>
+<td>Path validation</td>
+<td></td>
+</tr>
+<tr>
+<td>Cutting Out</td>
+<td>1600</td>
+<td>https://codeforces.com/problemset/problem/1077/D</td>
+<td>Frequency arrays</td>
+<td></td>
+</tr>
+<tr>
+<td>Keshi Is Throwing a Party</td>
+<td>1600</td>
+<td>https://codeforces.com/problemset/problem/1610/C</td>
+<td>Guest selection</td>
+<td></td>
+</tr>
+<tr>
+<td>Meeting Place</td>
+<td>1600</td>
+<td>https://codeforces.com/problemset/problem/782/B</td>
+<td>Float BS</td>
+<td></td>
+</tr>
+<tr>
+<td>Tracking Segments</td>
+<td>1600</td>
+<td>https://codeforces.com/problemset/problem/1843/E</td>
+<td>Prefix sums</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="advanced-1700-1900">Advanced (1700-1900)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Rating</th>
+<th>Link</th>
+<th>Pattern</th>
+<th>status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Present</td>
+<td>1700</td>
+<td>https://codeforces.com/problemset/problem/460/C</td>
+<td>Maximize min</td>
+<td>done</td>
+</tr>
+<tr>
+<td>Multiplication Table</td>
+<td>1800</td>
+<td>https://codeforces.com/problemset/problem/448/D</td>
+<td>Kth smallest</td>
+<td></td>
+</tr>
+<tr>
+<td>To Become Max</td>
+<td>1800</td>
+<td>https://codeforces.com/problemset/problem/1856/C</td>
+<td>Operation count</td>
+<td></td>
+</tr>
+<tr>
+<td>Magic Will Save World</td>
+<td>1800</td>
+<td>https://codeforces.com/problemset/problem/1862/F</td>
+<td>BS + DP</td>
+<td></td>
+</tr>
+<tr>
+<td>Magic Ship</td>
+<td>1900</td>
+<td>https://codeforces.com/problemset/problem/1117/C</td>
+<td>Cyclic simulation</td>
+<td></td>
+</tr>
+<tr>
+<td>Read Time</td>
+<td>1900</td>
+<td>https://codeforces.com/problemset/problem/343/C</td>
+<td>Greedy validation</td>
+<td></td>
+</tr>
+<tr>
+<td>Balanced Stone Heaps</td>
+<td>1900</td>
+<td>https://codeforces.com/problemset/problem/1623/C</td>
+<td>Backward greedy</td>
+<td></td>
+</tr>
+<tr>
+<td>Photo Processing</td>
+<td>1900</td>
+<td>https://codeforces.com/problemset/problem/883/I</td>
+<td>BS + DP</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="expert-2000">Expert (2000+)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Rating</th>
+<th>Link</th>
+<th>Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Binary Search (Meta)</td>
+<td>2000</td>
+<td>https://codeforces.com/problemset/problem/1945/E</td>
+<td>Arrange for BS</td>
+</tr>
+<tr>
+<td>Guess the K-th Zero</td>
+<td>2000</td>
+<td>https://codeforces.com/problemset/problem/1520/F1</td>
+<td>Interactive</td>
+</tr>
+<tr>
+<td>Max Median</td>
+<td>2100</td>
+<td>https://codeforces.com/problemset/problem/1486/D</td>
+<td>Prefix transform</td>
+</tr>
+<tr>
+<td>GukiZ hates Boxes</td>
+<td>2200</td>
+<td>https://codeforces.com/problemset/problem/551/C</td>
+<td>Worker distribution</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-11-additional-leetcode-problems">Part 11: Additional LeetCode problems</h2>
+<h3 id="data-structure-combinations">Data structure combinations</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Difficulty</th>
+<th>Link</th>
+<th>Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Time Based Key-Value Store</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/time-based-key-value-store/</td>
+<td>BS on timestamps</td>
+</tr>
+<tr>
+<td>Online Election</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/online-election/</td>
+<td>BS on query times</td>
+</tr>
+<tr>
+<td>Search in Sorted Array of Unknown Size</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/search-in-a-sorted-array-of-unknown-size/</td>
+<td>Exponential + BS</td>
+</tr>
+<tr>
+<td>H-Index II</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/h-index-ii/</td>
+<td>BS on h-value</td>
+</tr>
+<tr>
+<td>Maximum Profit in Job Scheduling</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/maximum-profit-in-job-scheduling/</td>
+<td>DP + BS</td>
+</tr>
+<tr>
+<td>Search Suggestions System</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/search-suggestions-system/</td>
+<td>BS for prefix</td>
+</tr>
+<tr>
+<td>Sum of Mutated Array Closest to Target</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/sum-of-mutated-array-closest-to-target/</td>
+<td>BS on mutation</td>
+</tr>
+<tr>
+<td>Successful Pairs of Spells and Potions</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/successful-pairs-of-spells-and-potions/</td>
+<td>Sort + BS</td>
+</tr>
+<tr>
+<td>Find the Duplicate Number</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/find-the-duplicate-number/</td>
+<td>BS on value range</td>
+</tr>
+<tr>
+<td>Super Egg Drop</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/super-egg-drop/</td>
+<td>BS + DP</td>
+</tr>
+<tr>
+<td>Nth Magical Number</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/nth-magical-number/</td>
+<td>BS + LCM</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="conclusion">Conclusion</h2>
+<p>Binary search mastery requires internalizing three core insights. <strong>First</strong>, recognize monotonicity—whenever a condition transitions from false to true exactly once across a search space, binary search applies. <strong>Second</strong>, distinguish between searching arrays (standard binary search) and searching answer spaces (optimization problems). <strong>Third</strong>, choose the correct template: use <code>lo &lt; hi</code> with floor division for "minimize/first true" problems, and <code>lo &lt; hi</code> with ceiling division for "maximize/last true" problems.</p>
+<p>The most impactful skill for competitive programming is the <strong>binary search on answer</strong> pattern. Roughly <strong>40% of binary search problems</strong> in contests follow this pattern: define the answer range, write a greedy validation function, and binary search for the optimal threshold. Problems like Split Array Largest Sum, Koko Eating Bananas, and Aggressive Cows appear repeatedly across platforms.</p>
+<p><strong>Recommended learning path</strong>: Start with LeetCode Easy problems (704, 35, 278, 69) to build intuition. Progress to rotated arrays (33, 153) and peak finding (162, 852). Then tackle binary search on answer problems (875, 1011, 410, 1552). Finally, attempt hard problems combining BS with other techniques (4, 719, 378). Solving <strong>50-60 problems</strong> across these categories builds the pattern recognition needed to instantly identify and implement binary search in any context.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="lists/5-the-complete-binary-search-masterclass.html">Mark as read</button></div>
+<nav class="band pn"><a href="4-the-complete-guide-to-graph-algorithms-for-competitive-programming.html"><span>Previous</span>4. The complete guide to graph algorithms for competitive programming</a><a href="6-the-complete-guide-to-backtracking-from-fundamentals-to-competitive-programming-mastery.html"><span>Next</span>In combination sum: if smallest remaining element exceeds remaining target</a></nav>
+<script src="../lib.js"></script>
+</body></html>

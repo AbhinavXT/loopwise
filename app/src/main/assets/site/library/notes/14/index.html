@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>14. Youtube</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design notes / Volume 1</p><h1>14. Youtube</h1></header>
+<main class="band doc"><h2 id="introduction">Introduction</h2>
+<p>YouTube is a massive video streaming platform supporting video uploads, playback, and various interactions. This chapter focuses on designing a scalable video streaming system with the following core features:</p>
+<ul>
+<li><strong>Fast video uploads</strong></li>
+<li><strong>Smooth video streaming</strong></li>
+<li><strong>Ability to change video quality</strong></li>
+<li><strong>Low infrastructure cost</strong></li>
+<li><strong>High availability and reliability</strong></li>
+</ul>
+<h3 id="key-statistics-2020">Key Statistics (2020)</h3>
+<ul>
+<li><strong>2 billion monthly active users</strong></li>
+<li><strong>5 billion videos watched per day</strong></li>
+<li><strong>37% of mobile internet traffic comes from YouTube</strong></li>
+<li>Available in <strong>80 languages</strong></li>
+<li><strong>$15.1 billion ad revenue</strong> in 2019</li>
+</ul>
+<hr>
+<h2 id="step-1-understand-the-problem-and-scope">Step 1: Understand the Problem and Scope</h2>
+<h3 id="core-functionalities">Core Functionalities</h3>
+<ol>
+<li>Upload videos</li>
+<li>Watch videos</li>
+</ol>
+<h3 id="supported-platforms">Supported Platforms</h3>
+<ul>
+<li>Mobile apps, web browsers, and smart TVs</li>
+</ul>
+<h3 id="assumptions">Assumptions</h3>
+<ul>
+<li><strong>Daily Active Users (DAU):</strong> 5 million</li>
+<li><strong>Average Video Size:</strong> 300 MB</li>
+<li><strong>Upload Limits:</strong> Max 1 GB per video</li>
+<li><strong>Daily Storage Need:</strong> 150 TB</li>
+<li><strong>CDN Costs:</strong> 5 million * 5 videos * 0.3GB * $0.02 =  $150,000/day (using Amazon CloudFront)</li>
+</ul>
+<hr>
+<h2 id="step-2-high-level-design">Step 2: High-Level Design</h2>
+<h3 id="components">Components</h3>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/14. Youtube/images/high-level-design.webp" alt="High Level Design" width="400">
+</div>
+
+<ol>
+<li><strong>Client:</strong> Devices like smartphones, computers, and TVs.</li>
+<li><strong>CDN (Content Delivery Network):</strong> Stores and streams videos.</li>
+<li><strong>API Servers:</strong> Handles all user interactions except video streaming (e.g., uploads, metadata updates).</li>
+<li><strong>Metadata Database:</strong> Stores video metadata (e.g., title, description, size).</li>
+<li><strong>Original Storage:</strong> Blob storage for uploaded videos.</li>
+<li><strong>Transcoding Servers:</strong> Convert videos into multiple resolutions and formats.</li>
+<li><strong>Transcoded Storage:</strong> Blob storage for transcoded videos.</li>
+</ol>
+<hr>
+<h3 id="core-workflows">Core Workflows</h3>
+<h4 id="1-video-uploading-flow">1. Video Uploading Flow</h4>
+<ul>
+<li>
+<p><strong>Parallel Processes:</strong></p>
+<ol>
+<li>Upload video to original storage.</li>
+<li>Update video metadata in the database.</li>
+</ol>
+</li>
+<li>
+<p><strong>Video Upload (Steps):</strong></p>
+</li>
+</ul>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/14. Youtube/images/video-uploading-flow.webp" alt="Video Upload Flow" width="500">
+    </div>
+
+<pre><code>    - [1] Videos are uploaded to blob storage. 
+    - [2] Transcoding servers convert videos to multiple formats.
+    - [3] One trasncoding is complete, following two steps are exectued in parallel.
+            - [3a] Transcoded videos are sent to transcoded storage.
+            - [3b] Transcoding completion events are queued in the completion queue. 
+    - [3a.1] Videos are distributed to the CDN. 
+    - [3b.1] Completion handlers update metadata and inform users.
+</code></pre>
+<ul>
+<li><strong>Metadata Upload (Steps):</strong></li>
+</ul>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/14. Youtube/images/metadata-upload.webp" alt="Metadata Upload" height="500">
+    </div>
+
+<pre><code>    - The client in parallel sends a request to update the video metadata 
+    - The request contains video metadata, including file name, size, format, etc.
+</code></pre>
+<h4 id="2-video-streaming-flow">2. Video Streaming Flow</h4>
+<div style="margin-left: 3em;">
+  <img loading="lazy" src="../../img/system-design-notes/14. Youtube/images/video-streaming-flow.webp" alt="Video Streaming Flow" height="400">
+</div>
+
+<ul>
+<li>Videos are streamed directly from the CDN using edge servers to minimize latency.</li>
+<li>Some of te popular streaming protocols are MPEG_DASH, Apple HLS, Adobe HDS.</li>
+<li><em>Different streaming protocols support different video encodings and playback players.</em></li>
+</ul>
+<hr>
+<h2 id="step-3-design-deep-dive">Step 3: Design Deep Dive</h2>
+<h3 id="video-transcoding">Video Transcoding</h3>
+<h4 id="importance">Importance</h4>
+<ol>
+<li>Raw video consumes large amounts of storage space. It Reduces storage space.</li>
+<li>Ensures compatibility across devices and browsers.</li>
+<li>Adapts video quality to network conditions.</li>
+</ol>
+<h4 id="components_1">Components</h4>
+<ul>
+<li><strong>Container:</strong> Encapsulates video, audio, and metadata (e.g., MP4, AVI).</li>
+<li><strong>Codecs:</strong> Compression and Decompression algorithms (e.g., H.264, VP9).</li>
+</ul>
+<h4 id="directed-acyclic-graph-dag-model">Directed Acyclic Graph (DAG) Model</h4>
+<div style="margin-left: 3em;">
+<img loading="lazy" src="../../img/system-design-notes/14. Youtube/images/dag-video-transcoding.webp" alt="DAG Video Transcoding" width="600">
+</div>
+
+<ul>
+<li>Transcoding a video is computationally expensive and time-consuming.</li>
+<li>DAG Model defines tasks like encoding, thumbnail generation, and watermarking.</li>
+<li>
+<p>Allows high parallelism in video processing.</p>
+</li>
+<li>
+<p>The original video is split into video, audio, and metadata. 
+        - Video encodings: Videos are converted to support different resolutions, codec, bitrates.
+        - Thumbnail: It can either be uploaded by a user or automatically generated bythe system.
+        - Watermark: Image overlay on top of your video contains identifying information about the video.</p>
+</li>
+</ul>
+<hr>
+<h3 id="video-transcoding-architecture">Video Transcoding Architecture</h3>
+<div style="margin-left: 3em;">
+<img loading="lazy" src="../../img/system-design-notes/14. Youtube/images/video-transcoding-architecture.webp" alt="Video Transcoding" width="600">
+</div>
+
+<ol>
+<li><strong>Preprocessor:</strong> Splits videos into smaller chunks (GOP alignment). It has 4 responsibilities.</li>
+</ol>
+<div style="margin-left: 3em;">
+<img loading="lazy" src="../../img/system-design-notes/14. Youtube/images/dag-config.webp" alt="DAG Config" width="500">
+    </div>
+
+<pre><code>    - Video splitting: Video stream is split or further split into smaller Group of Pictures (GOP) alignment.
+    - It split videos by GOP alignment for old clients.
+    - It generates DAG based on configuration files client programmers write. 
+    - It stores GOPs and metadata in temporary storage in case the encoding fails, the system could use persisted data for retry operations.
+</code></pre>
+<ol start="2">
+<li><strong>DAG Scheduler:</strong> Organizes tasks into sequential or parallel stages.</li>
+</ol>
+<div style="margin-left: 3em;">
+<img loading="lazy" src="../../img/system-design-notes/14. Youtube/images/dag-scheduler.webp" alt="DAG Scheduler" width="500">
+    </div>
+
+<pre><code>    - It splits a DAG graph into stages of tasks and puts them in the task queue in the resource manager. 
+    - Stage 1: video, audio, and metadata.
+    - The video file is further split into two tasks in stage 2: video encoding and thumbnail.
+</code></pre>
+<ol start="3">
+<li><strong>Resource Manager:</strong> Responsible for managing the efficiency of resource allocation.It
+contains 3 queues and a task scheduler.</li>
+</ol>
+<div style="margin-left: 3em;">
+<img loading="lazy" src="../../img/system-design-notes/14. Youtube/images/resource-manager.webp" alt="Resource Manager" width="700">
+    </div>
+
+<pre><code>    - Task queue: priority queue that contains tasks to be executed.
+    - Worker queue: priority queue that contains worker utilization info.
+    - Running queue: contains  currently running tasks and workers running the tasks.
+    - Task scheduler: picks the optimal task/worker, and instructs the chosen task worker to execute the job.
+</code></pre>
+<ol start="4">
+<li><strong>Task Workers:</strong> Perform transcoding and other operations.</li>
+</ol>
+<div style="margin-left: 3em;">
+<img loading="lazy" src="../../img/system-design-notes/14. Youtube/images/task-worker.webp" alt="Task Worker" width="250">
+   </div>
+
+<pre><code>    - Different task workers may run different tasks
+</code></pre>
+<ol start="5">
+<li><strong>Temporary Storage:</strong> Stores intermediate data for retries.
+        - The choice of storage system depends on factors like data type, data size, access frequency, data life span, etc. </li>
+<li><strong>Output:</strong> Transcoded videos ready for distribution.</li>
+</ol>
+<hr>
+<h2 id="system-optimizations">System Optimizations</h2>
+<h3 id="speed-optimizations">Speed Optimizations</h3>
+<ol>
+<li><strong>Parallel Video Uploads:</strong> Split videos into smaller chunks for faster, resumable uploads.</li>
+</ol>
+<p><img loading="lazy" src="../../img/system-design-notes/14. Youtube/images/video-split.webp" alt="Video Split" width="600"></p>
+<ol start="2">
+<li><strong>Distributed Upload Centers:</strong> Use CDNs as upload hubs close to users.</li>
+<li><strong>Parallel Processing:</strong> Decouple modules using message queues for high parallelism.</li>
+</ol>
+<p><img loading="lazy" src="../../img/system-design-notes/14. Youtube/images/message-queue1.webp" alt="Message Queue" width="600">
+<img loading="lazy" src="../../img/system-design-notes/14. Youtube/images/message-queue2.webp" alt="Message Queue" height="170" width="500"></p>
+<h3 id="safety-optimizations">Safety Optimizations</h3>
+<ol>
+<li><strong>Pre-Signed URLs:</strong> Restrict video uploads to authorized users.</li>
+</ol>
+<p><img loading="lazy" src="../../img/system-design-notes/14. Youtube/images/pres-signed-urls.webp" alt="Pre Signed" width="500"></p>
+<ol start="2">
+<li><strong>Protect Videos:</strong>
+        - <strong>DRM Systems</strong> (e.g., Apple FairPlay, Google Widevine).
+        - <strong>AES Encryption.</strong>
+        - <strong>Watermarking.</strong></li>
+</ol>
+<h3 id="cost-saving-optimizations">Cost-Saving Optimizations</h3>
+<ol>
+<li>Serve only popular videos via CDN; less popular ones from high-capacity servers.</li>
+<li>Encode on-demand for rarely accessed videos.</li>
+<li>Regionalize video distribution based on popularity.</li>
+<li>Build custom CDNs and partner with ISPs to reduce bandwidth costs.</li>
+</ol>
+<hr>
+<h2 id="error-handling">Error Handling</h2>
+<h3 id="recoverable-errors">Recoverable Errors</h3>
+<ul>
+<li>Retry failed uploads, transcoding, or resource allocation tasks.</li>
+</ul>
+<h3 id="non-recoverable-errors">Non-Recoverable Errors</h3>
+<ul>
+<li>Stop malformed video processing and return error codes.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="notes/14/index.html">Mark as read</button></div>
+<nav class="band pn"><a href="../13/index.html"><span>Previous</span>13. Search Autocomplete</a><a href="../15/index.html"><span>Next</span>15. Google Drive</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binary Search — Part 7: Recognition Training + CSES/CF Ladder</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Binary search</p><h1>Binary Search — Part 7: Recognition Training + CSES/CF Ladder</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/binary_search/part-07"</p>
+<hr>
+<h1 id="binary-search-part-7-recognition-training-csescf-ladder">Binary Search — Part 7: Recognition Training + CSES/CF Ladder</h1>
+<blockquote>
+<p>Binary search is the most disguised pattern in competitive programming. It almost never announces itself with a sorted array. This part trains the reflex: <strong>"is there a monotone yes/no boundary anywhere in this problem?"</strong></p>
+</blockquote>
+<hr>
+<h2 id="71-recognition-signals">7.1 Recognition signals</h2>
+<p><strong>It's BINARY SEARCH ON THE ANSWER when the statement says any of:</strong></p>
+<ul>
+<li>"<strong>Minimize the maximum</strong> …" / "<strong>Maximize the minimum</strong> …" (the two golden phrases)</li>
+<li>"Smallest x such that it's possible" / "largest x such that it still works"</li>
+<li>"Can you finish within k …" asked as an optimization</li>
+<li>The answer is a <em>number in a huge range</em> (up to 10¹⁸) and checking one candidate is easy</li>
+</ul>
+<p><strong>The two-question test.</strong> Ask:</p>
+<ol>
+<li>If the answer x works, does every easier x' also work (or every harder one)? → monotone ✓</li>
+<li>Can I write <code>canDo(x)</code> in O(n) or O(n log n)? → feasible check ✓
+Both yes → binary search the boundary in O(n log range).</li>
+</ol>
+<p><strong>It's classic index binary search when:</strong> sorted data + "find/count/first/last position." Reach for <code>lower_bound</code>/<code>upper_bound</code> before hand-rolling.</p>
+<p><strong>Anti-signals:</strong></p>
+<ul>
+<li>Sorted + <em>pairs</em> → two pointers, not binary search (though BS-per-element also passes sometimes).</li>
+<li>"Minimize maximum" where the check itself needs DP/greedy that isn't monotone in x → not BS; re-examine.</li>
+<li>Rotated array with <strong>duplicates</strong> → worst case degrades to O(n); say so in an interview.</li>
+<li>Real-valued answers ("minimize maximum distance" with fractional positions) → binary search on doubles: fixed 100 iterations, not <code>while(lo&lt;hi)</code>.</li>
+</ul>
+<hr>
+<h2 id="72-disguise-gallery">7.2 Disguise gallery</h2>
+<p><strong>D1.</strong> <em>"k cow stalls on a line; place c cows so the closest two are as far apart as possible."</em>
+→ Maximize the minimum gap. <code>canDo(d)</code>: greedily place cows left-to-right requiring gap ≥ d. (Classic "Aggressive Cows.")</p>
+<p><strong>D2.</strong> <em>"A factory has machines with given production times; how long to produce t items?"</em>
+→ Smallest time T with Σ⌊T/kᵢ⌋ ≥ t. Monotone in T. (<a href="https://cses.fi/problemset/task/1620">CSES Factory Machines</a>.)</p>
+<p><strong>D3.</strong> <em>"Split an array into k consecutive segments minimizing the largest segment sum."</em>
+→ Minimize the maximum. <code>canDo(cap)</code>: greedy segment count ≤ k. (<a href="https://cses.fi/problemset/task/1085">CSES Array Division</a> / <a href="https://leetcode.com/problems/split-array-largest-sum/">LC 410</a>.)</p>
+<p><strong>D4.</strong> <em>"Koko eats piles of bananas at speed s; guards return in h hours; minimum s?"</em>
+→ Same skeleton as D2 with a ceil. The story changes; the boundary doesn't.</p>
+<p><strong>D5.</strong> <em>"Given n ropes, cut them into k pieces of equal (real) length; maximize the length."</em>
+→ Binary search on a <strong>double</strong>. <code>canDo(len)</code> = Σ⌊rᵢ/len⌋ ≥ k. Fixed-iteration loop.</p>
+<p><strong>D6.</strong> <em>"Find the k-th smallest value in an n×n matrix with sorted rows and columns."</em>
+→ Binary search on <strong>value</strong>, check = count of elements ≤ mid via staircase walk. No sorted 1D array anywhere — the monotone predicate is <code>count(≤mid) ≥ k</code>.</p>
+<p><strong>D7.</strong> <em>"Two players guess a hidden number; the judge answers comparisons"</em> (interactive problems).
+→ Interactive binary search — CF loves these. Signal: "you may ask at most ⌈log₂ n⌉+ε queries."</p>
+<hr>
+<h2 id="73-the-ladder">7.3 The ladder</h2>
+<h3 id="tier-1-cses-clean-templates">Tier 1 — CSES / clean templates</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1620">CSES — Factory Machines</a></td>
+<td>BS on answer, overflow care (use <code>long long</code>, cap the sum)</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1085">CSES — Array Division</a></td>
+<td>minimize-the-maximum + greedy check</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1640">CSES — Sum of Two Values</a></td>
+<td>lower_bound per element (compare vs two pointers)</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1091">CSES — Concert Tickets</a></td>
+<td>multiset/<code>upper_bound</code> boundary thinking</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/binary-search/">LC 704</a> / 34</td>
+<td>exact match + first/last position (the boundary template)</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/koko-eating-bananas/">LC 875</a> — Koko</td>
+<td>canonical BS-on-answer warm-up</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tier-2-disguise-layer-cf-11001700">Tier 2 — disguise layer (CF 1100–1700)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Rating</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/1352/C">CF 1352C</a> — K-th Not Divisible by n</td>
+<td>1200</td>
+<td>closed form <em>or</em> BS on answer — do both</td>
+</tr>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/812/C">CF 812C</a> — Sagheer and Nubian Market</td>
+<td>1500</td>
+<td>BS on #items, cost depends on k</td>
+</tr>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/706/B">CF 706B</a> — Interesting Drink</td>
+<td>1100</td>
+<td>sort + upper_bound per query</td>
+</tr>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/474/B">CF 474B</a> — Worms</td>
+<td>1200</td>
+<td>prefix sums + upper_bound</td>
+</tr>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/1117/C">CF 1117C</a> — Magic Ship</td>
+<td>1900</td>
+<td>BS on days + prefix wind displacement</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/split-array-largest-sum/">LC 410</a> — Split Array Largest Sum</td>
+<td>—</td>
+<td>D3 in LeetCode form</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tier-3-expert">Tier 3 — expert</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/460/C">CF 460C</a> — Present (~1700)</td>
+<td>BS on answer + difference-array check</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/median-of-two-sorted-arrays/">LC 4</a> — Median of Two Sorted Arrays</td>
+<td>partition binary search (the hardest template)</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/kth-smallest-element-in-a-sorted-matrix/">LC 378</a> — Kth Smallest in Sorted Matrix</td>
+<td>BS on value (D6)</td>
+</tr>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/1486/D">CF 1486D</a> — Max Median (~2100)</td>
+<td>BS on answer + transform to ±1 prefix trick</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1661">CSES — Subarray Sums II</a> (revisit)</td>
+<td>recognize when BS <em>doesn't</em> apply (negatives → map)</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="74-self-test">7.4 Self-test</h2>
+<ul>
+<li>[ ] You reflexively translate "minimize the maximum" into <code>canDo(cap)</code> before reading the rest of the statement.</li>
+<li>[ ] You can justify monotonicity out loud in one sentence for any ladder problem.</li>
+<li>[ ] You know the three loop variants cold: closed-interval exact, half-open boundary, fixed-iteration doubles.</li>
+<li>[ ] You caught at least one problem where BS was a trap (pairs → two pointers, negatives → map).</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/binary_search/part7.html">Mark as read</button></div>
+<nav class="band pn"><a href="part6.html"><span>Previous</span>Binary Search Mastery Guide — Part 6: Interview Strategy &amp; Quick Reference</a><a href="../binary_tree/part1.html"><span>Next</span>Binary Tree Mastery Guide — Part 1: Foundations</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

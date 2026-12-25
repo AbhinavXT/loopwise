@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>9. Web Crawler</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design notes / Volume 1</p><h1>9. Web Crawler</h1></header>
+<main class="band doc"><h2 id="introduction">Introduction</h2>
+<p>A <strong>web crawler</strong>, also known as a spider or robot, is used to discover and collect web content, such as web pages, images, and videos. This chapter focuses on designing a scalable web crawler for <strong>search engine indexing</strong>.</p>
+<h3 id="applications-of-web-crawlers">Applications of Web Crawlers</h3>
+<ol>
+<li><strong>Search Engine Indexing:</strong> Collect web pages to create searchable indexes (e.g., Googlebot).</li>
+<li><strong>Web Archiving:</strong> Preserve web data for future use (e.g., US Library of Congress).</li>
+<li><strong>Web Mining:</strong> Extract knowledge from web data (e.g., financial analysis of shareholder reports).</li>
+<li><strong>Web Monitoring:</strong> Detect copyright or trademark infringements.</li>
+</ol>
+<h3 id="design-challenges">Design Challenges</h3>
+<p>A good web crawler must address:</p>
+<ul>
+<li><strong>Scalability:</strong> Handle billions of pages using parallelization.</li>
+<li><strong>Robustness:</strong> Manage bad HTML, crashes, and malicious links.</li>
+<li><strong>Politeness:</strong> Avoid overwhelming servers with too many requests.</li>
+<li><strong>Extensibility:</strong> Support new content types with minimal changes.</li>
+</ul>
+<hr>
+<h2 id="step-1-understanding-the-problem">Step 1: Understanding the Problem</h2>
+<h3 id="requirements">Requirements</h3>
+<ol>
+<li>Crawl <strong>1 billion web pages per month</strong> (400 pages/second, peak 800 QPS).</li>
+<li>Collect <strong>HTML-only content</strong>.</li>
+<li>Track new and updated pages.</li>
+<li>Ignore duplicate content.</li>
+<li>Store crawled data for <strong>5 years</strong>, requiring ~30 PB of storage.</li>
+</ol>
+<hr>
+<h2 id="step-2-high-level-design">Step 2: High-Level Design</h2>
+<h3 id="components">Components</h3>
+<p align="center">
+<img loading="lazy" src="../../img/system-design-notes/09. Web Crawler/images/web-crawler-architecture.webp" alt="Web Crawler Architecture" width="700">
+</p>
+
+<ol>
+<li>
+<p><strong>Seed URLs:</strong> Starting points for the crawler.
+        - Need to selective as a good starting point that a crawler can utilize to traverse as many links as possible.
+        - Can be based on locality based on different popular website or based on topics.
+        - Strategies: Categorize by locality or topic (e.g., sports, healthcare).</p>
+</li>
+<li>
+<p><strong>URL Frontier:</strong> Stores URLs to be downloaded.
+        - Implemented as a <strong>FIFO queue</strong>.</p>
+</li>
+<li>
+<p><strong>HTML Downloader:</strong> Downloads web pages from URLs provided by the URL Frontier.</p>
+</li>
+<li>
+<p><strong>DNS Resolver:</strong> Converts URLs to IP addresses.</p>
+</li>
+<li>
+<p><strong>Content Parser:</strong> Validates and parses web pages.
+        - Discards malformed pages.</p>
+</li>
+<li>
+<p><strong>Content Seen?:</strong> Checks for duplicate content using hash comparisons (compare the hash values of the two web pages).</p>
+</li>
+<li>
+<p><strong>Content Storage:</strong> Stores HTML pages on disk (popular content in memory to reduce latency).</p>
+</li>
+<li>
+<p><strong>URL Extractor:</strong> Extracts new links from parsed pages.</p>
+</li>
+<li>
+<p><strong>URL Filter:</strong> Excludes blacklisted or erroneous URLs.</p>
+</li>
+<li>
+<p><strong>URL Seen?</strong> Tracks visited URLs to avoid duplication.</p>
+</li>
+<li>
+<p><strong>URL Storage:</strong> Stores already visited URLs.</p>
+</li>
+</ol>
+<hr>
+<h3 id="workflow">Workflow</h3>
+<ol>
+<li>Add <strong>Seed URLs</strong> to the URL Frontier.</li>
+<li><strong>HTML Downloader</strong> fetches URLs and resolves their IPs via the DNS Resolver.</li>
+<li><strong>Content Parser</strong> validates and passes content to the "Content Seen?" component.</li>
+<li>If the content is new, extract links via the <strong>URL Extractor</strong>.</li>
+<li>Filter and add unique links to the URL Frontier.</li>
+</ol>
+<hr>
+<h2 id="step-3-deep-dive-into-key-components">Step 3: Deep Dive into Key Components</h2>
+<h3 id="dfsbfs">DFS/BFS</h3>
+<ul>
+<li>The web can be though of as a directed graph where web pages are nodes and hyperlinks (URLs) as edges.</li>
+<li>BFS is usually used for graph traversal as the depth can be be very deep thus DFS is not ideal.</li>
+<li>Standard BFS does not take the priority of a URL into consideration, not every page has the same level of quality and importance.</li>
+</ul>
+<h3 id="url-frontier">URL Frontier</h3>
+<ul>
+<li><strong>Politeness:</strong> 
+        - Ensure only one request per host at a time. Add a dealy b/w two download tasks.
+        - Use a mapping from hostnames to queues and worker (download) threads.
+        - Each downloader thread has a separate FIFO queue and only downloads URLs from that queue.</li>
+</ul>
+<p><img loading="lazy" src="../../img/system-design-notes/09. Web Crawler/images/politeness.webp" alt="Politeness" width="500"></p>
+<pre><code>    - **Queue router:** Ensures that each queue (b1, b2, … bn) only contains URLs from the same host.
+    - **Mapping table:** It maps each host to a queue.
+    - **Queue selector:** Each worker thread is mapped to a FIFO queue, and it only downloads URLs from that queue. The queue selection logic is done by the Queue selector.
+    - **Worker thread 1 to N.** A worker thread downloads web pages sequentially from the same host. A delay can be added between two download tasks.
+</code></pre>
+<ul>
+<li><strong>Priority:</strong> 
+        - Assign higher priority to important pages (e.g., by PageRank or update frequency).</li>
+</ul>
+<p><img loading="lazy" src="../../img/system-design-notes/09. Web Crawler/images/prioritizer.webp" alt="Politeness" width="500"></p>
+<pre><code>    - **Prioritizer:** It takes URLs as input and computes the priorities.
+    - **Queue f1 to fn:** Each queue has an assigned priority. Queues with high priority are selected with higher probability.
+    - **Queue selector:** Randomly choose a queue with a bias towards queues with higher priority.
+    - **Front queues:** manage prioritization
+    - **Back queues:** manage politeness
+</code></pre>
+<ul>
+<li><strong>Freshness:</strong> Recrawl based on update history or importance.</li>
+</ul>
+<h3 id="html-downloader">HTML Downloader</h3>
+<ul>
+<li><strong>Robots.txt Compliance:</strong> Respect rules in robots.txt files.</li>
+<li><strong>Performance Optimizations:</strong><ol>
+<li>Distributed crawling using multiple servers.</li>
+<li>Use a <strong>DNS cache</strong> to avoid repeated lookups.</li>
+<li>Geographically distribute crawl servers for faster downloads.</li>
+<li>Use a short timeout to avoid slow or unresponsive servers.</li>
+</ol>
+</li>
+</ul>
+<h3 id="robustness">Robustness</h3>
+<ol>
+<li><strong>Consistent Hashing:</strong> Distribute load among servers effectively.</li>
+<li><strong>Error Handling:</strong> Prevent system crashes from exceptions.</li>
+<li><strong>Data Validation:</strong> Ensure content integrity.</li>
+</ol>
+<h3 id="extensibility">Extensibility</h3>
+<ul>
+<li>Add modules for new content types (e.g., PNG downloader, web monitor).</li>
+<li>Example: Plug in a module to monitor web content for copyright violations.</li>
+</ul>
+<h2 id="_1"><img loading="lazy" src="../../img/system-design-notes/09. Web Crawler/images/extensibility.webp" alt="Politeness" width="600"></h2>
+<h3 id="avoiding-problematic-content">Avoiding Problematic Content</h3>
+<ol>
+<li><strong>Duplicate Content:</strong> Detect using hash comparisons.</li>
+<li><strong>Spider Traps:</strong> Avoid infinite loops with techniques like URL length limits.</li>
+<li><strong>Data Noise:</strong> Filter irrelevant content like ads or spam.</li>
+</ol>
+<hr>
+<h2 id="step-4-wrap-up">Step 4: Wrap Up</h2>
+<h3 id="key-takeaways">Key Takeaways</h3>
+<ol>
+<li>Web crawlers must balance scalability, robustness, politeness, and extensibility.</li>
+<li><strong>Politeness</strong> prevents overloading servers, while <strong>priority</strong> ensures important pages are crawled first.</li>
+<li>Efficient storage and error handling are crucial for handling large-scale crawling.</li>
+</ol>
+<h3 id="additional-considerations">Additional Considerations</h3>
+<ul>
+<li><strong>Server-Side Rendering:</strong> Handle dynamic content generated by JavaScript or AJAX.</li>
+<li><strong>Anti-Spam Measures:</strong> Exclude low-quality or irrelevant pages.</li>
+<li><strong>Database Sharding:</strong> Scale the data layer using replication and sharding.</li>
+<li><strong>Horizontal Scaling:</strong> Use stateless servers to scale crawl jobs efficiently.</li>
+<li><strong>Analytics:</strong> Collect and analyze data for insights.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="notes/09/index.html">Mark as read</button></div>
+<nav class="band pn"><a href="../08/index.html"><span>Previous</span>8. URL Shortener</a><a href="../10/index.html"><span>Next</span>10. Notification System</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

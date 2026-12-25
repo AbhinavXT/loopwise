@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Behavioural interview course</title>
+<meta name="claude:search" content="A behavioural interview course built around a story bank: write your work stories in a structured form, see which competencies they cover and where the gaps are, then practise against a filterable bank of questions with a timer. Includes the answer structure, company playbooks for Amazon, Google, Meta, Microsoft, Apple, Netflix, Stripe, OpenAI, Anthropic and NVIDIA, follow-up probes, level expectations and red flags. Also a STAR method trainer or leadership principles prep.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111,#ececea);--mute:light-dark(#5a5a57,#a5a5a0);--plane:light-dark(#d8d8d4,#2c2c2a);--line:light-dark(#111,#ececea);--soft:light-dark(#efefec,#232322);--y:#ffe600}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit;text-underline-offset:3px}
+h1,h2,h3{font-weight:500;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,5vw,52px)}
+h2{font-size:clamp(28px,3.6vw,40px);margin-bottom:12px}
+h3{font-size:20px;line-height:1.2;margin-bottom:6px}
+p{max-width:70ch}
+.band{padding-block:clamp(28px,4vw,64px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin-inline:auto}
+.plane{background:var(--plane)}.soft{background:var(--soft)}
+.mute{color:var(--mute)}.small{font-size:14px}
+.scroll{overflow-x:auto}.scroll a{flex:none}
+nav.scroll{display:flex;gap:4px;padding:10px max(5vw,16px);border-block:1px solid var(--line);background:var(--bg);white-space:nowrap}
+nav.scroll a{padding:10px 12px;text-decoration:none;font-weight:500}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--plane)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+button{font:inherit;color:var(--ink);cursor:pointer}
+.btn{border:1px solid var(--line);background:var(--bg);min-height:44px;padding:8px 14px;font-size:15px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+input[type=text],textarea,select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:0;padding:8px 10px;width:100%}
+textarea{min-height:76px;resize:vertical;line-height:1.45}
+label.f{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+
+/* bank */
+.bank{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:28px;margin-top:20px}
+@media(max-width:900px){.bank{grid-template-columns:minmax(0,1fr)}}
+.form{border:2px solid var(--line);padding:18px;background:var(--bg)}
+.form .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+@media(max-width:520px){.form .row{grid-template-columns:minmax(0,1fr)}}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tags button{font-size:13.5px;min-height:36px;padding:4px 10px;border:1px solid var(--line);background:var(--bg)}
+.tags button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.matrix{border:2px solid var(--line);background:var(--bg)}
+.matrix .head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
+.cov{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:2px;background:var(--plane);padding:2px}
+.cell{background:var(--bg);padding:10px 12px;min-height:72px;display:flex;flex-direction:column;gap:4px}
+.cell b{font-weight:500;font-size:14.5px;line-height:1.2}
+.cell .c{font-size:13px;color:var(--mute)}
+.cell.gap{background:repeating-linear-gradient(45deg,var(--bg) 0 8px,var(--soft) 8px 16px)}
+.cell.strong{background:var(--y);color:#111}.cell.strong .c{color:#333}
+.stories{padding:6px 16px 14px}
+.story{border-top:1px solid var(--plane);padding:10px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start}
+.story .t{font-weight:500}.story .m{font-size:13px;color:var(--mute)}
+.story button{border:1px solid var(--line);background:var(--bg);min-height:36px;padding:4px 10px;font-size:14px}
+.sample{font-size:13px;color:var(--mute);padding:8px 16px 0}
+
+/* structure */
+.bars{display:grid;gap:6px;margin-top:14px}
+.bar{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+.bar .top{display:flex;justify-content:space-between;gap:10px;font-size:14.5px}
+.bar .track{background:var(--plane);height:26px}
+.bar .fill{background:var(--ink);height:100%}
+.bar.key .fill{background:var(--y);outline:2px solid var(--ink);outline-offset:-2px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:28px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,350px),1fr));gap:2px;background:var(--line);border:2px solid var(--line)}
+.card{background:var(--bg);padding:20px;display:flex;flex-direction:column;gap:8px}
+.card h3{font-size:24px}
+.card dl{margin:0;display:grid;gap:8px}.card dt{font-size:13px;color:var(--mute)}.card dd{margin:0}
+.card ul{margin:0;padding-left:18px}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--plane);vertical-align:top}
+th{font-weight:500;font-size:14px;color:var(--mute);border-bottom:1px solid var(--line)}
+td.c{width:44px}
+.qtools{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.qtools input,.qtools select{width:auto;flex:1 1 200px;min-height:44px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{font-size:14px;min-height:40px;padding:6px 12px;border:1px solid var(--line);background:var(--bg)}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+input[type=checkbox]{width:22px;height:22px;accent-color:light-dark(#111,#ececea);cursor:pointer}
+.ck{display:flex;width:44px;height:44px;align-items:center;justify-content:center;cursor:pointer}
+.drill{border:2px solid var(--line);padding:20px;background:var(--bg);display:grid;gap:12px}
+.drill .q{font-size:clamp(22px,2.6vw,30px);line-height:1.2}
+.timer{font-size:clamp(44px,7vw,80px);font-weight:500;line-height:1;font-variant-numeric:tabular-nums}
+.timer.over{color:light-dark(#a3141c,#ff8a8f)}
+.rub label{display:flex;gap:10px;align-items:center;min-height:40px;cursor:pointer}
+.lad{list-style:none;padding:0;margin:0;display:grid;gap:4px}
+.lad li{padding:10px 14px;background:var(--bg);border-left:6px solid var(--ink)}
+.lad li:nth-child(2){margin-left:16px}.lad li:nth-child(3){margin-left:32px}.lad li:nth-child(4){margin-left:48px}.lad li:nth-child(5){margin-left:64px}
+@media(max-width:520px){.lad li{margin-left:0!important}}
+.lib{columns:3 280px;column-gap:32px}.lib section{break-inside:avoid;margin-bottom:24px}.lib ul{padding-left:18px;margin:6px 0 0}.lib li{margin-bottom:4px}
+.plan{list-style:none;padding:0;margin:0}
+.plan li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;border-bottom:1px solid var(--plane);padding:4px 0}
+.plan li .t{padding-top:10px}.plan li.done .t{color:var(--mute);text-decoration:line-through}
+.note{font-size:14px;color:var(--mute)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;font-size:15px;display:none;z-index:9}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--plane)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="site-top"><style>.site-top{display:flex;flex-wrap:wrap;gap:2px 4px;align-items:center;padding:6px max(5vw,16px);background:#111;font:500 14px/1.4 "Hanken Grotesk",system-ui,sans-serif}.site-top a{color:#ececea;text-decoration:none;padding:8px 10px}.site-top a:first-child{margin-right:auto;padding-left:0}.site-top a:hover,.site-top a:focus-visible{background:#2c2c2a}.site-top a[aria-current]{background:#ffe600;color:#111}</style><nav aria-label="Courses" style="display:contents"><a href="../">Interview prep</a><a href="../system-design/">System design</a><a href="../dsa/">DSA</a><a href="../behavioural/" aria-current="page">Behavioural</a><a href="../library/">Library</a><a href="../practice/">Practice</a></nav></div>
+
+<header class="band">
+ <div class="wrap">
+  <h1>Behavioural interview course</h1>
+  <p class="mute">Behavioural rounds are won with 8–10 strong stories that you can bend to any question. Write them here, see which competencies they cover, and fill the striped gaps first. Stories are saved in this browser only; use Copy all to keep a backup.</p>
+  <div class="bank">
+   <form class="form" id="sform" autocomplete="off">
+    <h3 id="ftitle">Add a story</h3>
+    <label class="f" for="s_title">Short title you'll remember</label>
+    <input type="text" id="s_title" placeholder="e.g. Cut checkout latency by moving to async writes">
+    <div class="row">
+     <div><label class="f" for="s_when">When and where</label><input type="text" id="s_when" placeholder="2025, payments team"></div>
+     <div><label class="f" for="s_scope">Scope</label><select id="s_scope"><option value="">Pick one</option><option>Just me</option><option>My team</option><option>Several teams</option><option>Org or company</option></select></div>
+    </div>
+    <label class="f" for="s_sit">Situation and stakes (1–2 sentences: why did it matter?)</label>
+    <textarea id="s_sit"></textarea>
+    <label class="f" for="s_act">What you did (the bulk: decisions, trade-offs, who you convinced and how)</label>
+    <textarea id="s_act" style="min-height:110px"></textarea>
+    <label class="f" for="s_res">Result, with a number if you have one</label>
+    <textarea id="s_res"></textarea>
+    <label class="f" for="s_learn">What you learned or would do differently</label>
+    <textarea id="s_learn"></textarea>
+    <label class="f">Competencies it shows (pick up to 4)</label>
+    <div class="tags" id="s_tags"></div>
+    <div class="acts"><button class="btn pri" type="submit" id="s_save">Save story</button><button class="btn" type="button" id="s_new">Clear form</button></div>
+   </form>
+   <div class="matrix">
+    <div class="head"><b style="font-weight:500" id="covtxt">Coverage</b><span class="acts" style="margin:0"><button class="btn" type="button" id="copyall">Copy all</button><button class="btn" type="button" id="importbtn">Import</button></span></div>
+    <div class="cov" id="cov"></div>
+    <div class="sample" id="samplenote"></div>
+    <div class="stories" id="slist"></div>
+   </div>
+  </div>
+ </div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+ <a href="#structure">Answer structure</a><a href="#intro">Intro and "why us"</a><a href="#companies">Company playbooks</a><a href="#questions">Question bank</a><a href="#practice">Timed practice</a><a href="#probes">Follow-ups</a><a href="#levels">Level signals</a><a href="#flags">Red flags</a><a href="#ask">Questions to ask</a><a href="#plan">Prep plan</a><a href="#library">Resources</a>
+</nav>
+
+<main>
+<section class="band soft" id="structure">
+ <div class="wrap grid2">
+  <div>
+   <h2>Spend two thirds of every answer on what you did</h2>
+   <p>STAR (situation, task, action, result) is the skeleton, but most weak answers spend a minute on background and twenty seconds on action. Aim for 2–3 minutes in these proportions, then stop and let the interviewer dig.</p>
+   <div class="bars" id="sbars"></div>
+  </div>
+  <div>
+   <h2>Make each part do work</h2>
+   <ol id="srules" style="padding-left:20px"></ol>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="intro">
+ <div class="wrap grid2">
+  <div>
+   <h2>"Tell me about yourself" in 90 seconds</h2>
+   <p class="mute">It opens most rounds and sets what the interviewer probes. Four beats; end by handing them a thread to pull.</p>
+   <ol id="tmay" style="padding-left:20px"></ol>
+  </div>
+  <div>
+   <h2>"Why this company?" needs specifics only you would say</h2>
+   <p class="mute">Generic praise ("great culture, big scale") scores nothing. At OpenAI and Anthropic a weak answer here is reported to end loops.</p>
+   <ol id="why" style="padding-left:20px"></ol>
+  </div>
+ </div>
+</section>
+
+<section class="band plane" id="companies">
+ <div class="wrap">
+  <h2>Every company scores behaviour against its own list</h2>
+  <p>Read each company's published values before the loop and tag your stories to them. Formats below come from company pages where they exist and from candidate reports otherwise; confirm with your recruiter.</p>
+  <div class="grid3" id="cos"></div>
+ </div>
+</section>
+
+<section class="band" id="questions">
+ <div class="wrap">
+  <h2>90 questions, tagged by competency and company</h2>
+  <p class="mute">Filter by company, then check that each competency has a story ready. Tick a question once you've answered it aloud, timed. "Your story" suggests the saved story whose tags fit best.</p>
+  <div class="qtools"><input type="search" id="qs" placeholder="Search questions" aria-label="Search questions"><select id="qcomp" aria-label="Competency"><option value="">All competencies</option></select></div>
+  <div class="chips" id="qco" role="group" aria-label="Filter by company"></div>
+  <p class="small mute" id="qcount"></p>
+  <div class="scroll"><table class="stack"><thead><tr><th>Done</th><th>Question</th><th>Competency</th><th>Asked at</th><th>Your story</th></tr></thead><tbody id="qbody"></tbody></table></div>
+ </div>
+</section>
+
+<section class="band soft" id="practice">
+ <div class="wrap grid2">
+  <div class="drill" aria-live="polite">
+   <div class="small mute" id="pmeta">Practice question</div>
+   <div class="q" id="pq">Press "Next question" to start.</div>
+   <div class="timer" id="ptime">0:00</div>
+   <div class="acts" style="margin:0"><button class="btn pri" type="button" id="pnext">Next question</button><button class="btn" type="button" id="pstart">Start timer</button><button class="btn" type="button" id="pstop">Stop</button></div>
+   <select id="pco" aria-label="Practise for company"><option value="">Any company</option></select>
+   <p class="small mute" style="margin:0">Answer aloud and record yourself on your phone. Stop at 3:00; past that, interviewers stop listening.</p>
+  </div>
+  <div>
+   <h2>Score the recording, not your memory of it</h2>
+   <div class="rub" id="rub"></div>
+   <p class="small mute" id="rubscore"></p>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="probes">
+ <div class="wrap grid2">
+  <div>
+   <h2>Expect three levels of follow-up</h2>
+   <p>Amazon Bar Raisers and Meta interviewers drill down until they reach detail only the person who did the work would know. Prepare each story to this depth:</p>
+   <ol class="lad" id="lad"></ol>
+  </div>
+  <div>
+   <h2>Probes you should have an answer for</h2>
+   <ul id="probelist" style="padding-left:18px"></ul>
+  </div>
+ </div>
+</section>
+
+<section class="band plane" id="levels">
+ <div class="wrap">
+  <h2>The same story scores differently by level</h2>
+  <p>Behavioural rounds decide levelling as much as hiring. Meta candidates report being down-levelled on this round alone. Make sure your strongest stories show the scope of the level you want.</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>Level</th><th>Scope of stories</th><th>Conflict looks like</th><th>Ambiguity looks like</th></tr></thead><tbody id="lvl"></tbody></table></div>
+ </div>
+</section>
+
+<section class="band" id="flags">
+ <div class="wrap">
+  <h2>Red flags and their fixes</h2>
+  <div class="scroll"><table class="stack"><thead><tr><th>Red flag</th><th>How it sounds</th><th>Fix</th></tr></thead><tbody id="rf"></tbody></table></div>
+ </div>
+</section>
+
+<section class="band soft" id="ask">
+ <div class="wrap grid2">
+  <div>
+   <h2>Questions to ask at the end</h2>
+   <p class="mute">Ask two that show you thought about the job. Never "no questions".</p>
+   <ul id="askg" style="padding-left:18px"></ul>
+  </div>
+  <div>
+   <h2>Company-specific ones</h2>
+   <ul id="askc" style="padding-left:18px"></ul>
+  </div>
+ </div>
+</section>
+
+<section class="band plane" id="plan">
+ <div class="wrap">
+  <h2>Prep plan: 15 minutes a day alongside your DSA weeks</h2>
+  <p>Your tracker schedules a full-loop simulation with a behavioural round in week 15. Work back from that: stories by week 8, company tagging by week 11, mocks from week 12.</p>
+  <ul class="plan" id="plist"></ul>
+ </div>
+</section>
+
+<section class="band" id="library">
+ <div class="wrap">
+  <h2>Resources</h2>
+  <div class="lib" id="lib"></div>
+ </div>
+</section>
+</main>
+
+<footer class="band soft small">
+ <div class="wrap">
+  <p>Sources: <a href="https://www.amazon.jobs/en/principles">Amazon Leadership Principles</a>; <a href="https://www.aboutamazon.com/news/workplace/how-amazon-hires">Amazon: how Bar Raisers work</a>; <a href="https://igotanoffer.com/blogs/tech/googleyness-leadership-interview-questions">IGotAnOffer: Googleyness</a>; <a href="https://leetcode.com/discuss/post/8367035/google-googliness-round-2025-and-2026-by-qemm">LeetCode Discuss: Googleyness questions 2025–26</a>; <a href="https://interviewing.io/blog/how-software-engineering-behavioral-interviews-are-evaluated-meta">interviewing.io: how Meta evaluates behavioural</a>; <a href="https://www.techprep.app/companies/meta/rounds/behavioral-jedi">TechPrep: Meta Jedi round</a>; <a href="https://stripe.com/jobs/culture">Stripe: how Stripe works</a>; <a href="https://igotanoffer.com/en/advice/openai-behavioral-interview">IGotAnOffer: OpenAI behavioural</a>; <a href="https://prachub.com/interview-questions/behavioral-why-openai-ai-safety-views-0-to-1-work-feedback-defining-success">PracHub: OpenAI questions</a>; <a href="https://www.kevinlanducci.com/anthropic-culture-interview">Landucci: Anthropic culture interview</a>; <a href="https://www.techprep.app/companies/anthropic/rounds/culture-ai-safety">TechPrep: Anthropic culture round</a>; <a href="https://leetcode.com/discuss/post/7554515/amazon-sde-2-jan-2026-offer-interview-ex-2gkm/">LeetCode Discuss: Amazon SDE II 2026</a>; <a href="https://leetcode.com/discuss/post/7545165/microsoft-sde-2-l6162-interview-experien-e5q7/">LeetCode Discuss: Microsoft SDE II 2026</a>.</p>
+  <p class="mute">Compiled December 2026. Question tags reflect where candidates report themes, not leaked questions.</p>
+ </div>
+</footer>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const K='beh-course-v1';
+let st={stories:[],qdone:{},plan:{},rub:{}};
+try{const v=JSON.parse(localStorage.getItem(K)||'null');if(v&&typeof v==='object')st=Object.assign(st,v)}catch(e){}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const toast=m=>{const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',1800)};
+
+const COMP=[
+ ['own','Ownership beyond your role'],['conf','Conflict and disagreement'],['fail','Failure or mistake'],['amb','Ambiguity'],['infl','Influence without authority'],['deliv','Delivering under pressure'],['cust','Customer or user focus'],['qual','Raising the quality bar'],['learn','Learning something fast'],['fb','Feedback given or received'],['ment','Mentoring and growing others'],['dc','Disagree and commit'],['prio','Prioritising and trade-offs'],['data','Data-driven decision'],['simp','Simplifying or inventing'],['lead','Leading a project across teams'],['ethic','Values tested, ethics'],['mot','Motivation, why this company']
+];
+const CN=Object.fromEntries(COMP);
+
+const SAMPLE={id:'sample',sample:true,title:'Example: moved a flaky nightly job to idempotent retries',when:'Example story',scope:'My team',sit:'A nightly billing export failed twice a week and finance re-ran it by hand, sometimes double-counting.',act:'I traced failures to timeouts on a downstream API, proposed idempotency keys and retries with backoff, wrote the design doc, and convinced the owning team by showing a week of failure logs. I shipped it behind a flag and ran both paths in parallel for a week.',res:'Manual re-runs went from about 8 a month to 0; no double counts since.',learn:'I should have asked finance for the cost of each failure up front; it would have got the work prioritised a month earlier.',tags:['own','data','qual']};
+if(!st.stories.length&&!st.sampleGone)st.stories=[SAMPLE];
+
+/* tags */
+let ftags=new Set(),editing=null;
+$('s_tags').innerHTML=COMP.map(([k,n])=>`<button type="button" data-k="${k}" aria-pressed="false">${n}</button>`).join('');
+$('s_tags').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;if(ftags.has(k))ftags.delete(k);else{if(ftags.size>=4){toast('Pick up to 4');return}ftags.add(k)}paintTags()});
+const paintTags=()=>$('s_tags').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',ftags.has(b.dataset.k)));
+const F=['title','when','scope','sit','act','res','learn'];
+function clearForm(){F.forEach(f=>$('s_'+f).value='');ftags=new Set();editing=null;paintTags();$('ftitle').textContent='Add a story';$('s_save').textContent='Save story'}
+$('s_new').onclick=clearForm;
+$('sform').addEventListener('submit',e=>{e.preventDefault();
+ const s={};F.forEach(f=>s[f]=$('s_'+f).value.trim());s.tags=[...ftags];
+ if(!s.title){toast('Give the story a title');$('s_title').focus();return}
+ if(editing){const i=st.stories.findIndex(x=>x.id===editing);if(i>=0)st.stories[i]=Object.assign({},st.stories[i],s,{sample:false})}
+ else st.stories.push(Object.assign(s,{id:'s'+Date.now()}));
+ save();clearForm();draw();toast('Story saved')});
+function draw(){
+ const cnt={};COMP.forEach(([k])=>cnt[k]=0);st.stories.forEach(s=>(s.tags||[]).forEach(t=>cnt[t]!==undefined&&cnt[t]++));
+ const covered=COMP.filter(([k])=>cnt[k]>0).length;
+ $('covtxt').textContent=`Coverage: ${covered} of ${COMP.length} competencies · ${st.stories.length} ${st.stories.length===1?'story':'stories'}`;
+ $('cov').innerHTML=COMP.map(([k,n])=>`<div class="cell ${cnt[k]===0?'gap':cnt[k]>=2?'strong':''}"><b>${n}</b><span class="c">${cnt[k]===0?'No story yet':cnt[k]+(cnt[k]===1?' story':' stories')}</span></div>`).join('');
+ $('samplenote').textContent=st.stories.some(s=>s.sample)?'The first story is an example to show the level of detail. Delete it once you have your own.':'';
+ $('slist').innerHTML=st.stories.map(s=>`<div class="story"><div><div class="t">${esc(s.title)}</div><div class="m">${esc([s.when,s.scope].filter(Boolean).join(' · '))}${s.tags?.length?' · '+s.tags.map(t=>esc(CN[t]||t)).join(', '):''}</div></div><div><button type="button" data-ed="${esc(s.id)}">Edit</button> <button type="button" data-del="${esc(s.id)}">Delete</button></div></div>`).join('')||'<p class="mute small">No stories yet.</p>';
+ drawQ();
+}
+$('slist').addEventListener('click',e=>{const ed=e.target.closest('[data-ed]'),del=e.target.closest('[data-del]');
+ if(ed){const s=st.stories.find(x=>x.id===ed.dataset.ed);if(!s)return;editing=s.id;F.forEach(f=>$('s_'+f).value=s[f]||'');ftags=new Set(s.tags||[]);paintTags();$('ftitle').textContent='Edit story';$('s_save').textContent='Save changes';$('s_title').focus()}
+ if(del){const id=del.dataset.del;if(del.dataset.armed!=='1'){del.dataset.armed='1';del.textContent='Confirm delete';setTimeout(()=>{if(del.isConnected){del.dataset.armed='';del.textContent='Delete'}},3000);return}
+  const s=st.stories.find(x=>x.id===id);if(s?.sample)st.sampleGone=true;st.stories=st.stories.filter(x=>x.id!==id);if(editing===id)clearForm();save();draw();toast('Story deleted')}});
+$('copyall').onclick=async()=>{const txt=st.stories.map(s=>`# ${s.title}\n${[s.when,s.scope].filter(Boolean).join(' · ')}\nCompetencies: ${(s.tags||[]).map(t=>CN[t]).join(', ')}\n\nSituation: ${s.sit}\nWhat I did: ${s.act}\nResult: ${s.res}\nLearned: ${s.learn}\n`).join('\n---\n\n')+'\n\n<!--stories-json '+JSON.stringify(st.stories)+' -->';
+ try{if(window.LoopwiseApp)LoopwiseApp.copyText(txt);else await navigator.clipboard.writeText(txt);toast('All stories copied')}catch(e){toast('Copy was blocked by the browser')}};
+$('importbtn').onclick=()=>{const box=document.createElement('div');box.className='form';box.style.marginTop='8px';box.innerHTML='<label class="f" for="imp">Paste text from Copy all</label><textarea id="imp"></textarea><div class="acts"><button class="btn pri" type="button" id="impgo">Import</button></div>';$('slist').prepend(box);$('imp').focus();
+ $('impgo').onclick=()=>{const m=$('imp').value.match(/<!--stories-json (.*) -->/s);try{const arr=JSON.parse(m[1]);if(!Array.isArray(arr))throw 0;const have=new Set(st.stories.map(s=>s.id));let n=0;arr.forEach(s=>{if(s&&s.title&&!have.has(s.id)){st.stories.push({id:String(s.id||'s'+Date.now()+n),title:String(s.title),when:String(s.when||''),scope:String(s.scope||''),sit:String(s.sit||''),act:String(s.act||''),res:String(s.res||''),learn:String(s.learn||''),tags:(s.tags||[]).filter(t=>CN[t])});n++}});save();draw();toast(n+' stories imported')}catch(e){toast('Could not read that text')}}};
+
+/* structure */
+const sb=[['Situation and stakes','10%','~15 s: who, what, why it mattered',10],['Your task or role','5%','~10 s: what was on you specifically',5],['Actions: decisions, trade-offs, people','60%','~90 s: "I", not "we"; two or three concrete moves and why',60,1],['Result with a number','15%','~20 s: metric, time saved, outcome for users',15],['Reflection','10%','~15 s: what you learned or would change',10]];
+$('sbars').innerHTML=sb.map(b=>`<div class="bar ${b[4]?'key':''}"><div class="top"><span>${b[0]}</span><span class="mute">${b[2]}</span></div><div class="track"><div class="fill" style="width:${b[3]/60*100}%"></div></div></div>`).join('');
+const sr=['Open with one sentence of stakes: why anyone should care ("the outage cost us a key customer\'s renewal").','Say "I" for your actions. Use "we" only for the team result. Interviewers can\'t hire your team.','Name a decision and the alternative you rejected. Trade-offs are the signal; activity lists are not.','Include another person: who disagreed, who you had to convince, what they wanted.','End with a number, even an approximate one: latency, hours saved, incidents, revenue, adoption.','Reflection must be real: something you now do differently, not "I learned teamwork matters".','Keep it recent (last 2–3 years) and at the level you want.'];
+$('srules').innerHTML=sr.map(x=>`<li style="margin-bottom:8px">${esc(x)}</li>`).join('');
+const tm=['Now (15 s): your role, team and what you own.','Thread (30 s): the one or two themes of your career so far, each with a short proof point.','Best example (30 s): the project you most want them to ask about, with its result.','Why here (15 s): why this role is the natural next step, tied to the company.'];
+$('tmay').innerHTML=tm.map(x=>`<li style="margin-bottom:8px">${esc(x)}</li>`).join('');
+const wy=['Name a product, paper, blog post or decision of theirs that you know well, and what you think of it.','Connect it to something you have built or care about ("I run our retry logic; your idempotency post changed how I designed it").','Say what you want to learn or own there that you cannot where you are.','For AI labs: have a real view on safety and the company\'s approach, including one honest critique. Interviewers reportedly reward considered scepticism over cheerleading.'];
+$('why').innerHTML=wy.map(x=>`<li style="margin-bottom:8px">${esc(x)}</li>`).join('');
+
+/* companies */
+const CO=[
+ {n:'Amazon',vals:'16 Leadership Principles: Customer Obsession; Ownership; Invent and Simplify; Are Right, A Lot; Learn and Be Curious; Hire and Develop the Best; Insist on the Highest Standards; Think Big; Bias for Action; Frugality; Earn Trust; Dive Deep; Have Backbone, Disagree and Commit; Deliver Results; Strive to be Earth\'s Best Employer; Success and Scale Bring Broad Responsibility.',fmt:'Every round opens with LP questions (often 10–25 minutes), usually two principles per interviewer. A trained Bar Raiser from outside the team sits in the loop and can block an offer.',focus:'Two stories per principle, data in every result, deep follow-ups. Customer Obsession, Ownership, Dive Deep, Deliver Results and Disagree and Commit come up most.',link:'https://www.amazon.jobs/en/principles'},
+ {n:'Google',vals:'"Googleyness and Leadership": comfort with ambiguity, bias to action, collaboration, intellectual humility, doing the right thing, and emergent leadership (leading without the title).',fmt:'A roughly 45-minute round of past-behaviour questions, plus hypotheticals. 2025–26 reports: conflict, unclear requirements, unreasonable deadlines, documentation, how you lead a team, future goals.',focus:'Stories where you led without authority and learned something that changed how you work. Show humility: what you got wrong.',link:'https://igotanoffer.com/blogs/tech/googleyness-leadership-interview-questions'},
+ {n:'Meta',vals:'Candidates report the "Jedi" round scoring conflict resolution, growth, handling ambiguity, drive and perseverance, and communication.',fmt:'One 45-minute behavioural round in most loops; strongly used for levelling (E4 vs E5 vs E6).',focus:'Scope: E5 stories should span more than one team and more than a quarter. Conflict and accountability answers can sink a loop on their own.',link:'https://interviewing.io/blog/how-software-engineering-behavioral-interviews-are-evaluated-meta'},
+ {n:'Microsoft',vals:'Growth mindset; respect, integrity and accountability; the manager model "model, coach, care".',fmt:'Behavioural questions inside technical rounds plus a hiring-manager round; senior loops may end with an "as appropriate" round with a senior leader.',focus:'Learning from failure, collaboration across teams, customer impact. A 2026 SDE II report had a tough hiring-manager round mixing behaviour and technical depth.',link:'https://careers.microsoft.com/v2/global/en/culture'},
+ {n:'Apple',vals:'No published interview principles. Interviewers reportedly look for craft, attention to detail, collaboration, and care for users and privacy.',fmt:'Team-specific; behavioural questions mostly from the hiring manager and team members.',focus:'Pride in quality, deep ownership of something shipped, why this team\'s product. Know the product well and say what you would improve.',link:'https://www.apple.com/careers/us/'},
+ {n:'Netflix',vals:'The Netflix culture memo: high performance, candour, freedom and responsibility, context not control, and the "keeper test" for talent.',fmt:'Culture fit is weighted in every round, not one session; mostly senior hires.',focus:'Stories of independent judgment, giving and receiving candid feedback, and making a decision with context rather than permission. Read the memo and form opinions.',link:'https://jobs.netflix.com/culture'},
+ {n:'Stripe',vals:'Stripe\'s operating principles, including "Users first", "We haven\'t won yet" and "Disagree and commit".',fmt:'Behavioural round plus values throughout; interviewers look for alignment with the principles.',focus:'Users first: work you did starting from the user. Rigour and craft: a time you raised the bar. Urgency without sloppiness.',link:'https://stripe.com/jobs/culture'},
+ {n:'OpenAI',vals:'The OpenAI Charter: broadly distributed benefits, long-term safety, technical leadership, cooperative orientation.',fmt:'At least one behavioural interview with a senior manager; reported questions: why OpenAI, views on AGI and safety, 0-to-1 work, negative feedback received, how you defined success.',focus:'A specific, informed "why OpenAI" and safety view; a 0-to-1 story; ownership at pace.',link:'https://openai.com/charter/'},
+ {n:'Anthropic',vals:'Published values include acting for the global good, igniting a race to the top on safety, and doing the simple thing that works.',fmt:'A culture/values round reported in every loop and described as personal and conversational rather than STAR. Reported prompts: values tested at work, raising an unpopular concern, changing your mind, your critique of Anthropic\'s approach.',focus:'Honesty over polish: rehearsed STAR answers are reported as a top failure. Have a considered view on AI safety and one genuine critique.',link:'https://www.anthropic.com/company'},
+ {n:'NVIDIA',vals:'NVIDIA describes its culture around innovation, intellectual honesty, speed and agility, excellence, and one team.',fmt:'Hiring-manager round on past projects and behaviour; highly team-specific.',focus:'Deep technical ownership told as a story: what you built, what went wrong, how you debugged it. Intellectual honesty about what you don\'t know.',link:'https://www.nvidia.com/en-us/about-nvidia/careers/'}
+];
+$('cos').innerHTML=CO.map(c=>`<article class="card"><h3>${c.n}</h3><dl><dt>What they score</dt><dd>${esc(c.vals)}</dd><dt>Format reported</dt><dd>${esc(c.fmt)}</dd><dt>Prepare</dt><dd>${esc(c.focus)}</dd></dl><a class="small" href="${c.link}">Read their own page</a></article>`).join('');
+
+/* questions */
+const CS=['Amazon','Google','Meta','Microsoft','Apple','Netflix','Stripe','OpenAI','Anthropic','NVIDIA'];
+const Q=[
+ ['Tell me about a time you went beyond your job to solve a problem.','own','Amazon Google Meta'],
+ ['Describe something you owned end to end. What happened after launch?','own','Amazon Stripe OpenAI'],
+ ['Tell me about a time you noticed a problem nobody owned. What did you do?','own','Amazon Netflix'],
+ ['Tell me about a time you took a calculated risk.','own','Amazon Meta'],
+ ['Tell me about a disagreement with a teammate. How was it resolved?','conf','Amazon Google Meta Microsoft'],
+ ['Tell me about a conflict with your manager.','conf','Meta Google Netflix'],
+ ['Describe a time someone strongly disagreed with your technical design.','conf','Google Stripe Meta'],
+ ['How do you handle conflict in a team?','conf','Google'],
+ ['Tell me about working with a difficult person.','conf','Meta Microsoft Apple'],
+ ['Tell me about a time you failed.','fail','Amazon Google Meta Microsoft Netflix'],
+ ['Describe a mistake you made that affected users or production.','fail','Amazon Stripe NVIDIA'],
+ ['Tell me about a project that did not go as planned.','fail','Google Microsoft Apple'],
+ ['What is the biggest professional regret you have?','fail','Netflix Anthropic'],
+ ['Tell me about a time requirements were unclear.','amb','Google Meta Amazon'],
+ ['How do you handle requirements that keep changing?','amb','Google Microsoft'],
+ ['Tell me about starting something from zero with little guidance.','amb','OpenAI Meta Stripe'],
+ ['Describe a time you had to make a decision without enough data.','amb','Amazon Netflix'],
+ ['Tell me about a time you led without formal authority.','infl','Google Meta Microsoft'],
+ ['How did you convince another team to change their plans?','infl','Meta Google Stripe'],
+ ['Tell me about a time you influenced a senior person or leader.','infl','Amazon Netflix'],
+ ['Tell me about a time you had to deliver under a tight deadline.','deliv','Amazon Microsoft Meta'],
+ ['Stakeholders set an unreasonable deadline. What did you do?','deliv','Google Amazon'],
+ ['Tell me about a time you had to cut scope to ship.','deliv','Meta Stripe OpenAI'],
+ ['Describe a time you were blocked by another team.','deliv','Amazon Meta'],
+ ['Tell me about the most difficult project you\'ve delivered.','deliv','NVIDIA Apple Microsoft'],
+ ['Tell me about a time you went out of your way for a customer or user.','cust','Amazon Stripe Apple'],
+ ['Describe a time you used user feedback to change what you built.','cust','Stripe Apple Meta'],
+ ['When did you push back on a feature because it was wrong for users?','cust','Amazon Stripe Netflix'],
+ ['Tell me about a time you raised the quality bar on your team.','qual','Amazon Stripe Apple'],
+ ['Describe a time you refused to ship something that wasn\'t good enough.','qual','Apple Amazon Stripe'],
+ ['What is your approach to documentation? When did docs you wrote help the team?','qual','Google'],
+ ['How do you make sure your code is reliable in production?','qual','NVIDIA Stripe Microsoft'],
+ ['Tell me about a time you had to learn something new very quickly.','learn','Amazon Google Microsoft OpenAI'],
+ ['What is the last technical thing you learned on your own?','learn','Google NVIDIA Anthropic'],
+ ['Tell me about a time you were outside your comfort zone.','learn','Meta Microsoft'],
+ ['Tell me about critical feedback you received. What did you change?','fb','Meta Netflix OpenAI Microsoft'],
+ ['Tell me about a time you gave hard feedback to a peer.','fb','Netflix Meta Google'],
+ ['What would your manager say is your biggest area for growth?','fb','Meta Microsoft Apple'],
+ ['Tell me about someone you mentored. How did they grow?','ment','Amazon Google Meta'],
+ ['How have you helped hire or onboard engineers?','ment','Amazon Microsoft'],
+ ['Tell me about a time you helped a struggling teammate.','ment','Google Microsoft'],
+ ['Tell me about a time you disagreed but committed to the decision anyway.','dc','Amazon Stripe Meta'],
+ ['Tell me about a time you were right but the team went another way.','dc','Amazon Netflix'],
+ ['Describe a time you had to say no to a request.','prio','Meta Amazon Microsoft'],
+ ['How do you decide what to work on when everything is urgent?','prio','Google Stripe Netflix'],
+ ['Tell me about a hard trade-off between speed and quality.','prio','Stripe OpenAI Meta'],
+ ['Tell me about a decision you made using data.','data','Amazon Meta Google'],
+ ['Describe a time the data contradicted your intuition.','data','Amazon Netflix'],
+ ['Tell me about a time you dug into details to find a root cause.','data','Amazon NVIDIA Stripe'],
+ ['Tell me about a time you simplified a complex system or process.','simp','Amazon Stripe Anthropic'],
+ ['Tell me about an idea of yours that the team adopted.','simp','Google Meta Apple'],
+ ['Tell me about the most innovative thing you\'ve built.','simp','NVIDIA Apple OpenAI'],
+ ['Tell me about a project you led across several teams.','lead','Meta Google Amazon'],
+ ['How do you lead a team? Give an example.','lead','Google Microsoft'],
+ ['Tell me about a time you set the technical direction for a project.','lead','Netflix OpenAI Meta'],
+ ['Tell me about a time your values were tested at work.','ethic','Anthropic Google Amazon'],
+ ['Tell me about raising a concern that was unpopular.','ethic','Anthropic Netflix Amazon'],
+ ['Tell me about a time you changed your mind about something important.','ethic','Anthropic Google'],
+ ['Who do you respect but disagree with, and why?','ethic','Anthropic'],
+ ['What is your biggest critique of our mission or approach?','ethic','Anthropic OpenAI'],
+ ['Tell me about a time you did the right thing at a cost to yourself.','ethic','Google Amazon Stripe'],
+ ['Why this company?','mot','Amazon Google Meta Microsoft Apple Netflix Stripe OpenAI Anthropic NVIDIA'],
+ ['How do you think about AI safety?','mot','OpenAI Anthropic'],
+ ['Why are you leaving your current role?','mot','Amazon Google Meta Microsoft Apple Netflix Stripe OpenAI Anthropic NVIDIA'],
+ ['Where do you want to be in five years?','mot','Google Microsoft Apple'],
+ ['Introduce yourself.','mot','Amazon Google Meta Microsoft Apple Netflix Stripe OpenAI Anthropic NVIDIA'],
+ ['How did you define success for a recent project?','deliv','OpenAI Meta'],
+ ['What is the hardest bug you\'ve debugged?','data','NVIDIA Apple Stripe'],
+ ['Tell me about a time you improved a process for your team.','simp','Amazon Microsoft'],
+ ['Tell me about a time you had to work with very limited resources.','own','Amazon NVIDIA'],
+ ['Tell me about a time you had to admit you were wrong.','fail','Anthropic Google Netflix'],
+ ['Describe a time you received unclear feedback from your manager.','fb','Meta Microsoft'],
+ ['Tell me about a time you balanced several projects at once.','prio','Amazon Apple'],
+ ['Tell me about a time you took ownership of an incident.','own','Stripe Netflix Amazon'],
+ ['What do you do when you disagree with a product decision?','dc','Meta Stripe Apple'],
+ ['Tell me about the work you\'re most proud of.','qual','Apple NVIDIA Netflix OpenAI'],
+ ['Tell me about a time you anticipated a problem before it happened.','own','Amazon Microsoft'],
+ ['Describe a time you had to deliver bad news.','fb','Netflix Google'],
+ ['Tell me about a long project. How did you keep it on track?','lead','Meta Amazon'],
+ ['Tell me about a time you made someone else successful.','ment','Google Netflix'],
+ ['Tell me about a time you challenged the status quo.','simp','Netflix Amazon Stripe'],
+ ['Tell me about a time you had to understand a system you didn\'t build.','learn','Stripe NVIDIA Google'],
+ ['What would you do in your first 90 days here?','mot','Microsoft Apple'],
+ ['Tell me about a time a teammate wasn\'t pulling their weight.','conf','Meta Amazon Microsoft'],
+ ['Tell me about a time you built trust with a new team.','infl','Amazon Microsoft'],
+ ['Tell me about a time you thought big beyond what was asked.','simp','Amazon OpenAI'],
+ ['Tell me about a time you balanced user privacy or safety with a feature.','ethic','Apple Anthropic Meta'],
+ ['Describe a time you worked fast with incomplete information and it went wrong.','amb','OpenAI Meta Amazon'],
+ ['How do you approach a problem you have never seen before?','learn','Google NVIDIA'],
+ ['Tell me about a time you persuaded people with data rather than authority.','infl','Amazon Meta Stripe']
+];
+let qco='';
+$('qcomp').innerHTML+=COMP.map(([k,n])=>`<option value="${k}">${n}</option>`).join('');
+$('qco').innerHTML=['All',...CS].map(c=>`<button type="button" data-c="${c==='All'?'':c}" aria-pressed="${c==='All'}">${c}</button>`).join('');
+$('pco').innerHTML+=CS.map(c=>`<option>${c}</option>`).join('');
+function bestStory(k){const s=st.stories.filter(s=>(s.tags||[]).includes(k));return s.length?s.map(x=>x.title).slice(0,2).join(' / '):''}
+function drawQ(){
+ const s=$('qs').value.trim().toLowerCase(),cp=$('qcomp').value;let n=0;
+ $('qbody').innerHTML=Q.map((q,i)=>{const ok=(!qco||q[2].split(' ').includes(qco))&&(!cp||q[1]===cp)&&(!s||q[0].toLowerCase().includes(s));if(!ok)return'';n++;const bs=bestStory(q[1]);
+  return `<tr><td class="c"><label class="ck"><input type="checkbox" data-q="${i}" ${st.qdone[i]?'checked':''} aria-label="Practised: ${esc(q[0])}"></label></td><td>${esc(q[0])}</td><td class="small">${esc(CN[q[1]])}</td><td class="small mute">${esc(q[2].split(' ').length===10?'Everywhere':q[2].split(' ').join(', '))}</td><td class="small">${bs?esc(bs):'<span class="mute">Gap: write one</span>'}</td></tr>`}).join('');
+ const d=Object.keys(st.qdone).length;$('qcount').textContent=`Showing ${n} of ${Q.length} · ${d} practised`+(qco?` · reported at ${qco}`:'');
+}
+$('qco').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;qco=b.dataset.c;$('qco').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawQ()});
+$('qs').addEventListener('input',drawQ);$('qcomp').addEventListener('change',drawQ);
+$('qbody').addEventListener('change',e=>{const c=e.target.closest('[data-q]');if(!c)return;if(c.checked)st.qdone[c.dataset.q]=Date.now();else delete st.qdone[c.dataset.q];save();drawQ()});
+
+/* practice */
+let tid=null,t0=0,curQ=null;
+const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+function stop(){clearInterval(tid);tid=null}
+$('pnext').onclick=()=>{stop();const co=$('pco').value;const pool=Q.map((q,i)=>i).filter(i=>!co||Q[i][2].split(' ').includes(co));curQ=pool[Math.floor(Math.random()*pool.length)];$('pq').textContent=Q[curQ][0];const bs=bestStory(Q[curQ][1]);$('pmeta').textContent=CN[Q[curQ][1]]+(bs?' · your story: '+bs:' · no story tagged yet');$('ptime').textContent='0:00';$('ptime').classList.remove('over');Object.keys(st.rub).forEach(k=>st.rub[k]=false);save();drawRub()};
+$('pstart').onclick=()=>{if(curQ===null)$('pnext').click();stop();t0=Date.now();tid=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);$('ptime').textContent=fmt(s);$('ptime').classList.toggle('over',s>=180)},250)};
+$('pstop').onclick=stop;
+const RB=['Opened with stakes in one sentence','Most of the time on my own actions, said "I"','Named a decision and the alternative I rejected','Another person\'s view appeared (who disagreed, who I convinced)','Ended with a number or concrete outcome','Reflection was specific, not a platitude','Finished in under 3 minutes'];
+function drawRub(){$('rub').innerHTML=RB.map((r,i)=>`<label><input type="checkbox" data-r="${i}" ${st.rub[i]?'checked':''}> ${esc(r)}</label>`).join('');const n=RB.filter((_,i)=>st.rub[i]).length;$('rubscore').textContent=`${n} of ${RB.length}. Re-record anything below 6.`}
+$('rub').addEventListener('change',e=>{const c=e.target.closest('[data-r]');if(!c)return;st.rub[c.dataset.r]=c.checked;save();drawRub()});
+drawRub();
+
+/* probes, levels, flags, ask */
+$('lad').innerHTML=['Your story (2–3 min)','"What exactly did you do?" — your specific actions, in order','"Why that and not X?" — the alternatives and your reasoning','"How did you know it worked?" — the metric, how you measured it','"What would you do differently?" and "What did the other person think?"'].map(x=>`<li>${esc(x)}</li>`).join('');
+$('probelist').innerHTML=['What was the hardest part, for you personally?','What did your manager think? What would they say about you here?','What happened six months later?','If you had to do it in half the time, what would you cut?','What was the cost of the outcome, and who paid it?','Was there data you wish you had?','How did you get the other team to care?','What did you learn that you still use?'].map(x=>`<li style="margin-bottom:6px">${esc(x)}</li>`).join('');
+$('lvl').innerHTML=[
+ ['Mid (SDE II, L4, E4)','Your own features, owned end to end inside one team','Resolved with a peer through data or a prototype','Clarified unclear requirements yourself and shipped'],
+ ['Senior (L5, E5, SDE III)','Projects across teams lasting more than a quarter; you set direction for others','Changed another team\'s plan or a senior person\'s mind','Defined the problem itself when the goal was vague'],
+ ['Staff (L6, E6, Principal)','Org-wide direction, multi-quarter strategy, others\' growth','Aligned leaders with competing goals; owned the trade-off','Picked which problems the org should solve at all']
+].map(r=>`<tr><td><b style="font-weight:500">${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('');
+$('rf').innerHTML=[
+ ['"We" all the way through','"We decided… we built… we shipped."','Say what you did. Use "we" only for the team outcome.'],
+ ['Blaming others','"The PM kept changing things, QA was slow."','Describe what you did about it and what you\'d do earlier next time.'],
+ ['No conflict ever','"I get along with everyone."','Bring a real disagreement and show how you handled it respectfully.'],
+ ['A failure that is secretly a strength','"I work too hard."','Pick a real mistake with real cost, and the change you made after.'],
+ ['No numbers','"It went really well."','Give a metric, even approximate: "cut p95 from about 800 ms to 200 ms".'],
+ ['Rambling setup','Two minutes of background before any action.','One sentence of stakes, then straight to your actions.'],
+ ['Rehearsed and wooden','Memorised script; falls apart on follow-up.','Know the bullet points, not the sentences. Practise being interrupted.'],
+ ['Old or junior stories','A university project for a senior role.','Use the last 2–3 years, at the scope of the level you want.'],
+ ['Bad-mouthing an employer','"My company is a mess."','Frame leaving as moving towards something specific.']
+].map(r=>`<tr><td><b style="font-weight:500">${esc(r[0])}</b></td><td class="small">${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('');
+$('askg').innerHTML=['What does a great first six months look like in this role?','What is the hardest technical problem the team is facing right now?','How does the team decide what to build next?','What do engineers who do well here have in common?','How is on-call and incident follow-up handled?','What has changed most on the team in the past year?'].map(x=>`<li style="margin-bottom:6px">${esc(x)}</li>`).join('');
+$('askc').innerHTML=[['Amazon','Which Leadership Principle do you see the team struggle with most?'],['Google','How do projects get staffed when priorities shift?'],['Meta','How does the team balance shipping fast with long-term quality?'],['Stripe','How do you keep users first as the API surface grows?'],['Netflix','How does the keeper test work in practice on this team?'],['OpenAI','How does safety review fit into the team\'s release process?'],['Anthropic','Where have you seen the team trade speed for safety, and how was it decided?'],['NVIDIA','How close does this team work with hardware or research groups?']].map(([c,q])=>`<li style="margin-bottom:6px"><b style="font-weight:500">${c}:</b> ${esc(q)}</li>`).join('');
+
+/* plan */
+const PL=['Week 5: list 15 candidate stories from your last 3 years (titles only).','Week 6: write 4 of them in full in the story bank above.','Week 7: write 4 more; aim for no striped gaps in coverage.','Week 8: draft "tell me about yourself" and record it; get to 90 seconds.','Week 9: add numbers to every result; ask former teammates if you need to.','Week 10: tag stories to Amazon\'s 16 principles (two stories per principle).','Week 11: write a "why us" for each target company; read their values page.','Week 12: answer 10 questions timed and recorded; score each with the rubric.','Week 13: mock with a friend who interrupts with follow-ups (3 levels deep).','Week 14: company-specific mock: Anthropic or OpenAI values, or Amazon Bar Raiser style.','Week 15: full-loop simulation from your tracker, including the behavioural round.','Week 16: refresh numbers and names the night before each loop; no new stories.'];
+$('plist').innerHTML=PL.map((x,i)=>`<li class="${st.plan[i]?'done':''}"><label class="ck"><input type="checkbox" data-p="${i}" ${st.plan[i]?'checked':''} aria-label="Done: ${esc(x)}"></label><div class="t">${esc(x)}</div></li>`).join('');
+$('plist').addEventListener('change',e=>{const c=e.target.closest('[data-p]');if(!c)return;st.plan[c.dataset.p]=c.checked;save();c.closest('li').classList.toggle('done',c.checked)});
+
+/* library */
+const LB=[
+ ['Company pages',[['Amazon Leadership Principles','https://www.amazon.jobs/en/principles'],['Amazon: how Bar Raisers work','https://www.aboutamazon.com/news/workplace/how-amazon-hires'],['Netflix culture memo','https://jobs.netflix.com/culture'],['Stripe: how Stripe works','https://stripe.com/jobs/culture'],['OpenAI Charter','https://openai.com/charter/'],['OpenAI interview guide','https://openai.com/interview-guide/'],['Anthropic company and values','https://www.anthropic.com/company']]],
+ ['Guides',[['interviewing.io: how Meta evaluates behavioural','https://interviewing.io/blog/how-software-engineering-behavioral-interviews-are-evaluated-meta'],['IGotAnOffer: Googleyness and leadership','https://igotanoffer.com/blogs/tech/googleyness-leadership-interview-questions'],['IGotAnOffer: OpenAI behavioural','https://igotanoffer.com/en/advice/openai-behavioral-interview'],['Landucci: Anthropic culture interview','https://www.kevinlanducci.com/anthropic-culture-interview'],['Tech Interview Handbook: behavioural','https://www.techinterviewhandbook.org/behavioral-interview/']]],
+ ['Candidate reports',[['LeetCode Discuss: Googleyness questions 2025–26','https://leetcode.com/discuss/post/8367035/google-googliness-round-2025-and-2026-by-qemm'],['LeetCode Discuss: Amazon SDE II, Jan 2026','https://leetcode.com/discuss/post/7554515/amazon-sde-2-jan-2026-offer-interview-ex-2gkm/'],['Your tracker: Interview Experiences sheet (446 posts)',null]]],
+ ['Books',[['The Staff Engineer\'s Path, Tanya Reilly (scope at senior levels)','https://www.oreilly.com/library/view/the-staff-engineers/9781098118723/'],['Beyond Cracking the Coding Interview (behavioural chapters)','https://interviewing.io/blog/we-co-wrote-the-official-sequel-to-cracking-the-coding-interview-introducing-beyond-ctci']]]
+];
+$('lib').innerHTML=LB.map(g=>`<section><h3>${g[0]}</h3><ul>${g[1].map(x=>`<li>${x[1]?`<a href="${x[1]}">${esc(x[0])}</a>`:esc(x[0])}</li>`).join('')}</ul></section>`).join('');
+
+draw();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+<script src="../common/lw.js"></script>
+<script src="../app-links.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heaps &amp; Priority Queues Mastery Guide — Part 6: Interview Strategy &amp; Quick Reference</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Heaps priority queues</p><h1>Heaps &amp; Priority Queues Mastery Guide — Part 6: Interview Strategy &amp; Quick Reference</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/heaps_priority_queues/part-06"</p>
+<hr>
+<h1 id="heaps-priority-queues-mastery-guide-part-6-interview-strategy-quick-reference">Heaps &amp; Priority Queues Mastery Guide — Part 6: Interview Strategy &amp; Quick Reference</h1>
+<h2 id="introduction-turning-knowledge-into-performance">Introduction: Turning Knowledge Into Performance</h2>
+<p>Knowing heaps and <em>deploying</em> them under pressure are different skills. With heaps, the gap is almost always one decision made wrong: <strong>which heap — min or max?</strong> Get that backward and an otherwise-correct solution returns the opposite answer. This part is the bridge: a repeatable attack for any unseen problem, a flowchart from phrasing to pattern, the templates to reproduce from memory, the bugs that sink most candidates, and what to actually say out loud. Read it the week before an interview, then again the night before.</p>
+<hr>
+<h2 id="chapter-1-the-5-minute-analysis-framework">Chapter 1: The 5-Minute Analysis Framework</h2>
+<h3 id="step-1-is-this-a-heap-problem-1-minute">Step 1: Is This a Heap Problem? (1 minute)</h3>
+<p>Look for the tells: <strong>"top K," "K closest/largest/smallest/most frequent," "median of a stream," "merge K sorted," "schedule by priority," "repeatedly take the best."</strong> The deepest signal: <em>does my algorithm repeatedly need the minimum or maximum of a changing set?</em> If yes, a heap turns that O(n) scan into O(log n).</p>
+<h3 id="step-2-which-pattern-1-minute">Step 2: Which Pattern? (1 minute)</h3>
+<ul>
+<li>top-K / K-closest → <strong>fixed-size-k heap</strong></li>
+<li>merge K sorted → <strong>k-way merge (heap of heads)</strong></li>
+<li>running / sliding median → <strong>two heaps</strong></li>
+<li>schedule / process by priority → <strong>heap-driven greedy loop</strong></li>
+</ul>
+<h3 id="step-3-min-heap-or-max-heap-1-minute-the-decision-that-matters-most">Step 3: Min-Heap or Max-Heap? (1 minute — the decision that matters most)</h3>
+<ul>
+<li><strong>k largest / most frequent / k-th largest</strong> → <strong>min-heap</strong> of size k (evict the weakest).</li>
+<li><strong>k smallest / k closest</strong> → <strong>max-heap</strong> of size k (evict the farthest/largest).</li>
+<li><strong>always take the largest</strong> (Last Stone Weight) → <strong>max-heap</strong>.</li>
+<li><strong>always take the smallest / cheapest / earliest</strong> (Connect Sticks, Meeting Rooms) → <strong>min-heap</strong>.</li>
+<li><strong>median</strong> → max-heap (lower half) + min-heap (upper half).</li>
+</ul>
+<p>State the inversion to yourself: <em>"I want the k largest, so I keep a min-heap and evict its smallest."</em> Saying it out loud prevents the #1 heap bug.</p>
+<h3 id="step-4-define-the-comparator-1-minute">Step 4: Define the Comparator (1 minute)</h3>
+<p>What field orders the heap (value, distance, frequency, deadline, ratio)? Any tiebreak? Remember: <strong><code>greater</code> / "return a &gt; b" → min-heap; <code>less</code> / "return a &lt; b" → max-heap.</strong> For a size-k heap, write the comparator as "what should be evicted first."</p>
+<h3 id="step-5-state-approach-and-complexity-1-minute">Step 5: State Approach and Complexity (1 minute)</h3>
+<p>One sentence: <em>"Count frequencies, then keep a size-k min-heap by frequency, evicting the least frequent. O(n + u log k) time, O(u) space."</em> If you can say it, you're ready to code.</p>
+<hr>
+<h2 id="chapter-2-pattern-recognition-flowchart">Chapter 2: Pattern Recognition Flowchart</h2>
+<pre><code>Does the algorithm repeatedly need the MIN or MAX of a changing set? (or one of the tells below?)
+│
+├─ NO -&gt; probably not a heap problem
+│
+└─ YES
+   │
+   ├─ &quot;top K / K largest / K smallest / K closest / K most frequent&quot;
+   │     └─ FIXED-SIZE-K HEAP
+   │        k largest/most-frequent -&gt; MIN-heap of size k
+   │        k smallest/closest      -&gt; MAX-heap of size k
+   │
+   ├─ &quot;merge K sorted lists/arrays&quot; or &quot;K-th smallest across sorted sources&quot;
+   │     └─ K-WAY MERGE: min-heap of the current heads (carry source context)
+   │
+   ├─ &quot;median of a stream / sliding window median&quot;
+   │     └─ TWO HEAPS (max-heap low + min-heap high), balanced
+   │        sliding window -&gt; add LAZY DELETION (or use a multiset)
+   │
+   ├─ &quot;schedule / process by priority / most urgent / cheapest, repeatedly&quot;
+   │     └─ HEAP-DRIVEN GREEDY LOOP
+   │        + cooldown queue (Task Scheduler) / hold-previous (Reorganize String)
+   │
+   ├─ &quot;pick K to optimize, gated by a second criterion&quot;
+   │     └─ SORT by the gate, HEAP by the value (IPO, Hire K Workers, Max Subseq Score)
+   │
+   ├─ &quot;least-cost path where cost is a max / fill level (grid)&quot;
+   │     └─ HEAP-DRIVEN BFS (Trapping Rain Water II, Swim in Rising Water)
+   │
+   └─ &quot;intervals/events with a changing maximum&quot;
+         └─ SWEEP LINE + max-heap / multiset (Skyline, Meeting Rooms II)
+</code></pre>
+<hr>
+<h2 id="chapter-3-the-template-library">Chapter 3: The Template Library</h2>
+<p>Reproduce these from memory. They cover the large majority of problems.</p>
+<h3 id="template-1-fixed-size-k-heap">Template 1: Fixed-Size-K Heap</h3>
+<pre><code class="language-cpp">// k LARGEST -&gt; min-heap; k SMALLEST -&gt; max-heap (flip the comparator).
+priority_queue&lt;int, vector&lt;int&gt;, greater&lt;int&gt;&gt; heap;   // min-heap (for k largest)
+for (int x : stream) {
+    heap.push(x);
+    if ((int)heap.size() &gt; k) heap.pop();
+}
+// heap.top() == k-th largest; the heap holds the k largest.
+</code></pre>
+<h3 id="template-2-k-way-merge">Template 2: K-Way Merge</h3>
+<pre><code class="language-cpp">using T = tuple&lt;int,int,int&gt;;                          // {value, sourceIdx, elemIdx}
+priority_queue&lt;T, vector&lt;T&gt;, greater&lt;&gt;&gt; pq;
+for (int i = 0; i &lt; k; i++) if (!src[i].empty()) pq.push({src[i][0], i, 0});
+while (!pq.empty()) {
+    auto [v, s, e] = pq.top(); pq.pop();
+    // use v
+    if (e + 1 &lt; (int)src[s].size()) pq.push({src[s][e+1], s, e+1});
+}
+</code></pre>
+<h3 id="template-3-two-heaps-running-median">Template 3: Two Heaps (running median)</h3>
+<pre><code class="language-cpp">priority_queue&lt;int&gt; lo;                                // max-heap (lower half)
+priority_queue&lt;int, vector&lt;int&gt;, greater&lt;int&gt;&gt; hi;    // min-heap (upper half)
+void addNum(int x) {
+    lo.push(x);
+    hi.push(lo.top()); lo.pop();                       // push-then-shift keeps order
+    if (hi.size() &gt; lo.size()) { lo.push(hi.top()); hi.pop(); }
+}
+double median() { return lo.size() &gt; hi.size() ? lo.top() : (lo.top()+hi.top())/2.0; }
+</code></pre>
+<h3 id="template-4-heap-driven-greedy-loop">Template 4: Heap-Driven Greedy Loop</h3>
+<pre><code class="language-cpp">priority_queue&lt;...&gt; pq;                                // ordered by greedy priority
+// seed pq
+while (!pq.empty()) {
+    auto best = pq.top(); pq.pop();
+    // act on best; possibly push new/modified items back
+}
+</code></pre>
+<h3 id="template-5-custom-comparator-the-cheat-sheet">Template 5: Custom Comparator (the cheat sheet)</h3>
+<pre><code class="language-cpp">priority_queue&lt;int&gt; maxHeap;                                       // max-heap (default)
+priority_queue&lt;int, vector&lt;int&gt;, greater&lt;int&gt;&gt; minHeap;           // min-heap
+// Min-heap by a field:
+auto cmp = [](const Node&amp; a, const Node&amp; b){ return a.key &gt; b.key; };  // &quot;&gt;&quot; -&gt; min-heap
+priority_queue&lt;Node, vector&lt;Node&gt;, decltype(cmp)&gt; pq(cmp);
+</code></pre>
+<h3 id="template-6-lazy-deletion">Template 6: Lazy Deletion</h3>
+<pre><code class="language-cpp">unordered_map&lt;int,int&gt; deleted;        // value -&gt; pending removals
+auto prune = [&amp;](auto&amp; pq){ while (!pq.empty() &amp;&amp; deleted[pq.top()] &gt; 0) { deleted[pq.top()]--; pq.pop(); } };
+// to remove x: deleted[x]++;  then prune before reading the top.
+</code></pre>
+<hr>
+<h2 id="chapter-4-complexity-cheat-sheet">Chapter 4: Complexity Cheat Sheet</h2>
+<table>
+<thead>
+<tr>
+<th>Operation / Pattern</th>
+<th>Time</th>
+<th>Space</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>push / pop</td>
+<td>O(log n)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>top / peek</td>
+<td>O(1)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>build heap (heapify)</td>
+<td>O(n)</td>
+<td>O(1) extra</td>
+</tr>
+<tr>
+<td>heapsort</td>
+<td>O(n log n)</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>top-K (size-k heap)</td>
+<td>O(n log k)</td>
+<td>O(k)</td>
+</tr>
+<tr>
+<td>k-way merge of N items, k sources</td>
+<td>O(N log k)</td>
+<td>O(k)</td>
+</tr>
+<tr>
+<td>running median (two heaps)</td>
+<td>O(log n) per add</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>sliding-window median</td>
+<td>O(n log k)</td>
+<td>O(k)</td>
+</tr>
+<tr>
+<td>heap-driven greedy (n ops)</td>
+<td>O(n log n)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>heap-driven BFS (grid)</td>
+<td>O(mn log(mn))</td>
+<td>O(mn)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="quick-rules-of-thumb">Quick Rules of Thumb</h3>
+<ul>
+<li>Top-K is <strong>O(n log k)</strong> — far better than O(n log n) sorting when k ≪ n. Mention this tradeoff.</li>
+<li>Building from a range <strong>heapifies in O(n)</strong>; prefer it to n pushes.</li>
+<li>A heap gives O(1) access to <em>one</em> extreme only — if you need both ends, the median, or arbitrary deletion, you need two heaps, lazy deletion, or a <code>multiset</code>.</li>
+<li>Quickselect finds the k-th element in O(n) average — mention it as the alternative to a heap for one-off k-th queries.</li>
+</ul>
+<hr>
+<h2 id="chapter-5-common-mistakes-and-how-to-avoid-them">Chapter 5: Common Mistakes and How to Avoid Them</h2>
+<h3 id="mistake-1-wrong-heap-direction-the-big-one">Mistake 1: Wrong Heap Direction (the big one)</h3>
+<p>Using a max-heap for "k largest" (it keeps the <em>biggest</em>, but you can't evict efficiently) instead of a min-heap. <strong>k largest → min-heap; k smallest → max-heap.</strong> Say the inversion out loud before coding, every time.</p>
+<h3 id="mistake-2-forgetting-priority_queue-is-a-max-heap-by-default">Mistake 2: Forgetting <code>priority_queue</code> Is a Max-Heap by Default</h3>
+<p>In C++, <code>priority_queue&lt;int&gt;</code> puts the <strong>largest</strong> on top. For a min-heap you must pass <code>greater&lt;int&gt;</code>. Forgetting this silently inverts your answer.</p>
+<h3 id="mistake-3-comparator-direction-confusion">Mistake 3: Comparator Direction Confusion</h3>
+<p>The comparator means "less than," and the <em>greatest</em> element ends up on top. So <code>return a &gt; b</code> builds a <strong>min-heap</strong>. When unsure, push two known values and check <code>top()</code> — a five-second sanity check.</p>
+<h3 id="mistake-4-losing-context-in-k-way-merge">Mistake 4: Losing Context in K-Way Merge</h3>
+<p>Pushing only the value, then being unable to find its successor. Each heap entry must carry <strong>which source and which index</strong> it came from. Use a tuple/struct.</p>
+<h3 id="mistake-5-trying-to-delete-an-arbitrary-element">Mistake 5: Trying to Delete an Arbitrary Element</h3>
+<p>A heap can only remove its top. For sliding windows or interval-end removals, use <strong>lazy deletion</strong> (mark stale, skip on surface) or a <strong><code>multiset</code></strong>. Don't write <code>pq.erase(...)</code> — it doesn't exist.</p>
+<h3 id="mistake-6-unbalanced-two-heaps">Mistake 6: Unbalanced Two Heaps</h3>
+<p>For the median, the two heaps' sizes must stay within 1 of each other, and every element in the low heap must be ≤ every element in the high heap. Use the <strong>push-then-shift</strong> dance, then rebalance sizes — don't insert by raw comparison.</p>
+<h3 id="mistake-7-integer-overflow-wrong-distance-metric">Mistake 7: Integer Overflow / Wrong Distance Metric</h3>
+<p>Sums and products in greedy heap loops overflow <code>int</code> — use <code>long long</code>. For "k closest," compare <strong>squared</strong> distances (no <code>sqrt</code>, no precision loss).</p>
+<hr>
+<h2 id="chapter-6-communication-during-interviews">Chapter 6: Communication During Interviews</h2>
+<h3 id="how-to-explain-your-approach">How to Explain Your Approach</h3>
+<p>Lead with the pattern and the heap choice: <em>"This is top-K, so I'll keep a size-k heap. Since I want the k largest, it's a min-heap — its top is the weakest champion, which I evict when a bigger element arrives. O(n log k) time, O(k) space."</em> Naming the pattern, the direction, and <em>why</em> the direction is correct is the strongest signal you can send.</p>
+<h3 id="justify-the-heap-direction-explicitly">Justify the Heap Direction Explicitly</h3>
+<p>Say it: <em>"A min-heap for the k largest is counterintuitive, but it lets me evict the smallest of my current best in O(log k) — a max-heap couldn't surface the one to drop."</em> Demonstrating you understand <em>why</em> the inversion works (not just that it does) separates a solid candidate from a memorizer.</p>
+<h3 id="when-youre-stuck">When You're Stuck</h3>
+<ul>
+<li>"Does my inner loop repeatedly ask for the min or max of a changing set? If so, a heap replaces that scan."</li>
+<li>"Is this top-K, k-way merge, two-heaps, or a greedy scheduler? Naming the pattern picks the structure."</li>
+<li>"What field orders the priority, and do I want the largest or smallest of it on top?"</li>
+</ul>
+<h3 id="recovering-from-a-bug">Recovering From a Bug</h3>
+<p>If the answer is inverted, the heap direction is the first suspect: <em>"I'm getting the smallest instead of the largest — I used a max-heap when I needed a min-heap for top-K. Let me flip the comparator to <code>greater</code>."</em> Catching a direction bug by reasoning about it is a positive signal; calm correction beats silent panic.</p>
+<hr>
+<h2 id="chapter-7-the-phased-study-plan">Chapter 7: The Phased Study Plan</h2>
+<h3 id="phase-1-mechanics-top-k-days-14">Phase 1: Mechanics &amp; Top-K (Days 1–4)</h3>
+<ul>
+<li>Kth Largest Element in an Array (215), in a Stream (703)</li>
+<li>Last Stone Weight (1046)</li>
+<li>K Closest Points to Origin (973)</li>
+<li>(Implement push/pop/siftup/siftdown and heapify by hand once.)</li>
+</ul>
+<h3 id="phase-2-top-k-greedy-days-59">Phase 2: Top-K &amp; Greedy (Days 5–9)</h3>
+<ul>
+<li>Top K Frequent Elements (347), Frequent Words (692)</li>
+<li>Minimum Cost to Connect Sticks (1167)</li>
+<li>Sort Characters By Frequency (451)</li>
+<li>Maximum Product After K Increments (2530)</li>
+</ul>
+<h3 id="phase-3-k-way-merge-two-heaps-days-1015">Phase 3: K-Way Merge &amp; Two Heaps (Days 10–15)</h3>
+<ul>
+<li>Merge k Sorted Lists (23)</li>
+<li>Find K Pairs with Smallest Sums (373)</li>
+<li>Kth Smallest in a Sorted Matrix (378)</li>
+<li>Find Median from Data Stream (295)</li>
+</ul>
+<h3 id="phase-4-scheduling-days-1621">Phase 4: Scheduling (Days 16–21)</h3>
+<ul>
+<li>Task Scheduler (621), Reorganize String (767)</li>
+<li>Meeting Rooms II (253)</li>
+<li>Single-Threaded CPU (1834)</li>
+<li>IPO (502)</li>
+</ul>
+<h3 id="phase-5-advanced-days-22">Phase 5: Advanced (Days 22+)</h3>
+<ul>
+<li>Sliding Window Median (480) — lazy deletion</li>
+<li>Smallest Range Covering K Lists (632)</li>
+<li>Minimum Cost to Hire K Workers (857)</li>
+<li>Trapping Rain Water II (407), Swim in Rising Water (778)</li>
+<li>The Skyline Problem (218)</li>
+</ul>
+<hr>
+<h2 id="chapter-8-final-checklist-before-your-interview">Chapter 8: Final Checklist Before Your Interview</h2>
+<h3 id="the-night-before">The Night Before</h3>
+<ul>
+<li>Reproduce all six templates (Ch. 3) from a blank page, no reference.</li>
+<li>Re-derive the inversion: <em>why</em> k largest needs a min-heap (you evict the weakest champion).</li>
+<li>Re-solve one problem from each pattern: top-K, k-way merge, two heaps, greedy loop.</li>
+</ul>
+<h3 id="30-minutes-before">30 Minutes Before</h3>
+<ul>
+<li>Recite the direction rule: <strong>k largest → min-heap; k smallest → max-heap.</strong></li>
+<li>Recite the C++ defaults: <strong><code>priority_queue&lt;int&gt;</code> is a max-heap; <code>greater&lt;int&gt;</code> makes a min-heap; <code>return a &gt; b</code> → min-heap.</strong></li>
+<li>Recite the four patterns: <strong>fixed-size-k, k-way merge, two heaps, greedy loop.</strong></li>
+</ul>
+<h3 id="during-the-problem">During the Problem</h3>
+<ul>
+<li>Confirm it's "repeatedly need the extreme of a changing set."</li>
+<li>Name the pattern, then say the heap direction <em>and why</em> out loud.</li>
+<li>Define the comparator (ordering field + tiebreak); for size-k, write it as "what to evict first."</li>
+<li>For k-way merge, store source context; for sliding windows, plan lazy deletion.</li>
+<li>State complexity as O(n log k) (or whichever) before coding.</li>
+</ul>
+<h3 id="if-you-get-stuck">If You Get Stuck</h3>
+<ul>
+<li>Default to "is this top-K, merge-k, two-heaps, or scheduling?" — one will fit.</li>
+<li>If you need an operation the heap lacks (arbitrary delete, both ends), reach for two heaps, lazy deletion, or a <code>multiset</code>.</li>
+<li>If an inverted answer appears, suspect the heap direction first.</li>
+</ul>
+<hr>
+<h2 id="conclusion-youre-ready">Conclusion: You're Ready</h2>
+<p>Heaps reward one instinct above all: <strong>spotting "repeatedly take the best," then picking the right direction.</strong> Almost every problem in this guide is one of four moves — keep the k best in a size-k heap, merge sorted sources with a heap of heads, straddle the median with two heaps, or drive a greedy loop by priority. The field that orders the heap changes (value, distance, frequency, deadline, ratio), but the patterns never do, and the goal is always the same: replace an O(n) "find the extreme" scan with an O(log n) heap operation.</p>
+<p>The candidates who do well aren't the ones with the most memorized solutions. They're the ones who, faced with something unfamiliar, calmly ask "do I keep needing the min or max here? top-K, merge, median, or schedule? min-heap or max-heap, and why?" — and then reach for the matching template with the comparator and direction discipline that heaps demand.</p>
+<p>Now close the guide, open a blank file, and rebuild the six templates from memory. When you can write each one — and explain <em>why</em> the k largest need a min-heap, <em>why</em> <code>greater</code> makes a min-heap, and <em>why</em> lazy deletion beats fighting the heap — you're ready.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/heaps_priority_queues/part6.html">Mark as read</button></div>
+<nav class="band pn"><a href="part5.html"><span>Previous</span>Heaps &amp; Priority Queues Mastery Guide — Part 5: Hard Problems &amp; Advanced Techniques</a><a href="part7.html"><span>Next</span>Heaps &amp; Priority Queues — Part 7: Recognition Training + CSES/CF Ladder</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

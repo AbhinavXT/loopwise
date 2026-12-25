@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tree Mastery Guide (Adjacency List) — Part 3: Easy-Medium Problems</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Adjacency list</p><h1>Tree Mastery Guide (Adjacency List) — Part 3: Easy-Medium Problems</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/adjacency_list/part-03"</p>
+<hr>
+<h1 id="tree-mastery-guide-adjacency-list-part-3-easy-medium-problems">Tree Mastery Guide (Adjacency List) — Part 3: Easy-Medium Problems</h1>
+<h2 id="introduction-building-your-problem-solving-toolkit">Introduction: Building Your Problem-Solving Toolkit</h2>
+<p>The problems in this part are the <strong>building blocks</strong> of harder problems. When you encounter a Hard problem, you'll recognize pieces of these patterns. We'll solve each problem multiple ways and trace through the logic step by step.</p>
+<hr>
+<h2 id="chapter-1-tree-distances-i-your-first-rerooting-problem">Chapter 1: Tree Distances I — Your First Rerooting Problem</h2>
+<h3 id="problem-statement-cses-1132">Problem Statement (CSES 1132)</h3>
+<p>Given a tree of n nodes, for each node, find the <strong>maximum distance</strong> to any other node.</p>
+<p><strong>Example:</strong></p>
+<pre><code>Input:
+5
+1 2
+1 3
+3 4
+3 5
+
+Tree:
+    1
+   / \
+  2   3
+     / \
+    4   5
+
+Output:
+2 3 2 3 3
+
+Explanation:
+- From node 1: farthest is 4 or 5 (distance 2)
+- From node 2: farthest is 4 or 5 (distance 3)
+- From node 3: farthest is 2 (distance 2)
+- From node 4: farthest is 2 (distance 3)
+- From node 5: farthest is 2 (distance 3)
+</code></pre>
+<h3 id="the-naive-approach-too-slow">The Naive Approach (Too Slow)</h3>
+<p>For each node, run BFS/DFS to find the farthest node. This is O(n²) — too slow for n = 200,000.</p>
+<h3 id="the-insight-information-comes-from-two-directions">The Insight: Information Comes from Two Directions</h3>
+<p>For any node <code>u</code>, the farthest node is either:</p>
+<ol>
+<li><strong>In one of u's subtrees</strong> (when tree is rooted at some node)</li>
+<li><strong>Outside u's subtrees</strong> (going through u's parent)</li>
+</ol>
+<p>We need to compute both and take the maximum!</p>
+<h3 id="the-two-pass-approach">The Two-Pass Approach</h3>
+<p><strong>Pass 1 (Bottom-Up)</strong>: For each node, compute the farthest distance going <strong>down</strong> into its subtrees.</p>
+<p><strong>Pass 2 (Top-Down)</strong>: For each node, compute the farthest distance going <strong>up</strong> through its parent.</p>
+<h3 id="pass-1-computing-down-distances">Pass 1: Computing "Down" Distances</h3>
+<p>For each node, we need the <strong>two longest</strong> paths going down (not just one) because:</p>
+<ul>
+<li>When computing the "up" distance for a child, we can't use the path that goes through that child!</li>
+<li>We need an alternative path.</li>
+</ul>
+<pre><code class="language-cpp">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+const int MAXN = 200005;
+vector&lt;int&gt; adj[MAXN];
+int down1[MAXN];  // Longest path going down
+int down2[MAXN];  // Second longest path going down
+int up[MAXN];     // Longest path going up (through parent)
+int n;
+
+void dfs1(int node, int parent) {
+    down1[node] = down2[node] = 0;
+
+    for (int child : adj[node]) {
+        if (child != parent) {
+            dfs1(child, node);
+
+            int dist = down1[child] + 1;  // Distance through this child
+
+            if (dist &gt; down1[node]) {
+                down2[node] = down1[node];
+                down1[node] = dist;
+            } else if (dist &gt; down2[node]) {
+                down2[node] = dist;
+            }
+        }
+    }
+}
+</code></pre>
+<p><strong>Trace for our example:</strong></p>
+<pre><code>dfs1(2, 1): leaf, down1[2] = 0
+dfs1(4, 3): leaf, down1[4] = 0
+dfs1(5, 3): leaf, down1[5] = 0
+dfs1(3, 1): 
+    From child 4: dist = 0 + 1 = 1, down1[3] = 1
+    From child 5: dist = 0 + 1 = 1, down2[3] = 1
+dfs1(1, -1):
+    From child 2: dist = 0 + 1 = 1, down1[1] = 1
+    From child 3: dist = 1 + 1 = 2, down1[1] = 2, down2[1] = 1
+
+Results after Pass 1:
+- down1[1] = 2, down2[1] = 1
+- down1[2] = 0
+- down1[3] = 1, down2[3] = 1
+- down1[4] = 0
+- down1[5] = 0
+</code></pre>
+<h3 id="pass-2-computing-up-distances">Pass 2: Computing "Up" Distances</h3>
+<p>For each node, the "up" distance is the longest path going through its parent. This is:</p>
+<ul>
+<li>1 (edge to parent) + max(parent's "up", parent's other "down" paths)</li>
+</ul>
+<pre><code class="language-cpp">void dfs2(int node, int parent) {
+    for (int child : adj[node]) {
+        if (child != parent) {
+            // The &quot;up&quot; distance for child goes through us (node)
+            // It can either:
+            // 1. Continue upward through our parent: up[node] + 1
+            // 2. Go down through our OTHER children: best_down_not_through_child + 1
+
+            int downNotThroughChild;
+            if (down1[child] + 1 == down1[node]) {
+                // The longest down path goes through this child
+                // Use the second longest
+                downNotThroughChild = down2[node];
+            } else {
+                // The longest down path doesn't go through this child
+                // Safe to use it
+                downNotThroughChild = down1[node];
+            }
+
+            up[child] = max(up[node], downNotThroughChild) + 1;
+
+            dfs2(child, node);
+        }
+    }
+}
+</code></pre>
+<p><strong>Trace for our example:</strong></p>
+<pre><code>up[1] = 0 (root has no &quot;up&quot;)
+
+dfs2(1, -1):
+    Process child 2:
+        down1[2] + 1 = 1 == down1[1]? No (1 != 2)
+        So downNotThroughChild = down1[1] = 2
+        up[2] = max(up[1], 2) + 1 = max(0, 2) + 1 = 3
+
+    Process child 3:
+        down1[3] + 1 = 2 == down1[1]? Yes!
+        So downNotThroughChild = down2[1] = 1
+        up[3] = max(up[1], 1) + 1 = max(0, 1) + 1 = 2
+
+    Recurse into children...
+
+dfs2(3, 1):
+    Process child 4:
+        down1[4] + 1 = 1 == down1[3]? Yes!
+        So downNotThroughChild = down2[3] = 1
+        up[4] = max(up[3], 1) + 1 = max(2, 1) + 1 = 3
+
+    Process child 5:
+        down1[5] + 1 = 1 == down1[3]? Yes!
+        So downNotThroughChild = down2[3] = 1
+        up[5] = max(up[3], 1) + 1 = max(2, 1) + 1 = 3
+
+Results after Pass 2:
+- up[1] = 0
+- up[2] = 3
+- up[3] = 2
+- up[4] = 3
+- up[5] = 3
+</code></pre>
+<h3 id="the-final-answer">The Final Answer</h3>
+<p>For each node, the answer is <code>max(down1[node], up[node])</code>:</p>
+<pre><code>answer[1] = max(2, 0) = 2
+answer[2] = max(0, 3) = 3
+answer[3] = max(1, 2) = 2
+answer[4] = max(0, 3) = 3
+answer[5] = max(0, 3) = 3
+</code></pre>
+<p>Output: <code>2 3 2 3 3</code> ✓</p>
+<h3 id="complete-solution">Complete Solution</h3>
+<pre><code class="language-cpp">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+const int MAXN = 200005;
+vector&lt;int&gt; adj[MAXN];
+int down1[MAXN], down2[MAXN], up[MAXN];
+int n;
+
+void dfs1(int u, int p) {
+    down1[u] = down2[u] = 0;
+    for (int v : adj[u]) {
+        if (v != p) {
+            dfs1(v, u);
+            int d = down1[v] + 1;
+            if (d &gt; down1[u]) {
+                down2[u] = down1[u];
+                down1[u] = d;
+            } else if (d &gt; down2[u]) {
+                down2[u] = d;
+            }
+        }
+    }
+}
+
+void dfs2(int u, int p) {
+    for (int v : adj[u]) {
+        if (v != p) {
+            int other = (down1[v] + 1 == down1[u]) ? down2[u] : down1[u];
+            up[v] = max(up[u], other) + 1;
+            dfs2(v, u);
+        }
+    }
+}
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    cin &gt;&gt; n;
+    for (int i = 0; i &lt; n - 1; i++) {
+        int a, b;
+        cin &gt;&gt; a &gt;&gt; b;
+        adj[a].push_back(b);
+        adj[b].push_back(a);
+    }
+
+    dfs1(1, 0);
+    up[1] = 0;
+    dfs2(1, 0);
+
+    for (int i = 1; i &lt;= n; i++) {
+        cout &lt;&lt; max(down1[i], up[i]) &lt;&lt; &quot; \n&quot;[i == n];
+    }
+
+    return 0;
+}
+</code></pre>
+<h3 id="why-this-is-called-rerooting">Why This Is Called "Rerooting"</h3>
+<p>Conceptually, we're computing the answer for every possible root:</p>
+<ul>
+<li>If node <code>u</code> were the root, its answer would be <code>down1[u]</code></li>
+<li>But <code>u</code> isn't always the root, so we also consider paths going "up"</li>
+</ul>
+<p>The two-pass technique efficiently computes what would happen if we rooted the tree at each node — hence "rerooting DP."</p>
+<hr>
+<h2 id="chapter-2-tree-distances-ii-sum-of-all-distances">Chapter 2: Tree Distances II — Sum of All Distances</h2>
+<h3 id="problem-statement-cses-1133">Problem Statement (CSES 1133)</h3>
+<p>For each node, compute the <strong>sum of distances</strong> to all other nodes.</p>
+<p>This is a classic rerooting problem with a different "aggregation" — instead of max, we use sum.</p>
+<h3 id="the-key-insight">The Key Insight</h3>
+<p>Let <code>answer[u]</code> = sum of distances from u to all other nodes.</p>
+<p>If we move from node <code>u</code> to its child <code>v</code>:</p>
+<ul>
+<li>All nodes in <code>v</code>'s subtree get <strong>1 closer</strong> (n_v nodes, each saves 1)</li>
+<li>All other nodes get <strong>1 farther</strong> (n - n_v nodes, each costs 1 more)</li>
+</ul>
+<p>So: <code>answer[v] = answer[u] - subtree_size[v] + (n - subtree_size[v])</code>
+    <code>answer[v] = answer[u] + n - 2 * subtree_size[v]</code></p>
+<p>This gives us an O(1) transition from parent to child!</p>
+<h3 id="the-algorithm">The Algorithm</h3>
+<p><strong>Pass 1</strong>: Compute subtree sizes and <code>answer[1]</code> (sum of distances from root).</p>
+<pre><code class="language-cpp">void dfs1(int u, int p, int depth) {
+    subtree_size[u] = 1;
+    answer[1] += depth;  // This node is at 'depth' from root
+
+    for (int v : adj[u]) {
+        if (v != p) {
+            dfs1(v, u, depth + 1);
+            subtree_size[u] += subtree_size[v];
+        }
+    }
+}
+</code></pre>
+<p><strong>Pass 2</strong>: Propagate answers using the formula.</p>
+<pre><code class="language-cpp">void dfs2(int u, int p) {
+    for (int v : adj[u]) {
+        if (v != p) {
+            answer[v] = answer[u] + n - 2 * subtree_size[v];
+            dfs2(v, u);
+        }
+    }
+}
+</code></pre>
+<h3 id="complete-solution_1">Complete Solution</h3>
+<pre><code class="language-cpp">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+const int MAXN = 200005;
+vector&lt;int&gt; adj[MAXN];
+long long answer[MAXN];
+int subtree_size[MAXN];
+int n;
+
+void dfs1(int u, int p, int depth) {
+    subtree_size[u] = 1;
+    answer[1] += depth;
+
+    for (int v : adj[u]) {
+        if (v != p) {
+            dfs1(v, u, depth + 1);
+            subtree_size[u] += subtree_size[v];
+        }
+    }
+}
+
+void dfs2(int u, int p) {
+    for (int v : adj[u]) {
+        if (v != p) {
+            answer[v] = answer[u] + n - 2 * subtree_size[v];
+            dfs2(v, u);
+        }
+    }
+}
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    cin &gt;&gt; n;
+    for (int i = 0; i &lt; n - 1; i++) {
+        int a, b;
+        cin &gt;&gt; a &gt;&gt; b;
+        adj[a].push_back(b);
+        adj[b].push_back(a);
+    }
+
+    dfs1(1, 0, 0);
+    dfs2(1, 0);
+
+    for (int i = 1; i &lt;= n; i++) {
+        cout &lt;&lt; answer[i] &lt;&lt; &quot; \n&quot;[i == n];
+    }
+
+    return 0;
+}
+</code></pre>
+<h3 id="detailed-trace">Detailed Trace</h3>
+<pre><code>Tree:
+    1
+   / \
+  2   3
+     / \
+    4   5
+
+Pass 1 (computing subtree sizes and answer[1]):
+dfs1(1, 0, 0):
+    answer[1] += 0  (depth of node 1)
+
+    dfs1(2, 1, 1):
+        answer[1] += 1  (depth of node 2)
+        subtree_size[2] = 1
+
+    dfs1(3, 1, 1):
+        answer[1] += 1  (depth of node 3)
+
+        dfs1(4, 3, 2):
+            answer[1] += 2  (depth of node 4)
+            subtree_size[4] = 1
+
+        dfs1(5, 3, 2):
+            answer[1] += 2  (depth of node 5)
+            subtree_size[5] = 1
+
+        subtree_size[3] = 1 + 1 + 1 = 3
+
+    subtree_size[1] = 1 + 1 + 3 = 5
+
+answer[1] = 0 + 1 + 1 + 2 + 2 = 6
+
+Pass 2 (propagating):
+dfs2(1, 0):
+    v = 2:
+        answer[2] = answer[1] + n - 2*subtree_size[2]
+                  = 6 + 5 - 2*1 = 9
+
+    v = 3:
+        answer[3] = answer[1] + n - 2*subtree_size[3]
+                  = 6 + 5 - 2*3 = 5
+
+dfs2(2, 1): no children except parent
+
+dfs2(3, 1):
+    v = 4:
+        answer[4] = answer[3] + n - 2*subtree_size[4]
+                  = 5 + 5 - 2*1 = 8
+
+    v = 5:
+        answer[5] = answer[3] + n - 2*subtree_size[5]
+                  = 5 + 5 - 2*1 = 8
+
+Output: 6 9 5 8 8
+</code></pre>
+<p>Let's verify answer[2] = 9:</p>
+<ul>
+<li>Distance to 1: 1</li>
+<li>Distance to 3: 2</li>
+<li>Distance to 4: 3</li>
+<li>Distance to 5: 3</li>
+<li>Total: 1 + 2 + 3 + 3 = 9 ✓</li>
+</ul>
+<hr>
+<h2 id="chapter-3-path-between-two-nodes">Chapter 3: Path Between Two Nodes</h2>
+<h3 id="problem">Problem</h3>
+<p>Given a tree and two nodes <code>a</code> and <code>b</code>, find the path between them.</p>
+<h3 id="the-approach">The Approach</h3>
+<p>The path from <code>a</code> to <code>b</code> goes through their <strong>Lowest Common Ancestor (LCA)</strong>:</p>
+<ul>
+<li>Path = a → ... → LCA(a,b) → ... → b</li>
+</ul>
+<h3 id="finding-the-path-with-parent-pointers">Finding the Path with Parent Pointers</h3>
+<pre><code class="language-cpp">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+vector&lt;vector&lt;int&gt;&gt; adj;
+vector&lt;int&gt; parent_node;
+vector&lt;int&gt; depth;
+
+void dfs(int node, int parent, int d) {
+    parent_node[node] = parent;
+    depth[node] = d;
+    for (int child : adj[node]) {
+        if (child != parent) {
+            dfs(child, node, d + 1);
+        }
+    }
+}
+
+vector&lt;int&gt; getPath(int a, int b) {
+    vector&lt;int&gt; pathA, pathB;
+
+    // Bring both to same depth while recording path
+    while (depth[a] &gt; depth[b]) {
+        pathA.push_back(a);
+        a = parent_node[a];
+    }
+    while (depth[b] &gt; depth[a]) {
+        pathB.push_back(b);
+        b = parent_node[b];
+    }
+
+    // Move both up until they meet
+    while (a != b) {
+        pathA.push_back(a);
+        pathB.push_back(b);
+        a = parent_node[a];
+        b = parent_node[b];
+    }
+
+    // a == b is the LCA
+    pathA.push_back(a);  // Add LCA
+
+    // Combine: pathA forward, then pathB reversed
+    reverse(pathB.begin(), pathB.end());
+    for (int node : pathB) {
+        pathA.push_back(node);
+    }
+
+    return pathA;
+}
+</code></pre>
+<h3 id="trace">Trace</h3>
+<pre><code>Tree:
+       1
+      /|\
+     2 3 4
+    /|   |
+   5 6   7
+  /
+ 8
+
+Find path from 8 to 7:
+
+Step 1: depth[8] = 3, depth[7] = 2
+    Bring 8 up: pathA = [8], a = 5
+    Still depth[5] = 2, depth[7] = 2
+
+Wait, let me recalculate depths:
+- depth[1] = 0
+- depth[2] = depth[3] = depth[4] = 1
+- depth[5] = depth[6] = depth[7] = 2
+- depth[8] = 3
+
+depth[8] = 3 &gt; depth[7] = 2
+    pathA = [8], a = 5
+
+Now depth[5] = 2 = depth[7]
+
+Move both up:
+    5 != 7, so pathA = [8, 5], pathB = [7], a = 2, b = 4
+    2 != 4, so pathA = [8, 5, 2], pathB = [7, 4], a = 1, b = 1
+
+Now a == b == 1 (LCA)
+    pathA = [8, 5, 2, 1]
+    pathB = [7, 4]
+
+    Reverse pathB: [4, 7]
+    Combine: [8, 5, 2, 1, 4, 7]
+
+Path from 8 to 7: 8 → 5 → 2 → 1 → 4 → 7 ✓
+</code></pre>
+<hr>
+<h2 id="chapter-4-counting-nodes-at-each-depth">Chapter 4: Counting Nodes at Each Depth</h2>
+<h3 id="problem_1">Problem</h3>
+<p>Given a tree rooted at node 1, count how many nodes are at each depth level.</p>
+<h3 id="solution">Solution</h3>
+<pre><code class="language-cpp">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+vector&lt;vector&lt;int&gt;&gt; adj;
+vector&lt;int&gt; countAtDepth;
+int maxDepth = 0;
+
+void dfs(int node, int parent, int depth) {
+    maxDepth = max(maxDepth, depth);
+
+    // Ensure vector is large enough
+    if (depth &gt;= countAtDepth.size()) {
+        countAtDepth.resize(depth + 1, 0);
+    }
+    countAtDepth[depth]++;
+
+    for (int child : adj[node]) {
+        if (child != parent) {
+            dfs(child, node, depth + 1);
+        }
+    }
+}
+
+int main() {
+    int n;
+    cin &gt;&gt; n;
+
+    adj.resize(n + 1);
+
+    for (int i = 0; i &lt; n - 1; i++) {
+        int u, v;
+        cin &gt;&gt; u &gt;&gt; v;
+        adj[u].push_back(v);
+        adj[v].push_back(u);
+    }
+
+    dfs(1, -1, 0);
+
+    for (int d = 0; d &lt;= maxDepth; d++) {
+        cout &lt;&lt; &quot;Depth &quot; &lt;&lt; d &lt;&lt; &quot;: &quot; &lt;&lt; countAtDepth[d] &lt;&lt; &quot; nodes\n&quot;;
+    }
+
+    return 0;
+}
+</code></pre>
+<hr>
+<h2 id="chapter-5-finding-centroids">Chapter 5: Finding Centroids</h2>
+<h3 id="what-is-a-centroid">What Is a Centroid?</h3>
+<p>A <strong>centroid</strong> of a tree is a node whose removal results in no remaining subtree having more than n/2 nodes.</p>
+<p><strong>Key property</strong>: Every tree has at least one centroid (and at most two).</p>
+<h3 id="why-centroids-matter">Why Centroids Matter</h3>
+<p>Centroid Decomposition (covered in Part 5) uses centroids to solve path problems efficiently. For now, let's just find one.</p>
+<h3 id="the-algorithm_1">The Algorithm</h3>
+<pre><code class="language-cpp">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+vector&lt;vector&lt;int&gt;&gt; adj;
+vector&lt;int&gt; subtree_size;
+int n;
+
+void computeSizes(int node, int parent) {
+    subtree_size[node] = 1;
+    for (int child : adj[node]) {
+        if (child != parent) {
+            computeSizes(child, node);
+            subtree_size[node] += subtree_size[child];
+        }
+    }
+}
+
+int findCentroid(int node, int parent) {
+    for (int child : adj[node]) {
+        if (child != parent) {
+            // If this child's subtree has more than n/2 nodes,
+            // the centroid must be in that subtree
+            if (subtree_size[child] &gt; n / 2) {
+                return findCentroid(child, node);
+            }
+        }
+    }
+
+    // Check the &quot;parent's side&quot; (nodes not in our subtree)
+    int parentSide = n - subtree_size[node];
+    if (parentSide &gt; n / 2) {
+        // This shouldn't happen if we're recursing correctly
+        // because we would have gone toward the parent's side
+    }
+
+    // All sides have &lt;= n/2 nodes, so this is a centroid!
+    return node;
+}
+
+int main() {
+    cin &gt;&gt; n;
+
+    adj.resize(n + 1);
+    subtree_size.resize(n + 1);
+
+    for (int i = 0; i &lt; n - 1; i++) {
+        int u, v;
+        cin &gt;&gt; u &gt;&gt; v;
+        adj[u].push_back(v);
+        adj[v].push_back(u);
+    }
+
+    computeSizes(1, -1);
+    int centroid = findCentroid(1, -1);
+
+    cout &lt;&lt; &quot;Centroid: &quot; &lt;&lt; centroid &lt;&lt; &quot;\n&quot;;
+
+    return 0;
+}
+</code></pre>
+<h3 id="trace_1">Trace</h3>
+<pre><code>Tree:
+       1
+      /|\
+     2 3 4
+    /|
+   5 6
+
+n = 6, so n/2 = 3
+
+Subtree sizes (rooted at 1):
+- subtree_size[5] = 1
+- subtree_size[6] = 1
+- subtree_size[2] = 3 (itself + 5 + 6)
+- subtree_size[3] = 1
+- subtree_size[4] = 1
+- subtree_size[1] = 6
+
+findCentroid(1, -1):
+    Child 2: subtree_size[2] = 3 &gt; 3? No (not strictly greater)
+    Child 3: subtree_size[3] = 1 &gt; 3? No
+    Child 4: subtree_size[4] = 1 &gt; 3? No
+
+    Parent side = 6 - 6 = 0 &lt;= 3 ✓
+
+    All sides have &lt;= 3 nodes, so centroid = 1
+
+But wait, let's verify. If we remove node 1:
+- Subtree of 2: 3 nodes (2, 5, 6) &lt;= 3 ✓
+- Subtree of 3: 1 node &lt;= 3 ✓
+- Subtree of 4: 1 node &lt;= 3 ✓
+
+Yes, node 1 is a centroid!
+
+Now try a different tree:
+    1---2---3---4---5---6---7
+
+Subtree sizes (rooted at 1):
+- subtree_size[7] = 1
+- subtree_size[6] = 2
+- subtree_size[5] = 3
+- subtree_size[4] = 4
+- subtree_size[3] = 5
+- subtree_size[2] = 6
+- subtree_size[1] = 7
+
+n/2 = 3
+
+findCentroid(1, -1):
+    Child 2: subtree_size[2] = 6 &gt; 3? Yes!
+    Recurse to findCentroid(2, 1)
+
+findCentroid(2, 1):
+    Child 3: subtree_size[3] = 5 &gt; 3? Yes!
+    Recurse to findCentroid(3, 2)
+
+findCentroid(3, 2):
+    Child 4: subtree_size[4] = 4 &gt; 3? Yes!
+    Recurse to findCentroid(4, 3)
+
+findCentroid(4, 3):
+    Child 5: subtree_size[5] = 3 &gt; 3? No (not strictly greater)
+
+    Parent side = 7 - 4 = 3 &lt;= 3 ✓
+
+    Centroid = 4!
+
+Verify: Remove node 4
+- Side toward 1: nodes 1, 2, 3 = 3 nodes &lt;= 3 ✓
+- Side toward 7: nodes 5, 6, 7 = 3 nodes &lt;= 3 ✓
+
+Node 4 is indeed the centroid!
+</code></pre>
+<p>This is CSES problem "Finding a Centroid" (Task 2079).</p>
+<hr>
+<h2 id="chapter-6-edge-cases-and-debugging-tips">Chapter 6: Edge Cases and Debugging Tips</h2>
+<h3 id="common-mistakes">Common Mistakes</h3>
+<p><strong>Mistake 1: Forgetting bidirectional edges</strong></p>
+<pre><code class="language-cpp">// WRONG
+adj[u].push_back(v);
+
+// CORRECT
+adj[u].push_back(v);
+adj[v].push_back(u);
+</code></pre>
+<p><strong>Mistake 2: Using wrong array index (0 vs 1 indexed)</strong></p>
+<pre><code class="language-cpp">// If problem uses 1-indexed nodes:
+adj.resize(n + 1);  // Not resize(n)!
+</code></pre>
+<p><strong>Mistake 3: Integer overflow</strong></p>
+<pre><code class="language-cpp">// WRONG for large trees
+int sum = 0;  // Can overflow!
+
+// CORRECT
+long long sum = 0;
+</code></pre>
+<p><strong>Mistake 4: Not handling single-node trees</strong></p>
+<pre><code class="language-cpp">// For n = 1:
+// - There are 0 edges (no input after n)
+// - Most answers are trivial (diameter = 0, height = 0, etc.)
+</code></pre>
+<p><strong>Mistake 5: Stack overflow on deep trees</strong></p>
+<pre><code class="language-cpp">// For n = 200,000 with a linear chain, recursion depth = 200,000
+// This may cause stack overflow!
+
+// Solution 1: Increase stack size (compiler/OS dependent)
+// Solution 2: Use iterative DFS with explicit stack
+</code></pre>
+<h3 id="debugging-technique-print-the-tree">Debugging Technique: Print the Tree</h3>
+<pre><code class="language-cpp">void printTree(int node, int parent, int indent = 0) {
+    for (int i = 0; i &lt; indent; i++) cout &lt;&lt; &quot;  &quot;;
+    cout &lt;&lt; node &lt;&lt; &quot;\n&quot;;
+
+    for (int child : adj[node]) {
+        if (child != parent) {
+            printTree(child, node, indent + 1);
+        }
+    }
+}
+
+// Call from main:
+printTree(1, -1);
+</code></pre>
+<h3 id="testing-strategy">Testing Strategy</h3>
+<ol>
+<li><strong>Small manual tests</strong>: Trees with 3-5 nodes, trace by hand</li>
+<li><strong>Edge cases</strong>: n=1, linear chain, star graph (one center connected to all)</li>
+<li><strong>Random tests</strong>: Generate random trees, compare with brute force</li>
+</ol>
+<hr>
+<h2 id="chapter-7-practice-problems-for-part-3">Chapter 7: Practice Problems for Part 3</h2>
+<h3 id="cses-problems">CSES Problems</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Link</th>
+<th>Key Technique</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Tree Distances I</strong></td>
+<td>https://cses.fi/problemset/task/1132</td>
+<td>Rerooting (max)</td>
+</tr>
+<tr>
+<td><strong>Tree Distances II</strong></td>
+<td>https://cses.fi/problemset/task/1133</td>
+<td>Rerooting (sum)</td>
+</tr>
+<tr>
+<td><strong>Finding a Centroid</strong></td>
+<td>https://cses.fi/problemset/task/2079</td>
+<td>Subtree sizes</td>
+</tr>
+</tbody>
+</table>
+<h3 id="codeforces-problems">Codeforces Problems</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Rating</th>
+<th>Key Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Choosing Capital (219D)</td>
+<td>1700</td>
+<td>Classic rerooting</td>
+</tr>
+<tr>
+<td>Distance in Tree (161D)</td>
+<td>1800</td>
+<td>Counting paths of length k</td>
+</tr>
+</tbody>
+</table>
+<h3 id="exercises">Exercises</h3>
+<p><strong>Exercise 1</strong>: Modify Tree Distances I to also output <strong>which node</strong> is farthest from each node (not just the distance).</p>
+<p><strong>Exercise 2</strong>: Implement Tree Distances II using BFS instead of the rerooting formula. Compare the approaches.</p>
+<p><strong>Exercise 3</strong>: Find all centroids of a tree (there can be 1 or 2).</p>
+<hr>
+<h2 id="summary-key-takeaways-from-part-3">Summary: Key Takeaways from Part 3</h2>
+<ol>
+<li><strong>Rerooting DP</strong> computes answers for all possible roots in O(n)</li>
+<li><strong>Two passes</strong>: Bottom-up (compute subtree info) + Top-down (propagate to other sides)</li>
+<li><strong>Keep multiple best values</strong> (first and second best) for rerooting</li>
+<li><strong>Centroids</strong> divide the tree into balanced parts</li>
+<li><strong>Path finding</strong> uses parent pointers and LCA concept</li>
+<li><strong>Always handle edge cases</strong>: n=1, deep trees, integer overflow</li>
+</ol>
+<hr>
+<h2 id="whats-next-in-part-4">What's Next in Part 4</h2>
+<p>Part 4 covers <strong>Binary Lifting and LCA</strong>:</p>
+<ul>
+<li>O(log n) ancestor queries</li>
+<li>Efficient LCA computation</li>
+<li>Distance between any two nodes</li>
+<li>CSES Company Queries I &amp; II, Distance Queries</li>
+</ul>
+<p><strong>Proceed to Part 4 when you can solve Tree Distances I and II from CSES.</strong></p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/adjacency_list/part3.html">Mark as read</button></div>
+<nav class="band pn"><a href="part2.html"><span>Previous</span>Tree Mastery Guide (Adjacency List) — Part 2: Core DFS Patterns &amp; Tree DP</a><a href="part4.html"><span>Next</span>Tree Mastery Guide (Adjacency List) — Part 4: Binary Lifting &amp; LCA</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

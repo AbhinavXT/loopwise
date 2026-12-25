@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graph Algorithms Mastery Guide — Part 5: Hard Problems &amp; Advanced Techniques</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Graphs</p><h1>Graph Algorithms Mastery Guide — Part 5: Hard Problems &amp; Advanced Techniques</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/graphs/part-05"</p>
+<hr>
+<h1 id="graph-algorithms-mastery-guide-part-5-hard-problems-advanced-techniques">Graph Algorithms Mastery Guide — Part 5: Hard Problems &amp; Advanced Techniques</h1>
+<h2 id="introduction-the-expert-level">Introduction: The Expert Level</h2>
+<p>These algorithms reward total fluency with the traversals and union-find from Parts 2–4 — most are a DFS or a relaxation loop with one extra invariant. We cover the shortest-path algorithms BFS/Dijkstra can't handle (negative edges, all-pairs), minimum spanning trees, and the structural decompositions (strongly connected components, bridges, articulation points) that reveal a graph's skeleton. If Parts 2–4 are reflexes, these are tractable. If they're not, go back — struggling here usually means a traversal isn't automatic yet.</p>
+<hr>
+<h2 id="chapter-1-bellman-ford-shortest-paths-with-negative-edges">Chapter 1: Bellman-Ford — Shortest Paths With Negative Edges</h2>
+<p>Dijkstra breaks when edges can be negative. <strong>Bellman-Ford</strong> handles them by brute force: relax <em>every</em> edge, <code>V-1</code> times. After <code>V-1</code> rounds, all shortest paths are final (a simple path has at most <code>V-1</code> edges). A <code>V</code>-th round that still improves something proves a <strong>negative cycle</strong>.</p>
+<pre><code class="language-cpp">struct Edge { int u, v, w; };
+vector&lt;int&gt; bellmanFord(int V, vector&lt;Edge&gt;&amp; edges, int src) {
+    const long long INF = 1e18;
+    vector&lt;long long&gt; dist(V, INF);
+    dist[src] = 0;
+    for (int i = 0; i &lt; V - 1; i++)                // V-1 relaxation rounds
+        for (auto&amp; e : edges)
+            if (dist[e.u] != INF &amp;&amp; dist[e.u] + e.w &lt; dist[e.v])
+                dist[e.v] = dist[e.u] + e.w;        // relax
+    // Optional: one more pass detects a negative cycle.
+    for (auto&amp; e : edges)
+        if (dist[e.u] != INF &amp;&amp; dist[e.u] + e.w &lt; dist[e.v])
+            { /* negative cycle reachable from src */ }
+    return vector&lt;int&gt;(dist.begin(), dist.end());
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(V · E), <strong>Space</strong> O(V). Slower than Dijkstra, but the only simple option with negative weights — and the only way to <em>detect a negative cycle</em>.</li>
+</ul>
+<h3 id="problem-1-cheapest-flights-within-k-stops-leetcode-787">Problem 1: Cheapest Flights Within K Stops (LeetCode 787)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/cheapest-flights-within-k-stops/">LC 787 — Cheapest Flights Within K Stops</a></p>
+<p><strong>Problem</strong>: Cheapest price from <code>src</code> to <code>dst</code> using at most <code>k</code> stops (so <code>k+1</code> edges).</p>
+<p><strong>The Core Insight</strong>: A <em>bounded</em> Bellman-Ford — exactly <code>k+1</code> relaxation rounds. The critical subtlety: relax using a <strong>snapshot</strong> of the previous round's distances, so a single round can't chain multiple flights (which would exceed the stop limit).</p>
+<pre><code class="language-cpp">int findCheapestPrice(int n, vector&lt;vector&lt;int&gt;&gt;&amp; flights, int src, int dst, int k) {
+    const int INF = 1e9;
+    vector&lt;int&gt; dist(n, INF);
+    dist[src] = 0;
+    for (int i = 0; i &lt;= k; i++) {                 // at most k stops -&gt; k+1 edges
+        vector&lt;int&gt; next = dist;                   // SNAPSHOT prevents multi-hop in one round
+        for (auto&amp; f : flights) {
+            int u = f[0], v = f[1], w = f[2];
+            if (dist[u] != INF &amp;&amp; dist[u] + w &lt; next[v])
+                next[v] = dist[u] + w;
+        }
+        dist = next;
+    }
+    return dist[dst] == INF ? -1 : dist[dst];
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(k · E), <strong>Space</strong> O(V). The snapshot is the whole trick — without it, you'd accidentally allow more than <code>k</code> stops in a single iteration.</li>
+</ul>
+<hr>
+<h2 id="chapter-2-floyd-warshall-all-pairs-shortest-paths">Chapter 2: Floyd-Warshall — All-Pairs Shortest Paths</h2>
+<p>When you need the shortest distance between <em>every</em> pair of vertices (and <code>V</code> is small), Floyd-Warshall does it in a triple loop. The idea: <code>dist[i][j]</code> is the shortest path using only intermediate vertices from <code>{0..k}</code>, expanding <code>k</code> one at a time.</p>
+<pre><code class="language-cpp">void floydWarshall(vector&lt;vector&lt;int&gt;&gt;&amp; dist) {    // dist[i][j] preloaded; INF for no edge
+    int V = dist.size();
+    for (int k = 0; k &lt; V; k++)                    // intermediate vertex
+        for (int i = 0; i &lt; V; i++)
+            for (int j = 0; j &lt; V; j++)
+                if (dist[i][k] &lt; INF &amp;&amp; dist[k][j] &lt; INF)
+                    dist[i][j] = min(dist[i][j], dist[i][k] + dist[k][j]);
+}
+</code></pre>
+<p><strong>The loop order is sacred</strong>: <code>k</code> (the intermediate vertex) must be the <em>outermost</em> loop. Putting <code>i</code> or <code>j</code> outside <code>k</code> computes the wrong thing. Initialize <code>dist[i][i] = 0</code> and direct edges to their weights, everything else to INF.</p>
+<ul>
+<li><strong>Time</strong> O(V³), <strong>Space</strong> O(V²). Use when <code>V ≤ ~500</code>. It also handles negative edges (no negative cycles) and detects them (<code>dist[i][i] &lt; 0</code>).</li>
+</ul>
+<h3 id="problem-2-find-the-city-with-the-smallest-number-of-neighbors-leetcode-1334">Problem 2: Find the City With the Smallest Number of Neighbors (LeetCode 1334)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/find-the-city-with-the-smallest-number-of-neighbors-at-a-threshold-distance/">LC 1334 — Find the City With the Smallest Number of Neighbors at a Threshold Distance</a></p>
+<p><strong>Problem</strong>: Find the city with the fewest other cities reachable within distance <code>threshold</code> (tie → largest index).</p>
+<p><strong>The Core Insight</strong>: All-pairs shortest paths via Floyd-Warshall, then count reachable cities per city.</p>
+<pre><code class="language-cpp">int findTheCity(int n, vector&lt;vector&lt;int&gt;&gt;&amp; edges, int threshold) {
+    const int INF = 1e9;
+    vector&lt;vector&lt;int&gt;&gt; dist(n, vector&lt;int&gt;(n, INF));
+    for (int i = 0; i &lt; n; i++) dist[i][i] = 0;
+    for (auto&amp; e : edges) { dist[e[0]][e[1]] = e[2]; dist[e[1]][e[0]] = e[2]; }
+    for (int k = 0; k &lt; n; k++)
+        for (int i = 0; i &lt; n; i++)
+            for (int j = 0; j &lt; n; j++)
+                if (dist[i][k] + dist[k][j] &lt; dist[i][j])
+                    dist[i][j] = dist[i][k] + dist[k][j];
+    int best = -1, bestCount = n + 1;
+    for (int i = 0; i &lt; n; i++) {
+        int cnt = 0;
+        for (int j = 0; j &lt; n; j++) if (i != j &amp;&amp; dist[i][j] &lt;= threshold) cnt++;
+        if (cnt &lt;= bestCount) { bestCount = cnt; best = i; }   // &lt;= favors larger index
+    }
+    return best;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(V³), <strong>Space</strong> O(V²).</li>
+</ul>
+<hr>
+<h2 id="chapter-3-minimum-spanning-tree-mst">Chapter 3: Minimum Spanning Tree (MST)</h2>
+<p>An MST connects all vertices of a weighted undirected graph with the minimum total edge weight, using exactly <code>V-1</code> edges and no cycle. Two classic algorithms.</p>
+<h3 id="kruskals-algorithm-sort-edges-union-find">Kruskal's Algorithm (sort edges + union-find)</h3>
+<p>Sort all edges by weight; add each edge if it connects two <em>different</em> components (DSU prevents cycles). Stop at <code>V-1</code> edges.</p>
+<pre><code class="language-cpp">int kruskal(int V, vector&lt;Edge&gt;&amp; edges) {          // Edge {u, v, w}
+    sort(edges.begin(), edges.end(),
+         [](const Edge&amp; a, const Edge&amp; b){ return a.w &lt; b.w; });
+    DSU dsu(V);                                     // from Part 4
+    int total = 0, used = 0;
+    for (auto&amp; e : edges) {
+        if (dsu.unite(e.u, e.v)) {                  // unites only if different components
+            total += e.w;
+            if (++used == V - 1) break;             // MST complete
+        }
+    }
+    return total;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(E log E), <strong>Space</strong> O(V). Greedy-by-weight; union-find makes the "would this create a cycle?" test near-constant.</li>
+</ul>
+<h3 id="prims-algorithm-grow-from-one-vertex-with-a-heap">Prim's Algorithm (grow from one vertex with a heap)</h3>
+<p>Grow the tree one vertex at a time, always adding the cheapest edge crossing out of the current tree. Like Dijkstra, but the key is <em>edge weight</em>, not accumulated distance.</p>
+<pre><code class="language-cpp">int prim(int V, vector&lt;vector&lt;pair&lt;int,int&gt;&gt;&gt;&amp; adj) {   // adj[u] = {v, w}
+    vector&lt;bool&gt; inTree(V, false);
+    priority_queue&lt;pair&lt;int,int&gt;, vector&lt;pair&lt;int,int&gt;&gt;, greater&lt;&gt;&gt; pq;
+    pq.push({0, 0});                                // {weight, vertex}, start at 0
+    int total = 0, count = 0;
+    while (!pq.empty() &amp;&amp; count &lt; V) {
+        auto [w, u] = pq.top(); pq.pop();
+        if (inTree[u]) continue;                    // already added
+        inTree[u] = true; total += w; count++;
+        for (auto [v, wt] : adj[u])
+            if (!inTree[v]) pq.push({wt, v});
+    }
+    return total;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(E log V), <strong>Space</strong> O(V). Prefer <strong>Kruskal for sparse</strong> (edge-list) graphs, <strong>Prim for dense</strong> ones.</li>
+</ul>
+<h3 id="problem-3-min-cost-to-connect-all-points-leetcode-1584">Problem 3: Min Cost to Connect All Points (LeetCode 1584)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/min-cost-to-connect-all-points/">LC 1584 — Min Cost to Connect All Points</a></p>
+<p><strong>Problem</strong>: Connect all points; the cost of an edge is the Manhattan distance. Minimize total cost.</p>
+<p><strong>The Core Insight</strong>: It's an MST on the <em>complete</em> graph where every pair is an edge weighted by Manhattan distance. Prim's avoids materializing all O(n²) edges explicitly.</p>
+<pre><code class="language-cpp">int minCostConnectPoints(vector&lt;vector&lt;int&gt;&gt;&amp; points) {
+    int n = points.size();
+    vector&lt;bool&gt; inTree(n, false);
+    vector&lt;int&gt; minDist(n, INT_MAX);
+    minDist[0] = 0;
+    int total = 0;
+    for (int iter = 0; iter &lt; n; iter++) {
+        int u = -1;
+        for (int i = 0; i &lt; n; i++)                // pick the closest non-tree point
+            if (!inTree[i] &amp;&amp; (u == -1 || minDist[i] &lt; minDist[u])) u = i;
+        inTree[u] = true; total += minDist[u];
+        for (int v = 0; v &lt; n; v++)                // update distances to the new tree
+            if (!inTree[v]) {
+                int d = abs(points[u][0]-points[v][0]) + abs(points[u][1]-points[v][1]);
+                minDist[v] = min(minDist[v], d);
+            }
+    }
+    return total;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n²) (dense Prim, no heap), <strong>Space</strong> O(n). For a complete graph, the O(V²) array-based Prim beats the heap version.</li>
+</ul>
+<hr>
+<h2 id="chapter-4-strongly-connected-components-scc">Chapter 4: Strongly Connected Components (SCC)</h2>
+<p>In a <strong>directed</strong> graph, an SCC is a maximal set of vertices where every vertex can reach every other. Condensing each SCC to a single node yields a DAG — useful for 2-SAT, dependency analysis, and more.</p>
+<h3 id="tarjans-algorithm-one-dfs-pass-with-low-link-values">Tarjan's Algorithm (one DFS pass with low-link values)</h3>
+<p>Each vertex gets a discovery index <code>disc</code> and a <code>low</code> = the smallest index reachable from its subtree (including back-edges). A vertex with <code>low == disc</code> is the root of an SCC; pop the stack down to it.</p>
+<pre><code class="language-cpp">int timer = 0;
+vector&lt;int&gt; disc, low, sccId;
+vector&lt;bool&gt; onStack;
+stack&lt;int&gt; stk;
+int sccCount = 0;
+
+void tarjan(int u, vector&lt;vector&lt;int&gt;&gt;&amp; adj) {
+    disc[u] = low[u] = timer++;
+    stk.push(u); onStack[u] = true;
+    for (int v : adj[u]) {
+        if (disc[v] == -1) { tarjan(v, adj); low[u] = min(low[u], low[v]); }
+        else if (onStack[v]) low[u] = min(low[u], disc[v]);   // back-edge to stack
+    }
+    if (low[u] == disc[u]) {                        // u is an SCC root
+        while (true) {
+            int w = stk.top(); stk.pop(); onStack[w] = false;
+            sccId[w] = sccCount;
+            if (w == u) break;
+        }
+        sccCount++;
+    }
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(V + E), <strong>Space</strong> O(V). The <code>low</code>-link idea — "what's the earliest vertex my subtree can loop back to?" — is the heart of Tarjan, and it reappears in bridges below.</li>
+</ul>
+<h3 id="kosarajus-algorithm-two-passes-easier-to-remember">Kosaraju's Algorithm (two passes — easier to remember)</h3>
+<p>(1) DFS the graph, pushing vertices in finish order. (2) DFS the <strong>transposed</strong> graph (all edges reversed) in reverse finish order; each tree is one SCC.</p>
+<pre><code class="language-cpp">void dfs1(int u, vector&lt;vector&lt;int&gt;&gt;&amp; adj, vector&lt;bool&gt;&amp; vis, vector&lt;int&gt;&amp; order) {
+    vis[u] = true;
+    for (int v : adj[u]) if (!vis[v]) dfs1(v, adj, vis, order);
+    order.push_back(u);                            // finish order
+}
+void dfs2(int u, vector&lt;vector&lt;int&gt;&gt;&amp; radj, vector&lt;bool&gt;&amp; vis, int id, vector&lt;int&gt;&amp; sccId) {
+    vis[u] = true; sccId[u] = id;
+    for (int v : radj[u]) if (!vis[v]) dfs2(v, radj, vis, id, sccId);
+}
+int kosaraju(int V, vector&lt;vector&lt;int&gt;&gt;&amp; adj, vector&lt;vector&lt;int&gt;&gt;&amp; radj, vector&lt;int&gt;&amp; sccId) {
+    vector&lt;bool&gt; vis(V, false);
+    vector&lt;int&gt; order;
+    for (int i = 0; i &lt; V; i++) if (!vis[i]) dfs1(i, adj, vis, order);
+    fill(vis.begin(), vis.end(), false);
+    int count = 0;
+    for (int i = V - 1; i &gt;= 0; i--) {             // reverse finish order
+        int u = order[i];
+        if (!vis[u]) dfs2(u, radj, vis, count++, sccId);
+    }
+    return count;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(V + E), <strong>Space</strong> O(V + E). Tarjan is one pass (faster constant); Kosaraju is two passes but conceptually simpler. Know at least one cold.</li>
+</ul>
+<hr>
+<h2 id="chapter-5-bridges-and-articulation-points">Chapter 5: Bridges and Articulation Points</h2>
+<p>In an <strong>undirected</strong> graph, a <strong>bridge</strong> is an edge whose removal disconnects the graph; an <strong>articulation point</strong> is such a vertex. Both fall out of the same low-link DFS as Tarjan's SCC.</p>
+<h3 id="bridges-problem-4-critical-connections-leetcode-1192">Bridges — Problem 4: Critical Connections (<a href="https://leetcode.com/problems/critical-connections-in-a-network/">LeetCode 1192</a>)</h3>
+<p><strong>Problem</strong>: Find all bridges (critical connections) in a network.</p>
+<p><strong>The Core Insight</strong>: Edge <code>(u, v)</code> is a bridge iff <code>low[v] &gt; disc[u]</code> — i.e. <code>v</code>'s subtree has <em>no</em> back-edge reaching <code>u</code> or anything above it, so the only way into that subtree is through this edge.</p>
+<pre><code class="language-cpp">int timer = 0;
+vector&lt;int&gt; disc, low;
+vector&lt;vector&lt;int&gt;&gt; bridges;
+
+void dfsBridge(int u, int parent, vector&lt;vector&lt;int&gt;&gt;&amp; adj) {
+    disc[u] = low[u] = timer++;
+    for (int v : adj[u]) {
+        if (v == parent) continue;                 // don't go back along the same edge
+        if (disc[v] == -1) {
+            dfsBridge(v, u, adj);
+            low[u] = min(low[u], low[v]);
+            if (low[v] &gt; disc[u]) bridges.push_back({u, v});   // bridge condition
+        } else {
+            low[u] = min(low[u], disc[v]);         // back-edge
+        }
+    }
+}
+vector&lt;vector&lt;int&gt;&gt; criticalConnections(int n, vector&lt;vector&lt;int&gt;&gt;&amp; connections) {
+    vector&lt;vector&lt;int&gt;&gt; adj(n);
+    for (auto&amp; c : connections) { adj[c[0]].push_back(c[1]); adj[c[1]].push_back(c[0]); }
+    disc.assign(n, -1); low.assign(n, -1); bridges.clear(); timer = 0;
+    for (int i = 0; i &lt; n; i++) if (disc[i] == -1) dfsBridge(i, -1, adj);
+    return bridges;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(V + E), <strong>Space</strong> O(V).</li>
+</ul>
+<h3 id="articulation-points-the-sibling-condition">Articulation Points (the sibling condition)</h3>
+<p>A non-root vertex <code>u</code> is an articulation point iff it has a child <code>v</code> with <code>low[v] &gt;= disc[u]</code> (the subtree can't bypass <code>u</code>). The DFS root is an articulation point iff it has <strong>more than one</strong> DFS child. Same traversal, slightly different comparison (<code>&gt;=</code> instead of <code>&gt;</code>, plus the root special case).</p>
+<hr>
+<h2 id="chapter-6-two-more-essential-techniques">Chapter 6: Two More Essential Techniques</h2>
+<h3 id="0-1-bfs-dijkstras-special-case-in-ove">0-1 BFS (Dijkstra's special case in O(V+E))</h3>
+<p>When edge weights are only <strong>0 or 1</strong>, you don't need a heap. Use a <strong>deque</strong>: push 0-weight relaxations to the <em>front</em>, 1-weight to the <em>back</em>. This keeps the deque sorted by distance automatically.</p>
+<pre><code class="language-cpp">#include &lt;deque&gt;
+vector&lt;int&gt; zeroOneBFS(int src, int V, vector&lt;vector&lt;pair&lt;int,int&gt;&gt;&gt;&amp; adj) {
+    vector&lt;int&gt; dist(V, INT_MAX);
+    deque&lt;int&gt; dq;
+    dist[src] = 0; dq.push_front(src);
+    while (!dq.empty()) {
+        int u = dq.front(); dq.pop_front();
+        for (auto [v, w] : adj[u]) {               // w is 0 or 1
+            if (dist[u] + w &lt; dist[v]) {
+                dist[v] = dist[u] + w;
+                if (w == 0) dq.push_front(v);       // 0-weight: same &quot;layer&quot; -&gt; front
+                else        dq.push_back(v);        // 1-weight: next layer -&gt; back
+            }
+        }
+    }
+    return dist;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(V + E), <strong>Space</strong> O(V). Beats Dijkstra's log factor when weights are binary (common in grid problems: "free to move, cost 1 to break a wall").</li>
+</ul>
+<h3 id="dp-on-a-dag-longest-path">DP on a DAG — Longest Path</h3>
+<p>The longest path in a general graph is NP-hard, but on a <strong>DAG</strong> it's easy: process vertices in <strong>topological order</strong> and relax. Each vertex's best value is computed after all its predecessors.</p>
+<pre><code class="language-cpp">int longestPathDAG(int V, vector&lt;vector&lt;pair&lt;int,int&gt;&gt;&gt;&amp; adj, vector&lt;int&gt;&amp; topo) {
+    vector&lt;int&gt; dp(V, 0);                          // longest path starting/ending logic varies
+    int best = 0;
+    for (int i = V - 1; i &gt;= 0; i--) {             // reverse topo: successors first
+        int u = topo[i];
+        for (auto [v, w] : adj[u]) dp[u] = max(dp[u], dp[v] + w);
+        best = max(best, dp[u]);
+    }
+    return best;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(V + E), <strong>Space</strong> O(V). The lesson: <strong>topological order is the valid DP iteration order on a DAG</strong> — it's why scheduling, "parallel courses," and longest-path problems are all linear-time once you sort.</li>
+</ul>
+<hr>
+<h2 id="chapter-7-practice-problems-summary">Chapter 7: Practice Problems Summary</h2>
+<h3 id="hard-advanced-problems">Hard / Advanced Problems</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>LeetCode / source</th>
+<th>Technique</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cheapest Flights Within K Stops</td>
+<td>787</td>
+<td>bounded Bellman-Ford</td>
+</tr>
+<tr>
+<td>Find the City (≤ threshold)</td>
+<td>1334</td>
+<td>Floyd-Warshall</td>
+</tr>
+<tr>
+<td>Min Cost to Connect All Points</td>
+<td>1584</td>
+<td>MST (Prim)</td>
+</tr>
+<tr>
+<td>Connecting Cities With Min Cost</td>
+<td>1135</td>
+<td>MST (Kruskal)</td>
+</tr>
+<tr>
+<td>Critical Connections in a Network</td>
+<td>1192</td>
+<td>bridges (Tarjan low-link)</td>
+</tr>
+<tr>
+<td>Number of Strongly Connected Components</td>
+<td>CSES / Codeforces</td>
+<td>Tarjan / Kosaraju</td>
+</tr>
+<tr>
+<td>Parallel Courses III</td>
+<td>2050</td>
+<td>DP on a DAG (longest path)</td>
+</tr>
+<tr>
+<td>Shortest Path in Grid With Obstacles</td>
+<td>1293</td>
+<td>0-1 / state BFS</td>
+</tr>
+</tbody>
+</table>
+<h3 id="stretch-goals">Stretch Goals</h3>
+<ul>
+<li>Reconstruct Itinerary (332) — Hierholzer's Eulerian path</li>
+<li>Alien Dictionary (269) — topo sort from inferred order</li>
+<li>Redundant Connection II (685) — directed cycle + DSU</li>
+<li>Swim in Rising Water (778) — Dijkstra / binary search + BFS</li>
+<li>Bus Routes (815) — BFS on a route-graph</li>
+<li>Network bottleneck / max-flow intro (Dinic's) — for systems-flavored rounds</li>
+</ul>
+<hr>
+<h2 id="summary-advanced-technique-selection-guide">Summary: Advanced Technique Selection Guide</h2>
+<table>
+<thead>
+<tr>
+<th>When you see…</th>
+<th>Reach for…</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>weighted shortest path, <strong>non-negative</strong></td>
+<td>Dijkstra (Part 4)</td>
+</tr>
+<tr>
+<td>weighted shortest path, <strong>negative edges</strong></td>
+<td>Bellman-Ford; detect negative cycle (Ch. 1)</td>
+</tr>
+<tr>
+<td>shortest path with a <strong>hop/stop limit</strong></td>
+<td>bounded Bellman-Ford with a snapshot (Ch. 1)</td>
+</tr>
+<tr>
+<td><strong>all-pairs</strong> shortest paths, small V</td>
+<td>Floyd-Warshall, <code>k</code> outermost (Ch. 2)</td>
+</tr>
+<tr>
+<td><strong>connect everything at min cost</strong></td>
+<td>MST — Kruskal (sparse) or Prim (dense) (Ch. 3)</td>
+</tr>
+<tr>
+<td><strong>mutual reachability</strong> in a directed graph</td>
+<td>SCC — Tarjan (1 pass) or Kosaraju (2 passes) (Ch. 4)</td>
+</tr>
+<tr>
+<td><strong>edges/vertices whose removal disconnects</strong></td>
+<td>bridges / articulation points, low-link DFS (Ch. 5)</td>
+</tr>
+<tr>
+<td>weights are only <strong>0 or 1</strong></td>
+<td>0-1 BFS with a deque (Ch. 6)</td>
+</tr>
+<tr>
+<td><strong>longest path / scheduling</strong> on a DAG</td>
+<td>DP in topological order (Ch. 6)</td>
+</tr>
+</tbody>
+</table>
+<p>The meta-lesson of Part 5: every advanced algorithm is a traversal plus one invariant — <code>V-1</code> relaxations (Bellman-Ford), a <code>k</code>-outermost triple loop (Floyd-Warshall), greedy edges with union-find (Kruskal), or low-link values on a DFS (SCC, bridges). Fluency with Parts 2–4 is exactly what makes them click.</p>
+<hr>
+<h2 id="whats-next-in-part-6">What's Next in Part 6</h2>
+<p>Part 6 turns all of this into interview performance: a 5-minute problem-analysis framework specialized for graphs, a flowchart from problem phrasing to algorithm, a template library you can reproduce from memory, the V-and-E complexity cheat sheet, the seven graph bugs that sink most candidates, scripts for thinking out loud, and a phased study plan. Read it the week before any interview.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/graphs/part5.html">Mark as read</button></div>
+<nav class="band pn"><a href="part4.html"><span>Previous</span>Graph Algorithms Mastery Guide — Part 4: Medium Problems</a><a href="part6.html"><span>Next</span>Graph Algorithms Mastery Guide — Part 6: Interview Strategy &amp; Quick Reference</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

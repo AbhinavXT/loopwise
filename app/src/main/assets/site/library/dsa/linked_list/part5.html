@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linked List Mastery Guide — Part 5: Hard Problems &amp; Advanced Techniques</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Linked list</p><h1>Linked List Mastery Guide — Part 5: Hard Problems &amp; Advanced Techniques</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/linked_list/part-05"</p>
+<hr>
+<h1 id="linked-list-mastery-guide-part-5-hard-problems-advanced-techniques">Linked List Mastery Guide — Part 5: Hard Problems &amp; Advanced Techniques</h1>
+<h2 id="introduction-the-expert-level">Introduction: The Expert Level</h2>
+<p>The problems here reward absolute fluency. There's no new <em>primitive</em> — it's the same save-flip-splice you already know, applied with more moving parts, or wrapped inside a larger data-structure design. If Parts 2–4 are reflexes, these are tractable. If they're not, go back; struggling here usually means a primitive isn't automatic yet.</p>
+<p>We finish with a tour of advanced list-based structures (skip lists, XOR lists, unrolled lists) that show up in systems work and occasional senior interviews, plus one tree/list crossover.</p>
+<hr>
+<h2 id="chapter-1-reverse-nodes-in-k-group-the-quintessential-hard-list-problem">Chapter 1: Reverse Nodes in k-Group — The Quintessential Hard List Problem</h2>
+<h3 id="problem-reverse-nodes-in-k-group-leetcode-25">Problem: Reverse Nodes in k-Group (<a href="https://leetcode.com/problems/reverse-nodes-in-k-group/">LeetCode 25</a>)</h3>
+<p><strong>Problem</strong>: Reverse the list in groups of <code>k</code>. If the last group has fewer than <code>k</code> nodes, leave it as is. O(1) extra space.</p>
+<p><strong>The Core Insight</strong>: For each group, first verify <code>k</code> nodes exist ahead. If they do, reverse exactly those <code>k</code> nodes, then stitch the reversed group between the previous group's tail and the next group's head. A dummy anchors the first group.</p>
+<pre><code class="language-cpp">ListNode* reverseKGroup(ListNode* head, int k) {
+    ListNode dummy(0);
+    dummy.next = head;
+    ListNode* groupPrev = &amp;dummy;     // tail of the previously reversed group
+
+    while (true) {
+        // 1. Check there are k nodes ahead; find the k-th node (group's end).
+        ListNode* kth = groupPrev;
+        for (int i = 0; i &lt; k &amp;&amp; kth; i++) kth = kth-&gt;next;
+        if (!kth) break;              // fewer than k remain -&gt; leave as is, done
+
+        ListNode* groupNext = kth-&gt;next;   // first node of the NEXT group
+
+        // 2. Reverse the group [groupPrev-&gt;next .. kth], stopping at groupNext.
+        ListNode* prev = groupNext;
+        ListNode* curr = groupPrev-&gt;next;
+        while (curr != groupNext) {
+            ListNode* nxt = curr-&gt;next;
+            curr-&gt;next = prev;
+            prev = curr;
+            curr = nxt;
+        }
+
+        // 3. Stitch: groupPrev now leads to kth (new head of reversed group);
+        //    the old group head (groupPrev-&gt;next) is now the group's tail.
+        ListNode* oldHead = groupPrev-&gt;next;   // becomes the new tail
+        groupPrev-&gt;next = kth;                 // connect to reversed group head
+        groupPrev = oldHead;                   // advance to this group's tail
+    }
+    return dummy.next;
+}
+</code></pre>
+<p><strong>Why initialize <code>prev = groupNext</code></strong>: it makes the reversal automatically terminate the group's new tail with the next group's head, so the stitch in step 3 only has to fix the front connection.</p>
+<p><strong>Trace</strong> for <code>1-&gt;2-&gt;3-&gt;4-&gt;5</code>, <code>k=2</code>:</p>
+<pre><code>Group 1: kth=2, groupNext=3. Reverse 1,2 -&gt; 2-&gt;1, 1-&gt;next=3.
+  groupPrev(dummy)-&gt;next = 2. groupPrev moves to node 1.   list: 2 1 3 4 5
+Group 2: kth=4, groupNext=5. Reverse 3,4 -&gt; 4-&gt;3, 3-&gt;next=5.
+  node1-&gt;next = 4. groupPrev moves to node 3.              list: 2 1 4 3 5
+Group 3: from node3, only node 5 ahead -&gt; kth becomes null -&gt; break.
+Result: 2 -&gt; 1 -&gt; 4 -&gt; 3 -&gt; 5
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n) (each node reversed once), <strong>Space</strong> O(1).</li>
+</ul>
+<hr>
+<h2 id="chapter-2-merge-k-sorted-lists-leetcode-23">Chapter 2: Merge k Sorted Lists (<a href="https://leetcode.com/problems/merge-k-sorted-lists/">LeetCode 23</a>)</h2>
+<p><strong>Problem</strong>: Merge <code>k</code> sorted lists into one sorted list.</p>
+<h3 id="approach-a-min-heap">Approach A: Min-Heap</h3>
+<p>Push the head of every list into a min-heap keyed by value. Pop the smallest, append it, and push its successor. O(N log k) where N is total nodes.</p>
+<pre><code class="language-cpp">#include &lt;queue&gt;
+#include &lt;vector&gt;
+ListNode* mergeKLists(vector&lt;ListNode*&gt;&amp; lists) {
+    auto cmp = [](ListNode* a, ListNode* b) { return a-&gt;val &gt; b-&gt;val; }; // min-heap
+    priority_queue&lt;ListNode*, vector&lt;ListNode*&gt;, decltype(cmp)&gt; pq(cmp);
+
+    for (ListNode* l : lists) if (l) pq.push(l);
+
+    ListNode dummy(0);
+    ListNode* tail = &amp;dummy;
+    while (!pq.empty()) {
+        ListNode* node = pq.top(); pq.pop();
+        tail-&gt;next = node;
+        tail = tail-&gt;next;
+        if (node-&gt;next) pq.push(node-&gt;next);
+    }
+    return dummy.next;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(N log k), <strong>Space</strong> O(k) for the heap.</li>
+</ul>
+<h3 id="approach-b-divide-and-conquer">Approach B: Divide and Conquer</h3>
+<p>Pair up lists and merge them with the two-list merge (Part 2), halving the count each round — like merge sort over the <em>array</em> of lists. Same O(N log k) time, O(1) extra space (plus recursion), and often faster in practice than the heap.</p>
+<pre><code class="language-cpp">ListNode* merge2(ListNode* a, ListNode* b) {
+    ListNode dummy(0); ListNode* t = &amp;dummy;
+    while (a &amp;&amp; b) {
+        if (a-&gt;val &lt;= b-&gt;val) { t-&gt;next = a; a = a-&gt;next; }
+        else                  { t-&gt;next = b; b = b-&gt;next; }
+        t = t-&gt;next;
+    }
+    t-&gt;next = a ? a : b;
+    return dummy.next;
+}
+
+ListNode* mergeKLists(vector&lt;ListNode*&gt;&amp; lists) {
+    if (lists.empty()) return nullptr;
+    int n = lists.size();
+    while (n &gt; 1) {
+        int half = (n + 1) / 2;                 // ceil, so an odd middle list carries over
+        for (int i = 0; i &lt; n / 2; i++) {
+            lists[i] = merge2(lists[i], lists[i + half]);
+        }
+        n = half;
+    }
+    return lists[0];
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(N log k), <strong>Space</strong> O(1) extra (iterative pairing).</li>
+</ul>
+<p><strong>Which to present?</strong> Lead with divide-and-conquer for the better constant factors and O(1) space; mention the heap as the more flexible variant (it generalizes to streaming/infinite lists).</p>
+<hr>
+<h2 id="chapter-3-o1-space-bottom-up-merge-sort">Chapter 3: O(1)-Space Bottom-Up Merge Sort</h2>
+<p>The top-down <code>sortList</code> from Part 4 costs O(log n) stack. The bottom-up version sorts in true O(1) extra space by merging sublists of width 1, then 2, then 4, ... iteratively. This is the answer to the "can you do it without recursion?" follow-up.</p>
+<pre><code class="language-cpp">ListNode* split(ListNode* head, int n) {        // detach first n nodes; return the rest
+    for (int i = 1; head &amp;&amp; i &lt; n; i++) head = head-&gt;next;
+    if (!head) return nullptr;
+    ListNode* rest = head-&gt;next;
+    head-&gt;next = nullptr;                        // terminate the first chunk
+    return rest;
+}
+
+// merge2 as defined above, but returns the tail via reference so we can chain.
+ListNode* mergeInto(ListNode* a, ListNode* b, ListNode* tail) {
+    while (a &amp;&amp; b) {
+        if (a-&gt;val &lt;= b-&gt;val) { tail-&gt;next = a; a = a-&gt;next; }
+        else                  { tail-&gt;next = b; b = b-&gt;next; }
+        tail = tail-&gt;next;
+    }
+    tail-&gt;next = a ? a : b;
+    while (tail-&gt;next) tail = tail-&gt;next;        // walk to the real tail
+    return tail;
+}
+
+ListNode* sortList(ListNode* head) {
+    int n = 0;
+    for (ListNode* p = head; p; p = p-&gt;next) n++;
+
+    ListNode dummy(0);
+    dummy.next = head;
+    for (int width = 1; width &lt; n; width *= 2) {
+        ListNode* curr = dummy.next;
+        ListNode* tail = &amp;dummy;
+        while (curr) {
+            ListNode* left  = curr;
+            ListNode* right = split(left, width);     // left has up to `width` nodes
+            curr = split(right, width);               // right has up to `width`; curr = remainder
+            tail = mergeInto(left, right, tail);      // merge and chain onto result
+        }
+    }
+    return dummy.next;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n log n), <strong>Space</strong> O(1). This is the genuinely optimal list sort.</li>
+</ul>
+<hr>
+<h2 id="chapter-4-lfu-cache-leetcode-460">Chapter 4: LFU Cache (<a href="https://leetcode.com/problems/lfu-cache/">LeetCode 460</a>)</h2>
+<p><strong>Problem</strong>: Like LRU, but evict the <em>least frequently used</em> entry; break ties by least-recently-used among the minimum frequency. O(1) <code>get</code> and <code>put</code>.</p>
+<p><strong>The Core Insight</strong>: Two hash maps plus per-frequency buckets. <code>keyToNode</code> maps key → node (storing value and frequency). <code>freqToList</code> maps a frequency → a doubly linked list of nodes at that frequency, ordered by recency. Track <code>minFreq</code> so eviction is O(1).</p>
+<pre><code class="language-cpp">#include &lt;unordered_map&gt;
+#include &lt;list&gt;
+class LFUCache {
+    struct Item { int key, val, freq; };
+    int cap, minFreq;
+    unordered_map&lt;int, list&lt;Item&gt;::iterator&gt; keyToIter;   // key -&gt; position in its freq list
+    unordered_map&lt;int, list&lt;Item&gt;&gt; freqToList;            // freq -&gt; recency-ordered nodes
+public:
+    LFUCache(int capacity): cap(capacity), minFreq(0) {}
+
+    int get(int key) {
+        auto it = keyToIter.find(key);
+        if (it == keyToIter.end()) return -1;
+        int val = it-&gt;second-&gt;val;
+        touch(key);                       // bump frequency
+        return val;
+    }
+    void put(int key, int value) {
+        if (cap == 0) return;
+        if (keyToIter.count(key)) {
+            keyToIter[key]-&gt;val = value;  // update value
+            touch(key);                   // bump frequency
+            return;
+        }
+        if ((int)keyToIter.size() == cap) {           // evict LFU + LRU
+            auto&amp; lst = freqToList[minFreq];
+            int evictKey = lst.back().key;            // back = least recently used at minFreq
+            lst.pop_back();
+            keyToIter.erase(evictKey);
+        }
+        freqToList[1].push_front({key, value, 1});    // new items start at freq 1
+        keyToIter[key] = freqToList[1].begin();
+        minFreq = 1;                                  // a fresh freq-1 entry resets minFreq
+    }
+private:
+    void touch(int key) {
+        auto iter = keyToIter[key];
+        Item item = *iter;                            // copy
+        freqToList[item.freq].erase(iter);            // remove from old freq bucket
+        if (freqToList[item.freq].empty() &amp;&amp; item.freq == minFreq) minFreq++;
+        item.freq++;
+        freqToList[item.freq].push_front(item);       // most recent at the front
+        keyToIter[key] = freqToList[item.freq].begin();
+    }
+};
+</code></pre>
+<p>The subtle invariants: new entries always land at frequency 1 (so <code>minFreq</code> resets to 1 on insert), and <code>minFreq</code> only increases when the current minimum bucket empties out during a <code>touch</code>. Eviction always removes the <strong>back</strong> of the <code>minFreq</code> list (least recent among the least frequent).</p>
+<ul>
+<li><strong>Time</strong> O(1) amortized per op, <strong>Space</strong> O(capacity).</li>
+</ul>
+<hr>
+<h2 id="chapter-5-design-skiplist-leetcode-1206">Chapter 5: Design Skiplist (<a href="https://leetcode.com/problems/design-skiplist/">LeetCode 1206</a>)</h2>
+<p><strong>The Idea</strong>: A skip list is a probabilistic, multi-level linked list that gives O(log n) expected search/insert/delete — like a balanced BST, but built entirely from linked lists. Each node is promoted to higher "express lane" levels with probability 1/2, so higher levels skip exponentially more nodes.</p>
+<pre><code>Level 2:  H ----------------&gt; 7 --------&gt; nullptr
+Level 1:  H ------&gt; 3 ------&gt; 7 --------&gt; nullptr
+Level 0:  H -&gt; 1 -&gt; 3 -&gt; 5 -&gt; 7 -&gt; 9 ---&gt; nullptr
+</code></pre>
+<pre><code class="language-cpp">#include &lt;vector&gt;
+#include &lt;cstdlib&gt;
+class Skiplist {
+    struct Node {
+        int val;
+        vector&lt;Node*&gt; next;              // one forward pointer per level it appears on
+        Node(int v, int level): val(v), next(level, nullptr) {}
+    };
+    static const int MAX_LEVEL = 16;
+    Node* head;
+    int level;                           // current highest active level
+    int randomLevel() {
+        int lvl = 1;
+        while ((rand() &amp; 1) &amp;&amp; lvl &lt; MAX_LEVEL) lvl++;   // promote with prob 1/2
+        return lvl;
+    }
+public:
+    Skiplist(): level(1) { head = new Node(-1, MAX_LEVEL); }
+
+    bool search(int target) {
+        Node* curr = head;
+        for (int i = level - 1; i &gt;= 0; i--)             // descend levels
+            while (curr-&gt;next[i] &amp;&amp; curr-&gt;next[i]-&gt;val &lt; target)
+                curr = curr-&gt;next[i];                    // skip forward on this level
+        curr = curr-&gt;next[0];
+        return curr &amp;&amp; curr-&gt;val == target;
+    }
+    void add(int num) {
+        vector&lt;Node*&gt; update(MAX_LEVEL, head);           // predecessors at each level
+        Node* curr = head;
+        for (int i = level - 1; i &gt;= 0; i--) {
+            while (curr-&gt;next[i] &amp;&amp; curr-&gt;next[i]-&gt;val &lt; num) curr = curr-&gt;next[i];
+            update[i] = curr;
+        }
+        int lvl = randomLevel();
+        if (lvl &gt; level) { for (int i = level; i &lt; lvl; i++) update[i] = head; level = lvl; }
+        Node* node = new Node(num, lvl);
+        for (int i = 0; i &lt; lvl; i++) {                  // splice in at each of its levels
+            node-&gt;next[i] = update[i]-&gt;next[i];
+            update[i]-&gt;next[i] = node;
+        }
+    }
+    bool erase(int num) {
+        vector&lt;Node*&gt; update(MAX_LEVEL, head);
+        Node* curr = head;
+        for (int i = level - 1; i &gt;= 0; i--) {
+            while (curr-&gt;next[i] &amp;&amp; curr-&gt;next[i]-&gt;val &lt; num) curr = curr-&gt;next[i];
+            update[i] = curr;
+        }
+        curr = curr-&gt;next[0];
+        if (!curr || curr-&gt;val != num) return false;
+        for (int i = 0; i &lt; level; i++)
+            if (update[i]-&gt;next[i] == curr) update[i]-&gt;next[i] = curr-&gt;next[i];
+        delete curr;
+        while (level &gt; 1 &amp;&amp; head-&gt;next[level - 1] == nullptr) level--;  // shrink empty top levels
+        return true;
+    }
+};
+</code></pre>
+<p>The pattern is identical at every level: walk forward while the next value is smaller, drop down a level, repeat. The <code>update[]</code> array remembers the predecessor at each level so insert/erase can splice on all of them.</p>
+<ul>
+<li><strong>Time</strong> O(log n) expected for all operations, <strong>Space</strong> O(n) expected.</li>
+</ul>
+<hr>
+<h2 id="chapter-6-xor-linked-list-a-memory-trick">Chapter 6: XOR Linked List — A Memory Trick</h2>
+<p><strong>The Idea</strong>: A doubly linked list normally stores two pointers per node. An XOR linked list stores <em>one</em> field, <code>npx = prev XOR next</code> (bitwise XOR of the two addresses). Given the address you came <em>from</em>, you recover the other neighbor: <code>next = npx XOR prev</code>. It halves pointer storage.</p>
+<pre><code class="language-cpp">#include &lt;cstdint&gt;
+struct XNode {
+    int val;
+    XNode* npx;        // XOR of prev and next addresses
+    XNode(int v): val(v), npx(nullptr) {}
+};
+
+XNode* XOR(XNode* a, XNode* b) {
+    return reinterpret_cast&lt;XNode*&gt;(
+        reinterpret_cast&lt;uintptr_t&gt;(a) ^ reinterpret_cast&lt;uintptr_t&gt;(b));
+}
+
+void traverse(XNode* head) {
+    XNode* prev = nullptr;
+    XNode* curr = head;
+    while (curr) {
+        // do something with curr-&gt;val
+        XNode* next = XOR(prev, curr-&gt;npx);   // recover next from prev and npx
+        prev = curr;
+        curr = next;
+    }
+}
+</code></pre>
+<p><strong>Caveats worth stating in an interview</strong>: it breaks pointer-tracing debuggers and garbage collectors (the addresses are obscured), it's undefined behavior under strict pointer-provenance rules in modern C++, and it saves memory at the cost of safety and clarity. It's a clever party trick and a real technique in deeply memory-constrained embedded systems — but not something you'd reach for casually.</p>
+<hr>
+<h2 id="chapter-7-unrolled-linked-list-cache-friendly-lists">Chapter 7: Unrolled Linked List — Cache-Friendly Lists</h2>
+<p><strong>The Idea</strong>: A plain linked list has terrible cache locality (every node is a pointer-chase to a random address). An <strong>unrolled linked list</strong> stores a small <em>array</em> of elements in each node (say 16 values), drastically reducing pointer-chasing and improving cache hits while keeping cheap insertion.</p>
+<pre><code class="language-cpp">struct UnrolledNode {
+    static const int CAP = 16;
+    int values[CAP];
+    int count;                 // how many slots are used
+    UnrolledNode* next;
+    UnrolledNode(): count(0), next(nullptr) {}
+};
+</code></pre>
+<p>You trade a little wasted space and more complex insert/delete logic (splitting a node when it overflows, merging when it underflows) for far better real-world performance on large sequences. This is how some database and text-editor buffer structures (gap buffers, ropes' leaves) are organized. It rarely appears as a coding problem, but it's excellent to mention when an interviewer asks "linked lists are cache-unfriendly — how would you fix that?"</p>
+<hr>
+<h2 id="chapter-8-crossover-flatten-binary-tree-to-linked-list-leetcode-114">Chapter 8: Crossover — Flatten Binary Tree to Linked List (<a href="https://leetcode.com/problems/flatten-binary-tree-to-linked-list/">LeetCode 114</a>)</h2>
+<p>A bridge from the tree guide. Flatten a binary tree into a "linked list" (using the <code>right</code> pointer) in preorder, in place.</p>
+<p><strong>The Core Insight</strong>: For each node, if it has a left subtree, find that subtree's rightmost node (its preorder predecessor of the right subtree), attach the current right subtree there, then move the left subtree to the right and null the left. This is the Morris-traversal idea applied to flattening.</p>
+<pre><code class="language-cpp">void flatten(TreeNode* root) {
+    TreeNode* curr = root;
+    while (curr) {
+        if (curr-&gt;left) {
+            TreeNode* rightmost = curr-&gt;left;
+            while (rightmost-&gt;right) rightmost = rightmost-&gt;right;  // predecessor
+            rightmost-&gt;right = curr-&gt;right;   // splice old right subtree after left's tail
+            curr-&gt;right = curr-&gt;left;         // move left subtree to the right
+            curr-&gt;left = nullptr;
+        }
+        curr = curr-&gt;right;                   // proceed down the flattened spine
+    }
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n), <strong>Space</strong> O(1). It's the same "find the tail, splice, advance" rhythm as Flatten Multilevel List (Part 4) — recognizing that equivalence is the payoff of doing both guides.</li>
+</ul>
+<hr>
+<h2 id="chapter-9-practice-problems-summary">Chapter 9: Practice Problems Summary</h2>
+<h3 id="hard-leetcode-problems">Hard LeetCode Problems</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>LeetCode</th>
+<th>Key idea</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Reverse Nodes in k-Group</td>
+<td>25</td>
+<td>grouped reversal + stitch</td>
+</tr>
+<tr>
+<td>Merge k Sorted Lists</td>
+<td>23</td>
+<td>heap or divide-and-conquer</td>
+</tr>
+<tr>
+<td>Sort List (O(1) space)</td>
+<td>148</td>
+<td>bottom-up merge sort</td>
+</tr>
+<tr>
+<td>LFU Cache</td>
+<td>460</td>
+<td>two maps + per-freq lists + minFreq</td>
+</tr>
+<tr>
+<td>Design Skiplist</td>
+<td>1206</td>
+<td>probabilistic multi-level lists</td>
+</tr>
+<tr>
+<td>All O(n) Nodes In Distance K…</td>
+<td>(tree/list bridges)</td>
+<td>structure inlining</td>
+</tr>
+<tr>
+<td>Flatten Binary Tree to Linked List</td>
+<td>114</td>
+<td>Morris-style splice</td>
+</tr>
+</tbody>
+</table>
+<h3 id="design-systems-flavored">Design / Systems Flavored</h3>
+<ul>
+<li>LRU Cache (146) — the warm-up for LFU</li>
+<li>Design Linked List (707) — from-scratch ops</li>
+<li>Skip list, XOR list, unrolled list — structures to <em>discuss</em>, not just code</li>
+</ul>
+<hr>
+<h2 id="summary-advanced-technique-selection-guide">Summary: Advanced Technique Selection Guide</h2>
+<table>
+<thead>
+<tr>
+<th>When you see…</th>
+<th>Reach for…</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"reverse in groups of k"</td>
+<td>grouped reversal: check k ahead, reverse, stitch (Ch. 1)</td>
+</tr>
+<tr>
+<td>"merge k lists"</td>
+<td>divide-and-conquer pairing (O(1) space) or min-heap (streaming)</td>
+</tr>
+<tr>
+<td>"sort a list, O(1) space"</td>
+<td>bottom-up iterative merge sort (Ch. 3)</td>
+</tr>
+<tr>
+<td>"cache with eviction by frequency"</td>
+<td>two hash maps + per-frequency doubly linked lists + minFreq</td>
+</tr>
+<tr>
+<td>"O(log n) list operations"</td>
+<td>skip list — multi-level express lanes</td>
+</tr>
+<tr>
+<td>"halve pointer memory"</td>
+<td>XOR linked list (with caveats)</td>
+</tr>
+<tr>
+<td>"lists are cache-unfriendly"</td>
+<td>unrolled linked list (array-per-node)</td>
+</tr>
+<tr>
+<td>"flatten a structure in place"</td>
+<td>find tail, splice, advance — same move for trees and multilevel lists</td>
+</tr>
+</tbody>
+</table>
+<p>The meta-lesson of Part 5: there are no new moves up here. Hard problems are the basic splice performed precisely, many times, sometimes inside a bigger structure. Fluency with Part 2 is what makes Part 5 feel routine.</p>
+<hr>
+<h2 id="whats-next-in-part-6">What's Next in Part 6</h2>
+<p>Part 6 turns all of this into interview performance: a 5-minute problem-analysis framework, a pattern-recognition flowchart that maps problem phrasing to technique, a template library you can reproduce from memory, a complexity cheat sheet, the seven most common linked-list bugs and how to never make them, scripts for communicating under pressure, and a week-by-week study plan. It's the consolidation layer — read it the week before any interview.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/linked_list/part5.html">Mark as read</button></div>
+<nav class="band pn"><a href="part4.html"><span>Previous</span>Linked List Mastery Guide — Part 4: Medium Problems</a><a href="part6.html"><span>Next</span>Linked List Mastery Guide — Part 6: Interview Strategy &amp; Quick Reference</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

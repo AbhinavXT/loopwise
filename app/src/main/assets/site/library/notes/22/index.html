@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>22. Hotel Reservation System</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design notes / Volume 2</p><h1>22. Hotel Reservation System</h1></header>
+<main class="band doc"><h2 id="introduction">Introduction</h2>
+<p>In this chapter, we're designing a <strong>hotel reservation system</strong>, similar to Marriott International.</p>
+<p>Applicable to other types of systems as well - Airbnb, flight reservation, movie ticket booking.</p>
+<hr>
+<h2 id="step-1-understand-the-problem-and-establish-design-scope">Step 1: Understand the Problem and Establish Design Scope</h2>
+<p>Before diving into designing the system, we should ask the interviewer questions to clarify the scope:</p>
+<pre><code>- C: What is the scale of the system?
+- I: We're building a website for a hotel chain \w 5000 hotels and 1mil rooms
+- C: Do customers pay when they make a reservation or when they arrive at the hotel?
+- I: They pay in full when making reservations.
+- C: Do customers book hotel rooms through the website only? Do we have to support other reservation options such as phone calls?
+- I: They make bookings through the website or app only.
+- C: Can customers cancel reservations?
+- I: Yes
+- C: Other things to consider?
+- I: Yes, we allow overbooking by 10%. Hotel will sell more rooms than there actually are. Hotels do this in anticipation that clients will cancel bookings.
+- C: Since not much time, we'll focus on - show hotel-related page, hotel-room details page, reserve a room, admin panel, support overbooking.
+- I: Sounds good.
+- I: One more thing - hotel prices change all the time. Assume a hotel room's price changes every day.
+- C: OK.
+</code></pre>
+<h3 id="non-functional-requirements"><strong>Non-functional requirements</strong></h3>
+<pre><code>- Support high concurrency - there might be a lot of customers trying to book the same hotel during peak season.
+- Moderate latency - it's ideal to have low latency when a user makes a reservation, but it's acceptable if the system takes a few seconds to process it.
+</code></pre>
+<h3 id="back-of-the-envelope-estimation"><strong>Back-of-the-envelope estimation</strong></h3>
+<pre><code>- 5000 hotels and 1mil rooms in total
+- Assume 70% of rooms are occupied and average stay duration is 3 days
+- Estimated daily reservations - 1mil * 0.7 / 3 = ~240k reservations per day
+- Reservations per second - 240k / 10^5 seconds in a day = ~3. Average reservation TPS is low.
+</code></pre>
+<p>Let's estimate the QPS. If we assume that there are three steps to reach the reservation page and there is a 10% conversion rate per page,
+we can estimate that if there are 3 reservations, then there must be 30 views of reservation page and 300 views of hotel room detail page.</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/22. Hotel Reservation System/images/qps-estimation.webp" alt="qps-estimation" width="500" />
+</div>
+
+<hr>
+<h2 id="step-2-propose-high-level-design-and-get-buy-in">Step 2: Propose High-Level Design and Get Buy-In</h2>
+<p>We'll explore - API Design, Data model, high-level design.</p>
+<h3 id="api-design"><strong>API Design</strong></h3>
+<p>This API Design focuses on the core endpoints (using RESTful practices), we'll need in order to support a hotel reservation system.</p>
+<p>A fully-fledged system would require a more extensive API with support for searching for rooms based on lots of criteria, but we won't be focusing on that in this section.
+Reason is that they aren't technically challenging, so they're out of scope.</p>
+<p><strong>Hotel-related API</strong></p>
+<pre><code>- `GET /v1/hotels/{id}` - get detailed info about a hotel
+- `POST /v1/hotels` - add a new hotel. Only available to ops
+- `PUT /v1/hotels/{id}` - update hotel info. Only available to ops
+- `DELETE /v1/hotels/{id}` - delete a hotel. API is only available to ops
+</code></pre>
+<p><strong>Room-related API</strong></p>
+<pre><code>- `GET /v1/hotels/{id}/rooms/{id}` - get detailed information about a room
+- `POST /v1/hotels/{id}/rooms` - Add a room. Only available to ops
+- `PUT /v1/hotels/{id}/rooms/{id}` - Update room info. Only available to ops
+- `DELETE /v1/hotels/{id}/rooms/{id}` - Delete a room. Only available to ops
+</code></pre>
+<p><strong>Reservation-related API</strong></p>
+<pre><code>- `GET /v1/reservations` - get reservation history of current user
+- `GET /v1/reservations/{id}` - get detailed info about a reservation
+- `POST /v1/reservations` - make a new reservation
+- `DELETE /v1/reservations/{id}` - cancel a reservation
+</code></pre>
+<p>Here's an example request to make a reservation:</p>
+<pre><code>{
+  &quot;startDate&quot;:&quot;2021-04-28&quot;,
+  &quot;endDate&quot;:&quot;2021-04-30&quot;,
+  &quot;hotelID&quot;:&quot;245&quot;,
+  &quot;roomID&quot;:&quot;U12354673389&quot;,
+  &quot;reservationID&quot;:&quot;13422445&quot;
+}
+</code></pre>
+<p>Note that the <code>reservationID</code> is an idempotency key to avoid double booking. Details explained in <a href="#concurrency-issues">concurrency section</a></p>
+<h3 id="data-model"><strong>Data model</strong></h3>
+<p>Before we choose what database to use, let's consider our access patterns.</p>
+<p>We need to support the following queries:</p>
+<pre><code>- View detailed info about a hotel
+- Find available types of rooms given a date range
+- Record a reservation
+- Look up a reservation or past history of reservations
+</code></pre>
+<p>From our estimations, we know the scale of the system is not large, but we need to prepare for traffic surges.</p>
+<p>Given this knowledge, we'll choose a relational database because:</p>
+<pre><code>- Relational DBs work well with read-heavy and less write-heavy systems.
+- NoSQL databases are normally optimized for writes, but we know we won't have many as only a fraction of users who visit the site make a reservation.
+- Relational DBs provide ACID guarantees. These are important for such a system as without them, we won't be able to prevent problems such as negative balance, double charge, etc.
+- Relational DBs can easily model the data as the structure is very clear.
+</code></pre>
+<p>Here is our schema design:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/22. Hotel Reservation System/images/schema-design.webp" alt="schema-design" width="500" />
+</div>
+
+<p>Most fields are self-explanatory. Only field worth mentioning is the <code>status</code> field which represents the state machine of a given room:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/22. Hotel Reservation System/images/status-state-machine.webp" alt="status-state-machine" width="500" />
+</div>
+
+<p>This data model works well for a system like Airbnb, but not for hotels where users don't reserve a particular room but a room type.
+They reserve a type of room and a room number is chosen at the point of reservation.</p>
+<p>This shortcoming will be addressed in the <a href="#improved-data-model">Improved Data Model</a> section.</p>
+<h3 id="high-level-design"><strong>High-level Design</strong></h3>
+<p>We've chosen a microservice architecture for this design. It has gained great popularity in recent years:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/22. Hotel Reservation System/images/high-level-design.webp" alt="high-level-design" width="500" />
+</div>
+
+<pre><code>- **Users**: book a hotel room on their phone or computer
+- **Admin**: perform administrative functions such as refunding/cancelling a payment, etc
+- **CDN**: caches static resources such as JS bundles, images, videos, etc
+- **Public API Gateway**: fully-managed service which supports rate limiting, authentication, etc.
+- **Internal APIs**: only visible to authorized personnel. Usually protected by a VPN.
+- **Hotel service**: provides detailed information about hotels and rooms. Hotel and room data is static, so it can be cached aggressively.
+- **Rate service**: provides room rates for different future dates. An interesting note about this domain is that prices depend on how full a hotel is at a given day.
+- **Reservation service**: receives reservation requests and reserves hotel rooms. Also tracks room inventory as reservations are made/cancelled.
+- **Payment service**: processes payments and updates reservation statuses on success.
+- **Hotel management service**: available to authorized personnel only. Allows certain administrative functions for managing and viewing reservations, hotels, etc.
+</code></pre>
+<p>Inter-service communication can be facilitated via a RPC framework, such as gRPC.</p>
+<hr>
+<h2 id="step-3-design-deep-dive">Step 3: Design Deep Dive</h2>
+<p>Let's dive deeper into:</p>
+<pre><code>- Improved data model
+- Concurrency issues
+- Scalability
+- Resolving data inconsistency in microservices
+</code></pre>
+<h3 id="improved-data-model"><strong>Improved data model</strong></h3>
+<p>As mentioned in a previous section, we need to amend our API and schema to enable reserving a type of room vs. a particular one.</p>
+<p>For the reservation API, we no longer reserve a <code>roomID</code>, but we reserve a <code>roomTypeID</code>:</p>
+<pre><code>POST /v1/reservations
+{
+  &quot;startDate&quot;:&quot;2021-04-28&quot;,
+  &quot;endDate&quot;:&quot;2021-04-30&quot;,
+  &quot;hotelID&quot;:&quot;245&quot;,
+  &quot;roomTypeID&quot;:&quot;12354673389&quot;,
+  &quot;roomCount&quot;:&quot;3&quot;,
+  &quot;reservationID&quot;:&quot;13422445&quot;
+}
+</code></pre>
+<p>Here's the updated schema:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/22. Hotel Reservation System/images/updated-schema.webp" alt="updated-schema" width="500" />
+</div>
+
+<pre><code>- **room**: contains information about a room
+- **room_type_rate**: contains information about prices for a given room type
+- **reservation**: records guest reservation data
+- **room_type_inventory**: stores inventory data about hotel rooms.
+</code></pre>
+<p>Let's take a look at the <code>room_type_inventory</code> columns as that table is more interesting:</p>
+<pre><code>- **hotel_id**: id of hotel
+- **room_type_id**: id of a room type
+- **date**: a single date
+- **total_inventory**: total number of rooms minus those that are temporarily taken off the inventory.
+- **total_reserved**: total number of rooms booked for given (hotel_id, room_type_id, date)
+</code></pre>
+<p>There are alternative ways to design this table, but having one room per (hotel_id, room_type_id, date) enables easy 
+reservation management and easier queries.</p>
+<p>The rows in the table are pre-populated using a daily CRON job.</p>
+<p>Sample data:
+| hotel_id | room_type_id | date       | total_inventory | total_reserved |
+|----------|--------------|------------|-----------------|----------------|
+| 211      | 1001         | 2021-06-01 | 100             | 80             |
+| 211      | 1001         | 2021-06-02 | 100             | 82             |
+| 211      | 1001         | 2021-06-03 | 100             | 86             |
+| 211      | 1001         | ...        | ...             |                |
+| 211      | 1001         | 2023-05-31 | 100             | 0              |
+| 211      | 1002         | 2021-06-01 | 200             | 16             |
+| 2210     | 101          | 2021-06-01 | 30              | 23             |
+| 2210     | 101          | 2021-06-02 | 30              | 25             |</p>
+<p>Sample SQL query to check the availability of a type of room:</p>
+<pre><code>SELECT date, total_inventory, total_reserved
+FROM room_type_inventory
+WHERE room_type_id = ${roomTypeId} AND hotel_id = ${hotelId}
+AND date between ${startDate} and ${endDate}
+</code></pre>
+<p>How to check availability for a specified number of rooms using that data (note that we support overbooking):</p>
+<pre><code>if (total_reserved + ${numberOfRoomsToReserve}) &lt;= 110% * total_inventory
+</code></pre>
+<p>Now let's do some estimation about the storage volume.</p>
+<pre><code>- We have 5000 hotels.
+- Each hotel has 20 types of rooms.
+- 5000 * 20 * 2 (years) * 365 (days) = 73mil rows
+</code></pre>
+<p>73 million rows is not a lot of data and a single database server can handle it.
+It makes sense, however, to setup read replication (potentially across different zones) to enable high availability.</p>
+<p>Follow-up question - if reservation data is too large for a single database, what would you do?</p>
+<pre><code>- Store only current and future reservation data. Reservation history can be moved to cold storage.
+- Database sharding - we can shard our data by `hash(hotel_id) % servers_cnt` as we always select the `hotel_id` in our queries.
+</code></pre>
+<h3 id="concurrency-issues"><strong>Concurrency issues</strong></h3>
+<p>Another important problem to address is double booking.</p>
+<p>There are two issues to address:</p>
+<pre><code>- Same user clicks on "book" twice
+- Multiple users try to book a room at the same time
+</code></pre>
+<p>Here's a visualization of the first problem:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/22. Hotel Reservation System/images/double-booking-single-user.webp" alt="double-booking-single-user" width="500" />
+</div>
+
+<p>There are two approaches to solving this problem:</p>
+<pre><code>- Client-side handling - front-end can disable the book button once clicked. If a user disabled javascript, however, they won't see the button becoming grayed out.
+- Idemptent API - Add an idempotency key to the API, which enables a user to execute an action once, regardless of how many times the endpoint is invoked:
+</code></pre>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/22. Hotel Reservation System/images/idempotency.webp" alt="idempotency" width="500" />
+</div>
+
+<p>Here's how this flow works:</p>
+<pre><code>- A reservation order is generated once you're in the process of filling in your details and making a booking. The reservation order is generated using a globally unique identifier.
+- Submit reservation 1 using the `reservation_id` generated in the previous step.
+- If "complete booking" is clicked a second time, the same `reservation_id` is sent and the backend detects that this is a duplicate reservation.
+- The duplication is avoided by making the `reservation_id` column have a unique constraint, preventing multiple records with that id being stored in the DB.
+</code></pre>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/22. Hotel Reservation System/images/unique-constraint-violation.webp" alt="unique-constraint-violation" width="500" />
+</div>
+
+<p>What if there are multiple users making the same reservation?</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/22. Hotel Reservation System/images/double-booking-multiple-users.webp" alt="double-booking-multiple-users" width="500" />
+</div>
+
+<pre><code>- Let's assume the transaction isolation level is not serializable
+- User 1 and 2 attempt to book the same room at the same time.
+- Transaction 1 checks if there are enough rooms - there are
+- Transaction 2 check if there are enough rooms - there are
+- Transaction 2 reserves the room and updates the inventory
+- Transaction 1 also reserves the room as it still sees there are 99 `total_reserved` rooms out of 100.
+- Both transactions successfully commit the changes
+</code></pre>
+<p>This problem can be solved using some form of locking mechanism:</p>
+<pre><code>- Pessimistic locking
+- Optimistic locking
+- Database constraints
+</code></pre>
+<p>Here's the SQL we use to reserve a room:</p>
+<pre><code class="language-sql"># step 1: check room inventory
+SELECT date, total_inventory, total_reserved
+FROM room_type_inventory
+WHERE room_type_id = ${roomTypeId} AND hotel_id = ${hotelId}
+AND date between ${startDate} and ${endDate}
+
+# For every entry returned from step 1
+if((total_reserved + ${numberOfRoomsToReserve}) &gt; 110% * total_inventory) {
+  Rollback
+}
+
+# step 2: reserve rooms
+UPDATE room_type_inventory
+SET total_reserved = total_reserved + ${numberOfRoomsToReserve}
+WHERE room_type_id = ${roomTypeId}
+AND date between ${startDate} and ${endDate}
+
+Commit
+</code></pre>
+<h4 id="option-1-pessimistic-locking">Option 1: Pessimistic locking</h4>
+<p>Pessimistic locking prevents simultaneous updates by putting a lock on a record while it's being updated.</p>
+<p>This can be done in MySQL by using the <code>SELECT... FOR UPDATE</code> query, which locks the rows selected by the query until the transaction is committed.</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/22. Hotel Reservation System/images/pessimistic-locking.webp" alt="pessimistic-locking" width="500" />
+</div>
+
+<p>Pros:</p>
+<pre><code>- Prevents applications from updating data that is being changed
+- Easy to implement and avoids conflict by serializing updates. Useful when there is heavy data contention.
+</code></pre>
+<p>Cons:</p>
+<pre><code>- Deadlocks may occur when multiple resources are locked.
+- This approach is not scalable - if transaction is locked for too long, this has impact on all other transactions trying to access the resource.
+- The impact is severe when the query selects a lot of resources and the transaction is long-lived.
+</code></pre>
+<p>The author doesn't recommend this approach due to its scalability issues.</p>
+<h4 id="option-2-optimistic-locking">Option 2: Optimistic locking</h4>
+<p>Optimistic locking allows multiple users to attempt to update a record at the same time.</p>
+<p>There are two common ways to implement it - version numbers and timestamps. Version numbers are recommended as server clocks can be inaccurate.</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/22. Hotel Reservation System/images/optimistic-locking.webp" alt="optimistic-locking" width="500" />
+</div>
+
+<pre><code>- A new `version` column is added to the database table
+- Before a user modifies a database row, the version number is read
+- When the user updates the row, the version number is increased by 1 and written back to the database
+- Database validation prevents the insert if the new version number doesn't exceed the previous one
+</code></pre>
+<p>Optimistic locking is usually faster than pessimistic locking as we're not locking the database. 
+Its performance tends to degrade when concurrency is high, however, as that leads to a lot of rollbacks.</p>
+<p>Pros:</p>
+<pre><code>- It prevents applications from editing stale data
+- We don't need to acquire a lock in the database
+- Preferred option when data contention is low, ie rarely are there update conflicts
+</code></pre>
+<p>Cons:</p>
+<pre><code>- Performance is poor when data contention is high
+</code></pre>
+<p>Optimistic locking is a good option for our system as reservation QPS is not extremely high.</p>
+<h4 id="option-3-database-constraints">Option 3: Database constraints</h4>
+<p>This approach is very similar to optimistic locking, but the guardrails are implemented using a database constraint:</p>
+<pre><code>CONSTRAINT `check_room_count` CHECK((`total_inventory - total_reserved` &gt;= 0))
+</code></pre>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/22. Hotel Reservation System/images/database-constraint.webp" alt="database-constraint" width="500" />
+</div>
+
+<p>Pros:</p>
+<pre><code>- Easy to implement
+- Works well when data contention is small
+</code></pre>
+<p>Cons:</p>
+<pre><code>- Similar to optimistic locking, performs poorly when data contention is high
+- Database constraints cannot be easily version-controlled like application code
+- Not all databases support constraints
+</code></pre>
+<p>This is another good option for a hotel reservation system due to its ease of implementation.</p>
+<h3 id="scalability"><strong>Scalability</strong></h3>
+<p>Usually, the load of a hotel reservation system is not high. </p>
+<p>However, the interviewer might ask you how you'd handle a situation where the system gets adopted for a larger, popular travel site such as booking.com
+In that case, QPS can be 1000 times larger.</p>
+<p>When there is such a situation, it is important to understand where our bottlenecks are. All the services are stateless, so they can be easily scaled via replication.</p>
+<p>The database, however, is stateful and it's not as obvious how it can get scaled.</p>
+<p>One way to scale it is by implementing database sharding - we can split the data across multiple databases, where each of them contain a portion of the data.</p>
+<p>We can shard based on <code>hotel_id</code> as all queries filter based on it. 
+Assuming, QPS is 30,000, after sharding the database in 16 shards, each shard handles 1875 QPS, which is within a single MySQL cluster's load capacity.</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/22. Hotel Reservation System/images/database-sharding.webp" alt="database-sharding" width="500" />
+</div>
+
+<p>We can also utilize caching for room inventory and reservations via Redis. We can set TTL so that old data can expire for days which are past.</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/22. Hotel Reservation System/images/inventory-cache.webp" alt="inventory-cache" width="500" />
+</div>
+
+<p>The way we store an inventory is based on the <code>hotel_id</code>, <code>room_type_id</code> and <code>date</code>:</p>
+<pre><code>key: hotelID_roomTypeID_{date}
+value: the number of available rooms for the given hotel ID, room type ID and date.
+</code></pre>
+<p>Data consistency happens async and is managed by using a CDC streaming mechanism - database changes are read and applied to a separate system.
+Debezium is a popular option for synchronizing database changes with Redis.</p>
+<p>Using such a mechanism, there is a possibility that the cache and database are inconsistent for some time.
+This is fine in our case because the database will prevent us from making an invalid reservation.</p>
+<p>This will cause some issue on the UI as a user would have to refresh the page to see that "there are no more rooms left", 
+but that is something which can happen regardless of this issue if eg a person hesitates a lot before making a reservation.</p>
+<p>Caching pros:</p>
+<pre><code>- Reduced database load
+- High performance, as Redis manages data in-memory
+</code></pre>
+<p>Caching cons:</p>
+<pre><code>- Maintaining data consistency between cache and DB is hard. We need to consider how the inconsistency impacts user experience.
+</code></pre>
+<h3 id="data-consistency-among-services"><strong>Data consistency among services</strong></h3>
+<p>A monolithic application enables us to use a shared relational database for ensuring data consistency.</p>
+<p>In our microservice design, we chose a hybrid approach where some services are separate, 
+but the reservation and inventory APIs are handled by the same servicefor the reservation and inventory APIs.</p>
+<p>This is done because we want to leverage the relational database's ACID guarantees to ensure consistency.</p>
+<p>However, the interviewer might challenge this approach as it's not a pure microservice architecture, where each service has a dedicated database:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/22. Hotel Reservation System/images/microservices-vs-monolith.webp" alt="microservices-vs-monolith" width="500" />
+</div>
+
+<p>This can lead to consistency issues. In a monolithic server, we can leverage a relational DBs transaction capabilities to implement atomic operations:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/22. Hotel Reservation System/images/atomicity-monolith.webp" alt="atomicity-monolith" width="500" />
+</div>
+
+<p>It's more challenging, however, to guarantee this atomicity when the operation spans across multiple services:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/22. Hotel Reservation System/images/microservice-non-atomic-operation.webp" alt="microservice-non-atomic-operation" width="500" />
+</div>
+
+<p>There are some well-known techniques to handle these data inconsistencies:</p>
+<pre><code>- **Two-phase commit**: a database protocol which guarantees atomic transaction commit across multiple nodes.
+</code></pre>
+<p>It's not performant, though, since a single node lag leads to all nodes blocking the operation.
+    - <strong>Saga</strong>: a sequence of local transactions, where compensating transactions are triggered if any of the steps in a workflow fail. This is an eventually consistent approach.</p>
+<p>It's worth noting that addressing data inconsistencies across microservices is a challenging problem, which raise the system complexity.
+It is good to consider whether the cost is worth it, given our more pragmatic approach of encapsulating dependent operations within the same relational database.</p>
+<hr>
+<h2 id="step-4-wrap-up">Step 4: Wrap Up</h2>
+<p>We presented a design for a hotel reservation system.</p>
+<p>These are the steps we went through:</p>
+<pre><code>- Gathering requirements and doing back-of-the-envelope calculations to understand the system's scale
+- We presented the API Design, Data Model and system architecture in the high-level design
+- In the deep dive, we explored alternative database schema designs as requirements changed
+- We discussed race conditions and proposed solutions - pessimistic/optimistic locking, database constraints
+- Ways to scale the system via database sharding and caching
+- Finally we addressed how to handle data consistency issues across multiple microservices
+</code></pre></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="notes/22/index.html">Mark as read</button></div>
+<nav class="band pn"><a href="../21/index.html"><span>Previous</span>21. Ad Click Event Aggregation</a><a href="../23/index.html"><span>Next</span>23. Distributed Email Service</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

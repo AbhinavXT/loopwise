@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DSA problem-solving course</title>
+<meta name="claude:search" content="A coding interview course that teaches how to recognise which pattern, data structure or algorithm fits any problem. It opens with a pattern finder where you tick the signals in a problem and get ranked patterns with reasons and tested C++ templates, then a step-by-step solving method, 35 disguised recognition drills, a 16-week plan with checkboxes, practical non-LeetCode exercises and company coding formats. Also a DSA syllabus, LeetCode pattern guide or algorithm cheat sheet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111,#ececea);--mute:light-dark(#5a5a57,#a5a5a0);--plane:light-dark(#d8d8d4,#2c2c2a);--line:light-dark(#111,#ececea);--soft:light-dark(#efefec,#232322);--y:#ffe600;--code:light-dark(#f4f4f1,#121211)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit;text-underline-offset:3px}
+h1,h2,h3{font-weight:500;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,5vw,52px)}
+h2{font-size:clamp(28px,3.6vw,40px);margin-bottom:12px}
+h3{font-size:20px;line-height:1.2;margin-bottom:6px}
+p{max-width:70ch}
+.band{padding-block:clamp(28px,4vw,64px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin-inline:auto}
+.plane{background:var(--plane)}.soft{background:var(--soft)}
+.mute{color:var(--mute)}.small{font-size:14px}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}
+code,pre{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13.5px}
+code{overflow-wrap:anywhere;background:var(--code);padding:1px 4px}
+pre{background:var(--code);padding:14px;margin:8px 0 0;line-height:1.45;border-left:3px solid var(--ink)}
+pre code{background:none;padding:0;overflow-wrap:normal}
+nav.scroll{display:flex;gap:4px;padding:10px max(5vw,16px);border-block:1px solid var(--line);background:var(--bg);white-space:nowrap}
+nav.scroll a{padding:10px 12px;text-decoration:none;font-weight:500}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--plane)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+button{font:inherit;color:var(--ink);cursor:pointer}
+
+/* finder */
+.finder{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;margin-top:20px}
+@media(max-width:860px){.finder{grid-template-columns:minmax(0,1fr)}}
+.grp{margin-bottom:14px}
+.grp h3{font-size:15px;color:var(--mute);font-weight:500;margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{font-size:14px;min-height:40px;padding:6px 12px;border:1px solid var(--line);background:var(--bg)}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.res{border:2px solid var(--line);background:var(--bg);display:flex;flex-direction:column}
+.res .head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.hit{padding:14px 16px;border-bottom:1px solid var(--plane)}
+.hit:first-of-type{background:var(--y);color:#111}
+.hit:first-of-type .mute{color:#3b3b2a}
+.hit b{font-weight:500;font-size:19px}
+.why{font-size:14px;margin-top:4px}
+.hit button{margin-top:8px;border:1px solid currentColor;background:transparent;color:inherit;min-height:36px;padding:4px 10px;font-size:14px}
+.ghost{border:1px solid var(--line);background:var(--bg);min-height:40px;padding:6px 12px;font-size:14px}
+.empty{padding:18px 16px;color:var(--mute)}
+
+/* method */
+.steps{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:6px;counter-reset:s}
+.steps li{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;padding:14px 16px;background:var(--bg);border-left:6px solid var(--ink)}
+@media(max-width:640px){.steps li{grid-template-columns:minmax(0,1fr)}}
+.steps .t{font-weight:500}.steps .m{font-size:13px;color:var(--mute)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:28px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:2px;background:var(--line);border:2px solid var(--line)}
+.card{background:var(--bg);padding:18px;display:flex;flex-direction:column;gap:6px}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--plane);vertical-align:top}
+th{font-weight:500;font-size:14px;color:var(--mute);border-bottom:1px solid var(--line)}
+.bars{display:grid;gap:6px;margin-top:10px}
+.bar{display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;align-items:center}
+.bar .track{background:var(--plane);height:30px;position:relative}
+.bar .fill{background:var(--ink);height:100%}
+.bar .lbl{position:absolute;inset:0 8px;display:flex;align-items:center;font-size:13.5px;color:var(--bg);mix-blend-mode:normal}
+.bar .lbl.out{color:var(--ink)}
+
+/* drills */
+.dtools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+.drill{border-top:1px solid var(--line);padding:14px 0}
+.drill .q{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px}
+.drill .n{font-size:13px;color:var(--mute);padding-top:3px}
+.drill details{margin-top:8px}
+.drill summary{cursor:pointer;font-weight:500;min-height:32px}
+.ans{padding:12px 14px;background:var(--soft);margin-top:6px}
+.ans .p{font-weight:500}
+.guess{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.guess select{font:inherit;font-size:16px;min-height:40px;padding:6px 10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);max-width:100%}
+.ok{color:light-dark(#0b6b2e,#6fd896)}.no{color:light-dark(#a3141c,#ff8a8f)}
+
+/* plan */
+.weeks{display:grid}
+.week{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.2fr);gap:10px 40px;padding-block:24px;border-top:1px solid var(--line)}
+@media(max-width:760px){.week{grid-template-columns:minmax(0,1fr)}}
+.week.now{background:linear-gradient(90deg,var(--y) 0 8px,transparent 8px);padding-left:20px}
+.week .no{font-size:14px;color:var(--mute)}
+.items{list-style:none;margin:0;padding:0}
+.items li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px;align-items:start;padding:4px 0;border-bottom:1px solid var(--plane)}
+.items label{display:flex;align-items:center;justify-content:center;width:44px;height:44px;cursor:pointer}
+input[type=checkbox]{width:22px;height:22px;accent-color:light-dark(#111,#ececea);cursor:pointer}
+.items .t{padding-top:10px}
+.items li.done .t{color:var(--mute);text-decoration:line-through}
+.tag{font-size:13px;padding:2px 8px;background:var(--plane);white-space:nowrap;margin-top:10px}
+.tag.Drill{background:var(--ink);color:var(--bg)}
+.scale{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px;margin-top:14px}
+.wk{display:flex;flex-direction:column;gap:4px;text-decoration:none}
+.wk .b{height:clamp(50px,9vw,90px);background:var(--plane);display:flex;align-items:flex-end}
+.wk .f{width:100%;background:var(--ink)}
+.wk.now .f{background:var(--y)}.wk.now .b{outline:2px solid var(--ink)}
+.wk span{font-size:12px;color:var(--mute);text-align:center}
+.lib{columns:3 280px;column-gap:32px}
+.lib section{break-inside:avoid;margin-bottom:24px}
+.lib ul{padding-left:18px;margin:6px 0 0}.lib li{margin-bottom:4px}
+.checklist{columns:2 320px;column-gap:32px;padding-left:20px}
+.checklist li{break-inside:avoid;margin-bottom:8px}
+dialog{max-width:min(900px,94vw);width:100%;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:0}
+dialog::backdrop{background:rgb(0 0 0 / .45)}
+dialog .dh{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+dialog .db{padding:12px 16px 18px;max-height:75vh;overflow:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--plane)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="site-top"><style>.site-top{display:flex;flex-wrap:wrap;gap:2px 4px;align-items:center;padding:6px max(5vw,16px);background:#111;font:500 14px/1.4 "Hanken Grotesk",system-ui,sans-serif}.site-top a{color:#ececea;text-decoration:none;padding:8px 10px}.site-top a:first-child{margin-right:auto;padding-left:0}.site-top a:hover,.site-top a:focus-visible{background:#2c2c2a}.site-top a[aria-current]{background:#ffe600;color:#111}</style><nav aria-label="Courses" style="display:contents"><a href="../">Interview prep</a><a href="../system-design/">System design</a><a href="../dsa/" aria-current="page">DSA</a><a href="../behavioural/">Behavioural</a><a href="../library/">Library</a><a href="../practice/">Practice</a></nav></div>
+
+<header class="band">
+ <div class="wrap">
+  <h1>DSA problem-solving course</h1>
+  <p class="mute">Tick what you notice in a problem and the finder ranks the patterns that fit, says why, and shows a tested C++ template. The rest of the page teaches you to do this in your head: the method, the signals, 35 disguised drills, and a 16-week plan built on your own guides and tracker.</p>
+  <div class="finder" id="finder">
+   <div id="sig"></div>
+   <div class="res" aria-live="polite">
+    <div class="head"><b style="font-weight:500">Likely patterns</b><span><button class="ghost" id="ex">Try an example</button> <button class="ghost" id="clr">Clear</button></span></div>
+    <div id="hits"></div>
+   </div>
+  </div>
+ </div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+ <a href="#method">The method</a><a href="#signals">Signals</a><a href="#unstuck">Getting unstuck</a><a href="#hard">Hard problems</a><a href="#drills">Recognition drills</a><a href="#patterns">Pattern library</a><a href="#plan">16-week plan</a><a href="#beyond">Beyond LeetCode</a><a href="#companies">Company formats</a><a href="#checklist">Before you submit</a><a href="#library">Resources</a>
+</nav>
+
+<main>
+<section class="band soft" id="method">
+ <div class="wrap">
+  <h2>Solve every problem with the same eight steps</h2>
+  <p>Pattern recognition is step 6, not step 1. Candidates who jump straight to "this looks like DP" skip the steps that would have told them it isn't. In a 45-minute round aim to start coding by minute 15–20.</p>
+  <ol class="steps" id="steps"></ol>
+ </div>
+</section>
+
+<section class="band" id="signals">
+ <div class="wrap">
+  <h2>Constraints tell you the complexity before you think</h2>
+  <p>A judge runs roughly 10<sup>8</sup> simple operations a second. Read n, compute what fits, and most patterns rule themselves out.</p>
+  <div class="bars" id="cbars"></div>
+  <h2 style="margin-top:44px">Words in the problem point to a pattern</h2>
+  <p class="mute">Each row is a trigger you can spot in the statement, the pattern it suggests, and the trap that makes it look like something else.</p>
+  <div class="scroll"><table class="stack">
+   <thead><tr><th>When you see</th><th>Think</th><th>But watch for</th></tr></thead>
+   <tbody id="trig"></tbody>
+  </table></div>
+ </div>
+</section>
+
+<section class="band plane" id="unstuck">
+ <div class="wrap grid2">
+  <div>
+   <h2>When nothing comes, find the bottleneck</h2>
+   <p>Write the brute force, then ask what work it repeats. Each kind of repeated work has a standard cure.</p>
+   <div class="scroll"><table class="stack"><thead><tr><th>Brute force repeats…</th><th>Cure</th></tr></thead><tbody id="bott"></tbody></table></div>
+  </div>
+  <div>
+   <h2>Moves that unlock a stuck problem</h2>
+   <p>Try them in order. Say each one aloud in an interview; interviewers give hints to people who are visibly reasoning.</p>
+   <ol id="moves"></ol>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="hard">
+ <div class="wrap">
+  <h2>Hard problems are two patterns joined together</h2>
+  <p>Find the outer frame (what you search or iterate over), then the inner tool that makes each step cheap. Most Hards on LeetCode and most Codeforces C/D problems are one of these joins.</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>Outer</th><th>Inner</th><th>Spot it when</th><th>Practise</th></tr></thead><tbody id="combo"></tbody></table></div>
+  <h2 style="margin-top:44px">Problems that aren't from LeetCode</h2>
+  <p>Contest problems and practical rounds hide the structure inside a story. Strip the story first:</p>
+  <ol class="steps" id="model"></ol>
+ </div>
+</section>
+
+<section class="band soft" id="drills">
+ <div class="wrap">
+  <h2>35 recognition drills in disguise</h2>
+  <p>These are written as stories, not LeetCode titles, so the name doesn't give it away. For each one, pick a pattern in under 3 minutes, then reveal. Every wrong guess goes on your "burn list" in the notes column of your tracker. Your guides also have a recognition gallery in each topic's Part 7.</p>
+  <div class="dtools"><span id="dscore" class="small mute"></span><button class="ghost" id="dshuffle">Shuffle</button><button class="ghost" id="dreset">Reset guesses</button></div>
+  <div id="dlist"></div>
+ </div>
+</section>
+
+<section class="band" id="patterns">
+ <div class="wrap">
+  <h2>Pattern library</h2>
+  <p class="mute">Each card gives the trigger, the template (C++, compiled and tested before it went on this page), starter problems, and where it lives in your local guides under <code>dsa/patterns/dsa_guide_v2/</code>.</p>
+  <div class="grid3" id="pcards"></div>
+ </div>
+</section>
+
+<section class="band plane" id="plan">
+ <div class="wrap">
+  <h2>16 weeks, following your tracker</h2>
+  <p>Your tracker (<code>16-Week DSA + System Design Interview Tracker.xlsx</code>) already lists which problems to solve each week, starting Monday 23 Nov 2026. This plan adds what to read, which drills to do and one task beyond LeetCode for each of those weeks. Log solves in the tracker; tick the extras here. The current week is highlighted.</p>
+  <div class="scale" id="scale"></div>
+  <p class="small mute" id="ptxt"></p>
+  <div class="weeks" id="weeks"></div>
+ </div>
+</section>
+
+<section class="band" id="beyond">
+ <div class="wrap">
+  <h2>Practise the rounds that aren't puzzles</h2>
+  <p>OpenAI, Anthropic and Stripe lean on practical coding: one problem that grows in parts, graded on working code, tests and structure. Meta and Google now run one AI-assisted round in some loops. NVIDIA reports C/C++ without the STL. Each exercise below is timed; build it in a real editor with tests, not a LeetCode box.</p>
+  <div class="grid3" id="ex2"></div>
+ </div>
+</section>
+
+<section class="band soft" id="companies">
+ <div class="wrap">
+  <h2>What each company's coding round looks like</h2>
+  <p class="mute">From candidate reports on prep sites and LeetCode Discuss, not official guides. Ask your recruiter for the format; they usually tell you.</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>Company</th><th>Format reported</th><th>Prepare by</th></tr></thead><tbody id="cobody"></tbody></table></div>
+ </div>
+</section>
+
+<section class="band" id="checklist">
+ <div class="wrap">
+  <h2>Before you press submit</h2>
+  <p class="mute">Built from the habits your tracker found in your last 400 submissions: 58 wrong answers mostly on edge cases, 13 compile errors, 12 null-pointer crashes in trees, 8 time-limit failures.</p>
+  <ol class="checklist" id="chk"></ol>
+ </div>
+</section>
+
+<section class="band plane" id="library">
+ <div class="wrap">
+  <h2>Resources</h2>
+  <p class="mute">Your local guides come first; these fill gaps. Free unless marked paid.</p>
+  <div class="lib" id="lib"></div>
+ </div>
+</section>
+</main>
+
+<footer class="band soft small">
+ <div class="wrap">
+  <p>Sources for interview formats: <a href="https://www.1point3acres.com/interview/guides/openai-software-engineer-interview-guide-process-questions-and-prep">1point3acres: OpenAI guide</a>, <a href="https://www.intervue.io/blog/anthropic-interview-guide">Intervue: Anthropic guide</a>, <a href="https://www.tryexponent.com/blog/google-ai-coding-interview">Exponent: Google AI coding</a>, <a href="https://interviewing.io/blog/how-to-use-ai-in-meta-s-ai-assisted-coding-interview-with-real-prompts-and-examples">interviewing.io: Meta AI-assisted round</a>, <a href="https://www.tryexponent.com/guides/stripe-software-engineer-interview">Exponent: Stripe</a>, <a href="https://www.tryexponent.com/guides/netflix-software-engineer-interview">Exponent: Netflix</a>, <a href="https://leetcode.com/discuss/post/7542688/nvidia-interview-experience-for-senior-s-v2mi/">LeetCode Discuss: NVIDIA</a>, <a href="https://leetcode.com/discuss/post/7572435/openai-interview-do-they-just-not-hire-n-lwpb/">LeetCode Discuss: OpenAI</a>.</p>
+  <p class="mute">Compiled December 2026. Progress ticks are saved in this browser only.</p>
+ </div>
+</footer>
+
+<dialog id="dlg"><div class="dh"><b id="dlgt" style="font-weight:500"></b><span><button class="ghost" id="dlgc">Copy</button> <button class="ghost" id="dlgx">Close</button></span></div><div class="db" id="dlgb"></div></dialog>
+
+<script>
+{
+const T={"two_ptr": "bool pairSum(const vector<int>& a, int target) {      // a is sorted\n    int l = 0, r = (int)a.size() - 1;\n    while (l < r) {\n        int s = a[l] + a[r];\n        if (s == target) return true;\n        if (s < target) l++; else r--;\n    }\n    return false;\n}\n", "window_var": "int longestNoRepeat(const string& s) {\n    unordered_map<char,int> cnt;\n    int best = 0;\n    for (int l = 0, r = 0; r < (int)s.size(); r++) {\n        cnt[s[r]]++;                                  // grow: add s[r]\n        while (cnt[s[r]] > 1) cnt[s[l++]]--;          // shrink until valid\n        best = max(best, r - l + 1);                  // window [l, r] is valid\n    }\n    return best;\n}\n", "prefix_map": "int countSubarraysSumK(const vector<int>& a, int k) {\n    unordered_map<long long,int> seen{{0, 1}};        // prefix sum -> times seen\n    long long pre = 0; int count = 0;\n    for (int x : a) {\n        pre += x;\n        if (auto it = seen.find(pre - k); it != seen.end()) count += it->second;\n        seen[pre]++;\n    }\n    return count;\n}\n", "bs_first_true": "// smallest x in [lo, hi] with ok(x) true; hi + 1 if none. ok must be false...false,true...true\nlong long firstTrue(long long lo, long long hi, function<bool(long long)> ok) {\n    hi++;\n    while (lo < hi) {\n        long long mid = lo + (hi - lo) / 2;\n        if (ok(mid)) hi = mid; else lo = mid + 1;\n    }\n    return lo;\n}\n", "bs_answer": "// smallest x in [lo, hi] with ok(x) true; hi + 1 if none. ok must be false...false,true...true\nlong long firstTrue(long long lo, long long hi, function<bool(long long)> ok) {\n    hi++;\n    while (lo < hi) {\n        long long mid = lo + (hi - lo) / 2;\n        if (ok(mid)) hi = mid; else lo = mid + 1;\n    }\n    return lo;\n}\n\nint minShipCapacity(const vector<int>& w, int days) {\n    auto ok = [&](long long cap) {                    // can we ship within `days`?\n        int used = 1; long long load = 0;\n        for (int x : w) {\n            if (x > cap) return false;\n            if (load + x > cap) { used++; load = 0; }\n            load += x;\n        }\n        return used <= days;\n    };\n    long long hi = accumulate(w.begin(), w.end(), 0LL);\n    return (int)firstTrue(1, hi, ok);\n}\n", "mono_stack": "vector<int> nextGreater(const vector<int>& a) {       // index of next strictly greater, -1 if none\n    vector<int> res(a.size(), -1), st;                // st holds indices, values decreasing\n    for (int i = 0; i < (int)a.size(); i++) {\n        while (!st.empty() && a[st.back()] < a[i]) { res[st.back()] = i; st.pop_back(); }\n        st.push_back(i);\n    }\n    return res;\n}\n", "mono_deque": "vector<int> windowMax(const vector<int>& a, int k) {\n    deque<int> dq; vector<int> res;                   // dq: indices, values decreasing\n    for (int i = 0; i < (int)a.size(); i++) {\n        if (!dq.empty() && dq.front() <= i - k) dq.pop_front();\n        while (!dq.empty() && a[dq.back()] <= a[i]) dq.pop_back();\n        dq.push_back(i);\n        if (i >= k - 1) res.push_back(a[dq.front()]);\n    }\n    return res;\n}\n", "heap_topk": "vector<int> topKLargest(const vector<int>& a, int k) {\n    priority_queue<int, vector<int>, greater<int>> pq; // min-heap of size k\n    for (int x : a) { pq.push(x); if ((int)pq.size() > k) pq.pop(); }\n    vector<int> res;\n    while (!pq.empty()) { res.push_back(pq.top()); pq.pop(); }\n    return res;                                       // ascending\n}\n", "two_heaps": "struct MedianFinder {\n    priority_queue<int> lo;                           // max-heap: smaller half\n    priority_queue<int, vector<int>, greater<int>> hi;// min-heap: larger half\n    void add(int x) {\n        lo.push(x); hi.push(lo.top()); lo.pop();\n        if (hi.size() > lo.size()) { lo.push(hi.top()); hi.pop(); }\n    }\n    double median() const {\n        return lo.size() > hi.size() ? lo.top() : (lo.top() + (double)hi.top()) / 2;\n    }\n};\n", "intervals": "vector<array<int,2>> mergeIntervals(vector<array<int,2>> v) {\n    sort(v.begin(), v.end());\n    vector<array<int,2>> out;\n    for (auto& iv : v) {\n        if (!out.empty() && iv[0] <= out.back()[1]) out.back()[1] = max(out.back()[1], iv[1]);\n        else out.push_back(iv);\n    }\n    return out;\n}\n", "bfs_grid": "int shortestPath(const vector<string>& g, pair<int,int> s, pair<int,int> t) {\n    int R = g.size(), C = g[0].size();\n    vector<vector<int>> dist(R, vector<int>(C, -1));\n    queue<pair<int,int>> q; q.push(s); dist[s.first][s.second] = 0;\n    int dr[] = {1,-1,0,0}, dc[] = {0,0,1,-1};\n    while (!q.empty()) {\n        auto [r, c] = q.front(); q.pop();\n        if (make_pair(r, c) == t) return dist[r][c];\n        for (int d = 0; d < 4; d++) {\n            int nr = r + dr[d], nc = c + dc[d];\n            if (nr < 0 || nc < 0 || nr >= R || nc >= C || g[nr][nc] == '#' || dist[nr][nc] != -1) continue;\n            dist[nr][nc] = dist[r][c] + 1;            // mark when pushed, not when popped\n            q.push({nr, nc});\n        }\n    }\n    return -1;\n}\n", "dsu": "struct DSU {\n    vector<int> p, sz;\n    DSU(int n) : p(n), sz(n, 1) { iota(p.begin(), p.end(), 0); }\n    int find(int x) { return p[x] == x ? x : p[x] = find(p[x]); }\n    bool unite(int a, int b) {\n        a = find(a); b = find(b);\n        if (a == b) return false;                     // already connected: a cycle edge\n        if (sz[a] < sz[b]) swap(a, b);\n        p[b] = a; sz[a] += sz[b];\n        return true;\n    }\n};\n", "topo": "vector<int> topoOrder(int n, const vector<pair<int,int>>& edges) { // edge u -> v: u before v\n    vector<vector<int>> adj(n); vector<int> indeg(n, 0);\n    for (auto [u, v] : edges) { adj[u].push_back(v); indeg[v]++; }\n    queue<int> q;\n    for (int i = 0; i < n; i++) if (indeg[i] == 0) q.push(i);\n    vector<int> order;\n    while (!q.empty()) {\n        int u = q.front(); q.pop(); order.push_back(u);\n        for (int v : adj[u]) if (--indeg[v] == 0) q.push(v);\n    }\n    if ((int)order.size() < n) return {};             // cycle: no valid order\n    return order;\n}\n", "dijkstra": "vector<long long> dijkstra(int n, const vector<vector<pair<int,int>>>& adj, int src) {\n    vector<long long> dist(n, LLONG_MAX);\n    priority_queue<pair<long long,int>, vector<pair<long long,int>>, greater<>> pq;\n    dist[src] = 0; pq.push({0, src});\n    while (!pq.empty()) {\n        auto [d, u] = pq.top(); pq.pop();\n        if (d > dist[u]) continue;                    // stale entry\n        for (auto [v, w] : adj[u])\n            if (d + w < dist[v]) { dist[v] = d + w; pq.push({dist[v], v}); }\n    }\n    return dist;\n}\n", "backtrack": "void subsetsDFS(const vector<int>& a, int i, vector<int>& cur, vector<vector<int>>& out) {\n    out.push_back(cur);                               // every node is a subset\n    for (int j = i; j < (int)a.size(); j++) {\n        if (j > i && a[j] == a[j - 1]) continue;      // skip duplicates at this depth (a sorted)\n        cur.push_back(a[j]);                          // choose\n        subsetsDFS(a, j + 1, cur, out);               // explore\n        cur.pop_back();                               // un-choose\n    }\n}\n// call: sort(a.begin(), a.end()); vector<int> cur; subsetsDFS(a, 0, cur, out);\n", "dp_1d": "int rob(const vector<int>& a) {                       // max sum, no two adjacent\n    int take = 0, skip = 0;                           // best ending with / without taking prev\n    for (int x : a) { int t = skip + x; skip = max(skip, take); take = t; }\n    return max(take, skip);\n}\n", "knapsack": "int knapsack(const vector<int>& wt, const vector<int>& val, int W) {\n    vector<int> dp(W + 1, 0);                         // dp[c] = best value with capacity c\n    for (int i = 0; i < (int)wt.size(); i++)\n        for (int c = W; c >= wt[i]; c--)              // backwards: each item used once\n            dp[c] = max(dp[c], dp[c - wt[i]] + val[i]);\n    return dp[W];\n}\n", "lis": "int lisLength(const vector<int>& a) {\n    vector<int> tails;                                // tails[k] = smallest tail of an increasing run of length k+1\n    for (int x : a) {\n        auto it = lower_bound(tails.begin(), tails.end(), x);\n        if (it == tails.end()) tails.push_back(x); else *it = x;\n    }\n    return tails.size();\n}\n", "lcs": "int editDistance(const string& a, const string& b) {\n    int n = a.size(), m = b.size();\n    vector<vector<int>> dp(n + 1, vector<int>(m + 1));\n    for (int i = 0; i <= n; i++) dp[i][0] = i;\n    for (int j = 0; j <= m; j++) dp[0][j] = j;\n    for (int i = 1; i <= n; i++)\n        for (int j = 1; j <= m; j++)\n            dp[i][j] = a[i-1] == b[j-1] ? dp[i-1][j-1]\n                     : 1 + min({dp[i-1][j], dp[i][j-1], dp[i-1][j-1]}); // delete, insert, replace\n    return dp[n][m];\n}\n\nint knapsack(const vector<int>& wt, const vector<int>& val, int W) {\n    vector<int> dp(W + 1, 0);                         // dp[c] = best value with capacity c\n    for (int i = 0; i < (int)wt.size(); i++)\n        for (int c = W; c >= wt[i]; c--)              // backwards: each item used once\n            dp[c] = max(dp[c], dp[c - wt[i]] + val[i]);\n    return dp[W];\n}\n", "trie": "struct Trie {\n    struct N { array<int,26> nx; bool end = false; N() { nx.fill(-1); } };\n    vector<N> t{N()};\n    void insert(const string& w) {\n        int u = 0;\n        for (char ch : w) {\n            int c = ch - 'a';\n            if (t[u].nx[c] == -1) { t[u].nx[c] = t.size(); t.emplace_back(); }\n            u = t[u].nx[c];\n        }\n        t[u].end = true;\n    }\n    int walk(const string& s) const {                 // node id after s, or -1\n        int u = 0;\n        for (char ch : s) { u = t[u].nx[ch - 'a']; if (u == -1) return -1; }\n        return u;\n    }\n    bool search(const string& w) const { int u = walk(w); return u != -1 && t[u].end; }\n    bool startsWith(const string& p) const { return walk(p) != -1; }\n};\n", "tree_dfs": "struct TreeNode { int val; TreeNode *left = nullptr, *right = nullptr; TreeNode(int v) : val(v) {} };\nint diameter(TreeNode* root) {\n    int best = 0;\n    function<int(TreeNode*)> height = [&](TreeNode* n) -> int {\n        if (!n) return 0;                             // null check first\n        int l = height(n->left), r = height(n->right);\n        best = max(best, l + r);                      // path through n (in edges)\n        return 1 + max(l, r);                         // what the parent needs\n    };\n    height(root);\n    return best;\n}\n", "fast_slow": "struct ListNode { int val; ListNode* next = nullptr; ListNode(int v) : val(v) {} };\nListNode* cycleStart(ListNode* head) {\n    ListNode *slow = head, *fast = head;\n    while (fast && fast->next) {\n        slow = slow->next; fast = fast->next->next;\n        if (slow == fast) {                           // met inside the cycle\n            for (slow = head; slow != fast; slow = slow->next, fast = fast->next) {}\n            return slow;\n        }\n    }\n    return nullptr;\n}\n", "greedy_end": "int maxNonOverlapping(vector<array<int,2>> v) {       // [start, end), pick most meetings\n    sort(v.begin(), v.end(), [](auto& a, auto& b) { return a[1] < b[1]; });\n    int count = 0, freeAt = INT_MIN;\n    for (auto& [s, e] : v) if (s >= freeAt) { count++; freeAt = e; }\n    return count;\n}\n", "fenwick": "struct Fenwick {                                      // point add, prefix sum, 1-indexed\n    vector<long long> f;\n    Fenwick(int n) : f(n + 1, 0) {}\n    void add(int i, long long d) { for (; i < (int)f.size(); i += i & -i) f[i] += d; }\n    long long sum(int i) const { long long s = 0; for (; i > 0; i -= i & -i) s += f[i]; return s; }\n    long long range(int l, int r) const { return sum(r) - sum(l - 1); }\n};\n", "kmp": "vector<int> prefixFunction(const string& s) {         // pi[i] = longest proper prefix = suffix of s[0..i]\n    vector<int> pi(s.size(), 0);\n    for (int i = 1; i < (int)s.size(); i++) {\n        int k = pi[i - 1];\n        while (k > 0 && s[i] != s[k]) k = pi[k - 1];\n        if (s[i] == s[k]) k++;\n        pi[i] = k;\n    }\n    return pi;\n}\nint countOccurrences(const string& text, const string& pat) {\n    auto pi = prefixFunction(pat + '#' + text);\n    return count(pi.begin(), pi.end(), (int)pat.size());\n}\n", "bitmask": "int minDiffTwoMachines(const vector<int>& a) {        // n <= 20: try every split\n    int n = a.size(), total = accumulate(a.begin(), a.end(), 0), best = INT_MAX;\n    for (int mask = 0; mask < (1 << n); mask++) {\n        int s = 0;\n        for (int i = 0; i < n; i++) if (mask >> i & 1) s += a[i];\n        best = min(best, abs(total - 2 * s));\n    }\n    return best;\n}\n", "lru": "class LRUCache {\n    int cap;\n    list<pair<int,int>> items;                        // front = most recent {key, value}\n    unordered_map<int, list<pair<int,int>>::iterator> pos;\npublic:\n    LRUCache(int capacity) : cap(capacity) {}\n    int get(int key) {\n        auto it = pos.find(key);\n        if (it == pos.end()) return -1;\n        items.splice(items.begin(), items, it->second); // move to front, O(1)\n        return it->second->second;\n    }\n    void put(int key, int value) {\n        if (auto it = pos.find(key); it != pos.end()) {\n            it->second->second = value;\n            items.splice(items.begin(), items, it->second);\n            return;\n        }\n        if ((int)items.size() == cap) {               // evict least recent (back)\n            pos.erase(items.back().first);\n            items.pop_back();\n        }\n        items.emplace_front(key, value);\n        pos[key] = items.begin();\n    }\n};\n", "math": "const long long MOD = 1'000'000'007;\nlong long modpow(long long b, long long e, long long m = MOD) {\n    long long r = 1; b %= m;\n    for (; e > 0; e >>= 1, b = b * b % m) if (e & 1) r = r * b % m;\n    return r;\n}\nvector<bool> sieve(int n) {                           // isPrime[0..n]\n    vector<bool> isPrime(n + 1, true);\n    isPrime[0] = false; if (n >= 1) isPrime[1] = false;\n    for (long long i = 2; i * i <= n; i++)\n        if (isPrime[i]) for (long long j = i * i; j <= n; j += i) isPrime[j] = false;\n    return isPrime;\n}\n// gcd and lcm: std::gcd(a, b), a / std::gcd(a, b) * b  (divide first to avoid overflow)\n"};
+const K='dsa-course-v1';
+let st={};try{st=JSON.parse(localStorage.getItem(K)||'{}')||{}}catch(e){st={}}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const lc=(n,t)=>`<a href="https://leetcode.com/problems/${t}/">${n}</a>`;
+const G='dsa_guide_v2/';
+
+/* ---------- patterns ---------- */
+const P=[
+ {id:'two_ptr',n:'Two pointers',g:'arrays_and_strings, Part 2',tpl:'two_ptr',when:'Sorted input and you need pairs or triplets; in-place partition or dedupe; comparing from both ends.',probs:[[167,'two-sum-ii-input-array-is-sorted'],[15,'3sum'],[11,'container-with-most-water'],[75,'sort-colors'],[42,'trapping-rain-water']],sig:{arr:1,sorted:3,pairs:3,inplace:2,n1e5:1}},
+ {id:'window',n:'Sliding window',g:'arrays_and_strings, Part 2',tpl:'window_var',when:'Longest or shortest contiguous stretch meeting a condition that stays valid as you shrink (all positives, at most k distinct).',probs:[[3,'longest-substring-without-repeating-characters'],[424,'longest-repeating-character-replacement'],[76,'minimum-window-substring'],[209,'minimum-size-subarray-sum'],[992,'subarrays-with-k-different-integers']],sig:{arr:1,contig:3,n1e5:1,negatives:-2}},
+ {id:'prefix',n:'Prefix sums + hash map',g:'arrays_and_strings, Part 2; hashing-guide, Part 2',tpl:'prefix_map',when:'Range sums, or counting subarrays whose sum equals or divides k, especially when values can be negative.',probs:[[560,'subarray-sum-equals-k'],[525,'contiguous-array'],[974,'subarray-sums-divisible-by-k'],[238,'product-of-array-except-self'],[304,'range-sum-query-2d-immutable']],sig:{arr:1,contig:3,negatives:3,rangeq:1,n1e5:1}},
+ {id:'hash',n:'Hashing',g:'hashing-guide, Parts 1–2',tpl:'prefix_map',when:'"Have I seen this before?", counting, grouping, dedupe, complement lookups in O(1).',probs:[[1,'two-sum'],[49,'group-anagrams'],[128,'longest-consecutive-sequence'],[380,'insert-delete-getrandom-o1'],[454,'4sum-ii']],sig:{arr:1,words:1,lookup:3,pairs:1,n1e5:1}},
+ {id:'bs',n:'Binary search on an index',g:'binary_search, Part 2',tpl:'bs_first_true',when:'Sorted or rotated data; first/last position; a property flips once across the array.',probs:[[704,'binary-search'],[34,'find-first-and-last-position-of-element-in-sorted-array'],[33,'search-in-rotated-sorted-array'],[153,'find-minimum-in-rotated-sorted-array'],[162,'find-peak-element']],sig:{sorted:3,arr:1,monotone:2,n1e5:1}},
+ {id:'bsans',n:'Binary search on the answer',g:'binary_search, Parts 2 and 5',tpl:'bs_answer',when:'"Minimise the maximum", "maximise the minimum", "smallest capacity/speed/days such that…": you can check a guess, and if x works so does x+1.',probs:[[875,'koko-eating-bananas'],[1011,'capacity-to-ship-packages-within-d-days'],[410,'split-array-largest-sum'],[1482,'minimum-number-of-days-to-make-m-bouquets'],[719,'find-k-th-smallest-pair-distance']],sig:{minmax:6,monotone:4,huge:3,n1e5:1}},
+ {id:'mstack',n:'Monotonic stack',g:'stacks-guide, Parts 2 and 4',tpl:'mono_stack',when:'For each element, the nearest greater or smaller to the left/right; spans; histogram areas; "sum over all subarrays of the min".',probs:[[739,'daily-temperatures'],[84,'largest-rectangle-in-histogram'],[907,'sum-of-subarray-minimums'],[402,'remove-k-digits'],[901,'online-stock-span']],sig:{arr:1,nearest:4,contig:1,n1e5:1}},
+ {id:'mdeque',n:'Monotonic deque',g:'stacks-guide, Part 5; arrays_and_strings, Part 5',tpl:'mono_deque',when:'Max or min of every sliding window; shortest subarray with sum ≥ k when values can be negative.',probs:[[239,'sliding-window-maximum'],[862,'shortest-subarray-with-sum-at-least-k'],[1438,'longest-continuous-subarray-with-absolute-diff-less-than-or-equal-to-limit']],sig:{arr:1,contig:2,topk:1,nearest:1,stream:1,n1e5:1}},
+ {id:'heap',n:'Heap / priority queue',g:'heaps_priority_queues, Parts 2–4',tpl:'heap_topk',when:'k-th largest, top k, merge k sorted streams, always process the cheapest/earliest next.',probs:[[215,'kth-largest-element-in-an-array'],[347,'top-k-frequent-elements'],[23,'merge-k-sorted-lists'],[621,'task-scheduler'],[973,'k-closest-points-to-origin']],sig:{topk:4,stream:2,intervals:1,n1e5:1}},
+ {id:'twoheaps',n:'Two heaps',g:'heaps_priority_queues, Part 4',tpl:'two_heaps',when:'Running median, or balancing a lower and upper half as items arrive.',probs:[[295,'find-median-from-data-stream'],[480,'sliding-window-median'],[502,'ipo']],sig:{stream:3,topk:2,design:1}},
+ {id:'intervals',n:'Intervals and sweep line',g:'intervals-guide, Parts 2–4',tpl:'intervals',when:'Meetings, bookings, ranges on a line: merge, insert, count overlaps, max concurrent.',probs:[[56,'merge-intervals'],[57,'insert-interval'],[253,'meeting-rooms-ii'],[986,'interval-list-intersections'],[732,'my-calendar-iii']],sig:{intervals:4,overlap:4,n1e5:1}},
+ {id:'greedy',n:'Greedy',g:'greedy-guide, Parts 1–4',tpl:'greedy_end',when:'A local rule that you can prove never hurts (exchange argument): earliest end, largest first, reach as far as possible.',probs:[[55,'jump-game'],[45,'jump-game-ii'],[134,'gas-station'],[435,'non-overlapping-intervals'],[763,'partition-labels']],sig:{optimize:2,intervals:1,overlap:2,arr:1,n1e5:2}},
+ {id:'ll',n:'Linked list pointer surgery',g:'linked_list, Parts 2–4',tpl:'fast_slow',when:'Reverse, reorder, split or merge in place; cycle (Floyd); middle (fast/slow).',probs:[[206,'reverse-linked-list'],[141,'linked-list-cycle'],[142,'linked-list-cycle-ii'],[143,'reorder-list'],[25,'reverse-nodes-in-k-group']],sig:{ll:4,inplace:2}},
+ {id:'tree',n:'Tree DFS with a return contract',g:'binary_tree, Parts 2–4; adjacency_list for n-ary trees',tpl:'tree_dfs',when:'Answer depends on children: heights, path sums, diameter, LCA, subtree totals. Decide what each call returns to its parent.',probs:[[104,'maximum-depth-of-binary-tree'],[543,'diameter-of-binary-tree'],[236,'lowest-common-ancestor-of-a-binary-tree'],[124,'binary-tree-maximum-path-sum'],[337,'house-robber-iii']],sig:{tree:4}},
+ {id:'bst',n:'BST properties',g:'binary_tree, Parts 3–4',tpl:'tree_dfs',when:'Binary search tree: in-order is sorted; use value ranges to prune.',probs:[[98,'validate-binary-search-tree'],[230,'kth-smallest-element-in-a-bst'],[450,'delete-node-in-a-bst'],[235,'lowest-common-ancestor-of-a-binary-search-tree']],sig:{tree:3,sorted:2}},
+ {id:'bfs',n:'BFS (unweighted shortest path)',g:'graphs, Part 2',tpl:'bfs_grid',when:'Fewest steps/moves/transformations; grid mazes; spreading from many sources at once; level order.',probs:[[994,'rotting-oranges'],[542,'01-matrix'],[127,'word-ladder'],[1091,'shortest-path-in-binary-matrix'],[102,'binary-tree-level-order-traversal']],sig:{graph:3,matrix:1,shortest:4}},
+ {id:'dfs',n:'DFS / flood fill',g:'graphs, Parts 2–3',tpl:'bfs_grid',when:'Explore everything reachable: islands, regions, components, cloning a graph, cycle detection.',probs:[[200,'number-of-islands'],[695,'max-area-of-island'],[133,'clone-graph'],[417,'pacific-atlantic-water-flow'],[130,'surrounded-regions']],sig:{graph:3,matrix:2,connect:3}},
+ {id:'dsu',n:'Union-Find',g:'graphs, Parts 3–4',tpl:'dsu',when:'Groups that merge over time; "are a and b connected?" after each merge; redundant edge; Kruskal.',probs:[[547,'number-of-provinces'],[684,'redundant-connection'],[1319,'number-of-operations-to-make-network-connected'],[721,'accounts-merge'],[1584,'min-cost-to-connect-all-points']],sig:{graph:2,connect:4,stream:1}},
+ {id:'topo',n:'Topological sort',g:'graphs, Part 4',tpl:'topo',when:'Prerequisites, build order, "A must happen before B", detecting impossible (cyclic) orders.',probs:[[207,'course-schedule'],[210,'course-schedule-ii'],[269,'alien-dictionary'],[310,'minimum-height-trees']],sig:{graph:2,order:5}},
+ {id:'dijkstra',n:'Dijkstra and 0-1 BFS',g:'graphs, Part 5',tpl:'dijkstra',when:'Shortest path with non-negative weights; extra state (stops left, effort so far) makes a bigger graph; 0/1 weights use a deque.',probs:[[743,'network-delay-time'],[787,'cheapest-flights-within-k-stops'],[1631,'path-with-minimum-effort'],[778,'swim-in-rising-water'],[1514,'path-with-maximum-probability']],sig:{graph:2,shortest:3,weights:4,zeroone:2}},
+ {id:'backtrack',n:'Backtracking',g:'backtracking, Parts 2–4',tpl:'backtrack',when:'List all subsets, permutations, partitions or boards; n is small (about 20 or less); prune early.',probs:[[78,'subsets'],[46,'permutations'],[39,'combination-sum'],[79,'word-search'],[51,'n-queens']],sig:{enumerate:5,need_list:4,n20:3}},
+ {id:'bitmask',n:'Bitmask enumeration / bitmask DP',g:'dynamic_programming, Part 5; lists/11 bit manipulation',tpl:'bitmask',when:'n ≤ 20 and you choose subsets; "visit all", "assign each to one", partition into groups.',probs:[[698,'partition-to-k-equal-sum-subsets'],[847,'shortest-path-visiting-all-nodes'],[1986,'minimum-number-of-work-sessions-to-finish-the-tasks'],[473,'matchsticks-to-square']],sig:{n20:5,optimize:2,enumerate:1}},
+ {id:'dp1',n:'1-D dynamic programming',g:'dynamic_programming, Parts 1–3',tpl:'dp_1d',when:'Count ways, min cost or max value along a sequence, where step i depends on a few earlier steps.',probs:[[70,'climbing-stairs'],[198,'house-robber'],[322,'coin-change'],[139,'word-break'],[300,'longest-increasing-subsequence']],sig:{optimize:4,arr:1,n1e5:1}},
+ {id:'dp2',n:'2-D DP: two sequences, grids, knapsack',g:'dynamic_programming, Parts 2 and 4',tpl:'lcs',when:'Compare two strings, walk a grid, or choose items under a capacity; state is (i, j) or (item, capacity).',probs:[[1143,'longest-common-subsequence'],[72,'edit-distance'],[62,'unique-paths'],[416,'partition-equal-subset-sum'],[518,'coin-change-ii']],sig:{optimize:4,words:1,matrix:1,n5k:3,n500:1}},
+ {id:'lisdp',n:'LIS and DP + binary search',g:'dynamic_programming, Part 4',tpl:'lis',when:'Longest increasing/chain/nesting sequence; weighted interval scheduling.',probs:[[300,'longest-increasing-subsequence'],[354,'russian-doll-envelopes'],[1235,'maximum-profit-in-job-scheduling']],sig:{optimize:2,sorted:1,intervals:1,n1e5:1}},
+ {id:'intdp',n:'Interval and tree DP',g:'dynamic_programming, Part 5; adjacency_list, Part 5',tpl:'lcs',when:'Merge or burst things and the order matters (dp over [l, r]); answers built bottom-up over a tree.',probs:[[312,'burst-balloons'],[516,'longest-palindromic-subsequence'],[1039,'minimum-score-triangulation-of-polygon'],[337,'house-robber-iii']],sig:{optimize:3,n500:4,tree:1}},
+ {id:'trie',n:'Trie (and bitwise trie)',g:'tries-guide, Parts 2–5',tpl:'trie',when:'Many words with shared prefixes; autocomplete; search a grid for a dictionary; max XOR pair.',probs:[[208,'implement-trie-prefix-tree'],[211,'design-add-and-search-words-data-structure'],[212,'word-search-ii'],[421,'maximum-xor-of-two-numbers-in-an-array'],[1268,'search-suggestions-system']],sig:{words:3,prefix:5}},
+ {id:'fenwick',n:'Fenwick / segment tree',g:'lists/12 segment trees',tpl:'fenwick',when:'Range sums or min/max with updates interleaved; counting smaller elements to the right; inversions.',probs:[[307,'range-sum-query-mutable'],[315,'count-of-smaller-numbers-after-self'],[493,'reverse-pairs'],[2179,'count-good-triplets-in-an-array']],sig:{rangeq:5,arr:1,n1e5:1}},
+ {id:'strings',n:'String matching (KMP, hashing)',g:'lists/9 string algorithms',tpl:'kmp',when:'Find a pattern in text fast; repeated substrings; longest prefix that is also a suffix.',probs:[[28,'find-the-index-of-the-first-occurrence-in-a-string'],[459,'repeated-substring-pattern'],[214,'shortest-palindrome'],[1392,'longest-happy-prefix'],[187,'repeated-dna-sequences']],sig:{words:2,prefix:2,contig:1}},
+ {id:'design',n:'Data structure design',g:'hashing-guide, Part 5; lists/14 design',tpl:'lru',when:'"Design a class with O(1) get/put/…": combine a hash map with a list, heap or array.',probs:[[146,'lru-cache'],[460,'lfu-cache'],[380,'insert-delete-getrandom-o1'],[155,'min-stack'],[895,'maximum-frequency-stack']],sig:{design:5,stream:1,lookup:1}},
+ {id:'math',n:'Math and number theory',g:'lists/13 number theory',tpl:'math',when:'Values up to 10^9–10^18 with tiny n; primes, gcd, modular arithmetic, counting with formulas.',probs:[[204,'count-primes'],[50,'powx-n'],[172,'factorial-trailing-zeroes'],[1922,'count-good-numbers']],sig:{numbers:4,huge:2}},
+ {id:'matrix',n:'Matrix simulation',g:'arrays_and_strings, Part 4',tpl:'bfs_grid',when:'Rotate, spiral, set zeroes, game of life: careful index bookkeeping, often in place.',probs:[[54,'spiral-matrix'],[48,'rotate-image'],[73,'set-matrix-zeroes'],[289,'game-of-life']],sig:{matrix:3,inplace:2}}
+];
+
+const groups=[
+ ['What is the input?',[['arr','Array or string'],['sorted','Sorted / rotated'],['ll','Linked list'],['tree','Tree'],['graph','Graph or grid of cells'],['matrix','2-D matrix'],['intervals','Intervals / time ranges'],['words','List of words'],['stream','Stream / online queries'],['numbers','One or two big numbers']]],
+ ['What is asked?',[['contig','Contiguous subarray / substring'],['pairs','Pairs or triplets meeting a condition'],['lookup','Seen before / count / group'],['optimize','Min cost, max value or number of ways'],['enumerate','All combinations / arrangements'],['topk','k-th, top k, repeatedly the best'],['nearest','Next / previous greater or smaller'],['shortest','Fewest steps / shortest path'],['connect','Connected groups / same group?'],['order','An order that respects dependencies'],['minmax','Minimise the max / smallest that works'],['prefix','Prefix or word matching, max XOR'],['rangeq','Range queries mixed with updates'],['overlap','Overlaps, merging, scheduling'],['inplace','Rearrange in place, O(1) space'],['design','Design a class with fast operations']]],
+ ['How big is n?',[['n20','n ≤ 20'],['n500','n ≤ 500'],['n5k','n ≤ 5,000'],['n1e5','n up to 10⁵–10⁶'],['huge','Values up to 10⁹ or more']]],
+ ['Anything else?',[['negatives','Values can be negative'],['weights','Edges have weights'],['zeroone','Weights are only 0 or 1'],['need_list','Must output each configuration'],['monotone','If x works, any larger x works']]]
+];
+const sigName=Object.fromEntries(groups.flatMap(g=>g[1]));
+const sel=new Set();
+$('sig').innerHTML=groups.map(g=>`<div class="grp"><h3>${g[0]}</h3><div class="chips">${g[1].map(([k,l])=>`<button type="button" data-s="${k}" aria-pressed="false">${l}</button>`).join('')}</div></div>`).join('');
+function rank(){
+ const out=P.map(p=>{let s=0,why=[];for(const k of sel){const w=p.sig[k]||0;if(w){s+=w;if(w>0)why.push(sigName[k]);else why.push('not '+sigName[k].toLowerCase())}}return{p,s,why}}).filter(x=>x.s>0).sort((a,b)=>b.s-a.s).slice(0,4);
+ const hits=$('hits');
+ if(!sel.size){hits.innerHTML='<div class="empty">Tick what you notice on the left. Start with the input and what is asked, then add the size of n. The best match turns yellow.</div>';return}
+ if(!out.length){hits.innerHTML='<div class="empty">No pattern matches these signals yet. Add what is being asked.</div>';return}
+ hits.innerHTML=out.map(({p,why})=>`<div class="hit"><b>${p.n}</b><div class="why">Because: ${why.map(esc).join(' · ')}</div><div class="why mute">${p.when}</div><div class="why mute">Guide: ${G}${p.g}</div><button type="button" data-t="${p.tpl}" data-n="${esc(p.n)}">Show template</button></div>`).join('');
+}
+$('sig').addEventListener('click',e=>{const b=e.target.closest('button[data-s]');if(!b)return;const k=b.dataset.s;sel.has(k)?sel.delete(k):sel.add(k);b.setAttribute('aria-pressed',sel.has(k));rank()});
+const setSel=ks=>{sel.clear();ks.forEach(k=>sel.add(k));document.querySelectorAll('[data-s]').forEach(b=>b.setAttribute('aria-pressed',sel.has(b.dataset.s)));rank()};
+$('clr').onclick=()=>setSel([]);
+const examples=[['arr','minmax','monotone','huge','n1e5'],['graph','shortest','weights'],['arr','contig','negatives','n1e5'],['arr','enumerate','need_list','n20'],['arr','nearest','n1e5'],['stream','topk'],['graph','order']];
+let exi=0;$('ex').onclick=()=>{setSel(examples[exi++%examples.length])};
+setSel(['arr','contig','n1e5']);
+
+/* template dialog */
+const dlg=$('dlg');let cur='';
+function showT(id,name){cur=T[id]||'';$('dlgt').textContent=name+' — C++ template';$('dlgb').innerHTML=`<pre><code>${esc(cur)}</code></pre>`;try{dlg.showModal()}catch(e){dlg.setAttribute('open','')}}
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(b)showT(b.dataset.t,b.dataset.n)});
+$('dlgx').onclick=()=>dlg.close();
+$('dlgc').onclick=async e=>{try{await navigator.clipboard.writeText(cur);e.target.textContent='Copied'}catch(_){e.target.textContent='Select and copy'}setTimeout(()=>e.target.textContent='Copy',1500)};
+
+/* ---------- method ---------- */
+const steps=[
+ ['Restate and ask','2–3 min','Say the input and output back. Ask about ranges, negatives, duplicates, empty input, whether input is sorted, and the exact return format. Write the answers down.'],
+ ['Work examples by hand','2–3 min','One normal case and one edge case. Solve them on paper the slow way and watch what your hand does: that is often the algorithm.'],
+ ['Read the constraints','1 min','Turn n into an operation budget (bars below). That rules out most approaches before you think of them.'],
+ ['State the brute force','2 min','Out loud, with its complexity. It proves you understand the problem and is your fallback if time runs out.'],
+ ['Find the bottleneck','2–5 min','What work does the brute force repeat? Repeated lookups, range sums, re-solved subproblems, rescans for the max. The cure table below maps each to a tool.'],
+ ['Match signals to a pattern','2–5 min','Use the triggers and the finder above. Check the candidate against your hand examples and the "but watch for" column before you commit.'],
+ ['Plan, then code','15–20 min','Pseudocode first; state the invariant (what is true every loop). Then write clean code with names you could read aloud.'],
+ ['Test and analyse','5 min','Trace your example line by line, then run the edge list from "Before you submit". Finish with time and space complexity, and the O(1)-space follow-up if there is one.']
+];
+$('steps').innerHTML=steps.map(s=>`<li><div><div class="t">${s[0]}</div><div class="m">${s[1]}</div></div><div>${s[2]}</div></li>`).join('');
+
+const cb=[['n ≤ 10','O(n!) — try every order',6],['n ≤ 20','O(2ⁿ) — subsets, bitmask',16],['n ≤ 500','O(n³) — interval DP, Floyd',30],['n ≤ 5,000','O(n²) — 2-D DP, all pairs',48],['n ≤ 10⁵','O(n log n) — sort, heap, binary search',72],['n ≤ 10⁶','O(n) — window, prefix, stack, hash',88],['values ≤ 10¹⁸','O(log V) or O(√V) — binary search the answer, math',100]];
+$('cbars').innerHTML=cb.map(([a,b,w])=>`<div class="bar"><span class="small">${a}</span><div class="track"><div class="fill" style="width:${w}%"></div><span class="lbl ${w<45?'out':''}" style="${w<45?`left:calc(${w}% + 8px)`:''}">${b}</span></div></div>`).join('');
+
+const trig=[
+ ['"subarray", "substring", "contiguous", "window"','Sliding window; prefix sums if values can be negative','"subsequence" means not contiguous: that is DP, never a window'],
+ ['"sorted", "rotated", "non-decreasing"','Binary search, or two pointers for pairs','Pairs in a sorted array are usually two pointers, not binary search'],
+ ['"minimise the maximum", "at least", "smallest X so that"','Binary search on the answer with a greedy check','Check monotonicity: if a bigger X can fail again, it is not binary search'],
+ ['"for each element, the next greater/smaller"','Monotonic stack','Over a moving window it is a monotonic deque'],
+ ['"k-th", "top k", "closest k", "most frequent"','Heap of size k; quickselect for one-off k-th','k-th smallest in a sorted matrix or of pair distances: binary search on the value'],
+ ['"number of ways", "minimum cost", "can you reach"','DP; write the recurrence first','If you must list each way, it is backtracking'],
+ ['"all possible", "generate every", n ≤ 20','Backtracking or bitmask enumeration','n ≤ 20 with an optimum (not a list) is often bitmask DP'],
+ ['"shortest", "fewest moves", grid or word steps','BFS when every step costs the same','Different step costs: Dijkstra; costs 0 or 1: 0-1 BFS with a deque'],
+ ['"prerequisite", "depends on", "must come before"','Topological sort (Kahn\'s algorithm)','If you only need "is it possible?", cycle detection is enough'],
+ ['"connected", "groups", "merge accounts", edges arrive over time','Union-Find','Static graph and one question: plain DFS is simpler'],
+ ['"intervals", "meetings", "bookings", "overlap"','Sort by start (merge) or by end (greedy choose)','Max simultaneous: sweep line events or a min-heap of end times'],
+ ['"prefix", "starts with", "dictionary of words"','Trie','One-off prefix check on a sorted list: binary search suffices'],
+ ['"XOR" with maximise','Bitwise trie, greedy from the highest bit','XOR of a range: prefix XOR, like prefix sums'],
+ ['"design", "O(1) average", get/put','Hash map plus a linked list, heap or array','LRU = hash map + doubly linked list; LFU adds frequency buckets'],
+ ['"parentheses", "nested", "undo", "evaluate expression"','Stack','Longest valid parentheses can also be DP; minimum removals is counting'],
+ ['"cycle" or "middle" in a linked list, O(1) space','Fast and slow pointers (Floyd)','"Find the duplicate number" in an array is the same trick in disguise'],
+ ['Tree "path", "depth", "subtree", "ancestor"','DFS returning a value to the parent','Path through a node: the return value differs from the global answer'],
+ ['"range sum/min" with updates in between','Fenwick tree or segment tree','No updates: plain prefix sums'],
+ ['Huge value (10⁹+), tiny n','Math: gcd, modular power, sieve, formulas','"mod 10⁹+7" means counting: DP or combinatorics with modular arithmetic']
+];
+$('trig').innerHTML=trig.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td class="small">${esc(r[2])}</td></tr>`).join('');
+
+const bott=[
+ ['Looks up whether a value was seen','Hash set or map'],
+ ['Re-sums a range again and again','Prefix sums (or Fenwick tree if values change)'],
+ ['Re-scans for the max or min of what is left','Heap, or a monotonic stack/deque'],
+ ['Re-solves the same subproblem','Memoise, then turn it into bottom-up DP'],
+ ['Tries every pair in sorted data','Two pointers'],
+ ['Tries every window from scratch','Sliding window: add one, remove one'],
+ ['Tries every candidate answer one by one','Binary search on the answer'],
+ ['Searches a sorted array linearly','Binary search'],
+ ['Walks back to find the previous greater','Monotonic stack'],
+ ['Compares every word letter by letter','Trie or string hashing'],
+ ['Recomputes reachability after each merge','Union-Find']
+];
+$('bott').innerHTML=bott.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
+const moves=['Solve n = 1, 2, 3 by hand and look for the rule.','Sort the input. Does order matter to the answer? If not, sorting is free information.','Flip the loop: iterate over the answer, over values instead of indices, or from the right end.','Ask "what would I need to know at step i to decide in O(1)?" and precompute exactly that.','Fix one variable, optimise the other (for each right end, the best left end).','Count contributions: how many subarrays is this element the minimum of?','Draw it: as a graph (things + relations), as intervals on a line, or as a grid of states.','Relax a constraint (no negatives, k = 1), solve that, then add the constraint back.','If the answer is a number with a yes/no check, try binary search on it.','Reduce to a problem you know: "this is just shortest path where a state is (cell, keys held)".'];
+$('moves').innerHTML=moves.map(m=>`<li style="margin-bottom:8px">${m}</li>`).join('');
+
+const combo=[
+ ['Binary search on answer','Greedy check','"Smallest largest sum", "minimum speed"',lc('410','split-array-largest-sum')+', '+lc('1552','magnetic-force-between-two-balls')],
+ ['Binary search on answer','BFS / DFS check','"Minimum effort / time to cross a grid"',lc('778','swim-in-rising-water')+', '+lc('1631','path-with-minimum-effort')],
+ ['DP','Binary search','Longest chain; weighted interval scheduling',lc('354','russian-doll-envelopes')+', '+lc('1235','maximum-profit-in-job-scheduling')],
+ ['Greedy','Heap','Pick the best available option as you move forward',lc('871','minimum-number-of-refueling-stops')+', '+lc('502','ipo')+', '+lc('630','course-schedule-iii')],
+ ['Contribution counting','Monotonic stack','Sum over all subarrays of a min/max',lc('907','sum-of-subarray-minimums')+', '+lc('2104','sum-of-subarray-ranges')],
+ ['Prefix sums','Monotonic deque','Shortest subarray with sum ≥ k, negatives allowed',lc('862','shortest-subarray-with-sum-at-least-k')],
+ ['Sliding window','"At most k" trick','"Exactly k" = atMost(k) − atMost(k−1)',lc('992','subarrays-with-k-different-integers')+', '+lc('930','binary-subarrays-with-sum')],
+ ['DFS on grid','Trie','Find many dictionary words in a board',lc('212','word-search-ii')],
+ ['Sort','Union-Find','Kruskal; answering queries offline in sorted order',lc('1584','min-cost-to-connect-all-points')+', '+lc('1697','checking-existence-of-edge-length-limited-paths')],
+ ['Dijkstra / BFS','Expanded state','Shortest path where state = (node, stops, keys, mask)',lc('787','cheapest-flights-within-k-stops')+', '+lc('864','shortest-path-to-get-all-keys')],
+ ['Sweep line','Heap','Skyline; rooms in use over time',lc('218','the-skyline-problem')+', '+lc('2402','meeting-rooms-iii')],
+ ['Merge sort','Counting while merging','Inversions; smaller elements after self',lc('315','count-of-smaller-numbers-after-self')+', '+lc('493','reverse-pairs')]
+];
+$('combo').innerHTML=combo.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td class="small">${r[2]}</td><td class="small">${r[3]}</td></tr>`).join('');
+const model=[
+ ['Name the objects','What are the things? People, cities, tasks, readings. Each becomes an array element, a node or an interval.'],
+ ['Name the relations','Roads, dependencies, "can follow", "overlaps". Relations between things are edges or comparisons.'],
+ ['Name the question type','Decide (yes/no), optimise (min/max), count (often mod 10⁹+7), or construct (output one valid answer). Each type has its own toolbox.'],
+ ['Rewrite as one sentence of maths','"Given an array a of n ≤ 2·10⁵, find the minimum x such that …". Now it reads like a textbook problem, and the triggers above work.'],
+ ['Check small cases and constraints','Work two tiny inputs by hand; read n for the complexity budget. Only now pick the pattern.']
+];
+$('model').innerHTML=model.map(s=>`<li><div class="t">${s[0]}</div><div>${s[1]}</div></li>`).join('');
+
+/* ---------- drills ---------- */
+const D=[
+ ['A web server logs each request\'s start and end time (n ≤ 10⁵). What is the most requests ever in flight at once?','intervals','Times on a line plus "at once": sort the start and end events and sweep, adding 1 at a start and subtracting 1 at an end. A min-heap of end times also works.','It looks like a heap "top k" problem, but nothing is ranked.'],
+ ['18 jobs with run times must be split between two identical machines. Minimise the time until both are done.','bitmask','n ≤ 20 lets you try all 2¹⁸ splits; with small totals it is also subset-sum DP over reachable sums.','Greedy "give the next job to the less loaded machine" fails on 3, 3, 2, 2, 2.'],
+ ['Parcels must ship in a fixed order within D days. Find the smallest truck capacity that makes it.','bsans','"Smallest X such that it works" and bigger capacities always work: binary search on capacity, check each guess greedily.','It looks like DP over days, which is too slow for n = 5·10⁴.'],
+ ['A playlist of n songs with artist names. Find the longest run of consecutive songs with no artist repeated.','window','Contiguous plus "no repeats" stays valid when you shrink, so grow the right end and shrink the left until valid.','Not DP: you need one contiguous run, not a subsequence.'],
+ ['Daily profit figures can be negative. How many stretches of consecutive days add up to exactly K?','prefix','A sum over a range equals pre[r] − pre[l]. Count earlier prefixes equal to pre[r] − K with a hash map.','A sliding window breaks with negative values, because shrinking can raise the sum.'],
+ ['Microservices list which others they depend on. Give a deploy order, or report that none exists.','topo','"Before/after" relations form a directed graph; Kahn\'s algorithm gives the order, and leftovers mean a cycle.','DFS alone tells you a cycle exists but needs post-order to produce the order.'],
+ ['A warehouse map of open cells and shelves. Fewest moves for a robot from dock to bay.','bfs','Every move costs 1, so BFS from the dock finds the shortest path.','Dijkstra also works but is slower and more code than needed.'],
+ ['Same map, but conveyor cells move the robot for free while normal cells cost one move.','dijkstra','Weights are only 0 or 1: use 0-1 BFS (push 0-cost moves to the front of a deque). Dijkstra is the general fallback.','Plain BFS gives wrong answers once costs differ.'],
+ ['Cities joined by roads with travel times. Fastest route from the depot to every city.','dijkstra','Non-negative weights and single source: Dijkstra with a min-heap.','BFS counts roads, not minutes.'],
+ ['Users merge into teams one event at a time. After each event, answer "are A and B on the same team?"','dsu','Merges plus connectivity queries as they arrive: union-find is near O(1) each.','Re-running DFS after every event is O(n) per query.'],
+ ['Sensor readings arrive one by one. After each, report the median so far.','twoheaps','Keep a max-heap for the lower half and a min-heap for the upper half, balanced in size.','Sorting after every insert is O(n log n) each time.'],
+ ['A search log has 10⁷ queries. Return the 10 most frequent.','heap','Count with a hash map, then keep a min-heap of size 10 (or bucket by frequency).','Sorting all distinct queries works but wastes memory and time.'],
+ ['As the user types, show stored product names that start with what they typed.','trie','Many words sharing prefixes: walk a trie to the prefix node, then list words below it.','For a one-time query on a sorted list, two binary searches are enough.'],
+ ['Each device has a 30-bit ID. Find the largest XOR of any two IDs.','trie','Insert IDs bit by bit; for each ID walk the trie choosing the opposite bit when possible.','Trying all pairs is O(n²), too slow for 10⁵ devices.'],
+ ['A street of building heights. For each building, the nearest taller one to its right.','mstack','"Nearest greater" is the monotonic stack trigger: pop while the top is shorter than the current building.','A heap tells you the tallest, not the nearest taller.'],
+ ['Temperature readings every second. Report the maximum over each 60-second window.','mdeque','Window max: keep a deque of indices with decreasing values; drop the front when it leaves the window.','A heap needs lazy deletion and is O(log n) per step.'],
+ ['A frog jumps 1, 3 or 5 stones forward. In how many ways can it reach stone n?','dp1','Ways to reach i = sum of ways to reach i−1, i−3, i−5. Classic counting DP.','Backtracking lists the ways and explodes exponentially.'],
+ ['Minimum single-character edits to turn a draft into the final text.','dp2','Two strings compared position by position: edit distance, dp[i][j].','Greedy character matching misses insert/delete choices.'],
+ ['Ad slots with start, end and revenue. Choose non-overlapping slots for the most revenue.','lisdp','Weighted: sort by end, dp[i] = max(skip, revenue + dp[last slot ending before start]) found by binary search.','Without weights it is pure greedy by earliest end; weights break greedy.'],
+ ['One meeting room. Host the most meetings possible from a list of requests.','greedy','Unweighted interval scheduling: always pick the meeting that ends first (exchange argument).','Picking the shortest meeting first can fail.'],
+ ['Pick a 5-player lineup from 12 players, listing every lineup with at most two guards.','backtrack','You must output each configuration and n is tiny: choose, explore, un-choose, pruning when guards exceed 2.','Counting lineups would be combinatorics; listing them needs backtracking.'],
+ ['A chain of train cars, each pointing to the next. Does it loop back on itself? Use O(1) memory.','ll','Fast and slow pointers meet inside any cycle (Floyd).','A visited set works but uses O(n) memory.'],
+ ['Sorted list of prices. Is there a pair that adds to exactly your gift card value?','two_ptr','Sorted plus pair sum: one pointer at each end, move the one that fixes the sum.','Binary search per element is O(n log n), two pointers is O(n).'],
+ ['Builds 1..n of a program; one build broke everything after it. Find the first broken build with fewest checks.','bs','A property that flips false→true once: first-true binary search.','Linear checking is n tests.'],
+ ['For each customer in a queue, count how many people behind them spent less.','fenwick','"Count smaller to the right": sweep from the right with a Fenwick tree over spend ranks, or merge sort counting.','Nested loops are O(n²) for n = 10⁵.'],
+ ['10⁵ shop sales figures change during the day; managers ask for totals over ranges of shops.','fenwick','Point updates mixed with range sums: Fenwick (or segment tree), O(log n) each.','Plain prefix sums need rebuilding after every update.'],
+ ['An org chart. For each manager, total salary of everyone under them.','tree','Subtree totals: post-order DFS where each call returns its subtree sum to the parent.','BFS by level makes the totals awkward to combine.'],
+ ['Coins of 1, 3 and 4. Fewest coins to make 6.','dp1','Greedy takes 4+1+1 = 3 coins but 3+3 = 2. Arbitrary denominations need DP: best[x] = 1 + min best[x − c].','Greedy only works for special coin systems.'],
+ ['Does a log line contain a signature string, and how many times, in O(n + m)?','strings','KMP prefix function (or rolling hash) finds every occurrence in linear time.','Naive matching is O(n·m) in the worst case.'],
+ ['CPU tasks labelled A–Z; the same label needs a cooldown of k between runs. Minimum total time.','greedy','The most frequent task dictates the frame: (maxCount − 1)·(k + 1) + number of tasks with that count, or the task count if larger. A heap simulation also works.','Pure simulation without thinking about the frame is easy to get wrong.'],
+ ['Place k routers along a road at given spots to maximise the smallest gap between any two.','bsans','"Maximise the minimum": binary search the gap, check greedily by placing routers left to right.','Trying all placements is combinatorial.'],
+ ['Satellite image grid of land and water. How many separate islands?','dfs','Flood fill each unvisited land cell (DFS or BFS); count the starts. Union-find also works.','Counting land cells ignores which ones touch.'],
+ ['Check that the tags in an HTML snippet are properly nested.','stack','Push opening tags, pop and compare on closing tags; the stack must end empty.','A counter works for one bracket type only.'],
+ ['A cache holds 1,000 items. On overflow, evict the least recently used. get and put must be O(1).','design','Hash map from key to a node in a doubly linked list ordered by recency (LRU).','A timestamp heap gives O(log n) and stale entries.'],
+ ['Count integers from 1 to 10¹⁸ whose digits sum to a multiple of 7.','math','Digit DP: walk the digits with state (position, sum mod 7, still tight?). Huge range with a digit property is the trigger.','Iterating the range is impossible at 10¹⁸.']
+];
+const Pn=Object.fromEntries(P.map(p=>[p.id,p.n]));Pn.stack='Stack';
+const opts=[...P.map(p=>[p.id,p.n]),['stack','Stack']].sort((a,b)=>a[1].localeCompare(b[1]));
+let order=D.map((_,i)=>i);
+function drawDrills(){
+ $('dlist').innerHTML=order.map(i=>{const d=D[i],g=st['g'+i];return `<div class="drill"><div class="q"><span class="n">#${i+1}</span><div><div>${esc(d[0])}</div>
+ <div class="guess"><select data-i="${i}" aria-label="Your guess for drill ${i+1}"><option value="">Your guess…</option>${opts.map(([k,n])=>`<option value="${k}"${g===k?' selected':''}>${esc(n)}</option>`).join('')}</select>${g?`<span class="${okFor(i,g)?'ok':'no'}" style="align-self:center">${okFor(i,g)?'Right':'Not quite'}</span>`:''}</div>
+ <details${g?' open':''}><summary>Reveal</summary><div class="ans"><div class="p">${esc(Pn[d[1]])}</div><div>${esc(d[2])}</div><div class="small mute" style="margin-top:6px">Trap: ${esc(d[3])}</div></div></details></div></div></div>`}).join('');
+ const done=D.filter((_,i)=>st['g'+i]).length,right=D.filter((_,i)=>st['g'+i]&&okFor(i,st['g'+i])).length;
+ $('dscore').textContent=`${right} right of ${done} guessed · ${D.length} drills`;
+}
+const alt={dijkstra:['bfs'],bfs:['dfs'],dfs:['bfs','dsu'],dsu:['dfs'],fenwick:['mstack'],lisdp:['greedy'],intervals:['heap','greedy'],bitmask:['backtrack','dp2'],math:['dp1','dp2'],heap:['hash'],greedy:['heap'],dp1:['dp2'],mdeque:['mstack'],twoheaps:['heap']};
+function okFor(i,g){const a=D[i][1];return g===a||(alt[a]||[]).includes(g)}
+$('dlist').addEventListener('change',e=>{const s=e.target.closest('select[data-i]');if(!s)return;const i=+s.dataset.i;if(s.value)st['g'+i]=s.value;else delete st['g'+i];save();drawDrills()});
+$('dshuffle').onclick=()=>{for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}drawDrills()};
+$('dreset').onclick=()=>{D.forEach((_,i)=>delete st['g'+i]);save();drawDrills()};
+drawDrills();
+
+/* ---------- pattern cards ---------- */
+$('pcards').innerHTML=P.map(p=>`<article class="card"><h3>${p.n}</h3><div class="small">${p.when}</div><div class="small mute">Practise: ${p.probs.map(([n,s])=>lc(n,s)).join(', ')}</div><div class="small mute">Guide: <code>${p.g}</code></div><div><button type="button" class="ghost" data-t="${p.tpl}" data-n="${esc(p.n)}">Show template</button></div></article>`).join('');
+
+/* ---------- plan ---------- */
+const W=[
+ ['Arrays, hashing, prefix sums','arrays_and_strings Parts 1–3; hashing-guide Parts 1–2',[5,12],'Re-solve your tracker\'s week 1 list timed: Easy 10 min, Medium 20 min','Hashing'],
+ ['Two pointers, sliding window','arrays_and_strings Parts 4–7',[4,23,16],'Read Part 6 bug list; write the variable-window template from memory','Two pointers'],
+ ['Stacks and binary search','stacks-guide Parts 1–4; binary_search Parts 1–4',[15,33,24,3,31],'Monotonic stack boosters (4 in your tracker)','Stack'],
+ ['Linked lists','linked_list Parts 1–5',[22,34],'Exercise: implement a doubly linked list + hash map LRU cache from scratch, with tests','Linked list'],
+ ['Trees: DFS, BFS, BST','binary_tree Parts 1–4; your practice/binary_tree files 01–03',[27],'Fill in the "My Attempt" blocks in practice/binary_tree before opening solutions','Trees'],
+ ['Advanced trees and heaps','binary_tree Part 5; heaps_priority_queues Parts 1–4',[11,12,1],'Heap boosters (5 in your tracker): your weakest topic, 0 solved','Heaps'],
+ ['Backtracking and tries','backtracking Parts 1–4; tries-guide Parts 1–4',[21,13,14,2],'Re-solve Permutations II (never accepted): sort, skip equal siblings','Backtracking'],
+ ['Graphs: BFS, DFS, topo sort, union-find','graphs Parts 1–4',[6,7,10,32],'Graph boosters (5 in your tracker); write BFS, DSU and Kahn templates from memory','Graphs'],
+ ['Intervals and greedy','intervals-guide Parts 1–4; greedy-guide Parts 1–4',[1,19,20,30],'For each greedy you solve, write one sentence of exchange-argument proof','Greedy'],
+ ['1-D DP','dynamic_programming Parts 1–3',[17,28],'Write each recurrence in words before code: "best[i] = …"','DP'],
+ ['2-D DP, knapsack, strings','dynamic_programming Parts 4–5',[18,19],'Convert one memoised solution to bottom-up, then to O(n) space','DP'],
+ ['Advanced graphs and shortest paths','graphs Part 5; adjacency_list Parts 1–4',[8,9],'Shortest-path boosters (2 in your tracker); Dijkstra on a state graph','Graphs'],
+ ['Bit manipulation, math, concurrency, design','lists/11 bits, lists/13 number theory, lists/14 design',[14,35,34],'Exercise: thread-safe bounded queue and rate limiter (see Beyond LeetCode)','Design'],
+ ['Matrix, simulation, parsing, design','arrays_and_strings Part 4; lists/14 design',[29,25,26],'Exercise: in-memory KV store in levels, 90 minutes, with tests','Design'],
+ ['Hard polish','Part 5 of every topic; the "Hard problems" table above',[25,31,3],'Two Hards a day from the join table; write the outer and inner pattern before coding','Hard'],
+ ['Mocks and company lists','Part 6 interview strategy of every topic',[],'Three timed mocks; finish your Company Overlap sheet\'s top 30','Mocks']
+];
+const start=new Date(2026,10,23);const today=new Date();today.setHours(0,0,0,0);
+const curW=Math.min(16,Math.max(1,Math.floor((today-start)/864e5/7)+1));
+function weekItems(w,i){const [t,read,drills,task]=w;const items=[['Read',read],['Drill',drills.length?`Recognition drills ${drills.map(d=>'#'+d).join(', ')}, then the Part 7 gallery of this week's topics`:'Redo every drill you got wrong (your burn list)'],['Solve',`Your tracker's week ${i+1} problems (LeetCode lists "Prep W…")`],['Do',task]];if(i>=5)items.push(['Do','LeetCode weekly contest, or a CSES set from the Part 7 ladder: unlabeled practice']);return items}
+$('weeks').innerHTML=W.map((w,i)=>{const its=weekItems(w,i);return `<article class="week${i+1===curW?' now':''}" id="week-${i+1}"><div><div class="no">Week ${i+1}${i+1===curW?' · this week':''}</div><h3>${w[0]}</h3><div class="small mute" data-wk="${i}"></div></div><ul class="items">${its.map((x,j)=>{const k=`d${i+1}-${j}`;return `<li data-k="${k}"><label><input type="checkbox" data-k="${k}" aria-label="Done: ${esc(x[1])}"></label><div class="t">${esc(x[1])}</div><span class="tag ${x[0]}">${x[0]}</span></li>`}).join('')}</ul></article>`}).join('');
+$('scale').innerHTML=W.map((w,i)=>`<a class="wk${i+1===curW?' now':''}" href="#week-${i+1}" aria-label="Week ${i+1}: ${esc(w[0])}"><div class="b"><div class="f" style="height:0"></div></div><span>${i+1}</span></a>`).join('');
+function paint(){let all=0,dn=0;W.forEach((w,i)=>{const n=weekItems(w,i).length;let d=0;for(let j=0;j<n;j++)if(st[`d${i+1}-${j}`])d++;all+=n;dn+=d;$('scale').children[i].querySelector('.f').style.height=(d/n*100)+'%';document.querySelector(`[data-wk="${i}"]`).textContent=`${d} of ${n} done`});
+ $('ptxt').textContent=`Week ${curW} of 16 · ${dn} of ${all} items done`;
+ document.querySelectorAll('.items input[data-k]').forEach(c=>{c.checked=!!st[c.dataset.k];c.closest('li').classList.toggle('done',c.checked)})}
+document.addEventListener('change',e=>{const c=e.target;if(c.type!=='checkbox'||!c.dataset.k)return;if(c.checked)st[c.dataset.k]=Date.now();else delete st[c.dataset.k];save();paint()});
+paint();
+
+/* ---------- beyond ---------- */
+const X=[
+ ['In-memory key-value store, in levels','90 min · Anthropic, OpenAI style','Level 1: set, get, delete. Level 2: scan by prefix. Level 3: per-key TTL with a timestamp argument. Level 4: begin / commit / rollback, nested. Keep earlier levels passing as you go; write tests first.'],
+ ['Resumable iterator','45 min · reported at OpenAI','Iterate over pages from a fake paginated source; support get_state() and restore from state so iteration resumes after a crash. Then make it iterate over several sources in turn.'],
+ ['Spreadsheet with formulas','75 min · common practical question','Cells hold numbers or formulas like =A1+B2. Recompute dependants on change (topological order) and reject cycles. Shows graphs inside a real build.'],
+ ['Rate limiter class','45 min · Stripe, Anthropic style','Token bucket per user with a clock you can inject for tests. Then sliding-window log. Then make it thread-safe and explain the locking.'],
+ ['Log parser and report','45 min','Parse a log file (write a 1,000-line sample), skip malformed lines with a count, and print the p50/p95 latency per endpoint. Clean functions, tests, no global state.'],
+ ['HTTP integration','60 min · Stripe integration style','Call a public JSON API, follow pagination, retry on 429/5xx with exponential backoff and jitter, and write the results to a file. Read the API docs as you go, as you would in the round.'],
+ ['Bug squash','45 min · Stripe','Clone a small open-source project, run its tests, then have a friend (or a script) break three things. Find each by reading tests and stack traces. Narrate your process aloud.'],
+ ['Thread-safe bounded queue','45 min · concurrency week','Blocking put/take with a mutex and two condition variables; producer/consumer test with several threads. Then add a timeout to take.'],
+ ['Hash map without the STL','45 min · NVIDIA report','C++ with raw arrays: separate chaining, insert, find, erase, resize at load factor 0.75. Test with random operations against std::unordered_map.'],
+ ['AI-assisted round rehearsal','60 min · Meta, Google pilots','Take an unfamiliar repo, use an AI assistant to add one feature, and keep a running explanation of what you accept or reject and why. Verify with tests before trusting any generated code.']
+];
+$('ex2').innerHTML=X.map(x=>`<article class="card"><h3>${x[0]}</h3><div class="small mute">${x[1]}</div><div class="small">${x[2]}</div></article>`).join('');
+
+/* ---------- companies ---------- */
+const CO=[
+ ['Google','Classic algorithm rounds, 45 min, often in a plain doc. A pilot "AI-assisted" code-comprehension round replaces one coding round for some junior and mid-level US roles.','Medium/Hard graphs, DP and binary search; talk through complexity; practise without autocomplete.'],
+ ['Meta','Two coding rounds; since late 2025 one of them is a 60-minute AI-assisted round for many candidates, mixing coding with explaining trade-offs.','Speed on Mediums (two per round in the classic round) and the AI-assisted rehearsal above.'],
+ ['Amazon','Each round opens with Leadership Principles; then coding with working code and dry runs. SDE II loops add low-level design.','Your Amazon company list; LLD practice; dry-run every solution out loud.'],
+ ['Microsoft','Online assessment, then coding, low-level design and a hiring-manager round; reports of being asked to write idempotency logic in pseudocode.','Mediums plus LLD; clean class design.'],
+ ['Apple','Team-specific; often practical and domain-heavy.','Ask the team what it builds; practise problems in that domain.'],
+ ['Netflix','Varies by team: CodeSignal or CoderPad, sometimes domain-relevant challenges rather than puzzles.','Medium–Hard arrays, graphs, DP; culture memo for every round.'],
+ ['Stripe','Practical coding, a bug squash round in an unfamiliar repo, an integration round against a real API, and in 2026 an "AI programming exercise".','Beyond LeetCode exercises: integration, bug squash, rate limiter.'],
+ ['OpenAI','Long multi-part practical prompts graded on finished parts, code quality and tests; algorithmic rounds also reported (trees).','KV store, resumable iterator, spreadsheet; plus tree traversal Mediums.'],
+ ['Anthropic','CodeSignal assessment that grows in levels on one codebase; onsite practical builds (parser, thread-safe store, rate limiter).','KV store in levels, rate limiter, concurrency.'],
+ ['NVIDIA','Team-specific: Python parsing screen; C/C++ without the STL (strings, a hand-built hashmap); architecture talk about the team\'s project.','Hash map without the STL; string handling in C; your NVIDIA company list.'],
+ ['Uber, Atlassian, Adobe, Qualcomm, Flipkart, Goldman Sachs, Salesforce','Mostly classic LeetCode-style rounds; Atlassian and Flipkart add machine coding / LLD.','Your tracker\'s Company Questions and Company Overlap sheets.']
+];
+$('cobody').innerHTML=CO.map(r=>`<tr><td><b style="font-weight:500">${r[0]}</b></td><td>${r[1]}</td><td class="small">${r[2]}</td></tr>`).join('');
+
+/* ---------- checklist ---------- */
+const CK=['Read every constraint; decide int vs long long before typing (sums, products, Koko-style bounds).','State time and space complexity before coding; if it is O(n²) for n = 10⁵, rethink first.','Check node == nullptr before touching node->left or node->right.','Test empty input, one element, all duplicates, negatives, INT_MIN/INT_MAX.','Re-read the rules: no division, O(1) extra space, in place, return order.','Trace your own example line by line before running.','Remove debug prints, pasted hacks and commented-out code.','Prefer locals passed by reference over class members that are never reset.','Avoid double lookups (count then []) and copies in loops; use const auto&.','Backtracking: sort and break early when the remaining choice exceeds the target.','Ask yourself the follow-up first: can this be one pass, or O(1) space?','Stay in C++ and know the STL calls: priority_queue with greater<>, lower_bound/upper_bound, nth_element, list::splice.'];
+$('chk').innerHTML=CK.map(c=>`<li>${c}</li>`).join('');
+
+/* ---------- library ---------- */
+const LB=[
+ ['Your own material',[['dsa_guide_v2/00_START_HERE.md: decision tree and learning order',null],['dsa_guide_v2/*/Part7: recognition galleries and CSES/Codeforces ladders',null],['dsa_guide_v2/PROBLEMS_INDEX.md: 500 linked problems',null],['lists/: bit manipulation, segment trees, number theory, strings, design',null],['Tracker xlsx: weekly problems, company lists, interview experiences',null]]],
+ ['Problem lists',[['NeetCode roadmap (150)','https://neetcode.io/roadmap'],['Grind 75 (Tech Interview Handbook)','https://www.techinterviewhandbook.org/grind75'],['CSES problem set','https://cses.fi/problemset/'],['LeetCode weekly contests','https://leetcode.com/contest/'],['Codeforces (Div. 2 virtual contests)','https://codeforces.com/'],['AtCoder Beginner Contests','https://atcoder.jp/']]],
+ ['Learn the ideas',[['Competitive Programmer\'s Handbook, Laaksonen (free PDF)','https://cses.fi/book/book.pdf'],['USACO Guide','https://usaco.guide/'],['CP-Algorithms','https://cp-algorithms.com/'],['MIT 6.006 Introduction to Algorithms (OCW)','https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/'],['Tech Interview Handbook','https://www.techinterviewhandbook.org/']]],
+ ['Videos',[['NeetCode','https://www.youtube.com/@NeetCode'],['Abdul Bari: algorithms','https://www.youtube.com/@abdul_bari'],['William Fiset: graph theory','https://www.youtube.com/@WilliamFiset-videos'],['Errichto: problem solving and contests','https://www.youtube.com/@Errichto']]],
+ ['Problem-solving method',[['Beyond Cracking the Coding Interview (9 free chapters)','https://interviewing.io/blog/we-co-wrote-the-official-sequel-to-cracking-the-coding-interview-introducing-beyond-ctci'],['Pragmatic Engineer: how to get unstuck in coding interviews','https://newsletter.pragmaticengineer.com/p/how-to-get-unstuck-during-coding-interviews'],['AlgoMaster: how to identify which pattern to use','https://algomaster.io/learn/dsa/how-to-identify-which-pattern-to-use']]],
+ ['Paid courses (optional)',[['AlgoMonster: text and interactive patterns (paid)','https://algo.monster/'],['Grokking the Coding Interview (paid)','https://www.designgurus.io/course/grokking-the-coding-interview'],['NeetCode Pro (paid)','https://neetcode.io/pro']]]
+];
+$('lib').innerHTML=LB.map(g=>`<section><h3>${g[0]}</h3><ul>${g[1].map(x=>`<li>${x[1]?`<a href="${x[1]}">${x[0]}</a>`:esc(x[0])}</li>`).join('')}</ul></section>`).join('');
+}
+</script>
+<script src="../common/lw.js"></script>
+<script src="../app-links.js" defer></script>
+</body>
+</html>

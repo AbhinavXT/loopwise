@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>17. Nearby Friends</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design notes / Volume 2</p><h1>17. Nearby Friends</h1></header>
+<main class="band doc"><h2 id="introduction">Introduction</h2>
+<p>This chapter focuses on designing a scalable backend for an application which enables user to share their location and discover friends who are <strong>nearby</strong>.</p>
+<p>The major difference with the proximity chapter is that in this problem, <strong>locations constantly change</strong>, whereas in that one, business addresses more or less stay the same.</p>
+<hr>
+<h2 id="step-1-understand-the-problem-and-establish-design-scope">Step 1: Understand the Problem and Establish Design Scope</h2>
+<p>Some questions to drive the interview:</p>
+<pre><code>* C: How geographically close is considered to be "nearby"?
+* I: 5 miles, this number should be configurable
+* C: Is distance calculated as straight-line distance vs. taking into consideration eg a river in-between friends
+* I: Yes, that is a reasonable assumption
+* C: How many users does the app have?
+* I: 1bil users and 10% of them use the nearby friends feature
+* C: Do we need to store location history?
+* I: Yes, it can be valuable for eg machine learning
+* C: Can we assume inactive friends will disappear from the feature in 10min
+* I: Yes
+* C: Do we need to worry about GDPR, etc?
+* I: No, for simlicity's sake
+</code></pre>
+<h3 id="functional-requirements"><strong>Functional requirements</strong></h3>
+<pre><code>* Users should be able to see nearby friends on their mobile app. Each friend has a distance and timestamp, indicating when the location was updated
+* Nearby friends list should be updated every few seconds
+</code></pre>
+<h3 id="non-functional-requirements"><strong>Non-functional requirements</strong></h3>
+<ul>
+<li><strong>Low latency</strong>: it's important to receive location updates without too much delay</li>
+<li><strong>Reliability</strong>: Occassional data point loss is acceptable, but system should be generally available</li>
+<li><strong>Eventual consistency</strong>: Location data store doesn't need strong consistency. Few seconds delay in receiving location data in different replicas is acceptable</li>
+</ul>
+<h3 id="back-of-the-envelope"><strong>Back-of-the-envelope</strong></h3>
+<p>Some estimations to determine potential scale:</p>
+<pre><code>* Nearby friends are friends within 5mile radius
+* Location refresh interval is 30s. Human walking speed is slow, hence, no need to update location too frequently.
+* On average, 100mil users use the feature every day \w 10% concurrent users, ie 10mil
+* On average, a user has 400 friends, all of them use the nearby friends feature
+* App displays 20 nearby friends per page
+* **Location Update QPS** = 10mil / 30 == ~334k updates per second
+</code></pre>
+<hr>
+<h2 id="step-2-propose-high-level-design-and-get-buy-in">Step 2: Propose High-Level Design and Get Buy-In</h2>
+<p>Before exploring API and data model design, we'll study the communication protocol we'll use as it's less ubiquitous than traditional request-response communication model.</p>
+<h3 id="high-level-design"><strong>High-level design</strong></h3>
+<p>At a high-level we'd want to establish effective message passing between peers. This can be done via a peer-to-peer protocol, but that's not practical for a mobile app with flaky connection and tight power consumption constraints.</p>
+<p>A more practical approach is to use a shared backend as a fan-out mechanism towards friends you want to reach:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/17. Nearby Friends/images/fan-out-backend.webp" alt="fan-out-backend" width="500" />
+</div>
+
+<p>What does the backend do?</p>
+<pre><code>* Receives location updates from all active users
+* For each location update, find all active users which should receive it and forward it to them
+* Do not forward location data if distance between friends is beyond the configured threshold
+</code></pre>
+<p>This sounds simple but the challenge is to design the system for the scale we're operating with.</p>
+<p>We'll start with a simpler design at first and discuss a more advanced approach in the deep dive:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/17. Nearby Friends/images/simple-high-level-design.webp" alt="simple-high-level-design" width="500" />
+</div>
+
+<ul>
+<li><strong>Load balancer</strong>: spreads traffic across rest API servers as well as bidirectional web socket servers</li>
+<li><strong>Rest API servers</strong>: handles auxiliary tasks such as managing friends, updating profiles, etc</li>
+<li><strong>Websocket servers</strong>: stateful servers, which forward location update requests to respective clients. It also manages seeding the mobile client with nearby friends locations at initialization (discussed in detail later).</li>
+<li><strong>Redis location cache</strong>: used to store most recent location data for each active user. There is a TTL set on each entry in the cache. When the TTL expires, user is no longer active and their data is removed from the cache.</li>
+<li><strong>User database</strong>: stores user and friendship data. Either a relational or NoSQL database can be used for this purpose.</li>
+<li><strong>Location history database</strong>: stores a history of user location data, not necessarily used directly within nearby friends feature, but instead used to track historical data for analytical purposes</li>
+<li><strong>Redis pubsub</strong>: used as a lightweight message bus which enables different topics for each user channel for location updates.</li>
+</ul>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/17. Nearby Friends/images/redis-pubsub-usage.webp" alt="redis-pubsub-usage" width="500" />
+</div>
+
+<p>In the above example, websocket servers subscribe to channels for the users which are connected to them &amp; forward location updates whenever they receive them to appropriate users.</p>
+<h3 id="periodic-location-update"><strong>Periodic location update</strong></h3>
+<p>Here's how the periodic location update flow works:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/17. Nearby Friends/images/periodic-location-update.webp" alt="periodic-location-update" width="500" />
+</div>
+
+<pre><code>* Mobile client sends a location update to the load balancer
+* Load balancer forwards location update to the websocket server's persistent connection for that client
+* Websocket server saves location data to location history database
+* Location data is updated in location cache. Websocket server also saves location data in-memory for subsequent distance calculations for that user
+* Websocket server publishes location data in user's channel via redis pub sub
+* Redis pubsub broadcasts location update to all subscribers for that user channel, ie servers responsible for the friends of that user
+* Subscribed web socket servers receive location update, calculate which users the update should be sent to and sends it
+</code></pre>
+<p>Here's a more detailed version of the same flow:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/17. Nearby Friends/images/detailed-periodic-location-update.webp" alt="detailed-periodic-location-update" width="500" />
+</div>
+
+<p>On average, there's going to be 40 location updates to forward as a user has 400 friends on average and 10% of them are online at a time.</p>
+<h3 id="api-design"><strong>API Design</strong></h3>
+<p>Websocket Routines we'll need to support:</p>
+<pre><code>* periodic location update - user sends location data to websocket server
+* client receives location update - server sends friend location data and timestamp
+* websocket client initialization - client sends user location, server sends back nearby friends location data
+* Subscribe to a new friend - websocket server sends a friend ID mobile client is supposed to track eg when friend appears online for the first time
+* Unsubscribe a friend - websocket server sends a friend ID, mobile client is supposed to unsubscribe from due to eg friend going offline
+</code></pre>
+<p>HTTP API - traditional request/response payloads for auxiliary responsibilities.</p>
+<h3 id="data-model"><strong>Data model</strong></h3>
+<pre><code>* The location cache will store a mapping between `user_id` and `lat,long,timestamp`. Redis is a great choice for this cache as we only care about current location and it supports TTL eviction which we need for our use-case.
+* Location history table stores the same data but in a relational table \w the four columns stated above. Cassandra can be used for this data as it is optimized for write-heavy loads.
+</code></pre>
+<hr>
+<h2 id="step-3-design-deep-dive">Step 3: Design Deep Dive</h2>
+<p>Let's discuss how we scale the high-level design so that it works at the scale we're targetting.</p>
+<h3 id="how-well-does-each-component-scale"><strong>How well does each component scale?</strong></h3>
+<ul>
+<li><strong>API servers</strong>: can be easily scaled via autoscaling groups and replicating server instances</li>
+<li><strong>Websocket servers</strong>: we can easily scale out the ws servers, but we need to ensure we gracefully shutdown existing connections when tearing down a server. Eg we can mark a server as "draining" in the load balancer and stop sending connections to it, prior to being finally removed from the server pool</li>
+<li><strong>Client initialization</strong>: when a client first connects to a server, it fetches the user's friends, subscribes to their channels on redis pubsub, fetches their location from cache and finally forwards to client</li>
+<li><strong>User database</strong>: We can shard the database based on user_id. It might also make sense to expose user/friends data via a dedicated service and API, managed by a dedicated team</li>
+<li><strong>Location cache</strong>: We can shard the cache easily by spinning up several redis nodes. Also, the TTL puts a limit on the max memory we could have taken up at a time. But we still want to handle the large write load</li>
+<li><strong>Redis pub/sub server</strong>: we leverage the fact that no memory is consumed if there are channels initialized but are not in use. Hence, we can pre-allocate channels for all users who use the nearby friends feature to avoid having to deal with eg bringing up a new channel when a user comes online and notifying active websocket servers</li>
+</ul>
+<h3 id="scaling-deep-dive-on-redis-pubsub-component"><strong>Scaling deep-dive on redis pub/sub component</strong></h3>
+<p>We will need around 200gb of memory to maintain all pub/sub channels. This can be achieved by using 2 redis servers with 100gb each.</p>
+<p>Given that we need to push ~14mil location updates per second, we will however need at least 140 redis servers to handle that amount of load, assuming that a single server can handle ~100k pushes per second.</p>
+<p>Hence, we'll need a distributed redis server cluster to handle the intense CPU load.</p>
+<p>In order to support a distributed redis cluster, we'll need to utilize a service discovery component, such as zookeeper or etcd, to keep track of which servers are alive.</p>
+<p>What we need to encode in the service discovery component is this data:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/17. Nearby Friends/images/channel-distribution-data.webp" alt="channel-distribution-data" width="500" />
+</div>
+
+<p>Web socket servers use that encoded data, fetched from zookeeper to determine where a particular channel lives. For efficiency, the hash ring data can be cached in-memory on each websocket server.</p>
+<p>In terms of scaling the server cluster up or down, we can setup a daily job to scale the cluster as needed based on historical traffic data. We can also overprovision the cluster to handle spikes in loads.</p>
+<p>The redis cluster can be treated as a stateful storage server as there is some state maintained for the channels and there is a need for coordination with subscribers so that they hand-off to newly provisioned nodes in the cluster.</p>
+<p>We have to be mindful of some potential issues during scaling operations:</p>
+<pre><code>* There will be a lot of resubscription requests from the web socket servers due to channels being moved around
+* Some location updates might be missed from clients during the operation, which is acceptable for this problem, but we should still minimize it from happening. Consider doing such operation when traffic is at lowest point of the day.
+* We can leverage consistent hashing to minimize amount of channels moved in the event of adding/removing servers
+</code></pre>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/17. Nearby Friends/images/consistent-hashing.webp" alt="consistent-hashing" width="500" />
+</div>
+
+<h3 id="addingremoving-friends"><strong>Adding/removing friends</strong></h3>
+<p>Whenever a friend is added/removed, websocket server responsible for affected user needs to subscribe/unsubscribe from the friend's channel.</p>
+<p>Since the "nearby friends" feature is part of a larger app, we can assume that a callback on the mobile client side can be registered whenever any of the events occur and the client will send a message to the websocket server to do the appropriate action.</p>
+<h3 id="users-with-many-friends"><strong>Users with many friends</strong></h3>
+<p>We can put a cap on the total number of friends one can have, eg facebook has a cap of 5000 max friends.</p>
+<p>The websocket server handling the "whale" user might have a higher load on its end, but as long as we have enough web socket servers, we should be okay.</p>
+<h3 id="nearby-random-person"><strong>Nearby random person</strong></h3>
+<p>What if the interviewer wants to update the design to include a feature where we can occasionally see a random person pop up on our nearby friends map?</p>
+<p>One way to handle this is to define a pool of pubsub channels, based on geohash:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/17. Nearby Friends/images/geohash-pubsub.webp" alt="geohash-pubsub" width="500" />
+</div>
+
+<p>Anyone within the geohash subscribes to the appropriate channel to receive location updates for random users:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/17. Nearby Friends/images/location-updates-geohash.webp" alt="location-updates-geohash" width="500" />
+</div>
+
+<p>We could also subscribe to several geohashes to handle cases where someone is close but in a bordering geohash:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/17. Nearby Friends/images/geohash-borders.webp" alt="geohash-borders" width="500" />
+</div>
+
+<h3 id="alternative-to-redis-pubsub"><strong>Alternative to Redis pub/sub</strong></h3>
+<p>An alternative to using Redis for pub/sub is to leverage Erlang - a general programming language, optimized for distributed computing applications.</p>
+<p>With it, we can spawn millions of small, erland processes which communicate with each other. We can handle both websocket connections and pub/sub channels within the distributed erlang application.</p>
+<p>A challenge with using Erlang, though, is that it's a niche programming language and it could be hard to source strong erlang developers.</p>
+<hr>
+<h2 id="step-4-wrap-up">Step 4: Wrap Up</h2>
+<p>We successfully designed a system, supporting the nearby friends features.</p>
+<p>Core components:</p>
+<ul>
+<li><strong>Web socket servers</strong>: real-time comms between client and server</li>
+<li><strong>Redis</strong>: fast read and write of location data + pub/sub channels</li>
+</ul>
+<p>We also explored how to scale restful api servers, websocket servers, data layer, redis pub/sub servers and we also explored an alternative to using Redis Pub/Sub. We also explored a "random nearby person" feature.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="notes/17/index.html">Mark as read</button></div>
+<nav class="band pn"><a href="../16/index.html"><span>Previous</span>16. Proximity Service</a><a href="../18/index.html"><span>Next</span>18. Google Maps</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

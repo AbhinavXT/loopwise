@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binary Search Mastery Guide — Part 3: Easy Problems</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Binary search</p><h1>Binary Search Mastery Guide — Part 3: Easy Problems</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/binary_search/part-03"</p>
+<hr>
+<h1 id="binary-search-mastery-guide-part-3-easy-problems">Binary Search Mastery Guide — Part 3: Easy Problems</h1>
+<h2 id="introduction-building-your-foundation">Introduction: Building Your Foundation</h2>
+<p>These problems drill each template until the boundary discipline is automatic. Most are one of: classic exact search, a lower/upper-bound boundary search, an integer binary-search-on-answer, or a slope search. For each, the lesson is <em>which template and which predicate</em>. Every problem states the <strong>template</strong>, gives commented code, and notes complexity. Predict the approach before reading; that's how the recognition forms.</p>
+<hr>
+<h2 id="chapter-1-exact-search-insertion-points">Chapter 1: Exact Search &amp; Insertion Points</h2>
+<h3 id="problem-1-binary-search-leetcode-704">Problem 1: Binary Search (LeetCode 704)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/binary-search/">LC 704 — Binary Search</a></p>
+<p><strong>Problem</strong>: Return the index of <code>target</code> in a sorted array, or -1.</p>
+<p><strong>Template</strong>: classic exact-match, closed interval.</p>
+<pre><code class="language-cpp">int search(vector&lt;int&gt;&amp; a, int target) {
+    int lo = 0, hi = a.size() - 1;
+    while (lo &lt;= hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (a[mid] == target) return mid;
+        else if (a[mid] &lt; target) lo = mid + 1;
+        else hi = mid - 1;
+    }
+    return -1;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(log n), <strong>Space</strong> O(1).</li>
+</ul>
+<h3 id="problem-2-search-insert-position-leetcode-35">Problem 2: Search Insert Position (LeetCode 35)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/search-insert-position/">LC 35 — Search Insert Position</a></p>
+<p><strong>Problem</strong>: Return the index where <code>target</code> is, or where it would be inserted to keep the array sorted.</p>
+<p><strong>The Core Insight</strong>: That's exactly <code>lower_bound</code> — the first index with <code>a[i] &gt;= target</code>. The boundary template, no special-casing.</p>
+<pre><code class="language-cpp">int searchInsert(vector&lt;int&gt;&amp; a, int target) {
+    int lo = 0, hi = a.size();            // half-open [0, n]
+    while (lo &lt; hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (a[mid] &gt;= target) hi = mid;   // first index with a[i] &gt;= target
+        else lo = mid + 1;
+    }
+    return lo;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(log n), <strong>Space</strong> O(1). Recognizing "insertion point = lower_bound" saves you from inventing edge cases.</li>
+</ul>
+<h3 id="problem-3-find-first-and-last-position-leetcode-34">Problem 3: Find First and Last Position (LeetCode 34)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/find-first-and-last-position-of-element-in-sorted-array/">LC 34 — Find First and Last Position of Element in Sorted Array</a></p>
+<p><strong>Problem</strong>: Return the first and last index of <code>target</code>, or <code>[-1, -1]</code>.</p>
+<p><strong>The Core Insight</strong>: First = <code>lower_bound</code>; last = <code>upper_bound - 1</code>. Two boundary searches.</p>
+<pre><code class="language-cpp">int lowerBound(vector&lt;int&gt;&amp; a, int t) {
+    int lo = 0, hi = a.size();
+    while (lo &lt; hi) { int mid = lo + (hi - lo) / 2; if (a[mid] &gt;= t) hi = mid; else lo = mid + 1; }
+    return lo;
+}
+int upperBound(vector&lt;int&gt;&amp; a, int t) {
+    int lo = 0, hi = a.size();
+    while (lo &lt; hi) { int mid = lo + (hi - lo) / 2; if (a[mid] &gt; t) hi = mid; else lo = mid + 1; }
+    return lo;
+}
+vector&lt;int&gt; searchRange(vector&lt;int&gt;&amp; a, int target) {
+    int lo = lowerBound(a, target);
+    if (lo == (int)a.size() || a[lo] != target) return {-1, -1};   // target absent
+    return {lo, upperBound(a, target) - 1};
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(log n), <strong>Space</strong> O(1). The <code>&gt;=</code> vs <code>&gt;</code> is the <em>only</em> difference between the two helpers — internalize it.</li>
+</ul>
+<h3 id="problem-4-find-smallest-letter-greater-than-target-leetcode-744">Problem 4: Find Smallest Letter Greater Than Target (LeetCode 744)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/find-smallest-letter-greater-than-target/">LC 744 — Find Smallest Letter Greater Than Target</a></p>
+<p><strong>Problem</strong>: In a sorted (circular) letter array, find the smallest letter strictly greater than <code>target</code>; wrap around if none.</p>
+<p><strong>The Core Insight</strong>: <code>upper_bound</code> — first letter <code>&gt; target</code>. If it falls off the end, wrap to index 0.</p>
+<pre><code class="language-cpp">char nextGreatestLetter(vector&lt;char&gt;&amp; letters, char target) {
+    int lo = 0, hi = letters.size();
+    while (lo &lt; hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (letters[mid] &gt; target) hi = mid;
+        else lo = mid + 1;
+    }
+    return letters[lo % letters.size()];   // wrap if lo == n
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(log n), <strong>Space</strong> O(1).</li>
+</ul>
+<hr>
+<h2 id="chapter-2-interactive-predicate-boundary-search">Chapter 2: Interactive &amp; Predicate Boundary Search</h2>
+<h3 id="problem-5-first-bad-version-leetcode-278">Problem 5: First Bad Version (LeetCode 278)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/first-bad-version/">LC 278 — First Bad Version</a></p>
+<p><strong>Problem</strong>: Versions <code>1..n</code>; once a version is bad, all later ones are bad. Find the first bad version using an <code>isBadVersion(v)</code> API.</p>
+<p><strong>The Core Insight</strong>: The predicate <code>isBadVersion</code> is monotone (false...false, true...true) — the first-true boundary template, verbatim. This problem <em>is</em> the template with the predicate handed to you.</p>
+<pre><code class="language-cpp">int firstBadVersion(int n) {
+    int lo = 1, hi = n;
+    while (lo &lt; hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (isBadVersion(mid)) hi = mid;   // mid is bad -&gt; answer is mid or earlier
+        else lo = mid + 1;                  // mid is good -&gt; answer is later
+    }
+    return lo;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(log n), <strong>Space</strong> O(1). Note <code>mid = lo + (hi - lo) / 2</code> matters here: <code>lo + hi</code> can overflow when <code>n</code> is near <code>INT_MAX</code>.</li>
+</ul>
+<h3 id="problem-6-guess-number-higher-or-lower-leetcode-374">Problem 6: Guess Number Higher or Lower (LeetCode 374)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/guess-number-higher-or-lower/">LC 374 — Guess Number Higher or Lower</a></p>
+<p><strong>Problem</strong>: Guess a number in <code>1..n</code>; <code>guess(x)</code> returns -1 (too high), 1 (too low), or 0 (correct).</p>
+<p><strong>Template</strong>: classic exact-match, with the API as the comparator.</p>
+<pre><code class="language-cpp">int guessNumber(int n) {
+    int lo = 1, hi = n;
+    while (lo &lt;= hi) {
+        int mid = lo + (hi - lo) / 2;
+        int r = guess(mid);
+        if (r == 0) return mid;
+        else if (r &lt; 0) hi = mid - 1;   // mid too high
+        else lo = mid + 1;              // mid too low
+    }
+    return -1;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(log n), <strong>Space</strong> O(1).</li>
+</ul>
+<hr>
+<h2 id="chapter-3-integer-binary-search-on-the-answer">Chapter 3: Integer Binary Search on the Answer</h2>
+<h3 id="problem-7-sqrtx-leetcode-69">Problem 7: Sqrt(x) (LeetCode 69)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/sqrtx/">LC 69 — Sqrt(x)</a></p>
+<p><strong>Problem</strong>: Return <code>floor(sqrt(x))</code> without using <code>sqrt</code>.</p>
+<p><strong>The Core Insight</strong>: Find the largest <code>m</code> with <code>m·m &lt;= x</code> — a monotone predicate, so binary-search the answer (maximize version). Use <code>long long</code> for <code>m·m</code> to avoid overflow.</p>
+<pre><code class="language-cpp">int mySqrt(int x) {
+    long long lo = 0, hi = x;
+    while (lo &lt; hi) {
+        long long mid = lo + (hi - lo + 1) / 2;   // round UP (maximize)
+        if (mid * mid &lt;= x) lo = mid;             // feasible -&gt; try larger
+        else hi = mid - 1;
+    }
+    return (int)lo;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(log x), <strong>Space</strong> O(1). The round-up <code>+ 1</code> and <code>lo = mid</code> are the maximize pairing — without rounding up, <code>lo</code> and <code>hi = lo + 1</code> would loop forever.</li>
+</ul>
+<h3 id="problem-8-valid-perfect-square-leetcode-367">Problem 8: Valid Perfect Square (LeetCode 367)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/valid-perfect-square/">LC 367 — Valid Perfect Square</a></p>
+<p><strong>Problem</strong>: Is <code>num</code> a perfect square (no <code>sqrt</code>)?</p>
+<p><strong>Template</strong>: classic exact-match on <code>mid·mid</code> vs <code>num</code>.</p>
+<pre><code class="language-cpp">bool isPerfectSquare(int num) {
+    long long lo = 1, hi = num;
+    while (lo &lt;= hi) {
+        long long mid = lo + (hi - lo) / 2;
+        long long sq = mid * mid;
+        if (sq == num) return true;
+        else if (sq &lt; num) lo = mid + 1;
+        else hi = mid - 1;
+    }
+    return false;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(log num), <strong>Space</strong> O(1).</li>
+</ul>
+<h3 id="problem-9-arranging-coins-leetcode-441">Problem 9: Arranging Coins (LeetCode 441)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/arranging-coins/">LC 441 — Arranging Coins</a></p>
+<p><strong>Problem</strong>: With <code>n</code> coins, build a staircase where row <code>k</code> has <code>k</code> coins. Return the number of complete rows.</p>
+<p><strong>The Core Insight</strong>: <code>k</code> complete rows need <code>k(k+1)/2</code> coins — monotone in <code>k</code>. Find the largest <code>k</code> with <code>k(k+1)/2 &lt;= n</code>.</p>
+<pre><code class="language-cpp">int arrangeCoins(int n) {
+    long long lo = 0, hi = n;
+    while (lo &lt; hi) {
+        long long mid = lo + (hi - lo + 1) / 2;   // maximize -&gt; round up
+        if (mid * (mid + 1) / 2 &lt;= n) lo = mid;
+        else hi = mid - 1;
+    }
+    return (int)lo;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(log n), <strong>Space</strong> O(1). (A closed-form via the quadratic formula exists, but the binary search is the transferable skill.)</li>
+</ul>
+<h3 id="problem-10-kth-missing-positive-number-leetcode-1539">Problem 10: Kth Missing Positive Number (LeetCode 1539)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/kth-missing-positive-number/">LC 1539 — Kth Missing Positive Number</a></p>
+<p><strong>Problem</strong>: Given a strictly increasing positive array, find the <code>k</code>-th missing positive integer.</p>
+<p><strong>The Core Insight</strong>: At index <code>i</code>, the count of missing numbers before <code>a[i]</code> is <code>a[i] - (i + 1)</code> (how far the value has drifted from its "no-missing" position). That count is monotone, so binary-search for the first index where <code>missing &gt;= k</code>; the answer follows by arithmetic.</p>
+<pre><code class="language-cpp">int findKthPositive(vector&lt;int&gt;&amp; a, int k) {
+    int lo = 0, hi = a.size();
+    while (lo &lt; hi) {
+        int mid = lo + (hi - lo) / 2;
+        int missing = a[mid] - (mid + 1);     // missing numbers before a[mid]
+        if (missing &gt;= k) hi = mid;           // enough missing by here -&gt; go left
+        else lo = mid + 1;
+    }
+    return lo + k;                            // k-th missing = lo + k (derived)
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(log n), <strong>Space</strong> O(1). A great example of binary-searching a <em>derived</em> monotone quantity rather than the array values directly.</li>
+</ul>
+<hr>
+<h2 id="chapter-4-slope-matrix-searches">Chapter 4: Slope &amp; Matrix Searches</h2>
+<h3 id="problem-11-peak-index-in-a-mountain-array-leetcode-852">Problem 11: Peak Index in a Mountain Array (LeetCode 852)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/peak-index-in-a-mountain-array/">LC 852 — Peak Index in a Mountain Array</a></p>
+<p><strong>Problem</strong>: A mountain array rises then falls. Find the peak index.</p>
+<p><strong>The Core Insight</strong>: Search the <strong>slope</strong>: if <code>a[mid] &lt; a[mid+1]</code> you're ascending (peak is right); otherwise the peak is at <code>mid</code> or left.</p>
+<pre><code class="language-cpp">int peakIndexInMountainArray(vector&lt;int&gt;&amp; a) {
+    int lo = 0, hi = a.size() - 1;
+    while (lo &lt; hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (a[mid] &lt; a[mid + 1]) lo = mid + 1;   // uphill -&gt; peak to the right
+        else hi = mid;                            // downhill -&gt; peak here or left
+    }
+    return lo;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(log n), <strong>Space</strong> O(1). The array isn't sorted, but the <em>slope</em> is monotone — that's all binary search needs.</li>
+</ul>
+<h3 id="problem-12-count-negative-numbers-in-a-sorted-matrix-leetcode-1351">Problem 12: Count Negative Numbers in a Sorted Matrix (LeetCode 1351)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/count-negative-numbers-in-a-sorted-matrix/">LC 1351 — Count Negative Numbers in a Sorted Matrix</a></p>
+<p><strong>Problem</strong>: In a matrix sorted descending in both rows and columns, count the negatives.</p>
+<p><strong>The Core Insight</strong>: In each row (descending), the negatives form a suffix. Binary-search the first negative per row; everything after it is negative. (A staircase walk is O(m+n); the binary-search version is O(m log n) and showcases per-row boundary search.)</p>
+<pre><code class="language-cpp">int countNegatives(vector&lt;vector&lt;int&gt;&gt;&amp; grid) {
+    int count = 0;
+    for (auto&amp; row : grid) {
+        int lo = 0, hi = row.size();
+        while (lo &lt; hi) {                         // first index where row[i] &lt; 0
+            int mid = lo + (hi - lo) / 2;
+            if (row[mid] &lt; 0) hi = mid;
+            else lo = mid + 1;
+        }
+        count += row.size() - lo;                 // suffix length = negatives in this row
+    }
+    return count;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(m log n), <strong>Space</strong> O(1). (The O(m+n) staircase — start top-right, move left on negative, down otherwise — is the slicker optimum; both are worth knowing.)</li>
+</ul>
+<hr>
+<h2 id="chapter-5-practice-problems-summary">Chapter 5: Practice Problems Summary</h2>
+<h3 id="must-solve-easy-problems">Must-Solve Easy Problems</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>LeetCode</th>
+<th>Template</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Binary Search</td>
+<td>704</td>
+<td>classic exact match</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Search Insert Position</td>
+<td>35</td>
+<td>lower_bound</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Find First and Last Position</td>
+<td>34</td>
+<td>lower + upper bound</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Smallest Letter Greater Than Target</td>
+<td>744</td>
+<td>upper_bound (+ wrap)</td>
+</tr>
+<tr>
+<td>5</td>
+<td>First Bad Version</td>
+<td>278</td>
+<td>first-true boundary</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Guess Number Higher or Lower</td>
+<td>374</td>
+<td>exact match (API)</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Sqrt(x)</td>
+<td>69</td>
+<td>binary search on answer (max)</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Valid Perfect Square</td>
+<td>367</td>
+<td>exact match on mid²</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Arranging Coins</td>
+<td>441</td>
+<td>binary search on answer (max)</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Kth Missing Positive Number</td>
+<td>1539</td>
+<td>search a derived quantity</td>
+</tr>
+<tr>
+<td>11</td>
+<td>Peak Index in a Mountain Array</td>
+<td>852</td>
+<td>slope search</td>
+</tr>
+<tr>
+<td>12</td>
+<td>Count Negatives in Sorted Matrix</td>
+<td>1351</td>
+<td>per-row boundary search</td>
+</tr>
+</tbody>
+</table>
+<h3 id="extra-reps">Extra Reps</h3>
+<ul>
+<li>Two Sum II – Input Array Is Sorted (167) — binary search the complement (or two pointers)</li>
+<li>Find the Distance Value Between Two Arrays (1385) — lower_bound per element</li>
+<li>Maximum Count of Positive and Negative (2529) — two boundary searches</li>
+</ul>
+<hr>
+<h2 id="summary-key-patterns-from-easy-problems">Summary: Key Patterns from Easy Problems</h2>
+<ul>
+<li><strong>Insertion point = lower_bound</strong>; <strong>first/last occurrence = lower_bound / (upper_bound − 1)</strong> — recognizing these removes hand-made edge cases.</li>
+<li>The <strong>first-true boundary template</strong> handles any monotone API (First Bad Version) verbatim — the problem just supplies the predicate.</li>
+<li><strong>Integer binary search on the answer</strong> solves square roots and staircase sums: find the range, write the monotone check, search the boundary (round up + <code>lo = mid</code> to maximize).</li>
+<li>You can binary-search a <strong>derived monotone quantity</strong> (missing-count, drift) rather than the raw values.</li>
+<li><strong>Slope search</strong> finds peaks in unsorted-but-unimodal data; <strong>per-row boundary search</strong> handles row-sorted matrices.</li>
+<li>Use <strong><code>long long</code> for <code>mid·mid</code></strong> and <strong><code>lo + (hi - lo)/2</code></strong> everywhere — overflow is a silent killer.</li>
+</ul>
+<hr>
+<h2 id="whats-next-in-part-4">What's Next in Part 4</h2>
+<p>Part 4 is the interview core: binary search where the structure is hidden or the predicate takes real thought. Rotated sorted arrays (search and find-minimum), finding peaks in fully unsorted arrays, 2D matrix search, the single non-duplicated element, and the heart of the topic — <strong>binary search on the answer</strong> on real problems (Koko Eating Bananas, Capacity to Ship Packages, minimum speed/size thresholds). This is the band most interviews actually draw from.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/binary_search/part3.html">Mark as read</button></div>
+<nav class="band pn"><a href="part2.html"><span>Previous</span>Binary Search Mastery Guide — Part 2: Core Techniques</a><a href="part4.html"><span>Next</span>Binary Search Mastery Guide — Part 4: Medium Problems</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

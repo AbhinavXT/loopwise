@@ -1,0 +1,2225 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recursive DFS (implicit stack)</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../../practice/">Practice</a><a href="../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / Pattern guides and checklists / Guides</p><h1>Recursive DFS (implicit stack)</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: list
+tags: []</p>
+<hr>
+<p><strong>Stacks are deceptively simple data structures that unlock solutions to some of the hardest algorithmic problems.</strong> This guide builds your understanding from basic LIFO operations to advanced monotonic stack techniques, providing templates, conceptual explanations, and 100+ curated problems from LeetCode, CSES, and Codeforces. By mastering these patterns, you'll instantly recognize when a stack is the right tool and implement solutions with confidence.</p>
+<hr>
+<h2 id="part-1-stack-fundamentals-and-core-operations">Part 1: Stack fundamentals and core operations</h2>
+<p>A <strong>stack</strong> is a linear data structure following the Last-In-First-Out (LIFO) principle—the most recently added element is the first removed, like a stack of plates. This simple constraint enables elegant solutions to problems involving nested structures, backtracking, and maintaining order relationships.</p>
+<h3 id="core-operations-and-complexity">Core operations and complexity</h3>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Description</th>
+<th>Time Complexity</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>push(x)</code></td>
+<td>Add element to top</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td><code>pop()</code></td>
+<td>Remove and return top element</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td><code>peek()/top()</code></td>
+<td>View top element without removing</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td><code>isEmpty()</code></td>
+<td>Check if stack is empty</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td><code>size()</code></td>
+<td>Return number of elements</td>
+<td>O(1)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="basic-stack-implementation-template">Basic stack implementation template</h3>
+<pre><code class="language-python">class Stack:
+    def __init__(self):
+        self.items = []
+
+    def push(self, item):
+        &quot;&quot;&quot;Add item to top of stack - O(1)&quot;&quot;&quot;
+        self.items.append(item)
+
+    def pop(self):
+        &quot;&quot;&quot;Remove and return top item - O(1)&quot;&quot;&quot;
+        if not self.is_empty():
+            return self.items.pop()
+        raise IndexError(&quot;Pop from empty stack&quot;)
+
+    def peek(self):
+        &quot;&quot;&quot;Return top item without removing - O(1)&quot;&quot;&quot;
+        if not self.is_empty():
+            return self.items[-1]
+        raise IndexError(&quot;Peek from empty stack&quot;)
+
+    def is_empty(self):
+        &quot;&quot;&quot;Check if stack is empty - O(1)&quot;&quot;&quot;
+        return len(self.items) == 0
+
+    def size(self):
+        &quot;&quot;&quot;Return number of items - O(1)&quot;&quot;&quot;
+        return len(self.items)
+</code></pre>
+<h3 id="when-to-use-a-stack-vs-other-structures">When to use a stack vs other structures</h3>
+<p><strong>Use a stack when you need:</strong></p>
+<ul>
+<li>LIFO access pattern (most recent first)</li>
+<li>Tracking nested structures (parentheses, HTML tags, function calls)</li>
+<li>Reversing sequences</li>
+<li>Backtracking or undo operations</li>
+<li>Finding "next greater/smaller" relationships</li>
+</ul>
+<p><strong>Use a queue when you need:</strong> FIFO access (first-come-first-served processing)</p>
+<p><strong>Use a deque when you need:</strong> O(1) operations at both ends (sliding window problems)</p>
+<h3 id="the-call-stack-and-recursion-connection">The call stack and recursion connection</h3>
+<p>Every recursive function call creates a frame on the <strong>call stack</strong>. Understanding this relationship is crucial: any recursive algorithm can be converted to an iterative one using an explicit stack. The call stack stores local variables, return addresses, and function state—exactly what you'd need to track manually when converting to iteration.</p>
+<pre><code class="language-python"># Recursive DFS (implicit stack)
+def dfs_recursive(node):
+    if node is None:
+        return
+    process(node)
+    dfs_recursive(node.left)
+    dfs_recursive(node.right)
+
+# Iterative DFS (explicit stack)
+def dfs_iterative(root):
+    stack = [root]
+    while stack:
+        node = stack.pop()
+        if node:
+            process(node)
+            stack.append(node.right)  # Push right first (LIFO means left processed first)
+            stack.append(node.left)
+</code></pre>
+<h3 id="foundational-problems">Foundational problems</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Link</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Baseball Game</td>
+<td>LeetCode 682</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/baseball-game/</td>
+</tr>
+<tr>
+<td>Crawler Log Folder</td>
+<td>LeetCode 1598</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/crawler-log-folder/</td>
+</tr>
+<tr>
+<td>Design Browser History</td>
+<td>LeetCode 1472</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/design-browser-history/</td>
+</tr>
+<tr>
+<td>Backspace String Compare</td>
+<td>LeetCode 844</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/backspace-string-compare/</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-2-parentheses-and-bracket-problems">Part 2: Parentheses and bracket problems</h2>
+<p>Bracket matching is the archetypal stack problem. The key insight: <strong>opening brackets push to stack, closing brackets pop and validate</strong>. This pattern extends to nested structures of any kind.</p>
+<h3 id="pattern-recognition-cues">Pattern recognition cues</h3>
+<p>Look for: matching pairs, nested structures, "valid" strings, minimum operations to balance, or depth calculations.</p>
+<h3 id="valid-parentheses-template">Valid parentheses template</h3>
+<pre><code class="language-python">def is_valid(s: str) -&gt; bool:
+    &quot;&quot;&quot;
+    Validate parentheses string with multiple bracket types.
+    Time: O(n), Space: O(n)
+    &quot;&quot;&quot;
+    stack = []
+    # Map closing brackets to their opening counterparts
+    matching = {')': '(', ']': '[', '}': '{'}
+
+    for char in s:
+        if char in matching:  # Closing bracket
+            # Stack must have matching opening bracket
+            if not stack or stack[-1] != matching[char]:
+                return False
+            stack.pop()
+        else:  # Opening bracket
+            stack.append(char)
+
+    # Valid only if all brackets matched
+    return len(stack) == 0
+</code></pre>
+<h3 id="minimum-modifications-template">Minimum modifications template</h3>
+<pre><code class="language-python">def min_add_to_make_valid(s: str) -&gt; int:
+    &quot;&quot;&quot;
+    Count minimum insertions to make parentheses valid.
+    Tracks unmatched ( and ) separately.
+    Time: O(n), Space: O(1)
+    &quot;&quot;&quot;
+    open_count = 0   # Unmatched '(' needing ')'
+    close_count = 0  # Unmatched ')' needing '('
+
+    for char in s:
+        if char == '(':
+            open_count += 1
+        elif char == ')':
+            if open_count &gt; 0:
+                open_count -= 1  # Match with existing '('
+            else:
+                close_count += 1  # Unmatched ')'
+
+    return open_count + close_count  # Total insertions needed
+</code></pre>
+<h3 id="longest-valid-parentheses-template">Longest valid parentheses template</h3>
+<pre><code class="language-python">def longest_valid_parentheses(s: str) -&gt; int:
+    &quot;&quot;&quot;
+    Find length of longest valid parentheses substring.
+    Stack stores indices; -1 initially marks valid start boundary.
+    Time: O(n), Space: O(n)
+    &quot;&quot;&quot;
+    stack = [-1]  # Sentinel for calculating lengths
+    max_len = 0
+
+    for i, char in enumerate(s):
+        if char == '(':
+            stack.append(i)  # Push index of '('
+        else:  # char == ')'
+            stack.pop()  # Try to match
+            if not stack:
+                # No valid start, current ')' becomes new boundary
+                stack.append(i)
+            else:
+                # Length = current index - index of last unmatched
+                max_len = max(max_len, i - stack[-1])
+
+    return max_len
+</code></pre>
+<h3 id="common-pitfalls">Common pitfalls</h3>
+<ol>
+<li><strong>Forgetting the sentinel</strong>: For length calculations, initialize with -1 to handle strings starting with valid sequences</li>
+<li><strong>Order matters</strong>: Check if stack is non-empty before accessing <code>stack[-1]</code></li>
+<li><strong>Multiple bracket types</strong>: Use a hash map for matching instead of if-else chains</li>
+</ol>
+<h3 id="curated-problems-easiest-to-hardest">Curated problems (easiest to hardest)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Technique</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Valid Parentheses</td>
+<td>LeetCode 20</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/valid-parentheses/</td>
+</tr>
+<tr>
+<td>Remove Outermost Parentheses</td>
+<td>LeetCode 1021</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/remove-outermost-parentheses/</td>
+</tr>
+<tr>
+<td>Maximum Nesting Depth</td>
+<td>LeetCode 1614</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/maximum-nesting-depth-of-the-parentheses/</td>
+</tr>
+<tr>
+<td>Regular Bracket Sequence</td>
+<td>CF 1469A</td>
+<td>800</td>
+<td>https://codeforces.com/problemset/problem/1469/A</td>
+</tr>
+<tr>
+<td>Move Brackets</td>
+<td>CF 1374C</td>
+<td>1000</td>
+<td>https://codeforces.com/problemset/problem/1374/C</td>
+</tr>
+<tr>
+<td>Minimum Add to Make Valid</td>
+<td>LeetCode 921</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/minimum-add-to-make-parentheses-valid/</td>
+</tr>
+<tr>
+<td>Score of Parentheses</td>
+<td>LeetCode 856</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/score-of-parentheses/</td>
+</tr>
+<tr>
+<td>Valid Parenthesis String</td>
+<td>LeetCode 678</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/valid-parenthesis-string/</td>
+</tr>
+<tr>
+<td>Minimum Remove to Make Valid</td>
+<td>LeetCode 1249</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/minimum-remove-to-make-valid-parentheses/</td>
+</tr>
+<tr>
+<td>Check if String Can Be Valid</td>
+<td>LeetCode 2116</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/check-if-a-parentheses-string-can-be-valid/</td>
+</tr>
+<tr>
+<td>Bracket Sequences I</td>
+<td>CSES</td>
+<td>Math</td>
+<td>https://cses.fi/problemset/task/2064</td>
+</tr>
+<tr>
+<td>Bracket Sequences II</td>
+<td>CSES</td>
+<td>Math</td>
+<td>https://cses.fi/problemset/task/2187</td>
+</tr>
+<tr>
+<td>Longest Valid Parentheses</td>
+<td>LeetCode 32</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/longest-valid-parentheses/</td>
+</tr>
+<tr>
+<td>Remove Invalid Parentheses</td>
+<td>LeetCode 301</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/remove-invalid-parentheses/</td>
+</tr>
+<tr>
+<td>Longest Regular Bracket Sequence</td>
+<td>CF 5C</td>
+<td>1900</td>
+<td>https://codeforces.com/problemset/problem/5/C</td>
+</tr>
+<tr>
+<td>Two Bracket Sequences</td>
+<td>CF 1272F</td>
+<td>2100</td>
+<td>https://codeforces.com/problemset/problem/1272/F</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-3-monotonic-stackthe-most-important-pattern">Part 3: Monotonic stack—the most important pattern</h2>
+<p>The <strong>monotonic stack</strong> is arguably the most powerful stack pattern in competitive programming. It solves "next greater/smaller element" problems in <strong>O(n)</strong> time—problems that naively require O(n²). The key insight: <strong>maintain a stack where elements are always sorted (increasing or decreasing), popping elements that violate the order</strong>.</p>
+<h3 id="when-to-recognize-this-pattern">When to recognize this pattern</h3>
+<p>Look for these phrases: "next greater," "next smaller," "previous greater," "previous smaller," "span," "visible," "days until warmer," or any question about the nearest element satisfying some comparison.</p>
+<h3 id="two-types-of-monotonic-stacks">Two types of monotonic stacks</h3>
+<ul>
+<li><strong>Monotonically Increasing Stack</strong>: Elements increase from bottom to top. Used to find <strong>next/previous smaller</strong> elements.</li>
+<li><strong>Monotonically Decreasing Stack</strong>: Elements decrease from bottom to top. Used to find <strong>next/previous greater</strong> elements.</li>
+</ul>
+<h3 id="next-greater-element-template-decreasing-stack">Next Greater Element template (decreasing stack)</h3>
+<pre><code class="language-python">def next_greater_element(nums: list[int]) -&gt; list[int]:
+    &quot;&quot;&quot;
+    For each element, find the next element to the right that is greater.
+    Return -1 if no such element exists.
+
+    Uses DECREASING monotonic stack (from bottom to top, values decrease).
+    When we encounter a larger element, all smaller elements on stack
+    have found their &quot;next greater.&quot;
+
+    Time: O(n), Space: O(n)
+    &quot;&quot;&quot;
+    n = len(nums)
+    result = [-1] * n
+    stack = []  # Stack stores INDICES, not values
+
+    for i in range(n):
+        # Pop all elements smaller than current
+        # These elements have found their next greater (nums[i])
+        while stack and nums[stack[-1]] &lt; nums[i]:
+            idx = stack.pop()
+            result[idx] = nums[i]
+        stack.append(i)
+
+    # Elements remaining in stack have no next greater
+    return result
+</code></pre>
+<h3 id="next-smaller-element-template-increasing-stack">Next Smaller Element template (increasing stack)</h3>
+<pre><code class="language-python">def next_smaller_element(nums: list[int]) -&gt; list[int]:
+    &quot;&quot;&quot;
+    For each element, find the next element to the right that is smaller.
+
+    Uses INCREASING monotonic stack (from bottom to top, values increase).
+    When we encounter a smaller element, all larger elements on stack
+    have found their &quot;next smaller.&quot;
+
+    Time: O(n), Space: O(n)
+    &quot;&quot;&quot;
+    n = len(nums)
+    result = [-1] * n
+    stack = []  # Stores indices
+
+    for i in range(n):
+        # Pop all elements greater than current
+        while stack and nums[stack[-1]] &gt; nums[i]:
+            idx = stack.pop()
+            result[idx] = nums[i]
+        stack.append(i)
+
+    return result
+</code></pre>
+<h3 id="previous-smaller-element-template">Previous Smaller Element template</h3>
+<pre><code class="language-python">def previous_smaller_element(nums: list[int]) -&gt; list[int]:
+    &quot;&quot;&quot;
+    For each element, find the previous element to the left that is smaller.
+
+    Key difference from &quot;next&quot;: we look at stack TOP when pushing,
+    rather than when popping.
+
+    Time: O(n), Space: O(n)
+    &quot;&quot;&quot;
+    n = len(nums)
+    result = [-1] * n
+    stack = []  # Stores indices
+
+    for i in range(n):
+        # Pop elements &gt;= current (they can't be PSE for future elements)
+        while stack and nums[stack[-1]] &gt;= nums[i]:
+            stack.pop()
+
+        # Stack top (if exists) is the previous smaller element
+        if stack:
+            result[i] = nums[stack[-1]]
+
+        stack.append(i)
+
+    return result
+</code></pre>
+<h3 id="circular-array-handling">Circular array handling</h3>
+<p>For circular arrays (like Next Greater Element II), iterate twice through the array using modulo:</p>
+<pre><code class="language-python">def next_greater_circular(nums: list[int]) -&gt; list[int]:
+    &quot;&quot;&quot;
+    Handle circular array by iterating 2n times.
+    Time: O(n), Space: O(n)
+    &quot;&quot;&quot;
+    n = len(nums)
+    result = [-1] * n
+    stack = []
+
+    # Iterate twice to handle circular nature
+    for i in range(2 * n):
+        idx = i % n
+        while stack and nums[stack[-1]] &lt; nums[idx]:
+            result[stack.pop()] = nums[idx]
+        if i &lt; n:  # Only push in first pass
+            stack.append(i)
+
+    return result
+</code></pre>
+<h3 id="sum-of-subarray-minimumsthe-contribution-technique">Sum of Subarray Minimums—the contribution technique</h3>
+<p>This problem showcases a crucial monotonic stack pattern: <strong>calculating each element's contribution to all subarrays</strong>.</p>
+<pre><code class="language-python">def sum_subarray_mins(arr: list[int]) -&gt; int:
+    &quot;&quot;&quot;
+    Sum of minimums of all subarrays.
+
+    Key insight: Count how many subarrays each element is the minimum of.
+    For element at index i:
+    - Let left[i] = distance to previous smaller element (or boundary)
+    - Let right[i] = distance to next smaller or equal element (or boundary)
+    - Element contributes: arr[i] * left[i] * right[i]
+
+    Note: Use &quot;&lt;=&quot; on one side to avoid double-counting equal elements.
+
+    Time: O(n), Space: O(n)
+    &quot;&quot;&quot;
+    MOD = 10**9 + 7
+    n = len(arr)
+
+    # Previous Smaller Element distances
+    left = [0] * n
+    stack = []
+    for i in range(n):
+        while stack and arr[stack[-1]] &gt; arr[i]:
+            stack.pop()
+        left[i] = i - stack[-1] if stack else i + 1
+        stack.append(i)
+
+    # Next Smaller or Equal Element distances
+    right = [0] * n
+    stack = []
+    for i in range(n - 1, -1, -1):
+        while stack and arr[stack[-1]] &gt;= arr[i]:
+            stack.pop()
+        right[i] = stack[-1] - i if stack else n - i
+        stack.append(i)
+
+    # Calculate total contribution
+    total = 0
+    for i in range(n):
+        total = (total + arr[i] * left[i] * right[i]) % MOD
+
+    return total
+</code></pre>
+<h3 id="curated-monotonic-stack-problems-easiest-to-hardest">Curated monotonic stack problems (easiest to hardest)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Technique</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Final Prices With Discount</td>
+<td>LeetCode 1475</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/final-prices-with-a-special-discount-in-a-shop/</td>
+</tr>
+<tr>
+<td>Next Greater Element I</td>
+<td>LeetCode 496</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/next-greater-element-i/</td>
+</tr>
+<tr>
+<td>Nearest Smaller Values</td>
+<td>CSES</td>
+<td>—</td>
+<td>https://cses.fi/problemset/task/1645</td>
+</tr>
+<tr>
+<td>Daily Temperatures</td>
+<td>LeetCode 739</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/daily-temperatures/</td>
+</tr>
+<tr>
+<td>Next Greater Element II</td>
+<td>LeetCode 503</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/next-greater-element-ii/</td>
+</tr>
+<tr>
+<td>Next Greater Node in Linked List</td>
+<td>LeetCode 1019</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/next-greater-node-in-linked-list/</td>
+</tr>
+<tr>
+<td>Online Stock Span</td>
+<td>LeetCode 901</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/online-stock-span/</td>
+</tr>
+<tr>
+<td>Remove K Digits</td>
+<td>LeetCode 402</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/remove-k-digits/</td>
+</tr>
+<tr>
+<td>132 Pattern</td>
+<td>LeetCode 456</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/132-pattern/</td>
+</tr>
+<tr>
+<td>Sum of Subarray Minimums</td>
+<td>LeetCode 907</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/sum-of-subarray-minimums/</td>
+</tr>
+<tr>
+<td>Sum of Subarray Ranges</td>
+<td>LeetCode 2104</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/sum-of-subarray-ranges/</td>
+</tr>
+<tr>
+<td>Maximum Width Ramp</td>
+<td>LeetCode 962</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/maximum-width-ramp/</td>
+</tr>
+<tr>
+<td>Car Fleet</td>
+<td>LeetCode 853</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/car-fleet/</td>
+</tr>
+<tr>
+<td>Most Competitive Subsequence</td>
+<td>LeetCode 1673</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/find-the-most-competitive-subsequence/</td>
+</tr>
+<tr>
+<td>Steps to Make Array Non-decreasing</td>
+<td>LeetCode 2289</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/steps-to-make-array-non-decreasing/</td>
+</tr>
+<tr>
+<td>Number of Visible People</td>
+<td>LeetCode 1944</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/number-of-visible-people-in-a-queue/</td>
+</tr>
+<tr>
+<td>Odd Even Jump</td>
+<td>LeetCode 975</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/odd-even-jump/</td>
+</tr>
+<tr>
+<td>Car Fleet II</td>
+<td>LeetCode 1902</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/car-fleet-ii/</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-4-histogram-and-rectangle-problems">Part 4: Histogram and rectangle problems</h2>
+<p>These problems are classics of competitive programming and frequently appear in interviews. They combine monotonic stacks with clever area calculations.</p>
+<h3 id="largest-rectangle-in-histogramthe-gold-standard">Largest Rectangle in Histogram—the gold standard</h3>
+<pre><code class="language-python">def largest_rectangle_area(heights: list[int]) -&gt; int:
+    &quot;&quot;&quot;
+    Find largest rectangle area in histogram.
+
+    Key insight: For each bar, find how far left and right it can extend
+    (until hitting a shorter bar). Use monotonic increasing stack.
+
+    When we pop a bar, we know:
+    - Its right boundary is current index
+    - Its left boundary is new stack top + 1
+
+    Time: O(n), Space: O(n)
+    &quot;&quot;&quot;
+    stack = []  # Stores indices
+    max_area = 0
+
+    # Append 0 to force processing all bars at the end
+    heights = heights + [0]
+
+    for i, h in enumerate(heights):
+        # Pop bars taller than current
+        while stack and heights[stack[-1]] &gt; h:
+            height = heights[stack.pop()]
+            # Width extends from after previous bar to current position
+            width = i if not stack else i - stack[-1] - 1
+            max_area = max(max_area, height * width)
+        stack.append(i)
+
+    return max_area
+</code></pre>
+<h3 id="trapping-rain-water-with-stack-approach">Trapping Rain Water with stack approach</h3>
+<pre><code class="language-python">def trap(height: list[int]) -&gt; int:
+    &quot;&quot;&quot;
+    Calculate trapped water using decreasing monotonic stack.
+
+    When we find a bar taller than stack top, water is trapped
+    between current bar and the bar below top.
+
+    Time: O(n), Space: O(n)
+    &quot;&quot;&quot;
+    stack = []  # Stores indices
+    water = 0
+
+    for i, h in enumerate(height):
+        # Process all bars shorter than current
+        while stack and height[stack[-1]] &lt; h:
+            bottom = height[stack.pop()]  # Water bottom level
+            if not stack:
+                break
+            # Water trapped between stack top and current bar
+            left_idx = stack[-1]
+            width = i - left_idx - 1
+            bounded_height = min(height[left_idx], h) - bottom
+            water += width * bounded_height
+        stack.append(i)
+
+    return water
+</code></pre>
+<h3 id="maximal-rectangle-in-binary-matrix">Maximal Rectangle in Binary Matrix</h3>
+<p>This problem cleverly reduces to Largest Rectangle in Histogram by treating each row as a histogram base:</p>
+<pre><code class="language-python">def maximal_rectangle(matrix: list[list[str]]) -&gt; int:
+    &quot;&quot;&quot;
+    Find largest rectangle containing only '1's.
+
+    Approach: For each row, compute histogram heights (consecutive 1s
+    above including current row), then apply largest_rectangle_area.
+
+    Time: O(rows * cols), Space: O(cols)
+    &quot;&quot;&quot;
+    if not matrix or not matrix[0]:
+        return 0
+
+    cols = len(matrix[0])
+    heights = [0] * cols
+    max_area = 0
+
+    for row in matrix:
+        # Update histogram heights
+        for j in range(cols):
+            heights[j] = heights[j] + 1 if row[j] == '1' else 0
+
+        # Apply largest rectangle algorithm
+        max_area = max(max_area, largest_rectangle_area(heights.copy()))
+
+    return max_area
+</code></pre>
+<h3 id="curated-histogram-and-rectangle-problems">Curated histogram and rectangle problems</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Link</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Container With Most Water</td>
+<td>LeetCode 11</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/container-with-most-water/</td>
+</tr>
+<tr>
+<td>Trapping Rain Water</td>
+<td>LeetCode 42</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/trapping-rain-water/</td>
+</tr>
+<tr>
+<td>Largest Rectangle in Histogram</td>
+<td>LeetCode 84</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/largest-rectangle-in-histogram/</td>
+</tr>
+<tr>
+<td>Maximal Rectangle</td>
+<td>LeetCode 85</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/maximal-rectangle/</td>
+</tr>
+<tr>
+<td>Count Submatrices With All Ones</td>
+<td>LeetCode 1504</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/count-submatrices-with-all-ones/</td>
+</tr>
+<tr>
+<td>Maximum Subarray Min-Product</td>
+<td>LeetCode 1856</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/maximum-subarray-min-product/</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-5-expression-parsing-and-evaluation">Part 5: Expression parsing and evaluation</h2>
+<p>Expression parsing problems model how compilers and calculators work. The stack elegantly handles operator precedence and nested parentheses.</p>
+<h3 id="reverse-polish-notation-postfix-evaluation">Reverse Polish Notation (Postfix) evaluation</h3>
+<pre><code class="language-python">def eval_rpn(tokens: list[str]) -&gt; int:
+    &quot;&quot;&quot;
+    Evaluate expression in Reverse Polish Notation.
+
+    Postfix notation eliminates need for parentheses and precedence rules.
+    Push numbers; when operator encountered, pop two operands, compute, push result.
+
+    Time: O(n), Space: O(n)
+    &quot;&quot;&quot;
+    stack = []
+    operators = {
+        '+': lambda a, b: a + b,
+        '-': lambda a, b: a - b,
+        '*': lambda a, b: a * b,
+        '/': lambda a, b: int(a / b)  # Truncate toward zero
+    }
+
+    for token in tokens:
+        if token in operators:
+            b, a = stack.pop(), stack.pop()  # Note order: a op b
+            stack.append(operators[token](a, b))
+        else:
+            stack.append(int(token))
+
+    return stack[0]
+</code></pre>
+<h3 id="basic-calculator-with-operator-precedence">Basic Calculator with operator precedence</h3>
+<pre><code class="language-python">def calculate(s: str) -&gt; int:
+    &quot;&quot;&quot;
+    Evaluate expression with +, -, *, / and no parentheses.
+
+    Strategy: Process * and / immediately (higher precedence).
+    For + and -, push to stack. Sum stack at end.
+
+    Time: O(n), Space: O(n)
+    &quot;&quot;&quot;
+    stack = []
+    num = 0
+    sign = '+'  # Track previous operator
+    s += '+'  # Sentinel to process final number
+
+    for char in s:
+        if char.isdigit():
+            num = num * 10 + int(char)
+        elif char in '+-*/':
+            if sign == '+':
+                stack.append(num)
+            elif sign == '-':
+                stack.append(-num)
+            elif sign == '*':
+                stack.append(stack.pop() * num)
+            elif sign == '/':
+                # Handle negative division correctly
+                stack.append(int(stack.pop() / num))
+            sign = char
+            num = 0
+
+    return sum(stack)
+</code></pre>
+<h3 id="full-calculator-with-parentheses">Full calculator with parentheses</h3>
+<pre><code class="language-python">def calculate_full(s: str) -&gt; int:
+    &quot;&quot;&quot;
+    Evaluate expression with +, -, *, /, and parentheses.
+
+    Use recursion or stack to handle nested expressions.
+    On '(': save current state, start fresh
+    On ')': compute current expression, restore state
+
+    Time: O(n), Space: O(n)
+    &quot;&quot;&quot;
+    def helper(s: list) -&gt; int:
+        stack = []
+        num = 0
+        sign = '+'
+
+        while s:
+            char = s.pop(0)
+
+            if char.isdigit():
+                num = num * 10 + int(char)
+
+            if char == '(':
+                num = helper(s)  # Recurse for subexpression
+
+            if char in '+-*/)' or not s:
+                if sign == '+':
+                    stack.append(num)
+                elif sign == '-':
+                    stack.append(-num)
+                elif sign == '*':
+                    stack.append(stack.pop() * num)
+                elif sign == '/':
+                    stack.append(int(stack.pop() / num))
+
+                if char == ')':
+                    break
+
+                sign = char
+                num = 0
+
+        return sum(stack)
+
+    return helper(list(s.replace(' ', '')))
+</code></pre>
+<h3 id="decode-string-nested-bracket-expansion">Decode String (nested bracket expansion)</h3>
+<pre><code class="language-python">def decode_string(s: str) -&gt; str:
+    &quot;&quot;&quot;
+    Decode string with pattern k[encoded_string].
+
+    Use stack of (current_string, multiplier) tuples.
+    On '[': push context, start fresh
+    On ']': pop context, multiply current by k, append to previous
+
+    Time: O(output length), Space: O(nesting depth)
+    &quot;&quot;&quot;
+    stack = []
+    current_string = &quot;&quot;
+    current_num = 0
+
+    for char in s:
+        if char.isdigit():
+            current_num = current_num * 10 + int(char)
+        elif char == '[':
+            # Save current context
+            stack.append((current_string, current_num))
+            current_string = &quot;&quot;
+            current_num = 0
+        elif char == ']':
+            # Restore context and apply multiplier
+            prev_string, multiplier = stack.pop()
+            current_string = prev_string + current_string * multiplier
+        else:
+            current_string += char
+
+    return current_string
+</code></pre>
+<h3 id="curated-expression-parsing-problems">Curated expression parsing problems</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Link</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Evaluate Reverse Polish Notation</td>
+<td>LeetCode 150</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/evaluate-reverse-polish-notation/</td>
+</tr>
+<tr>
+<td>Decode String</td>
+<td>LeetCode 394</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/decode-string/</td>
+</tr>
+<tr>
+<td>Basic Calculator II</td>
+<td>LeetCode 227</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/basic-calculator-ii/</td>
+</tr>
+<tr>
+<td>Basic Calculator</td>
+<td>LeetCode 224</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/basic-calculator/</td>
+</tr>
+<tr>
+<td>Basic Calculator III</td>
+<td>LeetCode 772</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/basic-calculator-iii/</td>
+</tr>
+<tr>
+<td>Number of Atoms</td>
+<td>LeetCode 726</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/number-of-atoms/</td>
+</tr>
+<tr>
+<td>Parse Lisp Expression</td>
+<td>LeetCode 736</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/parse-lisp-expression/</td>
+</tr>
+<tr>
+<td>Brace Expansion II</td>
+<td>LeetCode 1096</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/brace-expansion-ii/</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-6-special-stack-designs">Part 6: Special stack designs</h2>
+<p>These problems test your ability to augment basic stack operations with additional functionality while maintaining optimal time complexity.</p>
+<h3 id="min-stacko1-getmin">Min Stack—O(1) getMin</h3>
+<pre><code class="language-python">class MinStack:
+    &quot;&quot;&quot;
+    Stack with O(1) push, pop, top, and getMin.
+
+    Key insight: Maintain auxiliary stack tracking minimum at each level.
+    When pushing, also push current minimum.
+    When popping, also pop from min stack.
+    &quot;&quot;&quot;
+    def __init__(self):
+        self.stack = []
+        self.min_stack = []
+
+    def push(self, val: int) -&gt; None:
+        self.stack.append(val)
+        # Push current minimum (either val or previous min)
+        min_val = min(val, self.min_stack[-1] if self.min_stack else val)
+        self.min_stack.append(min_val)
+
+    def pop(self) -&gt; None:
+        self.stack.pop()
+        self.min_stack.pop()
+
+    def top(self) -&gt; int:
+        return self.stack[-1]
+
+    def getMin(self) -&gt; int:
+        return self.min_stack[-1]
+</code></pre>
+<h3 id="implement-queue-using-stacks">Implement Queue using Stacks</h3>
+<pre><code class="language-python">class MyQueue:
+    &quot;&quot;&quot;
+    Queue using two stacks with amortized O(1) operations.
+
+    Stack1 (input): for enqueue operations
+    Stack2 (output): for dequeue operations
+
+    Transfer from input to output only when output is empty.
+    &quot;&quot;&quot;
+    def __init__(self):
+        self.input = []   # Push here
+        self.output = []  # Pop from here
+
+    def push(self, x: int) -&gt; None:
+        self.input.append(x)
+
+    def pop(self) -&gt; int:
+        self._transfer()
+        return self.output.pop()
+
+    def peek(self) -&gt; int:
+        self._transfer()
+        return self.output[-1]
+
+    def empty(self) -&gt; bool:
+        return not self.input and not self.output
+
+    def _transfer(self) -&gt; None:
+        # Only transfer when output stack is empty
+        if not self.output:
+            while self.input:
+                self.output.append(self.input.pop())
+</code></pre>
+<h3 id="stack-with-increment-operation-lazy-propagation">Stack with Increment Operation (lazy propagation)</h3>
+<pre><code class="language-python">class CustomStack:
+    &quot;&quot;&quot;
+    Stack with O(1) increment operation using lazy propagation.
+
+    Key insight: Store increment values at indices, propagate during pop.
+    inc[i] represents increment to apply to elements 0..i.
+    &quot;&quot;&quot;
+    def __init__(self, maxSize: int):
+        self.stack = []
+        self.inc = []  # Lazy increment values
+        self.max_size = maxSize
+
+    def push(self, x: int) -&gt; None:
+        if len(self.stack) &lt; self.max_size:
+            self.stack.append(x)
+            self.inc.append(0)
+
+    def pop(self) -&gt; int:
+        if not self.stack:
+            return -1
+
+        idx = len(self.stack) - 1
+        result = self.stack.pop() + self.inc.pop()
+
+        # Propagate increment to element below
+        if self.inc:
+            self.inc[-1] += 0 if idx == 0 else self.inc[idx - 1] if idx &gt; 0 else 0
+
+        return result
+
+    def increment(self, k: int, val: int) -&gt; None:
+        # Apply increment to min(k, len) bottom elements
+        if self.inc:
+            idx = min(k, len(self.inc)) - 1
+            self.inc[idx] += val
+</code></pre>
+<h3 id="curated-special-stack-problems">Curated special stack problems</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Link</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Implement Queue using Stacks</td>
+<td>LeetCode 232</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/implement-queue-using-stacks/</td>
+</tr>
+<tr>
+<td>Implement Stack using Queues</td>
+<td>LeetCode 225</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/implement-stack-using-queues/</td>
+</tr>
+<tr>
+<td>Min Stack</td>
+<td>LeetCode 155</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/min-stack/</td>
+</tr>
+<tr>
+<td>Design Stack With Increment</td>
+<td>LeetCode 1381</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/design-a-stack-with-increment-operation/</td>
+</tr>
+<tr>
+<td>Max Stack</td>
+<td>LeetCode 716</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/max-stack/</td>
+</tr>
+<tr>
+<td>Maximum Frequency Stack</td>
+<td>LeetCode 895</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/maximum-frequency-stack/</td>
+</tr>
+<tr>
+<td>LRU Cache</td>
+<td>LeetCode 146</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/lru-cache/</td>
+</tr>
+<tr>
+<td>All O(1) Data Structure</td>
+<td>LeetCode 432</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/all-oone-data-structure/</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-7-string-manipulation-with-stacks">Part 7: String manipulation with stacks</h2>
+<p>Stacks naturally model character-by-character processing where previous characters may need to be removed or modified based on later input.</p>
+<h3 id="remove-adjacent-duplicates-template">Remove adjacent duplicates template</h3>
+<pre><code class="language-python">def remove_duplicates(s: str, k: int = 2) -&gt; str:
+    &quot;&quot;&quot;
+    Remove k consecutive equal characters repeatedly.
+
+    Stack stores (character, count) tuples.
+    When count reaches k, pop the entry.
+
+    Time: O(n), Space: O(n)
+    &quot;&quot;&quot;
+    stack = []  # [(char, count), ...]
+
+    for char in s:
+        if stack and stack[-1][0] == char:
+            stack[-1][1] += 1
+            if stack[-1][1] == k:
+                stack.pop()
+        else:
+            stack.append([char, 1])
+
+    return ''.join(char * count for char, count in stack)
+</code></pre>
+<h3 id="remove-duplicate-letters-lexicographically-smallest">Remove Duplicate Letters (lexicographically smallest)</h3>
+<pre><code class="language-python">def remove_duplicate_letters(s: str) -&gt; str:
+    &quot;&quot;&quot;
+    Remove duplicates to create lexicographically smallest result
+    containing each character exactly once.
+
+    Greedy + monotonic stack: Pop larger characters if they appear later.
+
+    Time: O(n), Space: O(1) - only 26 possible characters
+    &quot;&quot;&quot;
+    last_occurrence = {c: i for i, c in enumerate(s)}
+    stack = []
+    in_stack = set()
+
+    for i, char in enumerate(s):
+        if char in in_stack:
+            continue
+
+        # Pop larger characters that appear later
+        while stack and char &lt; stack[-1] and i &lt; last_occurrence[stack[-1]]:
+            in_stack.remove(stack.pop())
+
+        stack.append(char)
+        in_stack.add(char)
+
+    return ''.join(stack)
+</code></pre>
+<h3 id="asteroid-collision">Asteroid Collision</h3>
+<pre><code class="language-python">def asteroid_collision(asteroids: list[int]) -&gt; list[int]:
+    &quot;&quot;&quot;
+    Simulate asteroid collisions.
+    Positive = moving right, negative = moving left.
+    Larger destroys smaller, equal size both explode.
+
+    Stack tracks surviving asteroids.
+    Collision only when stack top is positive AND current is negative.
+
+    Time: O(n), Space: O(n)
+    &quot;&quot;&quot;
+    stack = []
+
+    for asteroid in asteroids:
+        alive = True
+
+        # Collision possible: top moving right, current moving left
+        while alive and stack and stack[-1] &gt; 0 and asteroid &lt; 0:
+            if stack[-1] &lt; -asteroid:
+                stack.pop()  # Top destroyed
+            elif stack[-1] == -asteroid:
+                stack.pop()  # Both destroyed
+                alive = False
+            else:
+                alive = False  # Current destroyed
+
+        if alive:
+            stack.append(asteroid)
+
+    return stack
+</code></pre>
+<h3 id="curated-string-manipulation-problems">Curated string manipulation problems</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Link</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Remove Adjacent Duplicates</td>
+<td>LeetCode 1047</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/remove-all-adjacent-duplicates-in-string/</td>
+</tr>
+<tr>
+<td>Backspace String Compare</td>
+<td>LeetCode 844</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/backspace-string-compare/</td>
+</tr>
+<tr>
+<td>Build Array With Stack Ops</td>
+<td>LeetCode 1441</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/build-an-array-with-stack-operations/</td>
+</tr>
+<tr>
+<td>Simplify Path</td>
+<td>LeetCode 71</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/simplify-path/</td>
+</tr>
+<tr>
+<td>Removing Stars From String</td>
+<td>LeetCode 2390</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/removing-stars-from-a-string/</td>
+</tr>
+<tr>
+<td>Remove Adjacent Duplicates II</td>
+<td>LeetCode 1209</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/remove-all-adjacent-duplicates-in-string-ii/</td>
+</tr>
+<tr>
+<td>Asteroid Collision</td>
+<td>LeetCode 735</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/asteroid-collision/</td>
+</tr>
+<tr>
+<td>Remove Duplicate Letters</td>
+<td>LeetCode 316</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/remove-duplicate-letters/</td>
+</tr>
+<tr>
+<td>Smallest Subsequence of Distinct Chars</td>
+<td>LeetCode 1081</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/smallest-subsequence-of-distinct-characters/</td>
+</tr>
+<tr>
+<td>Robot Collisions</td>
+<td>LeetCode 2751</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/robot-collisions/</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-8-nested-structure-processing">Part 8: Nested structure processing</h2>
+<p>These problems model hierarchical data like nested lists, function calls, or markup languages where stacks naturally track nesting depth and context.</p>
+<h3 id="flatten-nested-list-iterator">Flatten Nested List Iterator</h3>
+<pre><code class="language-python">class NestedIterator:
+    &quot;&quot;&quot;
+    Iterator for nested list structure.
+
+    Approach: Use stack to store iterators at each nesting level.
+    When moving to next element, drill down into nested lists.
+    &quot;&quot;&quot;
+    def __init__(self, nestedList):
+        self.stack = []
+        self._push_all(nestedList)
+
+    def _push_all(self, nested_list):
+        # Push in reverse order so first element is on top
+        for i in range(len(nested_list) - 1, -1, -1):
+            self.stack.append(nested_list[i])
+
+    def next(self) -&gt; int:
+        self.hasNext()  # Ensure top is an integer
+        return self.stack.pop().getInteger()
+
+    def hasNext(self) -&gt; bool:
+        # Keep expanding lists until we find an integer
+        while self.stack:
+            top = self.stack[-1]
+            if top.isInteger():
+                return True
+            self.stack.pop()
+            self._push_all(top.getList())
+        return False
+</code></pre>
+<h3 id="exclusive-time-of-functions">Exclusive Time of Functions</h3>
+<pre><code class="language-python">def exclusive_time(n: int, logs: list[str]) -&gt; list[int]:
+    &quot;&quot;&quot;
+    Calculate exclusive execution time per function on single-threaded CPU.
+
+    Stack simulates call stack. Track running time between events.
+    When function starts, pause current function.
+    When function ends, resume parent function.
+
+    Time: O(logs), Space: O(call depth)
+    &quot;&quot;&quot;
+    result = [0] * n
+    stack = []  # Stack of (function_id, start_time)
+    prev_time = 0
+
+    for log in logs:
+        parts = log.split(':')
+        func_id = int(parts[0])
+        event_type = parts[1]
+        timestamp = int(parts[2])
+
+        if event_type == 'start':
+            # Pause current function
+            if stack:
+                result[stack[-1]] += timestamp - prev_time
+            stack.append(func_id)
+            prev_time = timestamp
+        else:  # 'end'
+            # Current function completes
+            result[stack.pop()] += timestamp - prev_time + 1
+            prev_time = timestamp + 1
+
+    return result
+</code></pre>
+<h3 id="curated-nested-structure-problems">Curated nested structure problems</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Link</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Flatten Nested List Iterator</td>
+<td>LeetCode 341</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/flatten-nested-list-iterator/</td>
+</tr>
+<tr>
+<td>Mini Parser</td>
+<td>LeetCode 385</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/mini-parser/</td>
+</tr>
+<tr>
+<td>Exclusive Time of Functions</td>
+<td>LeetCode 636</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/exclusive-time-of-functions/</td>
+</tr>
+<tr>
+<td>Validate Stack Sequences</td>
+<td>LeetCode 946</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/validate-stack-sequences/</td>
+</tr>
+<tr>
+<td>Tag Validator</td>
+<td>LeetCode 591</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/tag-validator/</td>
+</tr>
+<tr>
+<td>Parse Boolean Expression</td>
+<td>LeetCode 1106</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/parsing-a-boolean-expression/</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-9-advanced-applications-and-combinations">Part 9: Advanced applications and combinations</h2>
+<p>These problems combine stacks with other data structures or require creative applications of monotonic stack techniques.</p>
+<h3 id="stack-dynamic-programming">Stack + Dynamic Programming</h3>
+<p>The <strong>Beautiful Towers</strong> and <strong>Maximum Subarray Min-Product</strong> problems exemplify this pattern: use monotonic stack to find boundaries, then DP or prefix sums to compute values efficiently.</p>
+<pre><code class="language-python">def maximum_min_product(nums: list[int]) -&gt; int:
+    &quot;&quot;&quot;
+    Maximum of min(subarray) * sum(subarray) over all subarrays.
+
+    1. Prefix sums for O(1) range sums
+    2. Monotonic stack to find span where each element is minimum
+    3. For each element: contribution = element * sum of its span
+
+    Time: O(n), Space: O(n)
+    &quot;&quot;&quot;
+    MOD = 10**9 + 7
+    n = len(nums)
+
+    # Prefix sums for range sum queries
+    prefix = [0] * (n + 1)
+    for i in range(n):
+        prefix[i + 1] = prefix[i] + nums[i]
+
+    # Previous smaller element indices
+    left = [-1] * n
+    stack = []
+    for i in range(n):
+        while stack and nums[stack[-1]] &gt;= nums[i]:
+            stack.pop()
+        left[i] = stack[-1] if stack else -1
+        stack.append(i)
+
+    # Next smaller element indices
+    right = [n] * n
+    stack = []
+    for i in range(n - 1, -1, -1):
+        while stack and nums[stack[-1]] &gt;= nums[i]:
+            stack.pop()
+        right[i] = stack[-1] if stack else n
+        stack.append(i)
+
+    # Calculate maximum min-product
+    max_product = 0
+    for i in range(n):
+        range_sum = prefix[right[i]] - prefix[left[i] + 1]
+        max_product = max(max_product, nums[i] * range_sum)
+
+    return max_product % MOD
+</code></pre>
+<h3 id="create-maximum-number">Create Maximum Number</h3>
+<pre><code class="language-python">def max_number(nums1: list[int], nums2: list[int], k: int) -&gt; list[int]:
+    &quot;&quot;&quot;
+    Create largest number of length k using digits from two arrays
+    while preserving relative order within each array.
+
+    Approach:
+    1. For each split (i from nums1, k-i from nums2)
+    2. Get most competitive subsequence from each array
+    3. Merge them to form largest number
+    4. Track overall maximum
+
+    Time: O(k * (m + n + k)), Space: O(k)
+    &quot;&quot;&quot;
+    def most_competitive(nums, length):
+        &quot;&quot;&quot;Get lexicographically largest subsequence of given length.&quot;&quot;&quot;
+        drop = len(nums) - length  # Elements we can drop
+        stack = []
+        for num in nums:
+            while drop &gt; 0 and stack and stack[-1] &lt; num:
+                stack.pop()
+                drop -= 1
+            stack.append(num)
+        return stack[:length]
+
+    def merge(arr1, arr2):
+        &quot;&quot;&quot;Merge two arrays to form largest possible number.&quot;&quot;&quot;
+        result = []
+        i = j = 0
+        while i &lt; len(arr1) or j &lt; len(arr2):
+            # Compare remaining portions lexicographically
+            if arr1[i:] &gt; arr2[j:]:
+                result.append(arr1[i])
+                i += 1
+            else:
+                result.append(arr2[j])
+                j += 1
+        return result
+
+    result = []
+    for i in range(k + 1):
+        if i &lt;= len(nums1) and k - i &lt;= len(nums2):
+            candidate = merge(
+                most_competitive(nums1, i),
+                most_competitive(nums2, k - i)
+            )
+            result = max(result, candidate)
+
+    return result
+</code></pre>
+<h3 id="curated-advanced-problems">Curated advanced problems</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Link</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Maximum Score From Removing Substrings</td>
+<td>LeetCode 1717</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/maximum-score-from-removing-substrings/</td>
+</tr>
+<tr>
+<td>Shortest Unsorted Subarray</td>
+<td>LeetCode 581</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/shortest-unsorted-continuous-subarray/</td>
+</tr>
+<tr>
+<td>Maximum Binary Tree</td>
+<td>LeetCode 654</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/maximum-binary-tree/</td>
+</tr>
+<tr>
+<td>Beautiful Towers I</td>
+<td>LeetCode 2865</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/beautiful-towers-i/</td>
+</tr>
+<tr>
+<td>Beautiful Towers II</td>
+<td>LeetCode 2866</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/beautiful-towers-ii/</td>
+</tr>
+<tr>
+<td>Maximum Subarray Min-Product</td>
+<td>LeetCode 1856</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/maximum-subarray-min-product/</td>
+</tr>
+<tr>
+<td>Create Maximum Number</td>
+<td>LeetCode 321</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/create-maximum-number/</td>
+</tr>
+<tr>
+<td>Verify Preorder in BST</td>
+<td>LeetCode 255</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/verify-preorder-sequence-in-binary-search-tree/</td>
+</tr>
+<tr>
+<td>Stack of Presents</td>
+<td>CF 1279C</td>
+<td>1400</td>
+<td>https://codeforces.com/problemset/problem/1279/C</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-10-complete-problem-index-by-category">Part 10: Complete problem index by category</h2>
+<h3 id="fundamentals-basic-applications-7-problems">Fundamentals &amp; basic applications (7 problems)</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Valid Parentheses</td>
+<td>LeetCode 20</td>
+<td>Easy</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Baseball Game</td>
+<td>LeetCode 682</td>
+<td>Easy</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Crawler Log Folder</td>
+<td>LeetCode 1598</td>
+<td>Easy</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Backspace String Compare</td>
+<td>LeetCode 844</td>
+<td>Easy</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Design Browser History</td>
+<td>LeetCode 1472</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Shifting Stacks</td>
+<td>CF 1486A</td>
+<td>800</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Daily Temperatures</td>
+<td>LeetCode 739</td>
+<td>Medium</td>
+</tr>
+</tbody>
+</table>
+<h3 id="parentheses-brackets-16-problems">Parentheses &amp; brackets (16 problems)</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Valid Parentheses</td>
+<td>LeetCode 20</td>
+<td>Easy</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Remove Outermost Parentheses</td>
+<td>LeetCode 1021</td>
+<td>Easy</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Maximum Nesting Depth</td>
+<td>LeetCode 1614</td>
+<td>Easy</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Regular Bracket Sequence</td>
+<td>CF 1469A</td>
+<td>800</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Move Brackets</td>
+<td>CF 1374C</td>
+<td>1000</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Minimum Add to Make Valid</td>
+<td>LeetCode 921</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Score of Parentheses</td>
+<td>LeetCode 856</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Valid Parenthesis String</td>
+<td>LeetCode 678</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Minimum Remove to Make Valid</td>
+<td>LeetCode 1249</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Check if String Can Be Valid</td>
+<td>LeetCode 2116</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>11</td>
+<td>Bracket Sequences I</td>
+<td>CSES 2064</td>
+<td>—</td>
+</tr>
+<tr>
+<td>12</td>
+<td>Bracket Sequences II</td>
+<td>CSES 2187</td>
+<td>—</td>
+</tr>
+<tr>
+<td>13</td>
+<td>Longest Valid Parentheses</td>
+<td>LeetCode 32</td>
+<td>Hard</td>
+</tr>
+<tr>
+<td>14</td>
+<td>Remove Invalid Parentheses</td>
+<td>LeetCode 301</td>
+<td>Hard</td>
+</tr>
+<tr>
+<td>15</td>
+<td>Longest Regular Bracket Sequence</td>
+<td>CF 5C</td>
+<td>1900</td>
+</tr>
+<tr>
+<td>16</td>
+<td>Two Bracket Sequences</td>
+<td>CF 1272F</td>
+<td>2100</td>
+</tr>
+</tbody>
+</table>
+<h3 id="monotonic-stack-19-problems">Monotonic stack (19 problems)</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Final Prices With Discount</td>
+<td>LeetCode 1475</td>
+<td>Easy</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Next Greater Element I</td>
+<td>LeetCode 496</td>
+<td>Easy</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Nearest Smaller Values</td>
+<td>CSES 1645</td>
+<td>—</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Daily Temperatures</td>
+<td>LeetCode 739</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Next Greater Element II</td>
+<td>LeetCode 503</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Next Greater Node in Linked List</td>
+<td>LeetCode 1019</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Online Stock Span</td>
+<td>LeetCode 901</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Remove K Digits</td>
+<td>LeetCode 402</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>9</td>
+<td>132 Pattern</td>
+<td>LeetCode 456</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Sum of Subarray Minimums</td>
+<td>LeetCode 907</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>11</td>
+<td>Sum of Subarray Ranges</td>
+<td>LeetCode 2104</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>12</td>
+<td>Maximum Width Ramp</td>
+<td>LeetCode 962</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>13</td>
+<td>Car Fleet</td>
+<td>LeetCode 853</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>14</td>
+<td>Most Competitive Subsequence</td>
+<td>LeetCode 1673</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>15</td>
+<td>Steps to Make Array Non-decreasing</td>
+<td>LeetCode 2289</td>
+<td>Hard</td>
+</tr>
+<tr>
+<td>16</td>
+<td>Number of Visible People</td>
+<td>LeetCode 1944</td>
+<td>Hard</td>
+</tr>
+<tr>
+<td>17</td>
+<td>Odd Even Jump</td>
+<td>LeetCode 975</td>
+<td>Hard</td>
+</tr>
+<tr>
+<td>18</td>
+<td>Car Fleet II</td>
+<td>LeetCode 1902</td>
+<td>Hard</td>
+</tr>
+<tr>
+<td>19</td>
+<td>Next Greater Element III</td>
+<td>LeetCode 556</td>
+<td>Medium</td>
+</tr>
+</tbody>
+</table>
+<h3 id="histogram-rectangles-6-problems">Histogram &amp; rectangles (6 problems)</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Container With Most Water</td>
+<td>LeetCode 11</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Trapping Rain Water</td>
+<td>LeetCode 42</td>
+<td>Hard</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Largest Rectangle in Histogram</td>
+<td>LeetCode 84</td>
+<td>Hard</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Maximal Rectangle</td>
+<td>LeetCode 85</td>
+<td>Hard</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Count Submatrices With All Ones</td>
+<td>LeetCode 1504</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Maximum Subarray Min-Product</td>
+<td>LeetCode 1856</td>
+<td>Medium</td>
+</tr>
+</tbody>
+</table>
+<h3 id="expression-parsing-8-problems">Expression parsing (8 problems)</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Evaluate Reverse Polish Notation</td>
+<td>LeetCode 150</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Decode String</td>
+<td>LeetCode 394</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Basic Calculator II</td>
+<td>LeetCode 227</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Basic Calculator</td>
+<td>LeetCode 224</td>
+<td>Hard</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Basic Calculator III</td>
+<td>LeetCode 772</td>
+<td>Hard</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Number of Atoms</td>
+<td>LeetCode 726</td>
+<td>Hard</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Parse Lisp Expression</td>
+<td>LeetCode 736</td>
+<td>Hard</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Brace Expansion II</td>
+<td>LeetCode 1096</td>
+<td>Hard</td>
+</tr>
+</tbody>
+</table>
+<h3 id="special-stack-designs-8-problems">Special stack designs (8 problems)</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Implement Queue using Stacks</td>
+<td>LeetCode 232</td>
+<td>Easy</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Implement Stack using Queues</td>
+<td>LeetCode 225</td>
+<td>Easy</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Min Stack</td>
+<td>LeetCode 155</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Design Stack With Increment</td>
+<td>LeetCode 1381</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>5</td>
+<td>LRU Cache</td>
+<td>LeetCode 146</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Max Stack</td>
+<td>LeetCode 716</td>
+<td>Hard</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Maximum Frequency Stack</td>
+<td>LeetCode 895</td>
+<td>Hard</td>
+</tr>
+<tr>
+<td>8</td>
+<td>All O(1) Data Structure</td>
+<td>LeetCode 432</td>
+<td>Hard</td>
+</tr>
+</tbody>
+</table>
+<h3 id="string-manipulation-10-problems">String manipulation (10 problems)</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Remove Adjacent Duplicates</td>
+<td>LeetCode 1047</td>
+<td>Easy</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Backspace String Compare</td>
+<td>LeetCode 844</td>
+<td>Easy</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Build Array With Stack Ops</td>
+<td>LeetCode 1441</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Simplify Path</td>
+<td>LeetCode 71</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Removing Stars From String</td>
+<td>LeetCode 2390</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Remove Adjacent Duplicates II</td>
+<td>LeetCode 1209</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Asteroid Collision</td>
+<td>LeetCode 735</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Remove Duplicate Letters</td>
+<td>LeetCode 316</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Smallest Subsequence of Distinct Chars</td>
+<td>LeetCode 1081</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Robot Collisions</td>
+<td>LeetCode 2751</td>
+<td>Hard</td>
+</tr>
+</tbody>
+</table>
+<h3 id="nested-structures-6-problems">Nested structures (6 problems)</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Flatten Nested List Iterator</td>
+<td>LeetCode 341</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Mini Parser</td>
+<td>LeetCode 385</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Exclusive Time of Functions</td>
+<td>LeetCode 636</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Validate Stack Sequences</td>
+<td>LeetCode 946</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Tag Validator</td>
+<td>LeetCode 591</td>
+<td>Hard</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Parse Boolean Expression</td>
+<td>LeetCode 1106</td>
+<td>Hard</td>
+</tr>
+</tbody>
+</table>
+<h3 id="advanced-applications-9-problems">Advanced applications (9 problems)</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Maximum Score From Removing Substrings</td>
+<td>LeetCode 1717</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Shortest Unsorted Subarray</td>
+<td>LeetCode 581</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Maximum Binary Tree</td>
+<td>LeetCode 654</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Beautiful Towers I</td>
+<td>LeetCode 2865</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Beautiful Towers II</td>
+<td>LeetCode 2866</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Create Maximum Number</td>
+<td>LeetCode 321</td>
+<td>Hard</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Verify Preorder in BST</td>
+<td>LeetCode 255</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Stack of Presents</td>
+<td>CF 1279C</td>
+<td>1400</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Nikita and Stack</td>
+<td>CF 756C</td>
+<td>1800</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="conclusion">Conclusion</h2>
+<p>Stack mastery hinges on recognizing three core patterns: <strong>bracket matching</strong> for nested structures, <strong>monotonic stacks</strong> for next greater/smaller relationships, and <strong>expression parsing</strong> for evaluation with operator precedence. The <strong>monotonic stack</strong> deserves special attention—it transforms O(n²) problems into O(n) solutions and appears in nearly every competitive programming contest.</p>
+<p><strong>Key insights to remember:</strong></p>
+<ul>
+<li><strong>Increasing monotonic stacks</strong> find next/previous smaller elements; <strong>decreasing stacks</strong> find greater elements</li>
+<li>Store <strong>indices</strong> rather than values when you need position information or distance calculations</li>
+<li>For <strong>contribution counting</strong> (Sum of Subarray Minimums), each element contributes to <code>left_count × right_count</code> subarrays</li>
+<li>The <strong>histogram pattern</strong> (Largest Rectangle) combines with matrix problems by treating each row as a histogram base</li>
+<li>Expression parsing problems follow a consistent template: save context on opening brackets, restore and evaluate on closing</li>
+</ul>
+<p>With the 100+ problems in this guide organized from fundamental to advanced, you have a clear path to stack mastery. Work through each section progressively, implement the templates until they're automatic, and you'll find stack problems becoming some of your strongest categories in both interviews and competitions.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="lists/8-the-complete-stack-mastery-guide-from-fundamentals-to-competition-ready.html">Mark as read</button></div>
+<nav class="band pn"><a href="7-the-complete-guide-to-heap-and-priority-queue-problems.html"><span>Previous</span>MIN-HEAP OPERATIONS</a><a href="9-the-definitive-guide-to-string-algorithms.html"><span>Next</span>BAD: O(n²) - creates new string each iteration</a></nav>
+<script src="../lib.js"></script>
+</body></html>

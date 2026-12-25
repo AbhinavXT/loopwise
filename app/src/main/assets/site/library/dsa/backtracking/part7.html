@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backtracking — Part 7: Recognition Training + CSES/CF Ladder</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Backtracking</p><h1>Backtracking — Part 7: Recognition Training + CSES/CF Ladder</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/backtracking/part-07"</p>
+<hr>
+<h1 id="backtracking-part-7-recognition-training-csescf-ladder">Backtracking — Part 7: Recognition Training + CSES/CF Ladder</h1>
+<blockquote>
+<p>Backtracking recognition is 80% constraint-reading: <strong>n ≤ 20 means the setter is inviting exponential search.</strong> The remaining 20% is telling "enumerate the actual configurations" apart from "just count/optimize" (which is DP) — plus knowing the pruning tricks that make exponential fit in the time limit.</p>
+</blockquote>
+<hr>
+<h2 id="71-recognition-signals">7.1 Recognition signals</h2>
+<p><strong>It's backtracking when:</strong></p>
+<ul>
+<li>You must <strong>output the configurations themselves</strong> (all subsets, all permutations, all boards, all valid strings), or find ANY one valid configuration.</li>
+<li>n ≤ 15–25 and the answer requires exploring combinations. (2²⁰ ≈ 10⁶ — fine. 2·10⁵ elements — never.)</li>
+<li>"Place things with constraints" (queens, sudoku, seating), "partition into groups with equal…", "can these pieces tile/fill…".</li>
+</ul>
+<p><strong>Choose the template by output type:</strong></p>
+<ul>
+<li>Subsets/combinations → for-loop from <code>start</code> (no reuse: <code>i+1</code>; reuse allowed: <code>i</code>).</li>
+<li>Permutations → used[] array, or swap-in-place.</li>
+<li>Grid/board → place, recurse, un-place; mark visited cells.</li>
+<li>"Any valid assignment" → return bool, short-circuit on success.</li>
+</ul>
+<p><strong>Duplicate-killing rule (the #1 exam):</strong> sort, then <code>if (i &gt; start &amp;&amp; a[i] == a[i-1]) continue;</code> — skip a duplicate <strong>at the same depth</strong>, never across depths.</p>
+<p><strong>Pruning ladder (what turns TLE into AC):</strong></p>
+<ol>
+<li>Feasibility check before recursing (remaining sum, remaining cells).</li>
+<li>Sort descending so big items fail fast.</li>
+<li>Symmetry breaking (first element fixed; identical buckets: only try the first empty bucket).</li>
+<li>Memoize the search state if it repeats → you've discovered it was DP-on-subsets all along (<code>dp[mask]</code>). This migration is the expert move.</li>
+</ol>
+<p><strong>Anti-signals:</strong></p>
+<ul>
+<li>"Count the ways" with n ≥ 30 → DP (bitmask or otherwise), not enumeration.</li>
+<li>"Best value" with n ≥ 25 and no output of the configuration → DP/greedy/meet-in-the-middle.</li>
+<li>n ≈ 40 with subset sums → <strong>meet in the middle</strong> (split halves, 2²⁰ each) — the bridge pattern between backtracking and clever search.</li>
+</ul>
+<hr>
+<h2 id="72-disguise-gallery">7.2 Disguise gallery</h2>
+<p><strong>D1.</strong> <em>"A caterer must split n ≤ 16 dishes among 4 identical ovens with equal total cook time; possible?"</em>
+→ Partition to k equal subsets: bucket backtracking + sort desc + skip-equal-buckets pruning. "Identical containers" = the symmetry-break signal.</p>
+<p><strong>D2.</strong> <em>"Given a phone number, list every word it could spell."</em>
+→ Letter combinations — the pure enumeration template. "List every" = backtracking, no debate.</p>
+<p><strong>D3.</strong> <em>"Can you split the string into pieces that are all in a dictionary?"</em> vs <em>"list all such splits."</em>
+→ The pair that teaches the boundary: yes/no or count → DP (word break); enumerate → backtracking with the DP as a pruning oracle (Word Break II). Same story, two patterns, chosen by output type.</p>
+<p><strong>D4.</strong> <em>"Place n ≤ 8 non-attacking rooks on a damaged board"</em> (CF flavor)
+→ Row-by-row placement, column used[]. Any "place pieces, constraints per row/col/diag" is n-queens' family.</p>
+<p><strong>D5.</strong> <em>"Restore an IP address / add operators into a digit string to reach a target."</em>
+→ Segmentation backtracking: choose the next cut. Signals: short string (≤ 25), "all valid ways to insert/split."</p>
+<p><strong>D6.</strong> <em>"From n ≤ 40 coins, can some subset sum to exactly S (S up to 10¹⁸)?"</em>
+→ Values too big for knapsack DP, n too big for 2⁴⁰ — <strong>meet in the middle</strong>: enumerate both halves (2²⁰), sort one, binary search. (<a href="https://cses.fi/problemset/task/1628">CSES Meet in the Middle</a>; <a href="https://codeforces.com/problemset/problem/888/E">CF 888E</a>.)</p>
+<hr>
+<h2 id="73-the-ladder">7.3 The ladder</h2>
+<h3 id="tier-1-templates-cold-leetcode-canon">Tier 1 — templates cold (LeetCode canon)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://leetcode.com/problems/subsets/">LC 78</a> / 90</td>
+<td>subsets; then the duplicate-skip rule</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/permutations/">LC 46</a> / 47</td>
+<td>permutations; duplicate-skip with used[]</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/combination-sum/">LC 39</a> / 40</td>
+<td>combination sum: reuse (i) vs no-reuse (i+1) + both prunings</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/letter-combinations-of-a-phone-number/">LC 17</a> — Phone Letters</td>
+<td>D2</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/word-search/">LC 79</a> — Word Search</td>
+<td>grid DFS with unmarking</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/palindrome-partitioning/">LC 131</a> — Palindrome Partitioning</td>
+<td>segmentation + precomputed palindrome table</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tier-2-pruning-is-the-problem">Tier 2 — pruning is the problem</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://leetcode.com/problems/partition-to-k-equal-sum-subsets/">LC 698</a> — Partition to K Equal Subsets</td>
+<td>D1, all four prunings</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/n-queens/">LC 51</a> — N-Queens</td>
+<td>diagonal encoding (r−c, r+c)</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/sudoku-solver/">LC 37</a> — Sudoku Solver</td>
+<td>constraint propagation lite; bitmask rows/cols/boxes</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1624">CSES — Chessboard and Queens</a></td>
+<td>N-Queens with blocked squares (clean CF-style I/O)</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1078">CSES — Grid Paths</a> (the 88-path pruning one)</td>
+<td>the pruning masterclass — dead-end splitting argument</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tier-3-expert-migration-to-smarter-search">Tier 3 — expert / migration to smarter search</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1623">CSES — Apple Division</a></td>
+<td>n ≤ 20 subset split — then redo as 2ⁿ⁻¹ enumeration</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1628">CSES — Meet in the Middle</a></td>
+<td>D6 template</td>
+</tr>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/888/E">CF 888E</a> — Maximum Subsequence (mod m) (~1800)</td>
+<td>meet in the middle with a twist</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/word-break-ii/">LC 140</a> — Word Break II</td>
+<td>DP-oracle-pruned backtracking (D3)</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/matchsticks-to-square/">LC 473</a> — Matchsticks to Square</td>
+<td>K=4 partition + why memo-on-mask upgrades it to dp[mask]</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="74-self-test">7.4 Self-test</h2>
+<ul>
+<li>[ ] You choose subsets vs permutations vs bucket template from the statement alone.</li>
+<li>[ ] You can write the same-depth duplicate skip and explain why <code>i &gt; start</code> (not <code>i &gt; 0</code>).</li>
+<li>[ ] Given constraints only (n=14, n=40, n=10⁵), you say: backtracking / meet-in-middle / neither.</li>
+<li>[ ] You've converted at least one backtracking solution into dp[mask] and can articulate what changed.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/backtracking/part7.html">Mark as read</button></div>
+<nav class="band pn"><a href="part6.html"><span>Previous</span>Backtracking Mastery Guide — Part 6: Interview Strategy &amp; Quick Reference</a><a href="../binary_search/part1.html"><span>Next</span>Binary Search Mastery Guide — Part 1: Foundations</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

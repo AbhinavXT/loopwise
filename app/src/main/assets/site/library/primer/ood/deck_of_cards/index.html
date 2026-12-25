@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deck of cards</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../../">Interview prep</a><a href="../../../../system-design/">System design</a><a href="../../../../dsa/">DSA</a><a href="../../../../behavioural/">Behavioural</a><a href="../../../../practice/">Practice</a><a href="../../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../../">Library</a> / System design primer / Object-oriented design</p><h1>Deck of cards</h1></header>
+<main class="band doc"><p>This notebook was prepared by <a href="https://github.com/donnemartin">Donne Martin</a>. Source and license info is on <a href="https://github.com/donnemartin/system-design-primer">GitHub</a>.</p>
+<h1 id="design-a-deck-of-cards">Design a deck of cards</h1>
+<h2 id="constraints-and-assumptions">Constraints and assumptions</h2>
+<ul>
+<li>Is this a generic deck of cards for games like poker and black jack?<ul>
+<li>Yes, design a generic deck then extend it to black jack</li>
+</ul>
+</li>
+<li>Can we assume the deck has 52 cards (2-10, Jack, Queen, King, Ace) and 4 suits?<ul>
+<li>Yes</li>
+</ul>
+</li>
+<li>Can we assume inputs are valid or do we have to validate them?<ul>
+<li>Assume they're valid</li>
+</ul>
+</li>
+</ul>
+<h2 id="solution">Solution</h2>
+<pre><code class="language-python">from abc import ABCMeta, abstractmethod
+from enum import Enum
+import sys
+
+
+class Suit(Enum):
+
+    HEART = 0
+    DIAMOND = 1
+    CLUBS = 2
+    SPADE = 3
+
+
+class Card(metaclass=ABCMeta):
+
+    def __init__(self, value, suit):
+        self.value = value
+        self.suit = suit
+        self.is_available = True
+
+    @property
+    @abstractmethod
+    def value(self):
+        pass
+
+    @value.setter
+    @abstractmethod
+    def value(self, other):
+        pass
+
+
+class BlackJackCard(Card):
+
+    def __init__(self, value, suit):
+        super(BlackJackCard, self).__init__(value, suit)
+
+    def is_ace(self):
+        return self._value == 1
+
+    def is_face_card(self):
+        &quot;&quot;&quot;Jack = 11, Queen = 12, King = 13&quot;&quot;&quot;
+        return 10 &lt; self._value &lt;= 13
+
+    @property
+    def value(self):
+        if self.is_ace() == 1:
+            return 1
+        elif self.is_face_card():
+            return 10
+        else:
+            return self._value
+
+    @value.setter
+    def value(self, new_value):
+        if 1 &lt;= new_value &lt;= 13:
+            self._value = new_value
+        else:
+            raise ValueError(&#x27;Invalid card value: {}&#x27;.format(new_value))
+
+
+class Hand(object):
+
+    def __init__(self, cards):
+        self.cards = cards
+
+    def add_card(self, card):
+        self.cards.append(card)
+
+    def score(self):
+        total_value = 0
+        for card in self.cards:
+            total_value += card.value
+        return total_value
+
+
+class BlackJackHand(Hand):
+
+    BLACKJACK = 21
+
+    def __init__(self, cards):
+        super(BlackJackHand, self).__init__(cards)
+
+    def score(self):
+        min_over = sys.MAXSIZE
+        max_under = -sys.MAXSIZE
+        for score in self.possible_scores():
+            if self.BLACKJACK &lt; score &lt; min_over:
+                min_over = score
+            elif max_under &lt; score &lt;= self.BLACKJACK:
+                max_under = score
+        return max_under if max_under != -sys.MAXSIZE else min_over
+
+    def possible_scores(self):
+        &quot;&quot;&quot;Return a list of possible scores, taking Aces into account.&quot;&quot;&quot;
+        # ...
+
+
+class Deck(object):
+
+    def __init__(self, cards):
+        self.cards = cards
+        self.deal_index = 0
+
+    def remaining_cards(self):
+        return len(self.cards) - deal_index
+
+    def deal_card():
+        try:
+            card = self.cards[self.deal_index]
+            card.is_available = False
+            self.deal_index += 1
+        except IndexError:
+            return None
+        return card
+
+    def shuffle(self):  # ...</code></pre></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="primer/ood/deck_of_cards/index.html">Mark as read</button></div>
+<nav class="band pn"><a href="../call_center/index.html"><span>Previous</span>Call center</a><a href="../hash_table/index.html"><span>Next</span>Hash table</a></nav>
+<script src="../../../lib.js"></script>
+</body></html>

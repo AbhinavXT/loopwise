@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>8. URL Shortener</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design notes / Volume 1</p><h1>8. URL Shortener</h1></header>
+<main class="band doc"><h2 id="introduction">Introduction</h2>
+<p>This chapter discusses the design of a URL shortening service like TinyURL. The system's main goals include <strong>URL shortening</strong>, <strong>redirecting</strong>, and <strong>high scalability</strong> to handle large traffic volumes.</p>
+<h3 id="requirements">Requirements</h3>
+<ul>
+<li>Shortened URLs must be <strong>unique</strong> and as <strong>short as possible</strong>.</li>
+<li>Handle <strong>100 million URL generations per day</strong> with a 10-year support capacity.</li>
+<li>Support <strong>efficient read operations</strong> with a 10:1 read-to-write ratio.</li>
+<li>Store 365 billion records, requiring approximately <strong>365 TB</strong> of storage over 10 years.</li>
+</ul>
+<hr>
+<h2 id="step-1-high-level-design">Step 1: High-Level Design</h2>
+<h3 id="api-endpoints">API Endpoints</h3>
+<ol>
+<li>
+<p><strong>URL Shortening:</strong>  </p>
+<ul>
+<li>Endpoint: <code>POST api/v1/data/shorten</code>  </li>
+<li>Parameters: <code>{longUrl: longURLString}</code>  </li>
+<li>Returns: <code>shortURL</code></li>
+</ul>
+</li>
+<li>
+<p><strong>URL Redirecting:</strong>  </p>
+<ul>
+<li>Endpoint: <code>GET api/v1/shortUrl</code>  </li>
+<li>Returns: <code>longURL</code> for redirection.</li>
+</ul>
+</li>
+</ol>
+<p align="center">
+<img loading="lazy" src="../../img/system-design-notes/08. URL Shortener/images/url-redirection.webp" alt="URL Redirection" width="600">
+    </p>
+
+<h3 id="url-redirection">URL Redirection</h3>
+<ul>
+<li>
+<p><strong>301 Redirect:</strong>  A 301 redirect shows that the requested URL is “permanently” moved to the long URL. The browser caches the response, and
+subsequent requests for the same URL will not be sent to the URL shortening service.</p>
+</li>
+<li>
+<p><strong>302 Redirect:</strong> Temporary; useful for analytics like tracking clicks.</p>
+</li>
+</ul>
+<h3 id="url-shortening">URL Shortening</h3>
+<p align="center">
+<img loading="lazy" src="../../img/system-design-notes/08. URL Shortener/images/url-shortening.webp" alt="URL Shortening" width="400">
+</p>
+
+<ul>
+<li>Use a <strong>hash function</strong> to generate a short URL, mapping long URLs to unique shortened versions.</li>
+<li>The hash function must satisfy the following requirements:<ul>
+<li>Each longURL must be hashed to one hashValue.</li>
+<li>Each hashValue can be mapped back to the longURL.</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="step-2-deep-dive-into-design">Step 2: Deep Dive into Design</h2>
+<h3 id="data-model">Data Model</h3>
+<p>Store <code>&lt;shortURL, longURL&gt;</code> mappings in a relational database to optimize memory usage. The table schema includes:</p>
+<ul>
+<li><code>id</code> (primary key),</li>
+<li><code>shortURL</code>,</li>
+<li><code>longURL</code>.</li>
+</ul>
+<p><img loading="lazy" src="../../img/system-design-notes/08. URL Shortener/images/table-schema.webp" alt="Table Schema" width="300"></p>
+<h3 id="hash-function">Hash Function</h3>
+<h4 id="1-base-62-conversion">1. Base 62 Conversion:</h4>
+<ul>
+<li>Encodes numbers using characters <code>[0-9, a-z, A-Z]</code>, providing <strong>62 possible characters</strong>.</li>
+<li>Base conversion is another approach commonly used for URL shorteners. </li>
+<li>A unique id can be assigned to the short url and ID can be base 62 converted to get the short URL.</li>
+<li>A 7-character hash supports up to <strong>3.5 trillion unique URLs</strong>, enough for 365 billion URLs.</li>
+</ul>
+<p><strong>Example:</strong><br>
+Convert ID <code>2009215674938</code> to Base 62:</p>
+<ul>
+<li><code>2009215674938</code> → <code>zn9edcu</code>.</li>
+</ul>
+<h4 id="2-hash-collision-resolution">2. Hash + Collision Resolution:</h4>
+<ul>
+<li>Use hash functions like CRC32, MD5, or SHA-1.</li>
+</ul>
+<p><img loading="lazy" src="../../img/system-design-notes/08. URL Shortener/images/hash-function.webp" alt="Hash Function" width="500"></p>
+<ul>
+<li>One approach is to collect the first 7 characters of a hash value; however, this method can lead to hash collisions.</li>
+<li>To resolve collisions,recursively append a new predefined string until no more collision but this can be expensive.</li>
+<li>Resolve collisions with <strong>Bloom Filters</strong> for efficient lookup.</li>
+</ul>
+<p align="center">
+<img loading="lazy" src="../../img/system-design-notes/08. URL Shortener/images/url-lookup.webp" alt="URL Lookup" width="500">
+    </p>
+
+<h3 id="comparison">Comparison</h3>
+<ul>
+<li>
+<p><strong>Hash + Collision Resolution:</strong></p>
+<ul>
+<li>Fixed short URL length</li>
+<li>Does not need a unique ID generator</li>
+<li>Collision is possbile and needs resolution</li>
+<li>Not possible to find the next available short URL because it does not depend on ID</li>
+</ul>
+</li>
+<li>
+<p><strong>Base 62 Conversion</strong></p>
+<ul>
+<li>The length is not fixed and goes up with ID</li>
+<li>It needs a unique ID generator</li>
+<li>Collision is not possbile</li>
+<li>Easy to find the next short URL if ID increments by 1 (Can be a security concern)</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h3 id="url-shortening-flow">URL Shortening Flow</h3>
+<p align="center">
+<img loading="lazy" src="../../img/system-design-notes/08. URL Shortener/images/url-shortening-flow.webp" alt="URL Shortening" width="500">
+</p>
+
+<ol>
+<li>Check if <code>longURL</code> exists in the database.</li>
+<li>If found, return the existing <code>shortURL</code>.</li>
+<li>Otherwise:<ul>
+<li>Generate a unique ID using a <strong>distributed ID generator</strong>.</li>
+<li>Convert the ID to <code>shortURL</code> using Base 62.</li>
+<li>Store the <code>&lt;id, shortURL, longURL&gt;</code> mapping in the database.</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h3 id="url-redirecting-flow">URL Redirecting Flow</h3>
+<p align="center">
+<img loading="lazy" src="../../img/system-design-notes/08. URL Shortener/images/url-redirecting-flow.webp" alt="URL Shortening" width="600">
+</p>
+
+<ol>
+<li>User clicks a <code>shortURL</code>.</li>
+<li>Query <code>&lt;shortURL, longURL&gt;</code> mapping:<ul>
+<li>Check the <strong>cache</strong> first for faster access.</li>
+<li>If not in the cache, query the database.</li>
+</ul>
+</li>
+<li>Redirect the user to <code>longURL</code>.</li>
+</ol>
+<hr>
+<h2 id="additional-considerations">Additional Considerations</h2>
+<h3 id="rate-limiter">Rate Limiter</h3>
+<ul>
+<li>Prevent abuse by setting limits on requests per IP.</li>
+</ul>
+<h3 id="scalability">Scalability</h3>
+<ol>
+<li><strong>Web Tier:</strong> Stateless, scalable by adding/removing web servers.</li>
+<li><strong>Database Tier:</strong> Use replication and sharding.</li>
+</ol>
+<h3 id="analytics">Analytics</h3>
+<ul>
+<li>Collect data like click rates, source, and timestamps for business insights.</li>
+</ul>
+<h3 id="high-availability-and-reliability">High Availability and Reliability</h3>
+<ul>
+<li>Ensure consistent and reliable services using database replication and fault-tolerant design.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="notes/08/index.html">Mark as read</button></div>
+<nav class="band pn"><a href="../07/index.html"><span>Previous</span>7. Unique-Id Generator</a><a href="../09/index.html"><span>Next</span>9. Web Crawler</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

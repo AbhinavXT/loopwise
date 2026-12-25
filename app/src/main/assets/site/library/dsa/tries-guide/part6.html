@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tries (Prefix Trees) — Part 6: Interview Strategy &amp; Quick Reference</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Tries</p><h1>Tries (Prefix Trees) — Part 6: Interview Strategy &amp; Quick Reference</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/tries-guide/part-06"</p>
+<hr>
+<h1 id="tries-prefix-trees-part-6-interview-strategy-quick-reference">Tries (Prefix Trees) — Part 6: Interview Strategy &amp; Quick Reference</h1>
+<blockquote>
+<p>Everything compressed into what you do in the room: recognize a trie problem (including the disguised ones), pick the node design, write the templates, dodge the seven bugs, narrate the trade-offs, and study in the right order. Keep this open during practice.</p>
+</blockquote>
+<hr>
+<h2 id="61-the-5-minute-decision-framework">6.1 The 5-minute decision framework</h2>
+<p>Ask, in order:</p>
+<ol>
+<li><strong>Does the problem involve a fixed set of strings queried many times by prefix?</strong> ("starts with", "autocomplete", "dictionary", "longest prefix root") → <strong>trie</strong>. This is the core signal.</li>
+<li><strong>Does it ask for words built from / containing other words?</strong> (word break, concatenated words, longest word from prefixes) → <strong>trie + DFS/DP</strong>.</li>
+<li><strong>Is it a grid/board word-finding with many target words?</strong> → <strong>trie + backtracking</strong> (Word Search II).</li>
+<li><strong>Does it involve maximizing, minimizing, or counting XOR of integers?</strong> → <strong>binary trie</strong> (the disguised case — most-missed).</li>
+<li><strong>Is it about suffixes / palindromic concatenations?</strong> → <strong>reversed-word trie</strong>.</li>
+<li><strong>Just exact membership, no prefixes/order?</strong> → <strong>NOT a trie</strong> — use a hash set; it's simpler and faster.</li>
+</ol>
+<p>The two recognitions that win points: <strong>"XOR ⇒ binary trie"</strong> and <strong>"suffix ⇒ reversed trie."</strong> Neither looks like a string-prefix problem on the surface.</p>
+<hr>
+<h2 id="62-phrasing-pattern-flowchart">6.2 Phrasing → pattern flowchart</h2>
+<pre><code>&quot;insert / search / startsWith&quot;             -&gt; core trie
+&quot;how many words start with / equal to&quot;     -&gt; trie with prefixCount / wordCount
+&quot;autocomplete / top-k suggestions&quot;         -&gt; trie + store top-k at node (pre-sort)
+&quot;search with '.' wildcard&quot;                 -&gt; trie + branching DFS
+&quot;find these words in a grid&quot;               -&gt; trie + grid backtracking (Word Search II)
+&quot;replace word by shortest root prefix&quot;     -&gt; trie, stop at first isEnd
+&quot;longest word buildable from its prefixes&quot; -&gt; DFS through isEnd-only nodes
+&quot;word = concatenation of dict words&quot;       -&gt; trie + DP over split points
+&quot;max / min / count XOR of pairs&quot;           -&gt; BINARY trie (MSB-first, opposite bit)
+&quot;suffix of a stream / palindrome pairs&quot;    -&gt; REVERSED-word trie
+&quot;many patterns in one text, linear&quot;        -&gt; Aho-Corasick (trie + failure links)
+&quot;exact membership only, no prefixes&quot;       -&gt; hash set, NOT a trie
+</code></pre>
+<hr>
+<h2 id="63-the-templates-copy-paste-reference">6.3 The templates — copy-paste reference</h2>
+<pre><code class="language-cpp">// ---- NODE + CORE OPS (lowercase) ----
+struct Node { Node* next[26] = {nullptr}; bool isEnd = false; };
+Node* root = new Node();
+void insert(const string&amp; w){ Node* c=root;
+    for(char ch:w){ if(!c-&gt;next[ch-'a']) c-&gt;next[ch-'a']=new Node(); c=c-&gt;next[ch-'a']; }
+    c-&gt;isEnd = true; }
+Node* walk(const string&amp; s){ Node* c=root;
+    for(char ch:s){ if(!c-&gt;next[ch-'a']) return nullptr; c=c-&gt;next[ch-'a']; } return c; }
+bool search(const string&amp; w){ Node* n=walk(w); return n &amp;&amp; n-&gt;isEnd; }
+bool startsWith(const string&amp; p){ return walk(p) != nullptr; }
+
+// ---- DFS (collect words, lexicographic via 0..25) ----
+void dfs(Node* n, string&amp; path, vector&lt;string&gt;&amp; out){
+    if(!n) return;
+    if(n-&gt;isEnd) out.push_back(path);
+    for(int i=0;i&lt;26;++i) if(n-&gt;next[i]){ path.push_back('a'+i); dfs(n-&gt;next[i],path,out); path.pop_back(); } }
+
+// ---- WILDCARD ('.') ----
+bool dfsPat(Node* n,const string&amp; w,int i){
+    if(!n) return false;
+    if(i==(int)w.size()) return n-&gt;isEnd;
+    if(w[i]=='.'){ for(int k=0;k&lt;26;++k) if(dfsPat(n-&gt;next[k],w,i+1)) return true; return false; }
+    return dfsPat(n-&gt;next[w[i]-'a'],w,i+1); }
+
+// ---- BINARY TRIE (XOR) ----
+struct BNode{ BNode* next[2]={nullptr,nullptr}; };
+void binInsert(BNode* r,int x){ for(int b=30;b&gt;=0;--b){ int t=(x&gt;&gt;b)&amp;1; if(!r-&gt;next[t]) r-&gt;next[t]=new BNode(); r=r-&gt;next[t]; } }
+int  maxXor(BNode* r,int x){ int res=0;
+    for(int b=30;b&gt;=0;--b){ int t=(x&gt;&gt;b)&amp;1; if(r-&gt;next[t^1]){ res|=(1&lt;&lt;b); r=r-&gt;next[t^1]; } else r=r-&gt;next[t]; }
+    return res; }
+</code></pre>
+<hr>
+<h2 id="64-node-design-array-vs-map">6.4 Node design — array vs map</h2>
+<table>
+<thead>
+<tr>
+<th>Use array <code>next[26]</code></th>
+<th>Use <code>unordered_map&lt;char,Node*&gt;</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>lowercase / fixed small alphabet</td>
+<td>large / Unicode / unknown alphabet</td>
+</tr>
+<tr>
+<td>want sorted children for free</td>
+<td>memory matters, trie is sparse</td>
+</tr>
+<tr>
+<td>fastest constant</td>
+<td>proportional memory, slower constant</td>
+</tr>
+<tr>
+<td><strong>binary trie</strong> uses <code>next[2]</code></td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Default:</strong> <code>next[26]</code> for interviews. Switch to a map only on a large alphabet or a memory complaint. For binary tries, always <code>next[2]</code> and always <strong>MSB-first</strong>.</p>
+<hr>
+<h2 id="65-complexity-cheat-sheet">6.5 Complexity cheat sheet</h2>
+<table>
+<thead>
+<tr>
+<th>Operation / pattern</th>
+<th>Time</th>
+<th>Space</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>insert / search / startsWith (len L)</td>
+<td>O(L)</td>
+<td>O(L) on insert</td>
+</tr>
+<tr>
+<td>build trie of N words (avg len L)</td>
+<td>O(N·L)</td>
+<td>O(N·L·Σ) worst</td>
+</tr>
+<tr>
+<td>autocomplete under a prefix</td>
+<td>O(L + output)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>wildcard search</td>
+<td>O(L) typical, O(Σ^dots) worst</td>
+<td>O(L) stack</td>
+</tr>
+<tr>
+<td>Word Search II</td>
+<td>O(cells·4^maxLen) pruned</td>
+<td>O(N·L)</td>
+</tr>
+<tr>
+<td>binary-trie XOR query</td>
+<td>O(B) ≈ O(31)</td>
+<td>O(N·B)</td>
+</tr>
+<tr>
+<td>Aho-Corasick scan</td>
+<td>O(text + patterns + matches)</td>
+<td>O(patterns·Σ)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The trade-off speech:</strong> <em>"A trie gives O(L) prefix operations independent of how many words it holds — which a hash set can't do — at the cost of memory: up to 26 pointers per node. If memory is tight I'd use a map per node, a compressed trie, or a ternary search tree."</em> Say the memory caveat unprompted.</p>
+<hr>
+<h2 id="66-the-seven-bugs-that-cost-interviews">6.6 The seven bugs that cost interviews</h2>
+<ol>
+<li><strong>Forgetting to set/check <code>isEnd</code>.</strong> <code>search</code> returns true for a prefix that isn't a word, or insert never marks word-ends. The single most common trie bug.</li>
+<li><strong>Following a null child</strong> without checking — instant crash. Guard every <code>next[i]</code> before descending.</li>
+<li><strong>Mixing up <code>search</code> and <code>startsWith</code></strong> — search needs <code>isEnd</code>, startsWith doesn't.</li>
+<li><strong>Forgetting <code>path.pop_back()</code></strong> in DFS — the accumulated string leaks into sibling branches.</li>
+<li><strong>Binary trie not MSB-first / wrong bit width</strong> — the greedy XOR walk silently returns wrong answers. Fixed width, top bit down.</li>
+<li><strong>Deletion without pruning guards</strong> — pruning a node that still ends another word or holds children corrupts the trie. Two guards: <code>isEnd</code> and "has any child."</li>
+<li><strong>Array <code>[26]</code> memory blowup</strong> on large inputs — switch to a map per node when N·L is large, and mention it before the interviewer does.</li>
+</ol>
+<hr>
+<h2 id="67-communication-scripts">6.7 Communication scripts</h2>
+<p><strong>Pattern recognition (say first):</strong></p>
+<blockquote>
+<p>"There are many prefix queries against a fixed word set, so I'll build a trie once — then each <code>startsWith</code>/<code>search</code> is O(length), independent of how many words there are."</p>
+</blockquote>
+<p><strong>The XOR disguise:</strong></p>
+<blockquote>
+<p>"Maximizing XOR is a binary-trie problem: I insert each number's bits MSB-first, then for each query greedily walk toward the opposite bit at every level, since opposite bits set the high result bits."</p>
+</blockquote>
+<p><strong>Word Search II:</strong></p>
+<blockquote>
+<p>"Instead of searching each word separately, I'll put all words in a trie and DFS the grid once, walking the trie in lockstep — the trie prunes any path that isn't a prefix of some word."</p>
+</blockquote>
+<p><strong>Trade-off (say when finishing):</strong></p>
+<blockquote>
+<p>"It's O(L) per operation regardless of dictionary size, at the cost of memory — up to 26 pointers per node; I'd compress or use a map per node if that's a concern."</p>
+</blockquote>
+<p><strong>Suffix reversal:</strong></p>
+<blockquote>
+<p>"Suffix-of-the-stream becomes prefix-of-the-reversed-stream, so I insert the words reversed and walk the stream backwards."</p>
+</blockquote>
+<hr>
+<h2 id="68-phased-study-plan">6.8 Phased study plan</h2>
+<p><strong>Phase 1 — Core trie (1 day).</strong> Implement Trie I and II from a blank editor until automatic; Longest Common Prefix. Goal: never fumble <code>isEnd</code> or the search/startsWith distinction.</p>
+<p><strong>Phase 2 — DFS &amp; dictionary roots (1–2 days).</strong> Map Sum Pairs, Replace Words, Longest Word in Dictionary, Search Suggestions System. Goal: DFS with path backtracking, storing aggregates at nodes, lexicographic-via-sorted-children.</p>
+<p><strong>Phase 3 — Wildcard &amp; backtracking (2 days).</strong> Add and Search Words, then <strong>Word Search II</strong> (write it twice — the trie+grid+backtracking fusion must be fluent). Goal: branching DFS and trie-guided pruning.</p>
+<p><strong>Phase 4 — Binary trie (1–2 days).</strong> Maximum XOR of Two Numbers (write the insert/maxXor pair cold), then Max XOR with element ≤ m. Goal: MSB-first bit paths and the greedy opposite-bit walk; recognize XOR ⇒ binary trie instantly.</p>
+<p><strong>Phase 5 — Hard combos &amp; review (2 days).</strong> Concatenated Words (trie + DP), Stream of Characters (reversed trie), and read through Palindrome Pairs and Count Pairs With XOR in a Range for the insights. Then re-solve one problem per phase, timed.</p>
+<p><strong>The one-line summary of this entire guide:</strong> <em>A trie stores strings by shared prefix, so any prefix operation costs O(length) regardless of dictionary size — the thing a hash set can't do. Build once, query many; mark word-ends with <code>isEnd</code>; DFS for autocomplete; reverse the words for suffix questions; store bits MSB-first for XOR. Reach for it on prefixes, dictionaries, board-word-search, and XOR — and reach for a hash set when it's only exact membership.</em></p>
+<hr>
+<h2 id="series-cross-reference">Series cross-reference</h2>
+<table>
+<thead>
+<tr>
+<th>If the problem also involves…</th>
+<th>See guide</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Grid/board DFS with choose-explore-unchoose</td>
+<td>Backtracking (+ this)</td>
+</tr>
+<tr>
+<td>Word break / split-point DP</td>
+<td>Dynamic Programming (+ this)</td>
+</tr>
+<tr>
+<td>Exact membership / counting only</td>
+<td>Hashing</td>
+</tr>
+<tr>
+<td>The DLL inside a string-keyed LRU</td>
+<td>Linked Lists</td>
+</tr>
+<tr>
+<td>Tree DFS / recursion mechanics</td>
+<td>Trees</td>
+</tr>
+<tr>
+<td>Bit tricks behind the binary trie</td>
+<td>(Bit Manipulation — a future guide)</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="a-closing-note-on-the-series">A closing note on the series</h2>
+<p>That's eleven guides: <strong>trees, linked lists, dynamic programming, graphs, arrays/two-pointers/sliding-window, binary search, heaps, backtracking, stacks, hashing, and tries.</strong> Together they cover the overwhelming majority of coding-interview patterns — the data structures, the search/optimization paradigms, and the array/string techniques that show up again and again.</p>
+<p>What's genuinely left is smaller and more specialized: <strong>bit manipulation</strong> (masks, XOR idioms — touched here via the binary trie), <strong>greedy &amp; intervals</strong> (exchange arguments, interval scheduling), <strong>math/number theory</strong> (gcd, sieve, modular arithmetic), and <strong>union-find</strong> (covered partly in the graphs guide). Any of those would round out the edges. But for the core interview loop, the set is now complete — the job from here is reps, not new topics. The phased plans across the guides are built for exactly that.</p>
+<p>Say the word on any remaining topic, or on deepening any existing guide.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/tries-guide/part6.html">Mark as read</button></div>
+<nav class="band pn"><a href="part5.html"><span>Previous</span>Tries (Prefix Trees) — Part 5: Hard Problems &amp; Advanced Techniques</a><a href="part7.html"><span>Next</span>Tries — Part 7: Recognition Training + CSES/CF Ladder</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

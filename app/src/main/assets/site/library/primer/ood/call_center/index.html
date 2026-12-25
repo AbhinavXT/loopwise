@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Call center</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../../">Interview prep</a><a href="../../../../system-design/">System design</a><a href="../../../../dsa/">DSA</a><a href="../../../../behavioural/">Behavioural</a><a href="../../../../practice/">Practice</a><a href="../../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../../">Library</a> / System design primer / Object-oriented design</p><h1>Call center</h1></header>
+<main class="band doc"><p>This notebook was prepared by <a href="https://github.com/donnemartin">Donne Martin</a>. Source and license info is on <a href="https://github.com/donnemartin/system-design-primer">GitHub</a>.</p>
+<h1 id="design-a-call-center">Design a call center</h1>
+<h2 id="constraints-and-assumptions">Constraints and assumptions</h2>
+<ul>
+<li>What levels of employees are in the call center?<ul>
+<li>Operator, supervisor, director</li>
+</ul>
+</li>
+<li>Can we assume operators always get the initial calls?<ul>
+<li>Yes</li>
+</ul>
+</li>
+<li>If there is no available operators or the operator can't handle the call, does the call go to the supervisors?<ul>
+<li>Yes</li>
+</ul>
+</li>
+<li>If there is no available supervisors or the supervisor can't handle the call, does the call go to the directors?<ul>
+<li>Yes</li>
+</ul>
+</li>
+<li>Can we assume the directors can handle all calls?<ul>
+<li>Yes</li>
+</ul>
+</li>
+<li>What happens if nobody can answer the call?<ul>
+<li>It gets queued</li>
+</ul>
+</li>
+<li>Do we need to handle 'VIP' calls where we put someone to the front of the line?<ul>
+<li>No</li>
+</ul>
+</li>
+<li>Can we assume inputs are valid or do we have to validate them?<ul>
+<li>Assume they're valid</li>
+</ul>
+</li>
+</ul>
+<h2 id="solution">Solution</h2>
+<pre><code class="language-python">from abc import ABCMeta, abstractmethod
+from collections import deque
+from enum import Enum
+
+
+class Rank(Enum):
+
+    OPERATOR = 0
+    SUPERVISOR = 1
+    DIRECTOR = 2
+
+
+class Employee(metaclass=ABCMeta):
+
+    def __init__(self, employee_id, name, rank, call_center):
+        self.employee_id = employee_id
+        self.name = name
+        self.rank = rank
+        self.call = None
+        self.call_center = call_center
+
+    def take_call(self, call):
+        &quot;&quot;&quot;Assume the employee will always successfully take the call.&quot;&quot;&quot;
+        self.call = call
+        self.call.employee = self
+        self.call.state = CallState.IN_PROGRESS
+
+    def complete_call(self):
+        self.call.state = CallState.COMPLETE
+        self.call_center.notify_call_completed(self.call)
+
+    @abstractmethod
+    def escalate_call(self):
+        pass
+
+    def _escalate_call(self):
+        self.call.state = CallState.READY
+        call = self.call
+        self.call = None
+        self.call_center.notify_call_escalated(call)
+
+
+class Operator(Employee):
+
+    def __init__(self, employee_id, name):
+        super(Operator, self).__init__(employee_id, name, Rank.OPERATOR)
+
+    def escalate_call(self):
+        self.call.level = Rank.SUPERVISOR
+        self._escalate_call()
+
+
+class Supervisor(Employee):
+
+    def __init__(self, employee_id, name):
+        super(Operator, self).__init__(employee_id, name, Rank.SUPERVISOR)
+
+    def escalate_call(self):
+        self.call.level = Rank.DIRECTOR
+        self._escalate_call()
+
+
+class Director(Employee):
+
+    def __init__(self, employee_id, name):
+        super(Operator, self).__init__(employee_id, name, Rank.DIRECTOR)
+
+    def escalate_call(self):
+        raise NotImplemented(&#x27;Directors must be able to handle any call&#x27;)
+
+
+class CallState(Enum):
+
+    READY = 0
+    IN_PROGRESS = 1
+    COMPLETE = 2
+
+
+class Call(object):
+
+    def __init__(self, rank):
+        self.state = CallState.READY
+        self.rank = rank
+        self.employee = None
+
+
+class CallCenter(object):
+
+    def __init__(self, operators, supervisors, directors):
+        self.operators = operators
+        self.supervisors = supervisors
+        self.directors = directors
+        self.queued_calls = deque()
+
+    def dispatch_call(self, call):
+        if call.rank not in (Rank.OPERATOR, Rank.SUPERVISOR, Rank.DIRECTOR):
+            raise ValueError(&#x27;Invalid call rank: {}&#x27;.format(call.rank))
+        employee = None
+        if call.rank == Rank.OPERATOR:
+            employee = self._dispatch_call(call, self.operators)
+        if call.rank == Rank.SUPERVISOR or employee is None:
+            employee = self._dispatch_call(call, self.supervisors)
+        if call.rank == Rank.DIRECTOR or employee is None:
+            employee = self._dispatch_call(call, self.directors)
+        if employee is None:
+            self.queued_calls.append(call)
+
+    def _dispatch_call(self, call, employees):
+        for employee in employees:
+            if employee.call is None:
+                employee.take_call(call)
+                return employee
+        return None
+
+    def notify_call_escalated(self, call):  # ...
+    def notify_call_completed(self, call):  # ...
+    def dispatch_queued_call_to_newly_freed_employee(self, call, employee):  # ...</code></pre></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="primer/ood/call_center/index.html">Mark as read</button></div>
+<nav class="band pn"><a href="../../solutions/web_crawler/index.html"><span>Previous</span>Design a web crawler</a><a href="../deck_of_cards/index.html"><span>Next</span>Deck of cards</a></nav>
+<script src="../../../lib.js"></script>
+</body></html>

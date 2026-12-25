@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hashing &amp; Hash Maps — Part 5: Hard Problems &amp; Advanced Techniques</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Hashing</p><h1>Hashing &amp; Hash Maps — Part 5: Hard Problems &amp; Advanced Techniques</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/hashing-guide/part-05"</p>
+<hr>
+<h1 id="hashing-hash-maps-part-5-hard-problems-advanced-techniques">Hashing &amp; Hash Maps — Part 5: Hard Problems &amp; Advanced Techniques</h1>
+<blockquote>
+<p>The summit. Hashing rarely stands alone here — it combines with linked lists, sliding windows, and rolling-hash math. Chapters: <strong>design with map + structure</strong> (LRU, LFU, All O(1)), <strong>frequency windows</strong> (Minimum Window Substring, K Distinct, Concatenation of All Words), <strong>rolling hash</strong> (Rabin-Karp, Repeated DNA), and an <strong>advanced</strong> chapter on writing collision-resistant hashes and surviving anti-hash tests.</p>
+</blockquote>
+<hr>
+<h2 id="chapter-a-design-map-another-structure">Chapter A — Design: Map + Another Structure</h2>
+<h3 id="a1-lru-cache">A1. LRU Cache ★★★</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/lru-cache/">LC 146 — LRU Cache</a></p>
+<p><em><code>get</code> and <code>put</code> in O(1); evict the least-recently-used key when over capacity.</em></p>
+<p><strong>Core Insight.</strong> Two structures fused: a <strong>hash map</strong> for O(1) lookup, and a <strong>doubly linked list</strong> for O(1) reordering. The list orders nodes by recency (most-recent at the front); the map points key → its list node. Every access moves the node to the front; eviction removes the tail. C++ makes this clean with <code>std::list</code> + <code>unordered_map&lt;key, list::iterator&gt;</code>.</p>
+<pre><code class="language-cpp">#include &lt;list&gt;
+class LRUCache {
+    int cap;
+    list&lt;pair&lt;int,int&gt;&gt; dll;                          // front = most recent; (key,val)
+    unordered_map&lt;int, list&lt;pair&lt;int,int&gt;&gt;::iterator&gt; pos;  // key -&gt; node iterator
+    void touch(int key) {                             // move node to front
+        dll.splice(dll.begin(), dll, pos[key]);       // O(1) relink, no copy
+    }
+public:
+    LRUCache(int capacity) : cap(capacity) {}
+    int get(int key) {
+        if (!pos.count(key)) return -1;
+        touch(key);
+        return pos[key]-&gt;second;
+    }
+    void put(int key, int value) {
+        if (pos.count(key)) { pos[key]-&gt;second = value; touch(key); return; }
+        if ((int)dll.size() == cap) {                 // evict LRU (the tail)
+            pos.erase(dll.back().first);
+            dll.pop_back();
+        }
+        dll.push_front({key, value});                 // insert as most-recent
+        pos[key] = dll.begin();
+    }
+};
+</code></pre>
+<p><strong>Complexity.</strong> O(1) per <code>get</code>/<code>put</code>, O(capacity) space. <em><code>std::list::splice</code> is the secret weapon — it relinks a node in O(1) without invalidating its iterator, so the map's stored iterators stay valid. This map-plus-linked-list fusion is </em>the<em> design pattern interviewers test. (See the Linked Lists guide for the manual DLL version if <code>std::list</code> is disallowed.)</em></p>
+<hr>
+<h3 id="a2-lfu-cache">A2. LFU Cache</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/lfu-cache/">LC 460 — LFU Cache</a></p>
+<p><em>Evict the least-</em><em>frequently</em><em>-used; ties broken by least-recently-used. O(1).</em></p>
+<p><strong>Core Insight.</strong> Three maps. <code>keyToVal</code>/<code>keyToFreq</code> for the data; <code>freqToList</code> mapping each frequency to a list of keys at that frequency (LRU order within); and a running <code>minFreq</code>. On access, move the key from <code>freqToList[f]</code> to <code>freqToList[f+1]</code>; eviction pulls from the tail of <code>freqToList[minFreq]</code>.</p>
+<pre><code class="language-cpp">class LFUCache {
+    int cap, minFreq = 0;
+    unordered_map&lt;int,int&gt; keyToVal, keyToFreq;
+    unordered_map&lt;int, list&lt;int&gt;&gt; freqToKeys;                 // freq -&gt; keys (front=newest)
+    unordered_map&lt;int, list&lt;int&gt;::iterator&gt; keyToIter;        // key -&gt; its node
+    void bump(int key) {
+        int f = keyToFreq[key]++;
+        freqToKeys[f].erase(keyToIter[key]);                  // remove from old freq
+        if (freqToKeys[f].empty()) { freqToKeys.erase(f); if (minFreq == f) ++minFreq; }
+        freqToKeys[f + 1].push_front(key);                    // add to new freq
+        keyToIter[key] = freqToKeys[f + 1].begin();
+    }
+public:
+    LFUCache(int capacity) : cap(capacity) {}
+    int get(int key) {
+        if (!keyToVal.count(key)) return -1;
+        bump(key);
+        return keyToVal[key];
+    }
+    void put(int key, int value) {
+        if (cap == 0) return;
+        if (keyToVal.count(key)) { keyToVal[key] = value; bump(key); return; }
+        if ((int)keyToVal.size() == cap) {                    // evict LFU+LRU
+            int evict = freqToKeys[minFreq].back();
+            freqToKeys[minFreq].pop_back();
+            keyToVal.erase(evict); keyToFreq.erase(evict); keyToIter.erase(evict);
+        }
+        keyToVal[key] = value; keyToFreq[key] = 1;
+        freqToKeys[1].push_front(key); keyToIter[key] = freqToKeys[1].begin();
+        minFreq = 1;                                          // new key has freq 1
+    }
+};
+</code></pre>
+<p><strong>Complexity.</strong> O(1) per op, O(n) space. <em>LFU is LRU plus a frequency dimension. Tracking <code>minFreq</code> and resetting it to 1 on every new insert is the bookkeeping that's easy to get wrong.</em></p>
+<hr>
+<h2 id="chapter-b-frequency-windows">Chapter B — Frequency Windows</h2>
+<h3 id="b1-minimum-window-substring">B1. Minimum Window Substring ★★</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/minimum-window-substring/">LC 76 — Minimum Window Substring</a></p>
+<p><em>Smallest substring of <code>s</code> containing all chars of <code>t</code> (with multiplicity). <code>s="ADOBECODEBANC", t="ABC" -&gt; "BANC"</code>.</em></p>
+<p><strong>Core Insight.</strong> Variable sliding window with a need-map. Expand <code>right</code> until the window covers all of <code>t</code> (tracked by a <code>formed == required</code> counter), then contract <code>left</code> as far as possible while still valid, recording the smallest.</p>
+<pre><code class="language-cpp">string minWindow(string s, string t) {
+    if (t.empty() || s.size() &lt; t.size()) return &quot;&quot;;
+    unordered_map&lt;char,int&gt; need;
+    for (char c : t) need[c]++;
+    int required = need.size();           // distinct chars to satisfy
+    int formed = 0;                       // distinct chars currently satisfied
+    unordered_map&lt;char,int&gt; win;
+    int left = 0, bestLen = INT_MAX, bestL = 0;
+    for (int right = 0; right &lt; (int)s.size(); ++right) {
+        char c = s[right];
+        win[c]++;
+        if (need.count(c) &amp;&amp; win[c] == need[c]) ++formed;     // this char fully met
+        while (formed == required) {                          // window valid -&gt; try shrink
+            if (right - left + 1 &lt; bestLen) { bestLen = right - left + 1; bestL = left; }
+            char d = s[left++];
+            win[d]--;
+            if (need.count(d) &amp;&amp; win[d] &lt; need[d]) --formed;   // broke a requirement
+        }
+    }
+    return bestLen == INT_MAX ? &quot;&quot; : s.substr(bestL, bestLen);
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(|s| + |t|) time, O(Σ) space. <em>The <code>formed/required</code> counter is the trick that keeps validity checking O(1) instead of comparing whole maps each step. Expand-to-valid, contract-to-minimal is the template for every "minimum window covering X" problem.</em></p>
+<hr>
+<h3 id="b2-subarrays-with-k-different-integers">B2. Subarrays with K Different Integers</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/subarrays-with-k-different-integers/">LC 992 — Subarrays with K Different Integers</a></p>
+<p><em>Count subarrays with </em><em>exactly</em><em> k distinct integers. <code>[1,2,1,2,3], k=2 -&gt; 7</code>.</em></p>
+<p><strong>Core Insight.</strong> "Exactly k" is hard directly but easy as a difference: <strong>exactly(k) = atMost(k) − atMost(k−1)</strong>. <code>atMost(m)</code> is a standard variable window counting subarrays with ≤ m distinct, using a frequency map.</p>
+<pre><code class="language-cpp">int atMost(vector&lt;int&gt;&amp; a, int m) {
+    unordered_map&lt;int,int&gt; cnt;
+    int left = 0, res = 0;
+    for (int right = 0; right &lt; (int)a.size(); ++right) {
+        if (++cnt[a[right]] == 1) --m;        // new distinct value consumes budget
+        while (m &lt; 0) if (--cnt[a[left++]] == 0) ++m;   // shrink until &lt;= m distinct
+        res += right - left + 1;              // all subarrays ending at right are valid
+    }
+    return res;
+}
+int subarraysWithKDistinct(vector&lt;int&gt;&amp; a, int k) {
+    return atMost(a, k) - atMost(a, k - 1);
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n) time, O(n) space. <em>The </em><em>atMost(k) − atMost(k−1)</em><em> decomposition is a genuinely important trick — it turns "exactly" counting problems into two easy "at most" windows. Reuse it for "exactly k odd numbers," etc.</em></p>
+<hr>
+<h3 id="b3-substring-with-concatenation-of-all-words">B3. Substring with Concatenation of All Words</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/substring-with-concatenation-of-all-words/">LC 30 — Substring with Concatenation of All Words</a></p>
+<p><em>All start indices where a substring is a concatenation of every word in <code>words</code> (each once, any order, equal length L). Return those indices.</em></p>
+<p><strong>Core Insight.</strong> Each word has length L and there are <code>m</code> of them, so any match has length <code>m·L</code>. Slide windows aligned to each of the L offsets; within a window, maintain a <code>word → count</code> map and a counter; add/remove whole words at a time.</p>
+<pre><code class="language-cpp">vector&lt;int&gt; findSubstring(string s, vector&lt;string&gt;&amp; words) {
+    vector&lt;int&gt; res;
+    if (words.empty()) return res;
+    int L = words[0].size(), m = words.size(), total = L * m, n = s.size();
+    if (n &lt; total) return res;
+    unordered_map&lt;string,int&gt; need;
+    for (auto&amp; w : words) need[w]++;
+    for (int off = 0; off &lt; L; ++off) {           // L distinct alignments
+        unordered_map&lt;string,int&gt; win;
+        int left = off, count = 0;
+        for (int j = off; j + L &lt;= n; j += L) {
+            string w = s.substr(j, L);
+            if (need.count(w)) {
+                win[w]++; count++;
+                while (win[w] &gt; need[w]) {         // too many of w -&gt; drop from left
+                    string lw = s.substr(left, L);
+                    win[lw]--; count--; left += L;
+                }
+                if (count == m) { res.push_back(left); 
+                    string lw = s.substr(left, L); win[lw]--; count--; left += L; }
+            } else { win.clear(); count = 0; left = j + L; }   // reset on a non-word
+        }
+    }
+    return res;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n·L) time, O(m·L) space. <em>Word-granular sliding (step by L, key by whole word) is the generalization of char-granular windows. The L-offset loop is what makes it correct for all alignments.</em></p>
+<hr>
+<h2 id="chapter-c-rolling-hash">Chapter C — Rolling Hash</h2>
+<h3 id="c1-repeated-dna-sequences">C1. Repeated DNA Sequences</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/repeated-dna-sequences/">LC 187 — Repeated DNA Sequences</a></p>
+<p><em>All length-10 substrings that appear more than once in a DNA string. (Demonstrates rolling hash.)</em></p>
+<p><strong>Core Insight.</strong> Naively hashing every length-10 window is fine here (short, fixed length), but the <em>technique</em> worth learning is the <strong>rolling hash</strong>: encode each window as a number, and slide it in O(1) by removing the leftmost contribution and adding the new rightmost — no rehashing the whole window. With a 4-letter alphabet, pack 2 bits per base into a 20-bit integer key.</p>
+<pre><code class="language-cpp">vector&lt;string&gt; findRepeatedDnaSequences(string s) {
+    if (s.size() &lt; 10) return {};
+    int code[128] = {0};
+    code['A']=0; code['C']=1; code['G']=2; code['T']=3;   // 2 bits each
+    unordered_map&lt;int,int&gt; seen;          // 20-bit window code -&gt; count
+    vector&lt;string&gt; res;
+    int h = 0, mask = (1 &lt;&lt; 20) - 1;
+    for (int i = 0; i &lt; (int)s.size(); ++i) {
+        h = ((h &lt;&lt; 2) | code[(int)s[i]]) &amp; mask;   // roll: shift in new base, keep 20 bits
+        if (i &gt;= 9) {                              // first full window at i=9
+            if (++seen[h] == 2) res.push_back(s.substr(i - 9, 10));
+        }
+    }
+    return res;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n) time, O(n) space. <em>The shift-and-mask roll is O(1) per step. For general substring matching (arbitrary alphabet/length) this becomes </em><em>Rabin-Karp</em><em>: <code>hash = hash*BASE + c</code>, slide by subtracting <code>oldChar*BASE^(L−1)</code>, all mod a large prime — the foundation of fast string search.</em></p>
+<hr>
+<h2 id="chapter-d-advanced-collision-resistant-hashing-the-anti-hash-test">Chapter D — Advanced: Collision-Resistant Hashing &amp; the Anti-Hash Test</h2>
+<p>Everything so far assumed the hash scatters keys well. In <strong>competitive programming</strong>, adversaries craft inputs that make <code>unordered_map</code> collide everything into one bucket, turning your O(n) into O(n²) and timing out (a "hack"). Defenses worth knowing:</p>
+<p><strong>1. Randomize your hash seed.</strong> A fixed hash is predictable and hackable. Mix in a time-based or random constant so the adversary can't precompute collisions:</p>
+<pre><code class="language-cpp">struct FastHash {
+    static uint64_t seed;
+    size_t operator()(uint64_t x) const {
+        x ^= seed;
+        x ^= x &gt;&gt; 33; x *= 0xff51afd7ed558ccdULL;     // splitmix64-style avalanche
+        x ^= x &gt;&gt; 33; x *= 0xc4ceb9fe1a85ec53ULL;
+        x ^= x &gt;&gt; 33;
+        return x;
+    }
+};
+uint64_t FastHash::seed =
+    chrono::steady_clock::now().time_since_epoch().count();
+unordered_map&lt;uint64_t, int, FastHash&gt; safeMap;
+</code></pre>
+<p><strong>2. Reserve and set max_load_factor</strong> to cut rehashing and chain length:</p>
+<pre><code class="language-cpp">safeMap.reserve(1 &lt;&lt; 20);
+safeMap.max_load_factor(0.25f);
+</code></pre>
+<p><strong>3. Prefer ordered <code>map</code> (O(log n) guaranteed)</strong> when worst-case matters more than constant factor — no adversary can degrade a balanced tree.</p>
+<p><strong>4. Double hashing for rolling-hash equality</strong> (two independent mods/primes) to make a false collision astronomically unlikely when you compare substrings by hash alone.</p>
+<blockquote>
+<p><strong>Interview vs contest framing:</strong> in a standard interview, "O(1) average, O(n) worst case, mitigated by a good hash" is the right thing to <em>say</em>. In a contest, you actually implement the randomized hash above — the difference between AC and TLE on adversarial tests.</p>
+</blockquote>
+<hr>
+<h2 id="advanced-techniques-recap">Advanced techniques recap</h2>
+<ul>
+<li><strong>Map + doubly linked list</strong> = O(1) cache with recency ordering (LRU); add a frequency dimension for LFU.</li>
+<li><strong><code>formed/required</code> counter</strong> keeps sliding-window validity O(1) instead of map comparison (Minimum Window).</li>
+<li><strong>exactly(k) = atMost(k) − atMost(k−1)</strong> converts hard "exactly" counts into easy "at most" windows.</li>
+<li><strong>Word-granular windows</strong> (step by L, key by whole word) generalize char windows.</li>
+<li><strong>Rolling hash</strong> slides a window's hash in O(1) (shift-and-mask, or Rabin-Karp mod-prime); <strong>double hashing</strong> kills false collisions.</li>
+<li><strong>Randomized hash seed + reserve + load factor</strong> defend against anti-hash tests; ordered <code>map</code> is the guaranteed-O(log n) fallback.</li>
+</ul>
+<h2 id="whats-next">What's Next</h2>
+<p><strong>Part 6 — Interview Strategy &amp; Quick Reference</strong> distills it all: the 5-minute "which of the five patterns is this?" framework, a phrasing→pattern flowchart, copy-paste templates, key-choice and C++-gotcha cheat sheets, average-vs-worst complexity table, the seven bugs (led by <code>operator[]</code>'s silent insert and the missing <code>cnt[0]=1</code>), communication scripts, and a phased study plan.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/hashing-guide/part5.html">Mark as read</button></div>
+<nav class="band pn"><a href="part4.html"><span>Previous</span>Hashing &amp; Hash Maps — Part 4: Medium Problems (The Interview Core)</a><a href="part6.html"><span>Next</span>Hashing &amp; Hash Maps — Part 6: Interview Strategy &amp; Quick Reference</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lru cache</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../../">Interview prep</a><a href="../../../../system-design/">System design</a><a href="../../../../dsa/">DSA</a><a href="../../../../behavioural/">Behavioural</a><a href="../../../../practice/">Practice</a><a href="../../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../../">Library</a> / System design primer / Object-oriented design</p><h1>Lru cache</h1></header>
+<main class="band doc"><p>This notebook was prepared by <a href="https://github.com/donnemartin">Donne Martin</a>. Source and license info is on <a href="https://github.com/donnemartin/system-design-primer">GitHub</a>.</p>
+<h1 id="design-an-lru-cache">Design an LRU cache</h1>
+<h2 id="constraints-and-assumptions">Constraints and assumptions</h2>
+<ul>
+<li>What are we caching?<ul>
+<li>We are caching the results of web queries</li>
+</ul>
+</li>
+<li>Can we assume inputs are valid or do we have to validate them?<ul>
+<li>Assume they're valid</li>
+</ul>
+</li>
+<li>Can we assume this fits memory?<ul>
+<li>Yes</li>
+</ul>
+</li>
+</ul>
+<h2 id="solution">Solution</h2>
+<pre><code class="language-python">class Node(object):
+
+    def __init__(self, results):
+        self.results = results
+        self.prev = None
+        self.next = None
+
+
+class LinkedList(object):
+
+    def __init__(self):
+        self.head = None
+        self.tail = None
+
+    def move_to_front(self, node):  # ...
+    def append_to_front(self, node):  # ...
+    def remove_from_tail(self):  # ...
+
+
+class Cache(object):
+
+    def __init__(self, MAX_SIZE):
+        self.MAX_SIZE = MAX_SIZE
+        self.size = 0
+        self.lookup = {}  # key: query, value: node
+        self.linked_list = LinkedList()
+
+    def get(self, query)
+        &quot;&quot;&quot;Get the stored query result from the cache.
+        
+        Accessing a node updates its position to the front of the LRU list.
+        &quot;&quot;&quot;
+        node = self.lookup.get(query)
+        if node is None:
+            return None
+        self.linked_list.move_to_front(node)
+        return node.results
+
+    def set(self, results, query):
+        &quot;&quot;&quot;Set the result for the given query key in the cache.
+        
+        When updating an entry, updates its position to the front of the LRU list.
+        If the entry is new and the cache is at capacity, removes the oldest entry
+        before the new entry is added.
+        &quot;&quot;&quot;
+        node = self.lookup.get(query)
+        if node is not None:
+            # Key exists in cache, update the value
+            node.results = results
+            self.linked_list.move_to_front(node)
+        else:
+            # Key does not exist in cache
+            if self.size == self.MAX_SIZE:
+                # Remove the oldest entry from the linked list and lookup
+                self.lookup.pop(self.linked_list.tail.query, None)
+                self.linked_list.remove_from_tail()
+            else:
+                self.size += 1
+            # Add the new key and value
+            new_node = Node(results)
+            self.linked_list.append_to_front(new_node)
+            self.lookup[query] = new_node</code></pre></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="primer/ood/lru_cache/index.html">Mark as read</button></div>
+<nav class="band pn"><a href="../hash_table/index.html"><span>Previous</span>Hash table</a><a href="../online_chat/index.html"><span>Next</span>Online chat</a></nav>
+<script src="../../../lib.js"></script>
+</body></html>

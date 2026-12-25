@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stacks &amp; Monotonic Stacks — Complete Interview Guide</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Stacks</p><h1>Stacks &amp; Monotonic Stacks — Complete Interview Guide</h1></header>
+<main class="band doc"><p>Ninth guide in the DSA series (trees, linked lists, DP, graphs, arrays/sliding-window, binary search, heaps, backtracking, <strong>stacks</strong>). C++ throughout, ASCII diagrams, per-problem Core Insight / commented code / trace / complexity.</p>
+<h2 id="contents">Contents</h2>
+<ol>
+<li><strong>Part 1 — Foundations</strong> — what a stack is, the three mental models, the five "this is a stack" situations, C++ implementations (<code>std::stack</code> vs <code>vector</code> vs hand-rolled), and the monotonic-stack idea introduced.</li>
+<li><strong>Part 2 — Core Techniques</strong> — the four monotonic templates (NGE/NSE/PGE/PSE), the strict-vs-non-strict duplicate rule, store-the-index discipline, the span formula, min-stack &amp; queue-from-stacks, the parsing skeleton. <strong>The highest-leverage page.</strong></li>
+<li><strong>Part 3 — Easy</strong> (9 problems) — Valid Parentheses, Min Stack, Queue/Stack inter-builds, Baseball Game, Remove Adjacent Duplicates, Backspace Compare, Next Greater Element I.</li>
+<li><strong>Part 4 — Medium</strong> (11 problems) — Daily Temperatures, NGE II (circular), Online Stock Span, 132 Pattern, Remove K Digits, Remove Duplicate Letters, Asteroid Collision, Decode String, Eval RPN, Simplify Path, Validate Stack Sequences.</li>
+<li><strong>Part 5 — Hard &amp; Advanced</strong> — Largest Rectangle in Histogram, Maximal Rectangle, Trapping Rain Water, Sum of Subarray Minimums, Sum of Subarray Ranges, Basic Calculator I/II/III, Longest Valid Parentheses, Max Frequency Stack, Car Fleet, and the monotonic <strong>deque</strong> (Sliding Window Maximum).</li>
+<li><strong>Part 6 — Interview Strategy &amp; Quick Reference</strong> — 5-minute decision framework, phrasing→pattern flowchart, the four templates as copy-paste reference, strict/non-strict cheat sheet, complexity table, the seven bugs, communication scripts, phased study plan.</li>
+</ol>
+<h2 id="the-thesis">The thesis</h2>
+<p>A stack gives you the <strong>most recent unresolved thing</strong> in O(1). A <strong>monotonic stack</strong> uses that to find each element's nearest greater/smaller neighbor — and therefore spans, areas, and subarray contributions — in <strong>O(n)</strong> instead of O(n²). Store indices; write the answer when you <strong>pop</strong> (next-direction) or <strong>peek</strong> (previous-direction); decide <strong>strict-vs-non-strict on purpose</strong>.</p>
+<h2 id="suggested-order">Suggested order</h2>
+<p>Read Parts 1–2 first (Part 2 is the engine room). Then grind Parts 3→4→5 in order. Keep Part 6 open during practice. The phased plan in Part 6 §6.8 lays out ~10 days to make it automatic.</p>
+<ol start="7">
+<li><strong>Part 7 — Recognition Training + CSES/Codeforces Ladder</strong> — signals &amp; anti-signals, a disguised-problem gallery with reveals, and a three-tier CSES/CF problem ladder (templates → disguises → expert composition) for training pattern recognition on problems that don't announce the pattern.</li>
+</ol></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/stacks-guide/readme.html">Mark as read</button></div>
+<nav class="band pn"><a href="part7.html"><span>Previous</span>Stacks &amp; Monotonic Stacks — Part 7: Recognition Training + CSES/CF Ladder</a><a href="../tries-guide/part1.html"><span>Next</span>Tries (Prefix Trees) — Part 1: Foundations</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

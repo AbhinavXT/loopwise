@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Intervals — Part 4: Medium Problems (The Interview Core)</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Intervals</p><h1>Intervals — Part 4: Medium Problems (The Interview Core)</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/intervals-guide/part-04"</p>
+<hr>
+<h1 id="intervals-part-4-medium-problems-the-interview-core">Intervals — Part 4: Medium Problems (The Interview Core)</h1>
+<blockquote>
+<p>Eleven problems spanning all four techniques. Chapters: <strong>merge variants</strong> (1–2), <strong>counting overlaps</strong> (3, sweep/heap), <strong>selection</strong> (4–5, end-sort), <strong>intersection</strong> (6), <strong>range updates</strong> (7), <strong>booking</strong> (8), <strong>multi-list merge</strong> (9–10), <strong>offline query</strong> (11). Same format — every problem names the <strong>technique</strong> and the <strong>boundary semantics</strong>.</p>
+</blockquote>
+<hr>
+<h2 id="chapter-a-merge-variants">Chapter A — Merge Variants</h2>
+<h3 id="a1-insert-interval">A1. Insert Interval ★</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/insert-interval/">LC 57 — Insert Interval</a></p>
+<p><em>Insert a new interval into a sorted, non-overlapping list and merge. <code>[[1,3],[6,9]], new=[2,5] -&gt; [[1,5],[6,9]]</code>.</em></p>
+<p><strong>Core Insight.</strong> Three phases in one pass over the pre-sorted input: copy intervals ending <strong>before</strong> the new one; <strong>absorb</strong> every interval overlapping it (expand the new interval's bounds); copy the rest. No re-sort.</p>
+<pre><code class="language-cpp">vector&lt;vector&lt;int&gt;&gt; insert(vector&lt;vector&lt;int&gt;&gt;&amp; iv, vector&lt;int&gt;&amp; nw) {
+    vector&lt;vector&lt;int&gt;&gt; res; int i = 0, n = iv.size();
+    while (i &lt; n &amp;&amp; iv[i][1] &lt; nw[0]) res.push_back(iv[i++]);        // entirely before
+    while (i &lt; n &amp;&amp; iv[i][0] &lt;= nw[1]) {                             // overlaps -&gt; absorb
+        nw[0] = min(nw[0], iv[i][0]); nw[1] = max(nw[1], iv[i][1]); ++i;
+    }
+    res.push_back(nw);
+    while (i &lt; n) res.push_back(iv[i++]);                            // entirely after
+    return res;
+}
+</code></pre>
+<p><strong>Trace</strong> insert <code>[2,5]</code>: <code>[1,3]</code> overlaps → new becomes <code>[1,5]</code>; <code>[6,9]</code> after → appended.</p>
+<p><strong>Complexity.</strong> O(n) time, O(n) space. <em>Exploiting sorted input to skip the O(n log n) sort. The three-phase scan (before / absorb / after) is the clean template for editing a sorted interval set.</em></p>
+<hr>
+<h2 id="chapter-b-counting-overlaps">Chapter B — Counting Overlaps</h2>
+<h3 id="b1-meeting-rooms-ii">B1. Meeting Rooms II ★★</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/meeting-rooms-ii/">LC 253 — Meeting Rooms II</a></p>
+<p><em>Minimum rooms so no two meetings share one. <code>[[0,30],[5,10],[15,20]] -&gt; 2</code>.</em></p>
+<p><strong>Core Insight.</strong> This is <strong>peak simultaneous overlap.</strong> Two equivalent methods: the <strong>sweep line</strong> (+1 at starts, −1 at ends, track the running max) or the <strong>min-heap of end times</strong> (reuse the soonest-freeing room). <strong>Semantics:</strong> half-open — a meeting ending at <code>t</code> frees the room for one starting at <code>t</code>.</p>
+<pre><code class="language-cpp">// Sweep-line version (ends before starts at a tie -&gt; half-open):
+int minMeetingRooms(vector&lt;vector&lt;int&gt;&gt;&amp; m) {
+    vector&lt;pair&lt;int,int&gt;&gt; ev;
+    for (auto&amp; x : m) { ev.push_back({x[0], +1}); ev.push_back({x[1], -1}); }
+    sort(ev.begin(), ev.end());                       // (-1 sorts before +1 at equal time)
+    int active = 0, peak = 0;
+    for (auto&amp; [t, d] : ev) { active += d; peak = max(peak, active); }
+    return peak;
+}
+</code></pre>
+<p><strong>Trace</strong> events sorted: at t=5 active 2 (rooms 0 and 1), peak 2.</p>
+<p><strong>Complexity.</strong> O(n log n) time, O(n) space. <em>The flagship sweep problem. The tie-break (−1 before +1) </em>is<em> the half-open semantics — if touching meetings should share, swap to starts-first. The heap version (Part 2 §2.6) gives the same answer and exposes which room frees.</em></p>
+<hr>
+<h2 id="chapter-c-selection-end-sort">Chapter C — Selection (end-sort)</h2>
+<h3 id="c1-non-overlapping-intervals">C1. Non-overlapping Intervals</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/non-overlapping-intervals/">LC 435 — Non-overlapping Intervals</a></p>
+<p><em>Min intervals to remove so the rest are disjoint. <code>[[1,2],[2,3],[3,4],[1,3]] -&gt; 1</code>.</em></p>
+<p><strong>Core Insight.</strong> Sort by <strong>end</strong>; greedily keep an interval whenever it starts at/after the last kept end. Removals = total − kept. <strong>Why end-sort:</strong> keeping the earliest-ending compatible interval leaves the most room (exchange argument — see Greedy guide).</p>
+<pre><code class="language-cpp">int eraseOverlapIntervals(vector&lt;vector&lt;int&gt;&gt;&amp; iv) {
+    sort(iv.begin(), iv.end(), [](auto&amp; a, auto&amp; b){ return a[1] &lt; b[1]; });  // by END
+    int kept = 0, lastEnd = INT_MIN;
+    for (auto&amp; x : iv)
+        if (x[0] &gt;= lastEnd) { ++kept; lastEnd = x[1]; }   // compatible -&gt; keep
+    return iv.size() - kept;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n log n) time, O(1) space. <em>The canonical end-sort selection. <code>&gt;=</code> means touching is allowed (disjoint). Cross-refs the Greedy guide, which proves </em>why<em> end-sort is optimal.</em></p>
+<hr>
+<h3 id="c2-minimum-number-of-arrows-to-burst-balloons">C2. Minimum Number of Arrows to Burst Balloons</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/minimum-number-of-arrows-to-burst-balloons/">LC 452 — Minimum Number of Arrows to Burst Balloons</a></p>
+<p><em>One arrow at x bursts all intervals covering x. Min arrows. <code>[[10,16],[2,8],[1,6],[7,12]] -&gt; 2</code>.</em></p>
+<p><strong>Core Insight.</strong> Same end-sort greedy: shoot at the current earliest end; it bursts every balloon starting before it; when a balloon starts past the last shot, fire again. <strong>Semantics:</strong> closed — touching balloons share an arrow (use <code>&gt;</code>).</p>
+<pre><code class="language-cpp">int findMinArrowShots(vector&lt;vector&lt;int&gt;&gt;&amp; pts) {
+    sort(pts.begin(), pts.end(), [](auto&amp; a, auto&amp; b){ return a[1] &lt; b[1]; });
+    int arrows = 1, lastShot = pts[0][1];
+    for (int i = 1; i &lt; (int)pts.size(); ++i)
+        if (pts[i][0] &gt; lastShot) { ++arrows; lastShot = pts[i][1]; }  // need a new arrow
+    return arrows;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n log n) time, O(1) space. <em>"Min points to stab all intervals" = end-sort, place a point at each forced end. Note <code>&gt;</code> (touching shares an arrow) vs <code>&gt;=</code> in Non-overlapping — the semantics differ by problem.</em></p>
+<hr>
+<h2 id="chapter-d-intersection">Chapter D — Intersection</h2>
+<h3 id="d1-interval-list-intersections">D1. Interval List Intersections</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/interval-list-intersections/">LC 986 — Interval List Intersections</a></p>
+<p><em>Intersect two sorted interval lists. <code>A=[[0,2],[5,10]], B=[[1,5],[8,12]] -&gt; [[1,2],[5,5],[8,10]]</code>.</em></p>
+<p><strong>Core Insight.</strong> Two pointers. The current intersection is <code>[max(starts), min(ends)]</code>; emit if valid; advance whichever interval <strong>ends first</strong> (it can't meet anything later in the other list).</p>
+<pre><code class="language-cpp">vector&lt;vector&lt;int&gt;&gt; intervalIntersection(vector&lt;vector&lt;int&gt;&gt;&amp; A, vector&lt;vector&lt;int&gt;&gt;&amp; B) {
+    vector&lt;vector&lt;int&gt;&gt; res; int i = 0, j = 0;
+    while (i &lt; (int)A.size() &amp;&amp; j &lt; (int)B.size()) {
+        int lo = max(A[i][0], B[j][0]), hi = min(A[i][1], B[j][1]);
+        if (lo &lt;= hi) res.push_back({lo, hi});         // closed: lo==hi is a valid point
+        (A[i][1] &lt; B[j][1]) ? ++i : ++j;               // drop the one ending first
+    }
+    return res;
+}
+</code></pre>
+<p><strong>Trace</strong> <code>[0,2]</code>∩<code>[1,5]</code>=<code>[1,2]</code>; advance A; <code>[5,10]</code>∩<code>[1,5]</code>=<code>[5,5]</code>; advance B; <code>[5,10]</code>∩<code>[8,12]</code>=<code>[8,10]</code>.</p>
+<p><strong>Complexity.</strong> O(m + n) time, O(1) space. <em>Merge-of-two-sorted specialized to intervals. <code>[max(start),min(end)]</code> + "advance the earlier-ending" is the whole algorithm.</em></p>
+<hr>
+<h2 id="chapter-e-range-updates">Chapter E — Range Updates</h2>
+<h3 id="e1-car-pooling">E1. Car Pooling</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/car-pooling/">LC 1094 — Car Pooling</a></p>
+<p><em>Trips <code>(passengers, from, to)</code>; capacity <code>cap</code>; complete all without exceeding? <code>trips=[[2,1,5],[3,3,7]], cap=4 -&gt; false</code>.</em></p>
+<p><strong>Core Insight.</strong> A <strong>difference array</strong> over the bounded location axis: <code>+passengers</code> at <code>from</code>, <code>−passengers</code> at <code>to</code> (half-open). Prefix-sum to get occupancy at each point; fail if it exceeds <code>cap</code>.</p>
+<pre><code class="language-cpp">bool carPooling(vector&lt;vector&lt;int&gt;&gt;&amp; trips, int cap) {
+    int diff[1001] = {0};
+    for (auto&amp; t : trips) { diff[t[1]] += t[0]; diff[t[2]] -= t[0]; }  // [from, to)
+    int load = 0;
+    for (int i = 0; i &lt;= 1000; ++i) { load += diff[i]; if (load &gt; cap) return false; }
+    return true;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n + range) time, O(range) space. <em>When the axis is small integers and you're adding over ranges, the difference array beats the sweep on constant factors. The <code>−</code> at <code>to</code> (not <code>to+1</code>) encodes half-open drop-off.</em></p>
+<hr>
+<h2 id="chapter-f-booking-insert-and-query">Chapter F — Booking (insert-and-query)</h2>
+<h3 id="f1-my-calendar-i">F1. My Calendar I</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/my-calendar-i/">LC 729 — My Calendar I</a></p>
+<p><em><code>book(start, end)</code> returns true and records the booking iff it doesn't overlap any prior booking. Half-open <code>[start, end)</code>.</em></p>
+<p><strong>Core Insight.</strong> Keep bookings in an <strong>ordered map</strong> keyed by start. A new <code>[s, e)</code> can only overlap its two <strong>neighbors</strong>: <code>lower_bound(s)</code> (the next booking) and the one before it. Check exactly those two.</p>
+<pre><code class="language-cpp">class MyCalendar {
+    map&lt;int,int&gt; book;                                // start -&gt; end, disjoint, sorted
+public:
+    bool book(int s, int e) {
+        auto nxt = book.lower_bound(s);               // first booking with start &gt;= s
+        if (nxt != book.end() &amp;&amp; nxt-&gt;first &lt; e) return false;          // overlaps next
+        if (nxt != book.begin() &amp;&amp; prev(nxt)-&gt;second &gt; s) return false; // overlaps prev
+        book[s] = e; return true;
+    }
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(log n) per booking, O(n) space. <em>The dynamic counterpart to the merge scan: instead of merging a static list, you query neighbors on each insert. <code>lower_bound</code> + two neighbor checks is the booking template — My Calendar II/III (Part 5) extend it.</em></p>
+<hr>
+<h2 id="chapter-g-multi-list-merge">Chapter G — Multi-List Merge</h2>
+<h3 id="g1-employee-free-time">G1. Employee Free Time</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/employee-free-time/">LC 759 — Employee Free Time</a></p>
+<p><em>Given each employee's sorted busy intervals, find the common free time across everyone. <code>[[[1,2],[5,6]],[[1,3]],[[4,10]]] -&gt; [[3,4]]</code>.</em></p>
+<p><strong>Core Insight.</strong> Flatten all busy intervals, <strong>merge</strong> them (sort by start, one running end); the <strong>gaps</strong> between merged blocks are everyone's free time. (A heap-of-intervals merge avoids fully flattening for very large inputs.)</p>
+<pre><code class="language-cpp">vector&lt;vector&lt;int&gt;&gt; employeeFreeTime(vector&lt;vector&lt;vector&lt;int&gt;&gt;&gt;&amp; schedule) {
+    vector&lt;vector&lt;int&gt;&gt; all;
+    for (auto&amp; emp : schedule) for (auto&amp; iv : emp) all.push_back(iv);
+    sort(all.begin(), all.end());                     // by start
+    vector&lt;vector&lt;int&gt;&gt; free; int end = all[0][1];
+    for (auto&amp; iv : all) {
+        if (iv[0] &gt; end) free.push_back({end, iv[0]});// a gap = free time
+        end = max(end, iv[1]);
+    }
+    return free;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n log n) time, O(n) space. <em>"Free time" = the complement of merged busy time. Merge everything, then read the gaps — a merge scan with the answer in the spaces between blocks.</em></p>
+<hr>
+<h2 id="chapter-h-offline-query">Chapter H — Offline Query</h2>
+<h3 id="h1-minimum-interval-to-include-each-query">H1. Minimum Interval to Include Each Query</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/minimum-interval-to-include-each-query/">LC 1851 — Minimum Interval to Include Each Query</a></p>
+<p><em>For each query <code>q</code>, the size of the smallest interval containing <code>q</code>, else −1. Sort + heap.</em></p>
+<p><strong>Core Insight.</strong> <strong>Offline:</strong> sort queries and intervals by start. Process queries in increasing order; push every interval that has started (<code>start &lt;= q</code>) into a <strong>min-heap keyed by interval size</strong>; pop intervals whose end <code>&lt; q</code> (they can't contain <code>q</code>); the heap top is the smallest valid interval.</p>
+<pre><code class="language-cpp">vector&lt;int&gt; minInterval(vector&lt;vector&lt;int&gt;&gt;&amp; intervals, vector&lt;int&gt;&amp; queries) {
+    sort(intervals.begin(), intervals.end());                       // by start
+    vector&lt;int&gt; qs(queries.size());
+    iota(qs.begin(), qs.end(), 0);
+    sort(qs.begin(), qs.end(), [&amp;](int a, int b){ return queries[a] &lt; queries[b]; });
+    priority_queue&lt;pair&lt;int,int&gt;, vector&lt;pair&lt;int,int&gt;&gt;, greater&lt;&gt;&gt; heap;  // (size, end)
+    vector&lt;int&gt; res(queries.size(), -1); int i = 0, n = intervals.size();
+    for (int qi : qs) {
+        int q = queries[qi];
+        while (i &lt; n &amp;&amp; intervals[i][0] &lt;= q) {                       // started intervals
+            int sz = intervals[i][1] - intervals[i][0] + 1;
+            heap.push({sz, intervals[i][1]}); ++i;
+        }
+        while (!heap.empty() &amp;&amp; heap.top().second &lt; q) heap.pop();    // ended before q
+        if (!heap.empty()) res[qi] = heap.top().first;                // smallest containing
+    }
+    return res;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O((n + q) log n) time, O(n) space. <em>"Sort queries, grow a heap of currently-active intervals, pop the dead ones" is the </em><em>offline interval-query</em><em> pattern — combine the Heaps guide with sorted sweeping. Restore original order via the query index.</em></p>
+<hr>
+<h2 id="pattern-recap">Pattern recap</h2>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Technique</th>
+<th>Semantics / key</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Insert Interval</td>
+<td>3-phase merge scan</td>
+<td>absorb overlappers</td>
+</tr>
+<tr>
+<td>Meeting Rooms II</td>
+<td>sweep / min-heap of ends</td>
+<td>peak overlap; ends-before-starts</td>
+</tr>
+<tr>
+<td>Non-overlapping Intervals</td>
+<td>end-sort selection</td>
+<td>keep earliest end (<code>&gt;=</code>)</td>
+</tr>
+<tr>
+<td>Min Arrows</td>
+<td>end-sort selection</td>
+<td>stab at end (<code>&gt;</code>)</td>
+</tr>
+<tr>
+<td>Interval List Intersections</td>
+<td>two-pointer</td>
+<td><code>[max(start),min(end)]</code></td>
+</tr>
+<tr>
+<td>Car Pooling</td>
+<td>difference array</td>
+<td><code>−v</code> at <code>to</code> (half-open)</td>
+</tr>
+<tr>
+<td>My Calendar I</td>
+<td>ordered-map booking</td>
+<td>check two neighbors via lower_bound</td>
+</tr>
+<tr>
+<td>Employee Free Time</td>
+<td>merge scan, read gaps</td>
+<td>free = complement of busy</td>
+</tr>
+<tr>
+<td>Min Interval per Query</td>
+<td>offline sort + min-heap</td>
+<td>grow heap, pop dead, top is answer</td>
+</tr>
+</tbody>
+</table>
+<h2 id="whats-next">What's Next</h2>
+<p><strong>Part 5 — Hard &amp; Advanced</strong> scales the booking and sweep techniques: <strong>My Calendar II/III</strong> (double/k-booking via overlap-of-overlaps or a sweep/segment tree), <strong>Range Module</strong> (add/remove/query ranges in an ordered map), <strong>Data Stream as Disjoint Intervals</strong>, <strong>Falling Squares</strong> (coordinate compression + segment tree), <strong>Maximum Events Attended</strong> (greedy + heap), and <strong>The Skyline Problem</strong> (sweep + heap/multiset) — plus interval trees, segment trees with lazy propagation, and coordinate compression.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/intervals-guide/part4.html">Mark as read</button></div>
+<nav class="band pn"><a href="part3.html"><span>Previous</span>Intervals — Part 3: Easy Problems</a><a href="part5.html"><span>Next</span>Intervals — Part 5: Hard Problems &amp; Advanced Techniques</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

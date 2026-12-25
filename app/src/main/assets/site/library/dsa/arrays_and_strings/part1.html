@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arrays, Two Pointers &amp; Sliding Window Mastery Guide — Part 1: Foundations</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Arrays and strings</p><h1>Arrays, Two Pointers &amp; Sliding Window Mastery Guide — Part 1: Foundations</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/arrays_and_strings/part-01"</p>
+<hr>
+<h1 id="arrays-two-pointers-sliding-window-mastery-guide-part-1-foundations">Arrays, Two Pointers &amp; Sliding Window Mastery Guide — Part 1: Foundations</h1>
+<h2 id="welcome-what-this-guide-will-transform-you-into">Welcome: What This Guide Will Transform You Into</h2>
+<p>By the end of this six-part guide, you will:</p>
+<ul>
+<li><strong>Recognize on sight</strong> which of the three workhorse techniques a problem wants — two pointers, sliding window, or prefix sums</li>
+<li><strong>Implement</strong> each from memory, with the index discipline that array problems punish you for lacking</li>
+<li><strong>Convert</strong> brute-force O(n²) array solutions into O(n) by replacing nested loops with a moving window or a pair of pointers</li>
+<li><strong>Solve</strong> 100+ curated problems from LeetCode and CSES spanning searching, partitioning, substring, and subarray problems</li>
+</ul>
+<p>This is not a guide you skim — it's one you work through with pen, paper, and IDE open. Array problems are where off-by-one errors live; we trace indices carefully and never wave our hands at "move the pointer."</p>
+<p>The single most important idea in this guide: <strong>a huge class of array problems that look O(n²) — "find a pair," "find the best subarray/substring," "find a range" — collapse to O(n) once you stop re-scanning and instead maintain a moving frontier.</strong> Two pointers, sliding window, and prefix sums are three faces of that one idea.</p>
+<hr>
+<h2 id="chapter-1-what-is-an-array-building-mental-models">Chapter 1: What Is an Array? Building Mental Models</h2>
+<h3 id="the-intuitive-picture">The Intuitive Picture</h3>
+<p>An array is a row of boxes laid out <strong>back to back in memory</strong>, each holding a value, each reachable instantly by its index.</p>
+<pre><code>index:   0    1    2    3    4    5
+       +----+----+----+----+----+----+
+value: | 5  | 2  | 9  | 1  | 7  | 3  |
+       +----+----+----+----+----+----+
+        ^                        ^
+        a[0]                     a[5]
+</code></pre>
+<p>Because the boxes are contiguous, the CPU computes the address of <code>a[i]</code> with one multiply-and-add — so <strong>access by index is O(1)</strong>. That single property is the source of every strength and weakness of arrays, and it's what makes two pointers and sliding windows possible: you can jump to, compare, and overwrite any position in constant time.</p>
+<h3 id="the-cost-table-memorize-this">The Cost Table (Memorize This)</h3>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Cost</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Access / update <code>a[i]</code></td>
+<td>O(1)</td>
+<td>direct address computation</td>
+</tr>
+<tr>
+<td>Scan / search (unsorted)</td>
+<td>O(n)</td>
+<td>must look at each element</td>
+</tr>
+<tr>
+<td>Search (sorted)</td>
+<td>O(log n)</td>
+<td>binary search</td>
+</tr>
+<tr>
+<td>Insert / delete at the end</td>
+<td>O(1) amortized</td>
+<td>(dynamic array)</td>
+</tr>
+<tr>
+<td>Insert / delete in the middle</td>
+<td>O(n)</td>
+<td>shift everything after</td>
+</tr>
+<tr>
+<td>Reverse / rotate</td>
+<td>O(n)</td>
+<td>touch each element</td>
+</tr>
+</tbody>
+</table>
+<p>The asymmetry — O(1) access but O(n) middle-insert — is the mirror image of the linked list. Arrays win when you index and scan; lists win when you splice. Most interview array problems are <em>scan-and-compare</em>, which plays exactly to the array's strength.</p>
+<h3 id="strings-are-arrays">Strings Are Arrays</h3>
+<p>A string is an array of characters. Everything in this guide applies to strings unchanged — <code>s[i]</code> is a <code>char</code>, <code>s.size()</code> is the length, and "substring" is just "subarray of characters." We'll move fluidly between <code>vector&lt;int&gt;</code> and <code>string</code>.</p>
+<pre><code class="language-cpp">string s = &quot;hello&quot;;
+char c = s[1];          // 'e' — O(1) access, just like an array
+int n = s.size();       // 5
+</code></pre>
+<p>One caution in C++: <code>s.substr(i, len)</code> <em>copies</em> characters — it's O(len), not O(1). Inside a tight loop, prefer comparing indices over building substrings.</p>
+<hr>
+<h2 id="chapter-2-the-three-techniques-at-a-glance">Chapter 2: The Three Techniques at a Glance</h2>
+<p>This guide is built around three techniques. Here's the map before we dive in — keep it in mind as the organizing skeleton.</p>
+<h3 id="1-two-pointers">1. Two Pointers</h3>
+<p>Maintain two indices that move through the array under some rule. Two flavors:</p>
+<ul>
+<li><strong>Opposite ends</strong> (converging): <code>left</code> starts at 0, <code>right</code> at the end; they move toward each other. Great for sorted arrays, palindromes, pair-sum, container problems.</li>
+<li><strong>Same direction</strong> (fast/slow, read/write): both move left-to-right at different speeds or for different jobs. Great for in-place filtering, deduplication, partitioning.</li>
+</ul>
+<h3 id="2-sliding-window">2. Sliding Window</h3>
+<p>A contiguous window <code>[left, right]</code> that slides across the array. You <strong>expand</strong> <code>right</code> to include elements and <strong>contract</strong> <code>left</code> to maintain a constraint. Two flavors:</p>
+<ul>
+<li><strong>Fixed size</strong>: the window is always <code>k</code> wide.</li>
+<li><strong>Variable size</strong>: the window grows and shrinks to satisfy a condition ("longest substring with...", "smallest subarray such that...").</li>
+</ul>
+<h3 id="3-prefix-sums">3. Prefix Sums</h3>
+<p>Precompute cumulative sums so any range sum is answerable in O(1): <code>sum(i..j) = prefix[j+1] - prefix[i]</code>. The foundation for subarray-sum problems, often combined with a hash map.</p>
+<p>These three handle the overwhelming majority of array and string problems. Part 2 drills all three as templates; Parts 3–5 are recombinations.</p>
+<hr>
+<h2 id="chapter-3-the-core-idioms">Chapter 3: The Core Idioms</h2>
+<p>A handful of small in-place maneuvers appear constantly. Know them cold.</p>
+<h3 id="swap">Swap</h3>
+<pre><code class="language-cpp">swap(a[i], a[j]);            // std::swap — O(1)
+</code></pre>
+<h3 id="reverse-a-range-the-two-pointer-micro-pattern">Reverse a Range (the two-pointer micro-pattern)</h3>
+<pre><code class="language-cpp">void reverse(vector&lt;int&gt;&amp; a, int lo, int hi) {
+    while (lo &lt; hi) {
+        swap(a[lo], a[hi]);
+        lo++; hi--;
+    }
+}
+</code></pre>
+<p>This <em>is</em> the opposite-ends two-pointer pattern in miniature — converge from both ends, swapping. Recognize it and you'll see it inside rotation, palindrome, and partition problems.</p>
+<h3 id="rotate-an-array-by-k-the-reversal-trick">Rotate an Array by k (the reversal trick)</h3>
+<p>To rotate <code>[1,2,3,4,5]</code> right by 2 → <code>[4,5,1,2,3]</code>: reverse the whole thing, then reverse the first <code>k</code>, then reverse the rest. Three reversals, O(n) time, O(1) space.</p>
+<pre><code class="language-cpp">void rotate(vector&lt;int&gt;&amp; a, int k) {
+    int n = a.size();
+    k %= n;                                 // k can exceed n
+    reverse(a, 0, n - 1);                   // 5 4 3 2 1
+    reverse(a, 0, k - 1);                   // 4 5 3 2 1
+    reverse(a, k, n - 1);                   // 4 5 1 2 3
+}
+</code></pre>
+<p>A beautiful demonstration that clever <em>index choreography</em> beats extra arrays. We'll lean on this mindset throughout.</p>
+<h3 id="the-readwrite-pointer-in-place-filtering">The Read/Write Pointer (in-place filtering)</h3>
+<p>To keep only some elements, use a <code>write</code> index trailing a <code>read</code> index. <code>read</code> scans every element; <code>write</code> marks where the next kept element goes.</p>
+<pre><code class="language-cpp">int writeIdx = 0;
+for (int read = 0; read &lt; n; read++) {
+    if (/* keep a[read] */) {
+        a[writeIdx++] = a[read];
+    }
+}
+// first writeIdx elements are the kept ones
+</code></pre>
+<p>This same-direction two-pointer pattern underlies Move Zeroes, Remove Duplicates, Remove Element, and partition problems. Burn it in.</p>
+<hr>
+<h2 id="chapter-4-subarray-vs-subsequence-vs-subset-dont-confuse-these">Chapter 4: Subarray vs Subsequence vs Subset (Don't Confuse These)</h2>
+<p>Precision in vocabulary prevents a whole class of wrong solutions:</p>
+<ul>
+<li><strong>Subarray / substring</strong>: a <strong>contiguous</strong> block, <code>a[i..j]</code>. <em>Sliding window and prefix sums work on subarrays</em> because contiguity is exactly what a window represents. There are O(n²) subarrays.</li>
+<li><strong>Subsequence</strong>: elements in order but <strong>not necessarily contiguous</strong> (you may skip). There are O(2ⁿ) subsequences. These usually need DP or greedy, <em>not</em> a sliding window.</li>
+<li><strong>Subset</strong>: any selection, <strong>order irrelevant</strong>. O(2ⁿ) of them. Backtracking territory.</li>
+</ul>
+<p>The trap: applying a sliding window to a <em>subsequence</em> problem. If the problem lets you skip elements, a contiguous window is the wrong tool. Always ask: <strong>does the answer have to be contiguous?</strong> If yes, two pointers / window / prefix sums are in play. If no, look to DP.</p>
+<hr>
+<h2 id="chapter-5-how-to-recognize-which-technique-to-use">Chapter 5: How to Recognize Which Technique to Use</h2>
+<p>Train yourself on these signals (we'll formalize them into a flowchart in Part 6):</p>
+<ul>
+<li><strong>"Find a pair / triplet that sums to X" + the array is (or can be) sorted</strong> → <strong>opposite-ends two pointers</strong>.</li>
+<li><strong>"Find the longest/shortest/contains substring or subarray satisfying a condition"</strong> → <strong>sliding window</strong>.</li>
+<li><strong>"How many subarrays sum to k" / "range sum queries" / "subarray with given sum"</strong> → <strong>prefix sums</strong> (often + hash map).</li>
+<li><strong>"Remove / move / dedupe / partition in place with O(1) space"</strong> → <strong>read/write two pointers</strong>.</li>
+<li><strong>"Is it a palindrome" / "reverse" / "container with two walls"</strong> → <strong>opposite-ends two pointers</strong>.</li>
+<li><strong>"Maximum sum subarray"</strong> → <strong>Kadane</strong> (a degenerate one-variable window; covered in the DP guide, revisited here).</li>
+</ul>
+<p>Constraints help too:</p>
+<table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>Likely technique</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>sorted array + pair/triplet target</td>
+<td>two pointers (opposite ends)</td>
+</tr>
+<tr>
+<td>"contiguous" + longest/shortest/at-most-k</td>
+<td>sliding window</td>
+</tr>
+<tr>
+<td>"subarray sum equals / divisible by k"</td>
+<td>prefix sums + hash map</td>
+</tr>
+<tr>
+<td>"in place, O(1) extra space"</td>
+<td>read/write two pointers</td>
+</tr>
+<tr>
+<td>n ≤ ~10⁵ and brute force is O(n²)</td>
+<td>the intended answer is almost certainly O(n) via window/pointers</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="chapter-6-building-and-inspecting-arrays-helpers-for-testing">Chapter 6: Building and Inspecting Arrays (Helpers for Testing)</h2>
+<p>Keep these in your scratch file.</p>
+<pre><code class="language-cpp">#include &lt;vector&gt;
+#include &lt;iostream&gt;
+using namespace std;
+
+void printArray(const vector&lt;int&gt;&amp; a) {
+    cout &lt;&lt; &quot;[&quot;;
+    for (int i = 0; i &lt; (int)a.size(); i++) {
+        cout &lt;&lt; a[i];
+        if (i + 1 &lt; (int)a.size()) cout &lt;&lt; &quot;, &quot;;
+    }
+    cout &lt;&lt; &quot;]\n&quot;;
+}
+
+// Quick prefix-sum array: prefix[k] = sum of first k elements.
+vector&lt;long long&gt; buildPrefix(const vector&lt;int&gt;&amp; a) {
+    vector&lt;long long&gt; prefix(a.size() + 1, 0);
+    for (int i = 0; i &lt; (int)a.size(); i++)
+        prefix[i + 1] = prefix[i] + a[i];
+    return prefix;
+}
+// sum of a[i..j] inclusive = prefix[j + 1] - prefix[i]
+</code></pre>
+<hr>
+<h2 id="chapter-7-complexity-the-goal-is-almost-always-on">Chapter 7: Complexity — The Goal Is Almost Always O(n)</h2>
+<p>The defining win of this whole topic is <strong>turning O(n²) into O(n)</strong>. The brute force for "best pair" or "best subarray" is two nested loops (try every pair, or every (start, end)). Each technique removes the inner loop:</p>
+<ul>
+<li><strong>Two pointers</strong>: instead of trying all pairs, the sorted order lets you discard half the search space with each pointer move → O(n).</li>
+<li><strong>Sliding window</strong>: instead of recomputing each subarray from scratch, you <em>update</em> the window incrementally as it slides → each element enters and leaves the window once → O(n).</li>
+<li><strong>Prefix sums</strong>: instead of summing a range each time, you precompute once → each range query is O(1).</li>
+</ul>
+<p>The amortized argument for sliding windows is worth stating explicitly: even though <code>left</code> and <code>right</code> are both loops, <strong>each pointer only ever moves forward, at most n times total</strong>, so the combined work is O(n) — not O(n²). Internalize that "each element enters and leaves the window once" reasoning; it's how you'll justify your complexity in interviews.</p>
+<table>
+<thead>
+<tr>
+<th>Technique</th>
+<th>Time</th>
+<th>Space</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Two pointers</td>
+<td>O(n) (O(n log n) if you must sort first)</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>Sliding window</td>
+<td>O(n)</td>
+<td>O(1) or O(k) for a window hash/count</td>
+</tr>
+<tr>
+<td>Prefix sums</td>
+<td>O(n) build, O(1) per query</td>
+<td>O(n)</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="chapter-8-practice-problems-for-part-1">Chapter 8: Practice Problems for Part 1</h2>
+<h3 id="conceptual-exercises-answer-without-coding">Conceptual Exercises (answer without coding)</h3>
+<ol>
+<li>Why is inserting into the middle of an array O(n) but accessing the middle O(1)? Explain in terms of memory layout.</li>
+<li>You're asked for "the longest <em>subsequence</em> that is increasing" vs "the longest <em>subarray</em> that is increasing." Which one can a sliding window solve, and why can't it solve the other?</li>
+<li>Rotating an array right by <code>k</code> can be done with three reversals. Walk through <code>[1,2,3,4,5,6,7]</code> rotated by 3 by hand, showing each reversal.</li>
+<li>Brute force for "does any pair sum to T" in a sorted array is O(n²). Explain how moving two pointers from the ends makes it O(n) — specifically, why is it safe to discard an element forever when you move a pointer?</li>
+</ol>
+<h3 id="coding-exercises-warm-up-before-part-2">Coding Exercises (warm-up before Part 2)</h3>
+<ol start="5">
+<li>Write <code>reverse(a, lo, hi)</code> and use it to reverse a whole array, then to rotate by <code>k</code>.</li>
+<li>Write an in-place <code>removeElement(a, val)</code> using the read/write pointer; return the new length.</li>
+<li>Write <code>buildPrefix</code> and use it to answer 3 range-sum queries on <code>[3,1,4,1,5,9,2,6]</code>.</li>
+<li>Write <code>isPalindrome(s)</code> using opposite-end two pointers, ignoring case and non-alphanumeric characters.</li>
+<li>Given a sorted array, write a function that returns whether any two elements sum to a target, using two pointers (no hash set).</li>
+</ol>
+<hr>
+<h2 id="summary-key-takeaways-from-part-1">Summary: Key Takeaways from Part 1</h2>
+<ul>
+<li>An array is <strong>contiguous memory with O(1) indexed access</strong> — the property that makes two pointers and sliding windows possible.</li>
+<li><strong>Strings are character arrays</strong>; everything here applies to both. Beware that <code>substr</code> copies (O(len)).</li>
+<li>The guide rests on <strong>three techniques</strong>: two pointers (opposite-end and read/write), sliding window (fixed and variable), and prefix sums.</li>
+<li>Know the <strong>core idioms</strong>: swap, range-reverse, the three-reversal rotation, and the read/write filter.</li>
+<li><strong>Subarray = contiguous</strong> (windows/prefix sums apply); <strong>subsequence/subset = skippable</strong> (usually DP/backtracking). Confusing them is a classic wrong turn.</li>
+<li>The whole game is <strong>turning O(n²) into O(n)</strong> by maintaining a moving frontier instead of re-scanning; the justification is "each element enters and leaves the window once."</li>
+</ul>
+<hr>
+<h2 id="whats-next-in-part-2">What's Next in Part 2</h2>
+<p>Part 2 is the engine room: the three techniques as reusable templates. We'll drill opposite-ends two pointers (pair sums, palindromes), same-direction read/write pointers (in-place filtering and partitioning), fixed and variable sliding windows (with the expand/contract loop that solves "longest/shortest substring" problems), and 1D prefix sums (including the prefix-sum-plus-hash-map combo behind "subarray sums equal k"). Once these four templates are automatic, Parts 3–5 are recombinations of moves you already own.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/arrays_and_strings/part1.html">Mark as read</button></div>
+<nav class="band pn"><a href="../adjacency_list/part7.html"><span>Previous</span>Adjacency List &amp; Trees-as-Graphs — Part 7: Recognition Training + CSES/CF Ladder</a><a href="part2.html"><span>Next</span>Arrays, Two Pointers &amp; Sliding Window Mastery Guide — Part 2: Core Techniques</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

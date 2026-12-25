@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Intervals — Part 1: Foundations</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Intervals</p><h1>Intervals — Part 1: Foundations</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/intervals-guide/part-01"</p>
+<hr>
+<h1 id="intervals-part-1-foundations">Intervals — Part 1: Foundations</h1>
+<blockquote>
+<p><strong>The series so far:</strong> trees, linked lists, DP, graphs, arrays/sliding-window, binary search, heaps, backtracking, stacks, hashing, tries, greedy. This is intervals — a <em>data-shape</em> with its own toolkit. The greedy guide touched interval <em>selection</em>; this guide is the complete treatment: the overlap primitive, boundary semantics, and the four techniques that solve almost everything (merge, sweep line, difference array, heap/ordered-map). Two things cause 90% of interval bugs — the <strong>overlap test</strong> and the <strong>boundary semantics</strong> — so we nail those first.</p>
+</blockquote>
+<hr>
+<h2 id="11-what-an-interval-is">1.1 What an interval is</h2>
+<p>An <strong>interval</strong> is a pair <code>[start, end]</code> representing a contiguous range — a meeting from 9 to 10, a balloon spanning x=2 to x=8, a booking, a span on a number line. That's it. The entire topic is about reasoning over <em>collections</em> of these ranges: do they overlap, how do they combine, how many pile up at once, which to keep.</p>
+<pre><code>timeline:   0   1   2   3   4   5   6   7   8
+[1,3]           ====
+[2,6]               ==========
+[8,10]                              (later)  ==...
+
+[1,3] and [2,6] OVERLAP (share time 2..3) -&gt; they can merge into [1,6]
+[1,3] and [8,10] are DISJOINT
+</code></pre>
+<p>Almost every interval problem is one of three questions:</p>
+<ol>
+<li><strong>Combine</strong> — merge overlapping ranges, intersect two sets of ranges, fill gaps.</li>
+<li><strong>Count overlaps</strong> — how many intervals cover a point; the peak simultaneous overlap (meeting rooms).</li>
+<li><strong>Select / schedule</strong> — keep the most non-overlapping, remove the fewest, cover with the fewest points (the greedy-guide angle).</li>
+</ol>
+<p>And almost every one starts the same way: <strong>sort, then sweep with a single running boundary or a heap.</strong> The whole guide is variations on that sentence.</p>
+<hr>
+<h2 id="12-representation-in-c">1.2 Representation in C++</h2>
+<p>Three common forms — pick by what the problem hands you:</p>
+<pre><code class="language-cpp">vector&lt;vector&lt;int&gt;&gt; iv;        // [[s,e],...]   most common in problems
+vector&lt;pair&lt;int,int&gt;&gt; iv;      // (s,e)         clean, sorts by start for free
+struct Interval { int s, e; };  // named fields when you want clarity
+</code></pre>
+<p><code>pair&lt;int,int&gt;</code> is convenient because its default <code>&lt;</code> sorts by <code>first</code> (start) then <code>second</code> (end) — exactly the merge ordering. For <code>vector&lt;vector&lt;int&gt;&gt;</code> you supply a comparator. Use whatever the signature requires; internally, sort and compare on the fields you need.</p>
+<hr>
+<h2 id="13-the-overlap-test-the-single-most-important-primitive">1.3 The overlap test — the single most important primitive</h2>
+<p>You will write "do these two intervals overlap?" in nearly every problem. Get it exactly right once and reuse it forever.</p>
+<p>For intervals <code>a = [a.s, a.e]</code> and <code>b = [b.s, b.e]</code>, the clean way is to ask the <em>opposite</em>: they are <strong>disjoint</strong> iff one ends before the other starts. So:</p>
+<pre><code>disjoint  iff  a.e &lt; b.s   OR   b.e &lt; a.s
+overlap   iff  NOT disjoint  =  a.s &lt;= b.e  AND  b.s &lt;= a.e   (closed intervals)
+</code></pre>
+<pre><code class="language-cpp">// Closed intervals [s,e] (endpoints included). Touching (a.e == b.s) COUNTS as overlap.
+bool overlap(int as, int ae, int bs, int be) {
+    return as &lt;= be &amp;&amp; bs &lt;= ae;
+}
+// The amount of overlap (0 or negative means none):
+int overlapLen(int as, int ae, int bs, int be) {
+    return min(ae, be) - max(as, bs);    // &gt; 0 means they truly overlap
+}
+// The intersection interval (valid iff lo &lt;= hi):
+// [max(as,bs), min(ae,be)]
+</code></pre>
+<p><strong>The mental model:</strong> the intersection of two intervals is <code>[max(starts), min(ends)]</code>. If that's a valid interval (<code>max(starts) &lt;= min(ends)</code>), they overlap; the value <code>min(ends) − max(starts)</code> is the overlap length. This one formula powers merging, intersecting, and counting.</p>
+<hr>
+<h2 id="14-boundary-semantics-the-eternal-off-by-one">1.4 Boundary semantics — the eternal off-by-one</h2>
+<p>The #1 interval bug isn't logic; it's <strong>whether touching endpoints count as overlapping.</strong> <code>[1,3]</code> and <code>[3,5]</code> — do they overlap? <strong>It depends on the problem</strong>, and the comparison operator must match:</p>
+<table>
+<thead>
+<tr>
+<th>Interval type</th>
+<th><code>[1,3]</code> &amp; <code>[3,5]</code> …</th>
+<th>Overlap test</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Closed <code>[s,e]</code></strong></td>
+<td>…<strong>do</strong> overlap (share point 3)</td>
+<td><code>as &lt;= be &amp;&amp; bs &lt;= ae</code></td>
+<td>meeting that ends <em>at</em> 3 occupies 3</td>
+</tr>
+<tr>
+<td><strong>Half-open <code>[s,e)</code></strong></td>
+<td>…do <strong>not</strong> overlap</td>
+<td><code>as &lt; be &amp;&amp; bs &lt; ae</code></td>
+<td>meeting ends just <em>before</em> 3</td>
+</tr>
+</tbody>
+</table>
+<p>The difference is a single <code>&lt;</code> vs <code>&lt;=</code>. <strong>Read the problem to decide:</strong></p>
+<ul>
+<li>"A meeting <code>[0,30]</code> and <code>[5,10]</code>" where ending at 5 frees the room for a meeting starting at 5 → <strong>half-open</strong>, touching is fine, use <code>&lt;</code>.</li>
+<li>"Balloons <code>[1,3]</code> and <code>[3,5]</code>; one arrow at x=3 hits both" → <strong>closed</strong>, touching overlaps, use <code>&lt;=</code>.</li>
+</ul>
+<blockquote>
+<p><strong>Before writing any interval code, state the semantics out loud:</strong> "Are these closed or half-open? Does touching count as overlap?" Pinning that down first prevents the most common — and most embarrassing — interval mistake.</p>
+</blockquote>
+<hr>
+<h2 id="15-why-sorting-is-almost-always-step-1">1.5 Why sorting is almost always step 1</h2>
+<p>A pile of intervals in arbitrary order is hard to reason about; sorted, structure appears. <strong>Sort by start</strong> and overlapping intervals become <em>adjacent</em> — you can merge in one pass with a single running boundary. <strong>Sort by end</strong> and the greedy "finish earliest" selection works. <strong>Sort the endpoints separately</strong> (a sweep line) and you can count how many intervals are active at any moment.</p>
+<p>The choice of sort key is the highest-level decision in an interval problem, and it maps to the question being asked:</p>
+<ul>
+<li><strong>Combine (merge/intersect)</strong> → sort by <strong>start</strong>.</li>
+<li><strong>Select (max non-overlapping / min removals / min arrows)</strong> → sort by <strong>end</strong>.</li>
+<li><strong>Count overlaps (rooms, car pooling)</strong> → sort the <strong>events</strong> (endpoints) — the sweep line.</li>
+</ul>
+<p>Part 2 builds each of these into a template. The thing to carry from here: <em>the first move is almost always a sort, and which key you choose is the algorithm.</em></p>
+<hr>
+<h2 id="16-the-four-techniques-preview">1.6 The four techniques (preview)</h2>
+<p>Everything in this guide is one of four tools. Knowing which to reach for is the recognition skill:</p>
+<table>
+<thead>
+<tr>
+<th>Technique</th>
+<th>Solves</th>
+<th>Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Merge scan</strong></td>
+<td>combine overlapping intervals</td>
+<td>O(n log n)</td>
+</tr>
+<tr>
+<td><strong>Sweep line</strong></td>
+<td>count overlaps, peak simultaneity, skyline</td>
+<td>O(n log n)</td>
+</tr>
+<tr>
+<td><strong>Difference array</strong></td>
+<td>bulk range updates over a bounded integer axis</td>
+<td>O(n + range)</td>
+</tr>
+<tr>
+<td><strong>Heap / ordered map</strong></td>
+<td>"earliest freeing resource," booking with overlap queries</td>
+<td>O(n log n)</td>
+</tr>
+</tbody>
+</table>
+<p>A rough guide: <strong>merge</strong> when combining; <strong>sweep</strong> when counting overlaps or processing events in time order; <strong>difference array</strong> when the coordinate axis is small integers and you're adding to ranges; <strong>heap</strong> when you repeatedly need the earliest-ending active interval; <strong>ordered map</strong> when you insert ranges one at a time and must query overlap against everything so far (booking systems).</p>
+<hr>
+<h2 id="17-complexity-summary">1.7 Complexity summary</h2>
+<table>
+<thead>
+<tr>
+<th>Pattern</th>
+<th>Time</th>
+<th>Space</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sort intervals</td>
+<td>O(n log n)</td>
+<td>O(1)–O(n)</td>
+</tr>
+<tr>
+<td>Merge scan</td>
+<td>O(n log n)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Sweep line (events)</td>
+<td>O(n log n)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Difference array (axis size R)</td>
+<td>O(n + R)</td>
+<td>O(R)</td>
+</tr>
+<tr>
+<td>Heap-based (meeting rooms)</td>
+<td>O(n log n)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Ordered-map booking (per op)</td>
+<td>O(log n)</td>
+<td>O(n)</td>
+</tr>
+</tbody>
+</table>
+<p>Interval algorithms are almost always <strong>O(n log n)</strong>, dominated by the sort or the heap. The difference array trades that for <strong>O(n + range)</strong> when the axis is small integers — sometimes faster, sometimes a memory blow-up if the range is huge (then you coordinate-compress, Part 5).</p>
+<hr>
+<h2 id="whats-next">What's Next</h2>
+<p><strong>Part 2 — Core Techniques</strong> is the engine room: the overlap/intersect primitives, the sort-by-start-vs-end decision, the <strong>merge scan</strong>, the <strong>sweep line</strong> (the unifying tool), the <strong>difference array</strong>, the <strong>min-heap-of-end-times</strong> (meeting rooms), two-pointer <strong>interval intersection</strong>, and <strong>ordered-map booking</strong>. Parts 3–5 are applications — each leading with the semantics and the technique choice.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/intervals-guide/part1.html">Mark as read</button></div>
+<nav class="band pn"><a href="../heaps_priority_queues/part7.html"><span>Previous</span>Heaps &amp; Priority Queues — Part 7: Recognition Training + CSES/CF Ladder</a><a href="part2.html"><span>Next</span>Intervals — Part 2: Core Techniques</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

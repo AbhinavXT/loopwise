@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binary Search Mastery Guide — Part 5: Hard Problems &amp; Advanced Techniques</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Binary search</p><h1>Binary Search Mastery Guide — Part 5: Hard Problems &amp; Advanced Techniques</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/binary_search/part-05"</p>
+<hr>
+<h1 id="binary-search-mastery-guide-part-5-hard-problems-advanced-techniques">Binary Search Mastery Guide — Part 5: Hard Problems &amp; Advanced Techniques</h1>
+<h2 id="introduction-the-expert-level">Introduction: The Expert Level</h2>
+<p>These problems reward total fluency with two ideas from Parts 2–4: the <strong>boundary template</strong> and the <strong>answer-search recipe</strong>. The hard tier adds three twists — searching a <strong>partition</strong> instead of an element (Median of Two Sorted Arrays), the <strong>"minimize the maximum / maximize the minimum"</strong> optimization family (Split Array, gas stations, magnetic force), and <strong>binary search on the value with a counting predicate</strong> (Kth-smallest problems). We finish with rotated-array duplicates, interactive mountain search, and <strong>ternary search</strong> for unimodal functions. If Parts 2–4 are reflexes, these are tractable. If they're not, go back.</p>
+<hr>
+<h2 id="chapter-1-partition-search-median-of-two-sorted-arrays-leetcode-4">Chapter 1: Partition Search — Median of Two Sorted Arrays (<a href="https://leetcode.com/problems/median-of-two-sorted-arrays/">LeetCode 4</a>)</h2>
+<p><strong>Problem</strong>: Find the median of two sorted arrays in O(log(m+n)).</p>
+<p><strong>The Core Insight</strong>: Don't search for a value — search for a <strong>partition</strong>. Cut both arrays so that the left parts together hold exactly half the elements and <em>every</em> left element ≤ <em>every</em> right element. Binary-search the cut position in the <strong>smaller</strong> array; the cut in the other array is forced by the count requirement.</p>
+<pre><code class="language-cpp">double findMedianSortedArrays(vector&lt;int&gt;&amp; a, vector&lt;int&gt;&amp; b) {
+    if (a.size() &gt; b.size()) return findMedianSortedArrays(b, a);   // search the smaller one
+    int m = a.size(), n = b.size();
+    int half = (m + n + 1) / 2;                  // size of the combined left part
+    int lo = 0, hi = m;
+    while (lo &lt;= hi) {
+        int i = lo + (hi - lo) / 2;              // cut in a: i elements on the left
+        int j = half - i;                        // cut in b: forced by the count
+
+        int aLeft  = (i == 0) ? INT_MIN : a[i-1];
+        int aRight = (i == m) ? INT_MAX : a[i];
+        int bLeft  = (j == 0) ? INT_MIN : b[j-1];
+        int bRight = (j == n) ? INT_MAX : b[j];
+
+        if (aLeft &lt;= bRight &amp;&amp; bLeft &lt;= aRight) { // valid partition found
+            if ((m + n) % 2) return max(aLeft, bLeft);                 // odd total
+            return (max(aLeft, bLeft) + min(aRight, bRight)) / 2.0;    // even total
+        } else if (aLeft &gt; bRight) hi = i - 1;    // took too many from a -&gt; cut earlier
+        else lo = i + 1;                          // took too few from a -&gt; cut later
+    }
+    return 0.0;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(log(min(m,n))), <strong>Space</strong> O(1). The <code>INT_MIN</code>/<code>INT_MAX</code> sentinels handle empty partitions without special cases — the same dummy-node idea. This is the canonical "binary search a partition, not a value" problem; if you internalize the cut/forced-cut structure, it's far less scary than its reputation.</li>
+</ul>
+<hr>
+<h2 id="chapter-2-minimize-the-maximum-maximize-the-minimum">Chapter 2: Minimize the Maximum / Maximize the Minimum</h2>
+<p>A whole family: split or place items so the worst piece is as good as possible. All are binary search on the answer with a counting predicate.</p>
+<h3 id="problem-2-split-array-largest-sum-leetcode-410">Problem 2: Split Array Largest Sum (LeetCode 410)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/split-array-largest-sum/">LC 410 — Split Array Largest Sum</a></p>
+<p><strong>Problem</strong>: Split the array into <code>k</code> contiguous subarrays minimizing the <strong>largest</strong> subarray sum.</p>
+<p><strong>Range</strong>: <code>[max(a), sum(a)]</code>. <strong>Predicate</strong>: <code>canSplit(cap)</code> = the array fits in <code>≤ k</code> subarrays each with sum <code>≤ cap</code> (monotone: a bigger cap needs fewer pieces). We want the <em>smallest</em> such cap.</p>
+<pre><code class="language-cpp">int splitArray(vector&lt;int&gt;&amp; a, int k) {
+    auto canSplit = [&amp;](long long cap) {
+        int pieces = 1; long long sum = 0;
+        for (int x : a) {
+            if (sum + x &gt; cap) { pieces++; sum = 0; }   // start a new subarray
+            sum += x;
+        }
+        return pieces &lt;= k;
+    };
+    long long lo = *max_element(a.begin(), a.end());
+    long long hi = accumulate(a.begin(), a.end(), 0LL);
+    while (lo &lt; hi) {
+        long long mid = lo + (hi - lo) / 2;
+        if (canSplit(mid)) hi = mid;        // cap works -&gt; try smaller
+        else lo = mid + 1;
+    }
+    return (int)lo;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n log(sum)), <strong>Space</strong> O(1). This is the <em>same</em> algorithm as Capacity To Ship Packages — "minimize the maximum piece" is one pattern wearing many costumes.</li>
+</ul>
+<h3 id="problem-3-magnetic-force-between-two-balls-leetcode-1552">Problem 3: Magnetic Force Between Two Balls (LeetCode 1552)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/magnetic-force-between-two-balls/">LC 1552 — Magnetic Force Between Two Balls</a></p>
+<p><strong>Problem</strong>: Place <code>m</code> balls in given positions to <strong>maximize</strong> the minimum pairwise distance.</p>
+<p><strong>Range</strong>: <code>[1, max - min]</code>. <strong>Predicate</strong>: <code>canPlace(d)</code> = you can place all <code>m</code> balls with every gap <code>≥ d</code> (monotone <em>decreasing</em>: a smaller <code>d</code> is always easier). We want the <em>largest</em> feasible <code>d</code> → the maximize template (round up, <code>lo = mid</code>).</p>
+<pre><code class="language-cpp">int maxDistance(vector&lt;int&gt;&amp; pos, int m) {
+    sort(pos.begin(), pos.end());
+    auto canPlace = [&amp;](int d) {
+        int count = 1, last = pos[0];           // place the first ball
+        for (int i = 1; i &lt; (int)pos.size(); i++)
+            if (pos[i] - last &gt;= d) { count++; last = pos[i]; }   // greedily place next
+        return count &gt;= m;
+    };
+    int lo = 1, hi = pos.back() - pos.front();
+    while (lo &lt; hi) {
+        int mid = lo + (hi - lo + 1) / 2;       // maximize -&gt; round UP
+        if (canPlace(mid)) lo = mid;            // feasible -&gt; try larger
+        else hi = mid - 1;
+    }
+    return lo;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n log(range)), <strong>Space</strong> O(1). "Maximize the minimum gap" + a greedy feasibility check is the mirror image of "minimize the maximum piece." (Aggressive Cows is the same problem.)</li>
+</ul>
+<h3 id="problem-4-minimize-max-distance-to-gas-station-leetcode-774-real-valued">Problem 4: Minimize Max Distance to Gas Station (LeetCode 774) — Real-Valued</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/minimize-max-distance-to-gas-station/">LC 774 — Minimize Max Distance to Gas Station</a></p>
+<p><strong>Problem</strong>: Add <code>k</code> gas stations on a line to minimize the <strong>maximum</strong> gap between adjacent stations. The answer is a real number.</p>
+<p><strong>Range</strong>: <code>[0, maxGap]</code>. <strong>Predicate</strong>: <code>feasible(d)</code> = the number of extra stations needed so no gap exceeds <code>d</code> is <code>≤ k</code>. Stop by <strong>precision</strong>, not interval emptiness.</p>
+<pre><code class="language-cpp">double minmaxGasDist(vector&lt;int&gt;&amp; stations, int k) {
+    auto needed = [&amp;](double d) {
+        int count = 0;
+        for (int i = 1; i &lt; (int)stations.size(); i++)
+            count += (int)((stations[i] - stations[i-1]) / d);   // extra stations in this gap
+        return count &lt;= k;
+    };
+    double lo = 0, hi = 0;
+    for (int i = 1; i &lt; (int)stations.size(); i++) hi = max(hi, (double)(stations[i]-stations[i-1]));
+    for (int iter = 0; iter &lt; 100; iter++) {     // fixed iterations for real-valued search
+        double mid = (lo + hi) / 2;
+        if (needed(mid)) hi = mid;               // d works -&gt; try smaller
+        else lo = mid;
+    }
+    return hi;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n · iterations), <strong>Space</strong> O(1). Real-valued answer search: same recipe, but the loop runs a fixed number of halvings instead of testing <code>lo &lt; hi</code>.</li>
+</ul>
+<hr>
+<h2 id="chapter-3-binary-search-on-the-value-with-a-counting-predicate">Chapter 3: Binary Search on the Value With a Counting Predicate</h2>
+<p>For "find the k-th smallest X," binary-search the <strong>value</strong>, using a predicate <code>count(v) = how many X are ≤ v</code>. Since <code>count</code> is monotone in <code>v</code>, the smallest <code>v</code> with <code>count(v) ≥ k</code> is the k-th smallest. You search the <em>value space</em>, not an array.</p>
+<h3 id="problem-5-kth-smallest-element-in-a-sorted-matrix-leetcode-378">Problem 5: Kth Smallest Element in a Sorted Matrix (LeetCode 378)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/kth-smallest-element-in-a-sorted-matrix/">LC 378 — Kth Smallest Element in a Sorted Matrix</a></p>
+<p><strong>Problem</strong>: In a row- and column-sorted matrix, find the k-th smallest element.</p>
+<p><strong>Range</strong>: <code>[matrix[0][0], matrix[n-1][n-1]]</code>. <strong>Counting predicate</strong>: number of entries <code>≤ v</code>, computed with a staircase walk from the bottom-left in O(n).</p>
+<pre><code class="language-cpp">int kthSmallest(vector&lt;vector&lt;int&gt;&gt;&amp; m, int k) {
+    int n = m.size();
+    auto countLE = [&amp;](int v) {                  // # entries &lt;= v
+        int count = 0, r = n - 1, c = 0;         // start bottom-left
+        while (r &gt;= 0 &amp;&amp; c &lt; n) {
+            if (m[r][c] &lt;= v) { count += r + 1; c++; }   // whole column up to r qualifies
+            else r--;
+        }
+        return count;
+    };
+    int lo = m[0][0], hi = m[n-1][n-1];
+    while (lo &lt; hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (countLE(mid) &gt;= k) hi = mid;         // at least k are &lt;= mid -&gt; answer &lt;= mid
+        else lo = mid + 1;
+    }
+    return lo;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n log(range)), <strong>Space</strong> O(1). The answer <code>lo</code> is guaranteed to be an actual matrix element: the smallest value whose count reaches <code>k</code> must itself be present.</li>
+</ul>
+<h3 id="problem-6-find-k-th-smallest-pair-distance-leetcode-719">Problem 6: Find K-th Smallest Pair Distance (LeetCode 719)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/find-k-th-smallest-pair-distance/">LC 719 — Find K-th Smallest Pair Distance</a></p>
+<p><strong>Problem</strong>: Among all pairs, find the k-th smallest absolute difference.</p>
+<p><strong>Range</strong>: <code>[0, max - min]</code> after sorting. <strong>Counting predicate</strong>: number of pairs with difference <code>≤ d</code>, computed with a <strong>sliding window</strong> (two pointers) in O(n).</p>
+<pre><code class="language-cpp">int smallestDistancePair(vector&lt;int&gt;&amp; a, int k) {
+    sort(a.begin(), a.end());
+    int n = a.size();
+    auto countLE = [&amp;](int d) {                  // # pairs with difference &lt;= d
+        int count = 0, left = 0;
+        for (int right = 0; right &lt; n; right++) {
+            while (a[right] - a[left] &gt; d) left++;       // shrink window
+            count += right - left;                       // pairs ending at right
+        }
+        return count;
+    };
+    int lo = 0, hi = a.back() - a.front();
+    while (lo &lt; hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (countLE(mid) &gt;= k) hi = mid;
+        else lo = mid + 1;
+    }
+    return lo;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n log n + n log(range)), <strong>Space</strong> O(1). The counting predicate reuses the sliding-window technique — binary search on value composes beautifully with the array toolkit.</li>
+</ul>
+<h3 id="problem-7-kth-smallest-number-in-multiplication-table-leetcode-668">Problem 7: Kth Smallest Number in Multiplication Table (LeetCode 668)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/kth-smallest-number-in-multiplication-table/">LC 668 — Kth Smallest Number in Multiplication Table</a></p>
+<p><strong>Problem</strong>: In an <code>m × n</code> multiplication table, find the k-th smallest value.</p>
+<p><strong>Range</strong>: <code>[1, m·n]</code>. <strong>Counting predicate</strong>: number of entries <code>≤ v</code> = <code>sum over rows r of min(v / r, n)</code>.</p>
+<pre><code class="language-cpp">int findKthNumber(int m, int n, int k) {
+    auto countLE = [&amp;](int v) {
+        int count = 0;
+        for (int r = 1; r &lt;= m; r++) count += min(v / r, n);   // entries &lt;= v in row r
+        return count;
+    };
+    int lo = 1, hi = m * n;
+    while (lo &lt; hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (countLE(mid) &gt;= k) hi = mid;
+        else lo = mid + 1;
+    }
+    return lo;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(m log(mn)), <strong>Space</strong> O(1). The table is never materialized — you only ever <em>count</em>. This "search the value, count cheaply" pattern handles enormous virtual spaces.</li>
+</ul>
+<hr>
+<h2 id="chapter-4-rotated-arrays-with-duplicates">Chapter 4: Rotated Arrays With Duplicates</h2>
+<h3 id="problem-8-search-in-rotated-sorted-array-ii-leetcode-81">Problem 8: Search in Rotated Sorted Array II (LeetCode 81)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/search-in-rotated-sorted-array-ii/">LC 81 — Search in Rotated Sorted Array II</a></p>
+<p><strong>Problem</strong>: Like <a href="https://leetcode.com/problems/search-in-rotated-sorted-array/">LeetCode 33</a>, but duplicates are allowed. Return whether <code>target</code> exists.</p>
+<p><strong>The Core Insight</strong>: Duplicates break the "one half is sorted" test when <code>a[lo] == a[mid] == a[hi]</code> — you can't tell which side is sorted. The fix: when that ambiguity occurs, shrink both ends by one and retry. This degrades the worst case to O(n) but keeps it correct.</p>
+<pre><code class="language-cpp">bool search(vector&lt;int&gt;&amp; a, int target) {
+    int lo = 0, hi = a.size() - 1;
+    while (lo &lt;= hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (a[mid] == target) return true;
+        if (a[lo] == a[mid] &amp;&amp; a[mid] == a[hi]) { lo++; hi--; continue; }  // ambiguous -&gt; shrink
+        if (a[lo] &lt;= a[mid]) {                       // left half sorted
+            if (a[lo] &lt;= target &amp;&amp; target &lt; a[mid]) hi = mid - 1;
+            else lo = mid + 1;
+        } else {                                     // right half sorted
+            if (a[mid] &lt; target &amp;&amp; target &lt;= a[hi]) lo = mid + 1;
+            else hi = mid - 1;
+        }
+    }
+    return false;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(log n) average, <strong>O(n)</strong> worst (all duplicates), <strong>Space</strong> O(1). Knowing <em>why</em> duplicates force the fallback — and that it costs the log guarantee — is the interview point.</li>
+</ul>
+<hr>
+<h2 id="chapter-5-interactive-mountain-search">Chapter 5: Interactive Mountain Search</h2>
+<h3 id="problem-9-find-in-mountain-array-leetcode-1095">Problem 9: Find in Mountain Array (LeetCode 1095)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/find-in-mountain-array/">LC 1095 — Find in Mountain Array</a></p>
+<p><strong>Problem</strong>: A mountain array (strictly up then strictly down) accessed only via <code>get(i)</code>. Find the smallest index of <code>target</code>, minimizing <code>get</code> calls.</p>
+<p><strong>The Core Insight</strong>: Three binary searches. (1) Find the peak (slope search). (2) Binary-search the <strong>ascending</strong> left side (normal order). (3) If not found, binary-search the <strong>descending</strong> right side (reversed comparisons). Check the left side first to get the smallest index.</p>
+<pre><code class="language-cpp">int findInMountainArray(int target, MountainArray&amp; arr) {
+    int n = arr.length();
+    // 1. Find the peak.
+    int lo = 0, hi = n - 1;
+    while (lo &lt; hi) { int mid = lo+(hi-lo)/2; if (arr.get(mid) &lt; arr.get(mid+1)) lo = mid+1; else hi = mid; }
+    int peak = lo;
+    // 2. Search ascending left side [0, peak].
+    lo = 0; hi = peak;
+    while (lo &lt;= hi) {
+        int mid = lo+(hi-lo)/2; int v = arr.get(mid);
+        if (v == target) return mid;
+        else if (v &lt; target) lo = mid+1; else hi = mid-1;
+    }
+    // 3. Search descending right side (peak, n-1].
+    lo = peak+1; hi = n-1;
+    while (lo &lt;= hi) {
+        int mid = lo+(hi-lo)/2; int v = arr.get(mid);
+        if (v == target) return mid;
+        else if (v &gt; target) lo = mid+1; else hi = mid-1;   // reversed for descending
+    }
+    return -1;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(log n), <strong>Space</strong> O(1). Composing three binary searches — and flipping the comparator for the descending side — is the whole task.</li>
+</ul>
+<hr>
+<h2 id="chapter-6-ternary-search-unimodal-optimization">Chapter 6: Ternary Search (Unimodal Optimization)</h2>
+<p>Binary search needs a monotone predicate. For a <strong>unimodal</strong> function (strictly increases then strictly decreases, with a single maximum), use <strong>ternary search</strong>: probe two interior points to discard a third of the range each step.</p>
+<pre><code class="language-cpp">double ternarySearchMax(double lo, double hi, function&lt;double(double)&gt; f) {
+    for (int iter = 0; iter &lt; 200; iter++) {     // ~ (2/3)^200 shrink -&gt; tiny interval
+        double m1 = lo + (hi - lo) / 3;
+        double m2 = hi - (hi - lo) / 3;
+        if (f(m1) &lt; f(m2)) lo = m1;              // max is to the right of m1
+        else hi = m2;                            // max is to the left of m2
+    }
+    return (lo + hi) / 2;                        // the maximizing argument
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(log(range) · cost of f), <strong>Space</strong> O(1). Use it for "maximize a function that rises then falls" — projectile ranges, cost curves with one optimum, geometric optimization. The integer version exists too but is fiddlier at the boundary; the real-valued fixed-iteration form is cleanest. (Note: ternary search needs <em>strict</em> unimodality — a flat region can mislead it.)</li>
+</ul>
+<hr>
+<h2 id="chapter-7-practice-problems-summary">Chapter 7: Practice Problems Summary</h2>
+<h3 id="hard-advanced-problems">Hard / Advanced Problems</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>LeetCode</th>
+<th>Technique</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Median of Two Sorted Arrays</td>
+<td>4</td>
+<td>partition search</td>
+</tr>
+<tr>
+<td>Split Array Largest Sum</td>
+<td>410</td>
+<td>minimize the maximum</td>
+</tr>
+<tr>
+<td>Magnetic Force Between Two Balls</td>
+<td>1552</td>
+<td>maximize the minimum</td>
+</tr>
+<tr>
+<td>Minimize Max Distance to Gas Station</td>
+<td>774</td>
+<td>real-valued answer search</td>
+</tr>
+<tr>
+<td>Kth Smallest in a Sorted Matrix</td>
+<td>378</td>
+<td>search value + count (staircase)</td>
+</tr>
+<tr>
+<td>Find K-th Smallest Pair Distance</td>
+<td>719</td>
+<td>search value + count (window)</td>
+</tr>
+<tr>
+<td>Kth Smallest in Multiplication Table</td>
+<td>668</td>
+<td>search value + count (per row)</td>
+</tr>
+<tr>
+<td>Search in Rotated Sorted Array II</td>
+<td>81</td>
+<td>rotated + duplicate fallback</td>
+</tr>
+<tr>
+<td>Find in Mountain Array</td>
+<td>1095</td>
+<td>peak + two ordered searches</td>
+</tr>
+<tr>
+<td>(unimodal max)</td>
+<td>—</td>
+<td>ternary search</td>
+</tr>
+</tbody>
+</table>
+<h3 id="stretch-goals">Stretch Goals</h3>
+<ul>
+<li>Find Minimum in Rotated Sorted Array II (154) — duplicates</li>
+<li>Maximum Average Subarray II (644) — real-valued parametric search</li>
+<li>Median of a row-wise sorted matrix — search value + count</li>
+<li>Minimum Time to Complete Trips (2187) — answer search</li>
+<li>Path With Maximum Minimum Value (1102) — maximize the minimum (BS + BFS)</li>
+<li>Aggressive Cows / Book Allocation (classic) — the canonical min-max / max-min pair</li>
+</ul>
+<hr>
+<h2 id="summary-advanced-technique-selection-guide">Summary: Advanced Technique Selection Guide</h2>
+<table>
+<thead>
+<tr>
+<th>When you see…</th>
+<th>Reach for…</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>median / k-th across two sorted arrays</td>
+<td><strong>partition search</strong> on the smaller array (Ch. 1)</td>
+</tr>
+<tr>
+<td>"minimize the largest piece" (split, ship)</td>
+<td>answer search, predicate counts pieces (Ch. 2)</td>
+</tr>
+<tr>
+<td>"maximize the smallest gap" (place items)</td>
+<td>answer search, <strong>round up + <code>lo = mid</code></strong> (Ch. 2)</td>
+</tr>
+<tr>
+<td>real-number answer</td>
+<td>answer search with <strong>fixed iteration count</strong> (Ch. 2)</td>
+</tr>
+<tr>
+<td>"k-th smallest value" in a big/virtual space</td>
+<td><strong>search the value, count ≤ v cheaply</strong> (Ch. 3)</td>
+</tr>
+<tr>
+<td>rotated array <strong>with duplicates</strong></td>
+<td>rotated search + shrink-both-ends fallback (Ch. 4)</td>
+</tr>
+<tr>
+<td>target in a mountain array</td>
+<td>peak search + two ordered binary searches (Ch. 5)</td>
+</tr>
+<tr>
+<td>maximize a <strong>rise-then-fall</strong> function</td>
+<td><strong>ternary search</strong> (Ch. 6)</td>
+</tr>
+</tbody>
+</table>
+<p>The meta-lesson of Part 5: there's no new <em>core</em> idea up here — it's the boundary template and the answer-search recipe, applied to a partition, a min-max objective, or a value space with a counting predicate. Fluency with Parts 2–4 is exactly what makes these click.</p>
+<hr>
+<h2 id="whats-next-in-part-6">What's Next in Part 6</h2>
+<p>Part 6 turns all of this into interview performance: a 5-minute problem-analysis framework, a flowchart from phrasing to template, the template library you can reproduce from memory, the complexity cheat sheet, the seven binary-search bugs that sink most candidates (off-by-one, infinite loops, overflow, wrong rounding), scripts for thinking out loud, and a phased study plan. Read it the week before any interview.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/binary_search/part5.html">Mark as read</button></div>
+<nav class="band pn"><a href="part4.html"><span>Previous</span>Binary Search Mastery Guide — Part 4: Medium Problems</a><a href="part6.html"><span>Next</span>Binary Search Mastery Guide — Part 6: Interview Strategy &amp; Quick Reference</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

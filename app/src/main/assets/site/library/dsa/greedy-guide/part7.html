@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Greedy — Part 7: Recognition Training + CSES/CF Ladder</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Greedy</p><h1>Greedy — Part 7: Recognition Training + CSES/CF Ladder</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/greedy-guide/part-07"</p>
+<hr>
+<h1 id="greedy-part-7-recognition-training-csescf-ladder">Greedy — Part 7: Recognition Training + CSES/CF Ladder</h1>
+<blockquote>
+<p>Greedy is unique among patterns: the hard part isn't implementing it, it's <strong>trusting it</strong> — and knowing when <em>not</em> to. Codeforces Div. 2 B/C is essentially a greedy-recognition exam. This part trains (a) the greedy smell, (b) the disproof reflex, (c) the standard exchange arguments.</p>
+</blockquote>
+<hr>
+<h2 id="71-recognition-signals">7.1 Recognition signals</h2>
+<p><strong>Greedy smells:</strong></p>
+<ul>
+<li>Sorting the input by <em>something</em> makes the decision at each element obvious.</li>
+<li>"Minimum number of operations" where each operation has an obviously dominant choice.</li>
+<li>Deadlines, exchange-one-for-another, "always take the largest that fits."</li>
+<li>The constraints are too big for DP (n ≤ 2·10⁵ with values 10⁹ → no DP table fits) — CF setters use constraints to <em>force</em> greedy.</li>
+</ul>
+<p><strong>The disproof reflex (do this BEFORE trusting greedy):</strong></p>
+<ol>
+<li>Try to build a 4–6 element counterexample where the local best choice loses globally.</li>
+<li>Coin change {1,3,4} target 6: greedy 4+1+1=3 coins, optimal 3+3=2. Ten seconds of this saves a wrong submission.</li>
+<li>If no counterexample after honest effort → sketch the <strong>exchange argument</strong>: "take any optimal solution; if it differs from greedy at the first decision, swap in the greedy choice — the solution gets no worse." If the swap can hurt, greedy is wrong.</li>
+</ol>
+<p><strong>The standard greedy families (know these proofs once, reuse forever):</strong></p>
+<ul>
+<li><strong>Earliest end first</strong> (interval scheduling) — exchange: greedy's pick ends no later, so anything compatible with optimal's pick is compatible with greedy's.</li>
+<li><strong>Largest first with a budget/exchange</strong> (heap greedy — see heaps Part 7).</li>
+<li><strong>Deadline greedy</strong> (Job sequencing: take best profits, latest slot ≤ deadline).</li>
+<li><strong>Huffman-style pairing</strong> (always merge smallest two).</li>
+<li><strong>Lexicographic construction</strong> (build answer left-to-right, always pick smallest feasible char — feasibility check is the whole problem).</li>
+</ul>
+<p><strong>Anti-signals (it's DP, not greedy):</strong></p>
+<ul>
+<li>Choices interact across the sequence (taking item i restricts item j non-locally).</li>
+<li>"Count the ways" — greedy never counts; only DP counts.</li>
+<li>You found a counterexample. Believe it. It's DP (or flow, or something else).</li>
+</ul>
+<hr>
+<h2 id="72-disguise-gallery">7.2 Disguise gallery</h2>
+<p><strong>D1.</strong> <em>"n kids with greed factors, m cookies with sizes; maximize satisfied kids."</em>
+→ Sort both, two pointers, smallest cookie that satisfies the least greedy kid. Matching greedy (<a href="https://leetcode.com/problems/assign-cookies/">LC 455</a>).</p>
+<p><strong>D2.</strong> <em>"You must charge your phone using n powerbanks with capacities; each plug-in wastes 1 unit. Minimize plug-ins."</em>
+→ Take largest first until covered — dominance greedy. Any "min count of items to reach a total" with free choice = sort desc.</p>
+<p><strong>D3.</strong> <em>"A string of ( and ); min insertions to balance."</em>
+→ Counter greedy: track open balance, fix deficits immediately. No stack contents needed.</p>
+<p><strong>D4.</strong> <em>"n jobs, each with deadline and profit, one job per day; maximize profit."</em>
+→ Sort by profit desc, place in latest free slot ≤ deadline (or: sort by deadline + min-heap exchange). Two provable greedies for one problem — knowing both is expert-tier.</p>
+<p><strong>D5.</strong> <em>"Distribute candies so each child with a higher rating than a neighbor gets more candies; minimize total."</em>
+→ Two passes (left-to-right, right-to-left, take max). "Local constraint both directions" = two-pass greedy (<a href="https://leetcode.com/problems/candy/">LC 135</a>).</p>
+<p><strong>D6.</strong> <em>"Make the array non-decreasing by decrementing elements; is it possible / min ops?"</em> (CF staple)
+→ Process right-to-left, each element capped by its right neighbor. Direction-of-processing IS the insight in half of CF greedy problems.</p>
+<hr>
+<h2 id="73-the-ladder">7.3 The ladder</h2>
+<h3 id="tier-1-cses-clean">Tier 1 — CSES / clean</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1629">CSES — Movie Festival</a></td>
+<td>earliest-end (the proof you must know cold)</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1630">CSES — Tasks and Deadlines</a></td>
+<td>sort by duration — derive why via the exchange argument</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1074">CSES — Stick Lengths</a></td>
+<td>median minimizes Σ</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1084">CSES — Apartments</a></td>
+<td>two-pointer matching (D1 shape)</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1090">CSES — Ferris Wheel</a></td>
+<td>pair smallest with largest that fits</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tier-2-the-cf-div-2-bc-gauntlet-recognition-under-pressure">Tier 2 — the CF Div. 2 B/C gauntlet (recognition under pressure)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Rating</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/1352/B">CF 1352B</a> — Same Parity Summands</td>
+<td>1200</td>
+<td>constructive greedy (build the answer)</td>
+</tr>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/1543/B">CF 1543B</a> / any "min ops to equalize"</td>
+<td>~1000–1300</td>
+<td>direction-of-processing (D6 family)</td>
+</tr>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/1690/E">CF 1690E</a> — Price Maximization</td>
+<td>1400</td>
+<td>pairing remainders greedily</td>
+</tr>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/1029/B">CF 1029B</a> — Creating the Contest</td>
+<td>1100</td>
+<td>scan greedy with a running run-length</td>
+</tr>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/545/C">CF 545C</a> — Woodcutters</td>
+<td>1500</td>
+<td>left-fall-first greedy + exchange proof</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tier-3-expert">Tier 3 — expert</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://leetcode.com/problems/candy/">LC 135</a> — Candy</td>
+<td>two-pass (D5)</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/task-scheduler/">LC 621</a> — Task Scheduler</td>
+<td>frequency math greedy — derive the formula, don't memorize</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/patching-array/">LC 330</a> — Patching Array</td>
+<td>"reachable prefix" invariant greedy (brutal recognition)</td>
+</tr>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/3/D">CF 3D</a> — Least Cost Bracket Sequence (~2600, optional)</td>
+<td>greedy + heap regret — the regret pattern's origin</td>
+</tr>
+<tr>
+<td>Job Sequencing (D4) both ways</td>
+<td>two proofs, one problem</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="74-self-test">7.4 Self-test</h2>
+<ul>
+<li>[ ] Before every greedy submission you spent ≥30s hunting a counterexample.</li>
+<li>[ ] You can recite the earliest-end exchange argument in 3 sentences.</li>
+<li>[ ] You caught at least one ladder problem that <em>looked</em> greedy but was DP (write it in the burn list).</li>
+<li>[ ] "Process from which direction?" is a question you now ask automatically.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/greedy-guide/part7.html">Mark as read</button></div>
+<nav class="band pn"><a href="part6.html"><span>Previous</span>Greedy Algorithms — Part 6: Interview Strategy &amp; Quick Reference</a><a href="readme.html"><span>Next</span>Greedy Algorithms — Complete Interview Guide</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Time: O(n log n), Space: O(n)</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../../practice/">Practice</a><a href="../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / Pattern guides and checklists / Guides</p><h1>Time: O(n log n), Space: O(n)</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: list
+tags: []</p>
+<hr>
+<p><strong>The greedy approach works when making locally optimal choices leads to a globally optimal solution—but knowing when that property holds separates competent programmers from expert problem-solvers.</strong> This guide provides the mental framework, proof techniques, and pattern recognition skills needed to confidently identify, solve, and verify greedy problems. You'll learn not just <em>what</em> greedy algorithms do, but <em>why</em> they work, <em>when</em> they fail, and <em>how</em> to prove correctness.</p>
+<hr>
+<h2 id="part-1-foundations-of-greedy-thinking">Part 1: Foundations of greedy thinking</h2>
+<h3 id="what-makes-a-problem-greedy-able">What makes a problem "greedy-able"</h3>
+<p>Two essential properties must hold for greedy to produce optimal solutions:</p>
+<p><strong>Greedy Choice Property</strong>: A globally optimal solution can be reached by making locally optimal choices at each step. You can safely commit to the best-looking option right now without worrying you'll regret it later. Formally: there exists an optimal solution that includes the greedy choice made at the first step.</p>
+<p><strong>Optimal Substructure</strong>: An optimal solution contains within it optimal solutions to subproblems. This property is shared with dynamic programming, but the critical difference lies in <em>how</em> each approach exploits it:</p>
+<table>
+<thead>
+<tr>
+<th>Aspect</th>
+<th>Greedy</th>
+<th>Dynamic Programming</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Decision timing</td>
+<td>Makes choice BEFORE solving subproblems</td>
+<td>Solves all subproblems FIRST, then chooses</td>
+</tr>
+<tr>
+<td>Subproblem count</td>
+<td>Single subproblem after each choice</td>
+<td>Multiple overlapping subproblems</td>
+</tr>
+<tr>
+<td>Backtracking</td>
+<td>Never reconsiders choices</td>
+<td>Considers all possibilities implicitly</td>
+</tr>
+<tr>
+<td>Typical complexity</td>
+<td>O(n) or O(n log n)</td>
+<td>Often O(n²) or O(n·W)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The "No Regret" Principle</strong>: A problem is greedy-able when each choice can be made with <strong>zero possibility of regret</strong>—the local optimal choice never needs reconsideration to achieve the global optimum.</p>
+<h3 id="the-mental-framework-for-approaching-greedy-problems">The mental framework for approaching greedy problems</h3>
+<p>When encountering a new problem, ask yourself these questions:</p>
+<ol>
+<li><strong>Can I sort by something meaningful?</strong> Most greedy solutions involve sorting by deadline, ratio, end time, or some derived quantity.</li>
+<li><strong>Is there a "no regret" criterion?</strong> Can I make a choice that I'm certain won't hurt me later?</li>
+<li><strong>What happens after one choice?</strong> Does the problem become a smaller instance of the same problem?</li>
+<li><strong>Does every choice seem independent?</strong> Or do early choices constrain later options in complex ways?</li>
+<li><strong>Can I find a counterexample in 30 seconds?</strong> Try small cases (n=3,4,5) with adversarial inputs.</li>
+</ol>
+<p><strong>Quick Verification Strategies</strong>:</p>
+<ul>
+<li><strong>The "What If" Test</strong>: "What if I didn't take the greedy choice?" Can I always find an equally good or worse alternative?</li>
+<li><strong>The Exchange Intuition</strong>: "If the optimal solution differs from greedy, can I swap their differing elements without hurting optimality?"</li>
+<li><strong>The Counter-example Hunt</strong>: Spend 2-3 minutes trying to break your greedy. If you can't break it and it seems natural, it's probably correct.</li>
+</ul>
+<hr>
+<h2 id="part-2-proof-techniques-that-build-confidence">Part 2: Proof techniques that build confidence</h2>
+<h3 id="exchange-argument-most-versatile">Exchange argument (most versatile)</h3>
+<p>The exchange argument shows that any optimal solution can be incrementally transformed into the greedy solution without degrading quality.</p>
+<p><strong>Step-by-Step Framework</strong>:</p>
+<ol>
+<li><strong>Define solutions</strong>: Let G = {g₁, g₂, ..., gₖ} be the greedy solution, O = {o₁, o₂, ..., oₘ} be an arbitrary optimal solution</li>
+<li><strong>Compare solutions</strong>: If G ≠ O, identify where they differ—either an element in O not in G, or two elements in different order</li>
+<li><strong>Exchange pieces</strong>: Transform O by swapping some piece of O for some piece of G; prove this doesn't worsen O's cost</li>
+<li><strong>Iterate</strong>: Repeated exchanges converge G and O; since O was optimal and we never worsened it, G must also be optimal</li>
+</ol>
+<p><strong>Example for Activity Selection</strong>:</p>
+<ul>
+<li>If activity o₁ in optimal solution has later finish time than greedy choice a₁</li>
+<li>Replace o₁ with a₁ in optimal solution</li>
+<li>Since a₁ finishes earlier, it doesn't conflict with o₂, o₃, ...</li>
+<li>New solution is still optimal and closer to greedy</li>
+<li>Continue until solutions match</li>
+</ul>
+<p><strong>Common Pitfall</strong>: Don't use proof by contradiction assuming G ≠ O—there may be multiple optimal solutions!</p>
+<h3 id="greedy-stays-ahead-argument">"Greedy stays ahead" argument</h3>
+<p>Show that at every step, the greedy solution is at least as good as any optimal solution by some measure.</p>
+<p><strong>Framework</strong>:</p>
+<ol>
+<li>Define measurements m₁(X), m₂(X), ..., mₙ(X) for solutions</li>
+<li>Prove by induction: mᵢ(Greedy) ≥ mᵢ(Optimal) for all i</li>
+<li>Use the "stays ahead" fact to prove optimality</li>
+</ol>
+<p><strong>Example for Activity Selection</strong>: The finish time of the i-th selected activity in greedy is always ≤ the finish time of the i-th activity in any optimal solution. Therefore, greedy can fit at least as many activities.</p>
+<h3 id="structural-bounds-argument">Structural bounds argument</h3>
+<p>Prove a lower/upper bound that any valid solution cannot exceed, then show greedy achieves this bound exactly. This is the foundation of Huffman coding's optimality proof.</p>
+<hr>
+<h2 id="part-3-when-greedy-failscritical-counter-examples">Part 3: When greedy fails—critical counter-examples</h2>
+<h3 id="warning-signs-that-greedy-might-fail">Warning signs that greedy might fail</h3>
+<ol>
+<li><strong>Dependencies between choices</strong>: Choosing item X affects which other items are valid later</li>
+<li><strong>Non-uniform impact</strong>: Different choices have cascading effects of different magnitudes</li>
+<li><strong>Need for "global view"</strong>: Optimal solution requires comparing distant elements</li>
+<li><strong>Missing divisibility</strong>: In coin-type problems, larger denominations aren't multiples of smaller ones</li>
+<li><strong>Discrete vs continuous</strong>: When you can't take partial items/values</li>
+</ol>
+<h3 id="classic-comparison-01-knapsack-vs-fractional-knapsack">Classic comparison: 0/1 knapsack vs fractional knapsack</h3>
+<p><strong>Fractional Knapsack (Greedy Works)</strong>: Sort by value/weight ratio, take highest ratio first. Time: O(n log n).</p>
+<p><strong>Why Greedy Works</strong>: Taking the highest value-per-weight item first never prevents a better solution—you can always adjust fractions.</p>
+<p><strong>0/1 Knapsack (Greedy Fails)</strong>: Items are indivisible; must use DP.</p>
+<p><strong>Counter-example</strong>:</p>
+<pre><code>Capacity W = 10
+Item 1: weight=6, value=30 (ratio=5)
+Item 2: weight=5, value=20 (ratio=4)
+Item 3: weight=5, value=20 (ratio=4)
+
+Greedy (by ratio): Takes Item 1 → value=30, can't fit others
+Optimal: Takes Items 2+3 → value=40
+</code></pre>
+<h3 id="coin-change-when-greedy-works-and-when-it-doesnt">Coin change: when greedy works and when it doesn't</h3>
+<p><strong>Canonical systems (US coins: 1,5,10,25)</strong>: Greedy works—each larger denomination divides evenly into smaller ones.</p>
+<p><strong>Arbitrary denominations</strong>: Greedy fails.</p>
+<p><strong>Counter-example</strong>: Coins = {1, 3, 4}, Amount = 6</p>
+<ul>
+<li>Greedy: 4 + 1 + 1 = 3 coins</li>
+<li>Optimal: 3 + 3 = 2 coins</li>
+</ul>
+<p><strong>Why Greedy Fails</strong>: The largest coin might "block" better combinations. Currency systems are specifically designed to avoid this!</p>
+<hr>
+<h2 id="part-4-interval-and-scheduling-problems">Part 4: Interval and scheduling problems</h2>
+<h3 id="activity-selectionthe-foundational-problem">Activity selection—the foundational problem</h3>
+<p><strong>Problem</strong>: Given n activities with start and finish times, find maximum non-overlapping activities.</p>
+<p><strong>Algorithm</strong>: Sort by <strong>finish time</strong> (ascending), select the first activity, then for each subsequent activity, select if its start time ≥ last selected finish time.</p>
+<pre><code class="language-python">def activity_selection(activities):
+    activities.sort(key=lambda x: x[1])  # Sort by finish time
+    selected = [activities[0]]
+    last_finish = activities[0][1]
+
+    for start, finish in activities[1:]:
+        if start &gt;= last_finish:
+            selected.append((start, finish))
+            last_finish = finish
+    return selected
+# Time: O(n log n), Space: O(n)
+</code></pre>
+<p><strong>Why Sorting by End Time Works</strong>: The activity with earliest finish time leaves maximum room for subsequent activities. Any optimal solution can be transformed to use this greedy choice without loss.</p>
+<p><strong>Why Sorting by Start Time Fails</strong>:</p>
+<pre><code>Activities: [(0, 100), (1, 2), (3, 4)]
+By start time: Select (0,100) → blocks all others → 1 activity
+Optimal: Select (1,2), (3,4) → 2 activities
+</code></pre>
+<p><strong>Why Sorting by Duration Fails</strong>:</p>
+<pre><code>Activities: [(1, 9), (8, 11), (10, 20)]
+By duration: Select (8,11) first → blocks both others → 1 activity  
+Optimal: Select (1,9), (10,20) → 2 activities
+</code></pre>
+<h3 id="meeting-rooms-iiminimum-resources-needed">Meeting rooms II—minimum resources needed</h3>
+<p><strong>Problem</strong>: Find minimum conference rooms for all meetings.</p>
+<p><strong>Approach 1: Min-Heap of End Times</strong></p>
+<pre><code class="language-python">import heapq
+
+def minMeetingRooms(intervals):
+    if not intervals: return 0
+    intervals.sort(key=lambda x: x[0])
+    heap = []
+    heapq.heappush(heap, intervals[0][1])
+
+    for i in range(1, len(intervals)):
+        if intervals[i][0] &gt;= heap[0]:
+            heapq.heappop(heap)
+        heapq.heappush(heap, intervals[i][1])
+    return len(heap)
+# Time: O(n log n), Space: O(n)
+</code></pre>
+<p><strong>Approach 2: Sweep Line</strong></p>
+<pre><code class="language-python">def minMeetingRooms(intervals):
+    events = []
+    for start, end in intervals:
+        events.append((start, +1))
+        events.append((end, -1))
+    events.sort(key=lambda x: (x[0], x[1]))
+
+    count = max_count = 0
+    for time, delta in events:
+        count += delta
+        max_count = max(max_count, count)
+    return max_count
+</code></pre>
+<h3 id="non-overlapping-intervals-minimum-removals">Non-overlapping intervals (minimum removals)</h3>
+<p><strong>Key Insight</strong>: Finding minimum removals = finding maximum non-overlapping intervals, then subtracting from total.</p>
+<pre><code class="language-python">def eraseOverlapIntervals(intervals):
+    intervals.sort(key=lambda x: x[1])
+    kept, last_end = 1, intervals[0][1]
+
+    for i in range(1, len(intervals)):
+        if intervals[i][0] &gt;= last_end:
+            kept += 1
+            last_end = intervals[i][1]
+    return len(intervals) - kept
+# Time: O(n log n), Space: O(1)
+</code></pre>
+<h3 id="when-interval-problems-need-dp-weighted-scheduling">When interval problems need DP: weighted scheduling</h3>
+<p><strong>Problem</strong>: Each interval has a weight/value. Maximize total value of non-overlapping intervals.</p>
+<p><strong>Why Greedy Fails</strong>:</p>
+<pre><code>Intervals: [(0, 3, weight=1), (2, 5, weight=100), (4, 6, weight=1)]
+Greedy (earliest end): Selects (0,3) and (4,6) → Total: 2
+Optimal: Select (2,5) → Total: 100
+</code></pre>
+<p><strong>DP Solution Required</strong>: Use <code>dp[i] = max(dp[i-1], weight[i] + dp[p[i]])</code> where p[i] is the largest compatible predecessor.</p>
+<h3 id="interval-pattern-recognition-guide">Interval pattern recognition guide</h3>
+<table>
+<thead>
+<tr>
+<th>Problem Type</th>
+<th>Sort By</th>
+<th>Time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Max non-overlapping</td>
+<td>End time</td>
+<td>O(n log n)</td>
+</tr>
+<tr>
+<td>Minimum removals</td>
+<td>End time</td>
+<td>O(n log n)</td>
+</tr>
+<tr>
+<td>Minimum resources (rooms)</td>
+<td>Start time + heap</td>
+<td>O(n log n)</td>
+</tr>
+<tr>
+<td>Cover range [0, T]</td>
+<td>Start time</td>
+<td>O(n log n)</td>
+</tr>
+<tr>
+<td>Check feasibility (capacity)</td>
+<td>Sweep line</td>
+<td>O(n log n)</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-5-array-greedy-patterns">Part 5: Array greedy patterns</h2>
+<h3 id="jump-game-familytracking-reachability">Jump game family—tracking reachability</h3>
+<p><strong>Jump Game I</strong> (Can you reach the end?):</p>
+<pre><code class="language-python">def canJump(nums):
+    max_reach = 0
+    for i in range(len(nums)):
+        if i &gt; max_reach: return False
+        max_reach = max(max_reach, i + nums[i])
+    return True
+# Time: O(n), Space: O(1)
+</code></pre>
+<p><strong>Jump Game II</strong> (Minimum jumps):</p>
+<pre><code class="language-python">def jump(nums):
+    jumps, current_end, farthest = 0, 0, 0
+    for i in range(len(nums) - 1):
+        farthest = max(farthest, i + nums[i])
+        if i == current_end:
+            jumps += 1
+            current_end = farthest
+    return jumps
+# Time: O(n), Space: O(1)
+</code></pre>
+<p><strong>Why Greedy Works</strong>: At each "level" of jumps, we greedily extend to the farthest reachable point. The optimal strategy is to always position yourself where the next jump can reach furthest.</p>
+<h3 id="gas-stationcircular-greedy">Gas station—circular greedy</h3>
+<p><strong>Problem</strong>: Find starting station for circular route where gas[i] is fuel gained and cost[i] is fuel to next station.</p>
+<p><strong>Key Insights</strong>:</p>
+<ol>
+<li>If total gas ≥ total cost, solution exists</li>
+<li>If you fail at position i starting from s, no position between s and i can be valid</li>
+</ol>
+<pre><code class="language-python">def canCompleteCircuit(gas, cost):
+    total_tank, curr_tank, start = 0, 0, 0
+    for i in range(len(gas)):
+        total_tank += gas[i] - cost[i]
+        curr_tank += gas[i] - cost[i]
+        if curr_tank &lt; 0:
+            start = i + 1
+            curr_tank = 0
+    return start if total_tank &gt;= 0 else -1
+# Time: O(n), Space: O(1)
+</code></pre>
+<h3 id="candy-distributiontwo-pass-greedy">Candy distribution—two-pass greedy</h3>
+<p><strong>Problem</strong>: Each child gets ≥1 candy; higher-rated children get more than neighbors.</p>
+<p><strong>Why Two Passes Required</strong>: A single pass can't handle bidirectional constraints. Consider [1, 0, 2]—child at index 0 needs 2 candies (greater than right neighbor), but we can't know this looking only left-to-right.</p>
+<pre><code class="language-python">def candy(ratings):
+    n = len(ratings)
+    candies = [1] * n
+
+    for i in range(1, n):  # Left to right
+        if ratings[i] &gt; ratings[i - 1]:
+            candies[i] = candies[i - 1] + 1
+
+    for i in range(n - 2, -1, -1):  # Right to left
+        if ratings[i] &gt; ratings[i + 1]:
+            candies[i] = max(candies[i], candies[i + 1] + 1)
+    return sum(candies)
+# Time: O(n), Space: O(n)
+</code></pre>
+<h3 id="stock-problems-when-greedy-works-vs-needs-dp">Stock problems: when greedy works vs needs DP</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Approach</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>I</strong> (one transaction)</td>
+<td>Greedy: track min price</td>
+<td>Simple prefix min</td>
+</tr>
+<tr>
+<td><strong>II</strong> (unlimited)</td>
+<td>Greedy: sum positive deltas</td>
+<td>Every upswing is profit</td>
+</tr>
+<tr>
+<td><strong>III</strong> (2 transactions)</td>
+<td>DP</td>
+<td>Need state tracking</td>
+</tr>
+<tr>
+<td><strong>IV</strong> (k transactions)</td>
+<td>DP</td>
+<td>General state machine</td>
+</tr>
+<tr>
+<td><strong>With Cooldown</strong></td>
+<td>DP</td>
+<td>Constraint creates dependency</td>
+</tr>
+<tr>
+<td><strong>With Fee</strong></td>
+<td>DP</td>
+<td>Fee changes decision boundary</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Stock II (Unlimited Transactions)</strong>:</p>
+<pre><code class="language-python">def maxProfit(prices):
+    return sum(max(0, prices[i] - prices[i-1]) for i in range(1, len(prices)))
+</code></pre>
+<h3 id="kadanes-algorithm-as-greedy">Kadane's algorithm as greedy</h3>
+<p><strong>Why Kadane's is Greedy</strong>: At each position, make the locally optimal choice—extend the current subarray OR start fresh. If <code>current_sum</code> becomes negative, it's better to restart because a negative sum drags down any future subarray.</p>
+<pre><code class="language-python">def maxSubArray(nums):
+    max_sum = current_sum = nums[0]
+    for num in nums[1:]:
+        current_sum = max(num, current_sum + num)
+        max_sum = max(max_sum, current_sum)
+    return max_sum
+# Time: O(n), Space: O(1)
+</code></pre>
+<p><strong>Maximum Product Subarray is NOT Greedy</strong>: Requires tracking both max AND min because negative × negative = positive.</p>
+<hr>
+<h2 id="part-6-sorting-based-greedy-patterns">Part 6: Sorting-based greedy patterns</h2>
+<h3 id="pattern-sort-two-pointers">Pattern: Sort + two pointers</h3>
+<p><strong>Assign Cookies</strong>: Assign smallest sufficient cookie to least greedy child.</p>
+<pre><code class="language-python">def findContentChildren(g, s):
+    g.sort(); s.sort()
+    child = cookie = 0
+    while child &lt; len(g) and cookie &lt; len(s):
+        if s[cookie] &gt;= g[child]: child += 1
+        cookie += 1
+    return child
+</code></pre>
+<p><strong>Boats to Save People</strong>: Pair heaviest with lightest.</p>
+<pre><code class="language-python">def numRescueBoats(people, limit):
+    people.sort()
+    left, right, boats = 0, len(people) - 1, 0
+    while left &lt;= right:
+        if people[left] + people[right] &lt;= limit: left += 1
+        right -= 1
+        boats += 1
+    return boats
+</code></pre>
+<h3 id="pattern-sort-by-custom-key-differencepriority">Pattern: Sort by custom key (difference/priority)</h3>
+<p><strong>Two City Scheduling</strong>: Sort by "benefit of choosing city A over B".</p>
+<pre><code class="language-python">def twoCitySchedCost(costs):
+    costs.sort(key=lambda x: x[0] - x[1])
+    n = len(costs) // 2
+    return sum(costs[i][0] for i in range(n)) + sum(costs[i][1] for i in range(n, 2*n))
+</code></pre>
+<h3 id="pattern-sort-greedy-insertion">Pattern: Sort + greedy insertion</h3>
+<p><strong>Queue Reconstruction by Height</strong>: Process tallest first; when inserting, shorter people don't affect k-count of taller people.</p>
+<pre><code class="language-python">def reconstructQueue(people):
+    people.sort(key=lambda x: (-x[0], x[1]))
+    result = []
+    for person in people:
+        result.insert(person[1], person)
+    return result
+</code></pre>
+<h3 id="pattern-frequency-counting-greedy">Pattern: Frequency counting + greedy</h3>
+<p><strong>Task Scheduler</strong>: Most frequent task dictates minimum time.</p>
+<pre><code class="language-python">def leastInterval(tasks, n):
+    freq = Counter(tasks)
+    max_freq = max(freq.values())
+    max_count = sum(1 for f in freq.values() if f == max_freq)
+    return max(len(tasks), (max_freq - 1) * (n + 1) + max_count)
+</code></pre>
+<p><strong>Partition Labels</strong>: Each character must be in exactly one partition.</p>
+<pre><code class="language-python">def partitionLabels(s):
+    last = {c: i for i, c in enumerate(s)}
+    result, start, end = [], 0, 0
+    for i, c in enumerate(s):
+        end = max(end, last[c])
+        if i == end:
+            result.append(end - start + 1)
+            start = i + 1
+    return result
+</code></pre>
+<hr>
+<h2 id="part-7-string-greedy-with-monotonic-stack">Part 7: String greedy with monotonic stack</h2>
+<h3 id="remove-k-digitsthe-foundational-pattern">Remove K digits—the foundational pattern</h3>
+<p><strong>The "Aha Moment"</strong>: To make the smallest number, we want smaller digits in higher (leftward) positions. When we see a digit smaller than the previous one, remove the previous larger digit.</p>
+<pre><code class="language-python">def removeKdigits(num, k):
+    stack = []
+    for digit in num:
+        while k &gt; 0 and stack and stack[-1] &gt; digit:
+            stack.pop()
+            k -= 1
+        stack.append(digit)
+
+    while k &gt; 0:  # Handle ascending sequences
+        stack.pop()
+        k -= 1
+    return ''.join(stack).lstrip('0') or &quot;0&quot;
+# Time: O(n), Space: O(n)
+</code></pre>
+<h3 id="remove-duplicate-letterswith-constraints">Remove duplicate letters—with constraints</h3>
+<p><strong>Additional Constraint</strong>: Can only remove a character if it appears later in the string.</p>
+<pre><code class="language-python">def removeDuplicateLetters(s):
+    last_occurrence = {c: i for i, c in enumerate(s)}
+    stack, in_stack = [], set()
+
+    for i, c in enumerate(s):
+        if c in in_stack: continue
+        while stack and c &lt; stack[-1] and last_occurrence[stack[-1]] &gt; i:
+            in_stack.remove(stack.pop())
+        stack.append(c)
+        in_stack.add(c)
+    return ''.join(stack)
+</code></pre>
+<h3 id="monotonic-stack-template">Monotonic stack template</h3>
+<pre><code class="language-python">def monotonicStackGreedy(s, k):
+    stack = []
+    for char in s:
+        while k &gt; 0 and stack and condition(stack[-1], char):
+            stack.pop()
+            k -= 1
+        stack.append(char)
+    return process(stack, k)
+</code></pre>
+<p><strong>Recognition Pattern</strong>: Need smallest/largest result after removing elements, order must be preserved, removing earlier elements has more impact.</p>
+<hr>
+<h2 id="part-8-huffman-coding-and-optimal-merge">Part 8: Huffman coding and optimal merge</h2>
+<h3 id="why-greedy-always-merge-smallest-works">Why greedy (always merge smallest) works</h3>
+<p><strong>Huffman Coding</strong>: Assign variable-length binary codes to characters based on frequency to minimize total encoding length.</p>
+<p><strong>Lemma</strong>: In an optimal prefix code, the two characters with lowest frequency must be siblings at the deepest level.</p>
+<p><strong>Proof</strong>: If x, y have minimum frequencies but aren't deepest siblings, we can swap them with actual deepest siblings without increasing cost. Therefore, merging the two smallest elements first is always part of some optimal solution.</p>
+<h3 id="minimum-cost-to-connect-sticks">Minimum cost to connect sticks</h3>
+<p>This is Huffman coding in disguise! Each stick participates in costs of all future merges involving it. Smaller sticks should be merged earlier so their cost is "paid" fewer times.</p>
+<pre><code class="language-python">import heapq
+
+def connectSticks(sticks):
+    heapq.heapify(sticks)
+    total_cost = 0
+    while len(sticks) &gt; 1:
+        first = heapq.heappop(sticks)
+        second = heapq.heappop(sticks)
+        total_cost += first + second
+        heapq.heappush(sticks, first + second)
+    return total_cost
+# Time: O(n log n), Space: O(n)
+</code></pre>
+<hr>
+<h2 id="part-9-graph-greedy-algorithms">Part 9: Graph greedy algorithms</h2>
+<h3 id="dijkstras-algorithmgreedy-on-shortest-paths">Dijkstra's algorithm—greedy on shortest paths</h3>
+<p><strong>Core Greedy Property</strong>: Always select the unvisited vertex with minimum distance and "finalize" it.</p>
+<p><strong>Why It Works</strong>: When selecting vertex v with minimum d[v], any other path to v must go through some unexplored vertex. Since all edges are non-negative, going through another unexplored vertex can only add distance.</p>
+<p><strong>When Dijkstra Fails</strong>: With negative edge weights, a longer path through more vertices might be cheaper. Once a node is finalized, it won't be revisited even if a shorter path is found later.</p>
+<pre><code class="language-python">import heapq
+
+def dijkstra(graph, src, n):
+    dist = [float('inf')] * n
+    dist[src] = 0
+    pq = [(0, src)]
+
+    while pq:
+        d, u = heapq.heappop(pq)
+        if d &gt; dist[u]: continue
+        for v, weight in graph[u]:
+            if dist[u] + weight &lt; dist[v]:
+                dist[v] = dist[u] + weight
+                heapq.heappush(pq, (dist[v], v))
+    return dist
+# Time: O((V + E) log V), Space: O(V)
+</code></pre>
+<h3 id="minimum-spanning-treethe-cut-property">Minimum spanning tree—the cut property</h3>
+<p><strong>Cut Property</strong>: For any cut (S, V-S), the minimum weight edge crossing the cut must be in some MST. This enables greedy because choosing the minimum crossing edge is always "safe."</p>
+<p><strong>Prim's</strong>: Start with arbitrary vertex, repeatedly add minimum edge connecting tree to non-tree.</p>
+<p><strong>Kruskal's</strong>: Sort edges by weight, add each if it doesn't create a cycle.</p>
+<pre><code class="language-python">class UnionFind:
+    def __init__(self, n):
+        self.parent = list(range(n))
+        self.rank = [0] * n
+
+    def find(self, x):
+        if self.parent[x] != x:
+            self.parent[x] = self.find(self.parent[x])
+        return self.parent[x]
+
+    def union(self, x, y):
+        px, py = self.find(x), self.find(y)
+        if px == py: return False
+        if self.rank[px] &lt; self.rank[py]: px, py = py, px
+        self.parent[py] = px
+        if self.rank[px] == self.rank[py]: self.rank[px] += 1
+        return True
+
+def kruskal(n, edges):
+    edges.sort(key=lambda x: x[2])
+    uf = UnionFind(n)
+    return sum(w for u, v, w in edges if uf.union(u, v))
+</code></pre>
+<hr>
+<h2 id="part-10-two-pointers-as-greedy">Part 10: Two pointers as greedy</h2>
+<h3 id="container-with-most-waterelimination-by-pointer-movement">Container with most water—elimination by pointer movement</h3>
+<p><strong>Why Moving Shorter Pointer is Optimal</strong>: If height[left] ≤ height[right], all containers with left pointer fixed and right pointer at any j &lt; right have width ≤ (right - left - 1) and height ≤ height[left]. We eliminate n-2 candidates per iteration.</p>
+<pre><code class="language-python">def maxArea(height):
+    left, right, max_area = 0, len(height) - 1, 0
+    while left &lt; right:
+        area = (right - left) * min(height[left], height[right])
+        max_area = max(max_area, area)
+        if height[left] &lt; height[right]: left += 1
+        else: right -= 1
+    return max_area
+</code></pre>
+<h3 id="trapping-rain-watertwo-max-tracking">Trapping rain water—two-max tracking</h3>
+<p><strong>Key Insight</strong>: Water at position i = min(leftMax, rightMax) - height[i]. Move pointer on side with smaller max.</p>
+<pre><code class="language-python">def trap(height):
+    left, right = 0, len(height) - 1
+    left_max, right_max, water = 0, 0, 0
+    while left &lt; right:
+        if height[left] &lt; height[right]:
+            if height[left] &gt;= left_max: left_max = height[left]
+            else: water += left_max - height[left]
+            left += 1
+        else:
+            if height[right] &gt;= right_max: right_max = height[right]
+            else: water += right_max - height[right]
+            right -= 1
+    return water
+</code></pre>
+<hr>
+<h2 id="part-11-advanced-greedy-patterns">Part 11: Advanced greedy patterns</h2>
+<h3 id="regret-based-greedy">Regret-based greedy</h3>
+<p>Traditional greedy makes irrevocable decisions; regret-based allows "undoing" choices when better options emerge.</p>
+<p><strong>IPO Problem</strong>: Use two heaps—min-heap for capital requirements, max-heap for profits of affordable projects. As capital grows, move projects from min-heap to max-heap.</p>
+<p><strong>Course Schedule III</strong>: Sort by deadline, use max-heap to track course durations. When adding a course exceeds deadline, "regret" the longest previous course if it's longer than current.</p>
+<h3 id="greedy-binary-search">Greedy + binary search</h3>
+<p><strong>Pattern</strong>: Binary search on answer space, use greedy to validate each candidate.</p>
+<p><strong>Split Array Largest Sum</strong>: Search [max(nums), sum(nums)], greedily check if array can split into ≤k subarrays with sum ≤ mid.</p>
+<pre><code class="language-python">def splitArray(nums, k):
+    def canSplit(maxSum):
+        count, current = 1, 0
+        for num in nums:
+            if current + num &gt; maxSum:
+                count += 1
+                current = num
+            else:
+                current += num
+        return count &lt;= k
+
+    left, right = max(nums), sum(nums)
+    while left &lt; right:
+        mid = (left + right) // 2
+        if canSplit(mid): right = mid
+        else: left = mid + 1
+    return left
+</code></pre>
+<hr>
+<h2 id="part-12-comprehensive-problem-list">Part 12: Comprehensive problem list</h2>
+<h3 id="leetcode-easy-15-problems">LeetCode Easy (15 problems)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>455 Assign Cookies</td>
+<td>Sort + two pointers</td>
+</tr>
+<tr>
+<td>860 Lemonade Change</td>
+<td>Greedy change giving</td>
+</tr>
+<tr>
+<td>605 Can Place Flowers</td>
+<td>Adjacent checking</td>
+</tr>
+<tr>
+<td>1029 Two City Scheduling</td>
+<td>Sort by difference</td>
+</tr>
+<tr>
+<td>976 Largest Perimeter Triangle</td>
+<td>Sort + validate</td>
+</tr>
+<tr>
+<td>1217 Minimum Cost to Move Chips</td>
+<td>Parity counting</td>
+</tr>
+<tr>
+<td>1323 Maximum 69 Number</td>
+<td>First 6 → 9</td>
+</tr>
+<tr>
+<td>1221 Split Balanced Strings</td>
+<td>Counter balance</td>
+</tr>
+<tr>
+<td>561 Array Partition</td>
+<td>Sort + pairs</td>
+</tr>
+<tr>
+<td>1710 Maximum Units on Truck</td>
+<td>Sort by units</td>
+</tr>
+<tr>
+<td>2037 Minimum Moves to Seat</td>
+<td>Sort both</td>
+</tr>
+<tr>
+<td>1827 Minimum Operations Increasing</td>
+<td>Sequential fix</td>
+</tr>
+<tr>
+<td>680 Valid Palindrome II</td>
+<td>Skip once</td>
+</tr>
+<tr>
+<td>121 Best Time Buy Stock I</td>
+<td>Track min</td>
+</tr>
+<tr>
+<td>122 Best Time Buy Stock II</td>
+<td>Sum upswings</td>
+</tr>
+</tbody>
+</table>
+<h3 id="leetcode-medium-40-problems">LeetCode Medium (40 problems)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>55 Jump Game</td>
+<td>Track max reach</td>
+</tr>
+<tr>
+<td>45 Jump Game II</td>
+<td>BFS-like levels</td>
+</tr>
+<tr>
+<td>134 Gas Station</td>
+<td>Circular sum check</td>
+</tr>
+<tr>
+<td>135 Candy</td>
+<td>Two-pass</td>
+</tr>
+<tr>
+<td>406 Queue Reconstruction</td>
+<td>Sort + insert</td>
+</tr>
+<tr>
+<td>452 Min Arrows Burst Balloons</td>
+<td>Interval merge</td>
+</tr>
+<tr>
+<td>435 Non-overlapping Intervals</td>
+<td>Activity selection</td>
+</tr>
+<tr>
+<td>621 Task Scheduler</td>
+<td>Frequency math</td>
+</tr>
+<tr>
+<td>763 Partition Labels</td>
+<td>Last occurrence</td>
+</tr>
+<tr>
+<td>767 Reorganize String</td>
+<td>Max-heap alternating</td>
+</tr>
+<tr>
+<td>402 Remove K Digits</td>
+<td>Monotonic stack</td>
+</tr>
+<tr>
+<td>738 Monotone Increasing Digits</td>
+<td>Right-to-left scan</td>
+</tr>
+<tr>
+<td>881 Boats to Save People</td>
+<td>Two pointers</td>
+</tr>
+<tr>
+<td>948 Bag of Tokens</td>
+<td>Two pointers</td>
+</tr>
+<tr>
+<td>1338 Reduce Array Size Half</td>
+<td>Frequency sort</td>
+</tr>
+<tr>
+<td>1353 Maximum Number Events</td>
+<td>Heap scheduling</td>
+</tr>
+<tr>
+<td>1094 Car Pooling</td>
+<td>Difference array</td>
+</tr>
+<tr>
+<td>56 Merge Intervals</td>
+<td>Sort + merge</td>
+</tr>
+<tr>
+<td>57 Insert Interval</td>
+<td>Merge logic</td>
+</tr>
+<tr>
+<td>253 Meeting Rooms II</td>
+<td>Min-heap/sweep</td>
+</tr>
+<tr>
+<td>846 Hand of Straights</td>
+<td>Consecutive groups</td>
+</tr>
+<tr>
+<td>334 Increasing Triplet</td>
+<td>Track min/mid</td>
+</tr>
+<tr>
+<td>376 Wiggle Subsequence</td>
+<td>Peak counting</td>
+</tr>
+<tr>
+<td>1054 Distant Barcodes</td>
+<td>Reorganize pattern</td>
+</tr>
+<tr>
+<td>659 Split Consecutive Subsequences</td>
+<td>Extend/create</td>
+</tr>
+<tr>
+<td>11 Container With Most Water</td>
+<td>Two pointers</td>
+</tr>
+<tr>
+<td>53 Maximum Subarray</td>
+<td>Kadane's</td>
+</tr>
+<tr>
+<td>678 Valid Parenthesis String</td>
+<td>Range tracking</td>
+</tr>
+<tr>
+<td>921 Min Add Valid Parentheses</td>
+<td>Counter</td>
+</tr>
+<tr>
+<td>1024 Video Stitching</td>
+<td>Jump game variant</td>
+</tr>
+<tr>
+<td>1167 Min Cost Connect Sticks</td>
+<td>Huffman</td>
+</tr>
+<tr>
+<td>316 Remove Duplicate Letters</td>
+<td>Monotonic stack</td>
+</tr>
+<tr>
+<td>1081 Smallest Subsequence</td>
+<td>Same as 316</td>
+</tr>
+<tr>
+<td>1328 Break a Palindrome</td>
+<td>Lexicographic</td>
+</tr>
+<tr>
+<td>743 Network Delay Time</td>
+<td>Dijkstra</td>
+</tr>
+<tr>
+<td>1584 Min Cost Connect Points</td>
+<td>MST</td>
+</tr>
+</tbody>
+</table>
+<h3 id="leetcode-hard-15-problems">LeetCode Hard (15 problems)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>502 IPO</td>
+<td>Two heaps</td>
+</tr>
+<tr>
+<td>410 Split Array Largest Sum</td>
+<td>Binary search + greedy</td>
+</tr>
+<tr>
+<td>630 Course Schedule III</td>
+<td>Sort + max-heap regret</td>
+</tr>
+<tr>
+<td>1383 Maximum Performance Team</td>
+<td>Sort + min-heap</td>
+</tr>
+<tr>
+<td>1675 Minimize Deviation</td>
+<td>Heap manipulation</td>
+</tr>
+<tr>
+<td>1642 Furthest Building</td>
+<td>Min-heap for ladders</td>
+</tr>
+<tr>
+<td>871 Minimum Refueling Stops</td>
+<td>Max-heap stations</td>
+</tr>
+<tr>
+<td>42 Trapping Rain Water</td>
+<td>Two-pointer</td>
+</tr>
+<tr>
+<td>321 Create Maximum Number</td>
+<td>Merge max sequences</td>
+</tr>
+<tr>
+<td>857 Min Cost Hire K Workers</td>
+<td>Ratio sort + heap</td>
+</tr>
+<tr>
+<td>1520 Max Non-Overlapping Substrings</td>
+<td>Interval greedy</td>
+</tr>
+<tr>
+<td>1235 Maximum Profit Job Scheduling</td>
+<td>Weighted intervals (DP)</td>
+</tr>
+<tr>
+<td>358 Rearrange String k Distance</td>
+<td>Heap + queue</td>
+</tr>
+<tr>
+<td>420 Strong Password Checker</td>
+<td>Case analysis</td>
+</tr>
+<tr>
+<td>135 Candy</td>
+<td>Two-pass greedy</td>
+</tr>
+</tbody>
+</table>
+<h3 id="cses-greedy-problems">CSES Greedy Problems</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Technique</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1084 Apartments</td>
+<td>Sort + two pointers</td>
+</tr>
+<tr>
+<td>1090 Ferris Wheel</td>
+<td>Sort + pair heavy/light</td>
+</tr>
+<tr>
+<td>1619 Restaurant Customers</td>
+<td>Sweep line</td>
+</tr>
+<tr>
+<td>1629 Movie Festival</td>
+<td>Activity selection</td>
+</tr>
+<tr>
+<td>1643 Maximum Subarray Sum</td>
+<td>Kadane's</td>
+</tr>
+<tr>
+<td>1074 Stick Lengths</td>
+<td>Median selection</td>
+</tr>
+<tr>
+<td>1073 Towers</td>
+<td>Greedy + multiset</td>
+</tr>
+<tr>
+<td>1164 Room Allocation</td>
+<td>Priority queue</td>
+</tr>
+<tr>
+<td>1630 Tasks and Deadlines</td>
+<td>Sort by duration</td>
+</tr>
+<tr>
+<td>1631 Reading Books</td>
+<td>Max(sum, 2*max)</td>
+</tr>
+<tr>
+<td>2168 Nested Ranges Check</td>
+<td>Sort + containment</td>
+</tr>
+</tbody>
+</table>
+<h3 id="codeforces-by-rating">Codeforces by Rating</h3>
+<p><strong>1200-1400</strong>: 4A Watermelon, 231A Team, 996A Coins, 617A Elephant</p>
+<p><strong>1500-1700</strong>: 1030B Vasya Golden Ticket, 1201C Maximum Median, 1791D Distinct Split</p>
+<p><strong>1800-2000</strong>: 1152B Neko Maths, 1759E Restore Permutation, 1732C Balance</p>
+<p><strong>2100+</strong>: 888G Xor-MST, 527D Clique Problem, 1140C Playlist</p>
+<hr>
+<h2 id="conclusion-building-lasting-greedy-intuition">Conclusion: Building lasting greedy intuition</h2>
+<p><strong>The core insight</strong>: Greedy works when commitment without regret is possible—when the locally optimal choice provably leads to global optimality. Recognize the patterns: sorting enables selection, intervals need end-time sorting for maximization, monotonic stacks preserve order while optimizing, and two pointers eliminate candidates efficiently.</p>
+<p><strong>The decision framework</strong>: When approaching a new problem, ask whether choices are independent, whether sorting reveals structure, and whether you can construct a small counterexample. If greedy seems right but you can't prove it, try DP. If DP seems overkill and the problem has elegant structure, greedy is likely correct.</p>
+<p><strong>The proof toolkit</strong>: Exchange arguments show any optimal solution can become the greedy solution. "Stays ahead" shows greedy maintains an advantage at every step. Structural bounds show greedy achieves provable limits. Master these techniques, and you'll not only solve greedy problems but understand <em>why</em> they work.</p>
+<p>The path from "this looks greedy" to "I can prove it's greedy" is the journey from competent to expert. This guide provides the map—practice provides the expertise.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="lists/10-the-complete-guide-to-greedy-algorithms-building-intuition-and-mastering-patterns.html">Mark as read</button></div>
+<nav class="band pn"><a href="9-the-definitive-guide-to-string-algorithms.html"><span>Previous</span>BAD: O(n²) - creates new string each iteration</a><a href="11-the-complete-guide-to-bit-manipulation-mastery.html"><span>Next</span>11. The complete guide to bit manipulation mastery</a></nav>
+<script src="../lib.js"></script>
+</body></html>

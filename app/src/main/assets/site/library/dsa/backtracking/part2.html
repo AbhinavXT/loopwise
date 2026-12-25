@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backtracking Mastery Guide — Part 2: Core Techniques</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Backtracking</p><h1>Backtracking Mastery Guide — Part 2: Core Techniques</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/backtracking/part-02"</p>
+<hr>
+<h1 id="backtracking-mastery-guide-part-2-core-techniques">Backtracking Mastery Guide — Part 2: Core Techniques</h1>
+<h2 id="introduction-why-these-templates-are-everything">Introduction: Why These Templates Are Everything</h2>
+<p>Almost every backtracking problem is built from three generators and one duplicate-handling trick:</p>
+<ol>
+<li><strong>Subsets</strong> — at each element, include or exclude (the <code>start</code> index controls order)</li>
+<li><strong>Permutations</strong> — at each step, pick any unused element (a <code>used[]</code> array or in-place swap)</li>
+<li><strong>Combinations</strong> — choose <code>k</code> from <code>n</code> in order (the <code>start</code> index again)</li>
+<li><strong>Duplicate handling</strong> — sort, then skip equal siblings, so identical results aren't generated twice</li>
+</ol>
+<p>Master these, plus the choose/explore/unchoose rhythm and the pruning toolkit, and Parts 3–5 become "which generator, what's the choice, what prunes?" This part is the highest-leverage reading in the guide. Each template states what's in the <strong>path</strong>, what controls <strong>availability</strong>, and how duplicates are handled.</p>
+<hr>
+<h2 id="chapter-1-subsets-include-exclude">Chapter 1: Subsets — Include / Exclude</h2>
+<p>The defining idea: each element is either in or out. The <strong><code>start</code> index</strong> ensures we only ever look <em>forward</em>, so each subset is generated exactly once (in increasing index order), never as a reordering.</p>
+<h3 id="the-template">The Template</h3>
+<pre><code class="language-cpp">vector&lt;vector&lt;int&gt;&gt; subsets(vector&lt;int&gt;&amp; nums) {
+    vector&lt;vector&lt;int&gt;&gt; res;
+    vector&lt;int&gt; path;
+    backtrack(nums, 0, path, res);
+    return res;
+}
+void backtrack(vector&lt;int&gt;&amp; nums, int start, vector&lt;int&gt;&amp; path, vector&lt;vector&lt;int&gt;&gt;&amp; res) {
+    res.push_back(path);                         // EVERY node is a valid subset
+    for (int i = start; i &lt; (int)nums.size(); i++) {
+        path.push_back(nums[i]);                 // choose nums[i]
+        backtrack(nums, i + 1, path, res);       // explore (start = i+1: only later elements)
+        path.pop_back();                         // unchoose
+    }
+}
+</code></pre>
+<p><strong>Why <code>start = i + 1</code></strong>: it forbids reusing <code>nums[i]</code> or any earlier element, so we generate <code>[1,2]</code> but never <code>[2,1]</code>. The <code>start</code> index is the single most important device in subset/combination problems — it imposes an order that kills reordering duplicates for free.</p>
+<ul>
+<li><strong>Time</strong> O(n · 2ⁿ), <strong>Space</strong> O(n) depth.</li>
+</ul>
+<h3 id="subsets-with-duplicates-the-sort-and-skip-pattern">Subsets with Duplicates (the sort-and-skip pattern)</h3>
+<p>If the input has duplicates (<code>[1,2,2]</code>), the naive generator produces <code>[1,2]</code> twice. The fix: <strong>sort</strong>, then within a loop level, <strong>skip an element equal to its previous sibling</strong>.</p>
+<pre><code class="language-cpp">void backtrack(vector&lt;int&gt;&amp; nums, int start, vector&lt;int&gt;&amp; path, vector&lt;vector&lt;int&gt;&gt;&amp; res) {
+    res.push_back(path);
+    for (int i = start; i &lt; (int)nums.size(); i++) {
+        if (i &gt; start &amp;&amp; nums[i] == nums[i-1]) continue;   // skip a duplicate at THIS level
+        path.push_back(nums[i]);
+        backtrack(nums, i + 1, path, res);
+        path.pop_back();
+    }
+}
+// caller: sort(nums.begin(), nums.end()) first.
+</code></pre>
+<p><strong>Why <code>i &gt; start</code> (not <code>i &gt; 0</code>)</strong>: we only skip duplicates among <em>siblings</em> (choices at the same tree level). Using <code>i &gt; start</code> allows the duplicate to appear <em>deeper</em> in the path (so <code>[2,2]</code> is still generated) while preventing two siblings from starting identical subtrees. This <code>i &gt; start &amp;&amp; nums[i] == nums[i-1]</code> line is <strong>the</strong> duplicate-handling pattern for combinations and subsets — memorize it exactly.</p>
+<hr>
+<h2 id="chapter-2-permutations-pick-any-unused-element">Chapter 2: Permutations — Pick Any Unused Element</h2>
+<p>Permutations differ fundamentally from subsets: order <em>matters</em>, and we use <em>every</em> element. So instead of a <code>start</code> index, we track <strong>which elements are used</strong>, and at each step we may pick any unused one.</p>
+<h3 id="the-template-used-array">The Template (used array)</h3>
+<pre><code class="language-cpp">vector&lt;vector&lt;int&gt;&gt; permute(vector&lt;int&gt;&amp; nums) {
+    vector&lt;vector&lt;int&gt;&gt; res;
+    vector&lt;int&gt; path;
+    vector&lt;bool&gt; used(nums.size(), false);
+    backtrack(nums, used, path, res);
+    return res;
+}
+void backtrack(vector&lt;int&gt;&amp; nums, vector&lt;bool&gt;&amp; used, vector&lt;int&gt;&amp; path, vector&lt;vector&lt;int&gt;&gt;&amp; res) {
+    if (path.size() == nums.size()) { res.push_back(path); return; }   // a full permutation
+    for (int i = 0; i &lt; (int)nums.size(); i++) {
+        if (used[i]) continue;                   // skip already-placed elements
+        used[i] = true;  path.push_back(nums[i]);     // choose
+        backtrack(nums, used, path, res);             // explore
+        path.pop_back(); used[i] = false;             // unchoose (revert BOTH)
+    }
+}
+</code></pre>
+<p>The leaf condition is "path is full" (length <code>n</code>). Note the loop starts at <code>0</code> every time (not a <code>start</code> index) — permutations <em>do</em> want reorderings. The <code>used[]</code> array is the availability tracker; choosing and unchoosing must flip it symmetrically.</p>
+<ul>
+<li><strong>Time</strong> O(n · n!), <strong>Space</strong> O(n).</li>
+</ul>
+<h3 id="permutations-with-duplicates">Permutations with Duplicates</h3>
+<p>With repeated values (<code>[1,1,2]</code>), naive permutation produces identical results. Sort, then skip a duplicate <strong>only if its identical predecessor hasn't been used in the current path</strong> — that condition guarantees duplicates are placed in a fixed left-to-right order, eliminating reorderings.</p>
+<pre><code class="language-cpp">void backtrack(vector&lt;int&gt;&amp; nums, vector&lt;bool&gt;&amp; used, vector&lt;int&gt;&amp; path, vector&lt;vector&lt;int&gt;&gt;&amp; res) {
+    if (path.size() == nums.size()) { res.push_back(path); return; }
+    for (int i = 0; i &lt; (int)nums.size(); i++) {
+        if (used[i]) continue;
+        if (i &gt; 0 &amp;&amp; nums[i] == nums[i-1] &amp;&amp; !used[i-1]) continue;   // skip duplicate at this level
+        used[i] = true;  path.push_back(nums[i]);
+        backtrack(nums, used, path, res);
+        path.pop_back(); used[i] = false;
+    }
+}
+// caller: sort(nums.begin(), nums.end()) first.
+</code></pre>
+<p><strong>The subtle condition <code>!used[i-1]</code></strong>: if the previous identical element is <em>not</em> used, then we're about to start a fresh branch with <code>nums[i]</code> that an earlier sibling branch (starting with <code>nums[i-1]</code>) already covered — skip it. If <code>nums[i-1]</code> <em>is</em> used, we're deeper in a path that legitimately uses both copies — allow it. This is the canonical duplicate-permutation guard; understand the <em>why</em> so you never misremember the direction.</p>
+<h3 id="the-swap-based-alternative">The Swap-Based Alternative</h3>
+<p>A space-saving variant permutes in place by swapping elements into position, no <code>used[]</code> array:</p>
+<pre><code class="language-cpp">void backtrack(vector&lt;int&gt;&amp; nums, int start, vector&lt;vector&lt;int&gt;&gt;&amp; res) {
+    if (start == (int)nums.size()) { res.push_back(nums); return; }
+    for (int i = start; i &lt; (int)nums.size(); i++) {
+        swap(nums[start], nums[i]);              // choose nums[i] for position `start`
+        backtrack(nums, start + 1, res);
+        swap(nums[start], nums[i]);              // unchoose (swap back)
+    }
+}
+</code></pre>
+<p>Elegant, but it scrambles order and complicates duplicate handling — the <code>used[]</code> version is usually clearer in interviews. Know both; lead with the <code>used[]</code> template.</p>
+<hr>
+<h2 id="chapter-3-combinations-choose-k-from-n-the-start-index">Chapter 3: Combinations — Choose k from n (the start index)</h2>
+<p>Combinations are subsets of a fixed size <code>k</code>, generated in order. Same <code>start</code>-index machinery as subsets, with a size-based leaf condition and a bound prune.</p>
+<h3 id="the-template_1">The Template</h3>
+<pre><code class="language-cpp">vector&lt;vector&lt;int&gt;&gt; combine(int n, int k) {
+    vector&lt;vector&lt;int&gt;&gt; res;
+    vector&lt;int&gt; path;
+    backtrack(1, n, k, path, res);
+    return res;
+}
+void backtrack(int start, int n, int k, vector&lt;int&gt;&amp; path, vector&lt;vector&lt;int&gt;&gt;&amp; res) {
+    if ((int)path.size() == k) { res.push_back(path); return; }   // a complete combination
+    // Bound prune: we need (k - path.size()) more elements; stop if not enough remain.
+    for (int i = start; i &lt;= n - (k - (int)path.size()) + 1; i++) {
+        path.push_back(i);                       // choose i
+        backtrack(i + 1, n, k, path, res);       // explore (only larger numbers)
+        path.pop_back();                         // unchoose
+    }
+}
+</code></pre>
+<p><strong>The bound prune</strong> <code>i &lt;= n - (k - path.size()) + 1</code> is worth understanding: if you still need <code>r = k - path.size()</code> numbers, there's no point starting at an <code>i</code> so large that fewer than <code>r</code> numbers remain after it. Cutting those doomed branches early is a real speedup. Even without it, <code>start</code> enforces increasing order so each combination appears once.</p>
+<ul>
+<li><strong>Time</strong> O(k · C(n, k)), <strong>Space</strong> O(k).</li>
+</ul>
+<hr>
+<h2 id="chapter-4-the-universal-skeleton">Chapter 4: The Universal Skeleton</h2>
+<p>Strip away the specifics and all three generators share one skeleton. When you meet an unfamiliar backtracking problem, instantiate this:</p>
+<pre><code class="language-cpp">void backtrack(State&amp; state) {
+    if (isSolution(state)) { record(state); /* maybe */ return; }
+    for (Choice c : candidates(state)) {
+        if (!isValid(c, state)) continue;        // PRUNE invalid choices
+        apply(c, state);                         // CHOOSE
+        backtrack(state);                        // EXPLORE
+        revert(c, state);                        // UNCHOOSE (symmetric to apply)
+    }
+}
+</code></pre>
+<p>The four blanks you fill per problem:</p>
+<ol>
+<li><strong><code>isSolution</code></strong> — when is the path complete? (length <code>k</code>, full board, reached the end)</li>
+<li><strong><code>candidates</code></strong> — what choices exist here? (elements from <code>start</code>, unused elements, digits 1–9)</li>
+<li><strong><code>isValid</code></strong> — which choices are legal/non-duplicate? (the prune)</li>
+<li><strong><code>apply</code> / <code>revert</code></strong> — the symmetric choose/unchoose.</li>
+</ol>
+<p>Getting <code>apply</code>/<code>revert</code> symmetric and <code>isValid</code> right is 90% of correctness; getting <code>candidates</code> and the prune tight is 90% of performance.</p>
+<hr>
+<h2 id="chapter-5-the-pruning-toolkit">Chapter 5: The Pruning Toolkit</h2>
+<p>Pruning is what makes backtracking finish. The four reusable kinds:</p>
+<ul>
+<li><strong>Validity prune</strong> — skip a choice that breaks a constraint now:
+  <code>cpp
+  if (boardConflict(c, state)) continue;     // e.g. queen attacks, digit repeats</code></li>
+<li><strong>Bound prune</strong> — skip a branch that can't reach the goal (often after sorting):
+  <code>cpp
+  if (sum + nums[i] &gt; target) break;         // sorted -&gt; all later are worse too</code></li>
+<li><strong>Duplicate prune</strong> — sort, skip equal siblings:
+  <code>cpp
+  if (i &gt; start &amp;&amp; nums[i] == nums[i-1]) continue;          // combinations/subsets
+  if (i &gt; 0 &amp;&amp; nums[i] == nums[i-1] &amp;&amp; !used[i-1]) continue; // permutations</code></li>
+<li><strong>Feasibility prune</strong> — stop if not enough resources remain:
+  <code>cpp
+  if (remaining &lt; needed) return;            // not enough elements/space left</code></li>
+</ul>
+<p><code>break</code> vs <code>continue</code> matters: on a <strong>sorted</strong> array, once a choice is too big, <em>all</em> later siblings are too — use <code>break</code> to abandon the whole loop. When only the current choice is invalid but later ones might work, use <code>continue</code>. Choosing the right one is a small but real optimization.</p>
+<hr>
+<h2 id="chapter-6-choosing-the-right-generator">Chapter 6: Choosing the Right Generator</h2>
+<table>
+<thead>
+<tr>
+<th>The problem asks for…</th>
+<th>Use…</th>
+<th>Key device</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>all subsets / power set</td>
+<td>subsets</td>
+<td><code>start</code> index, record every node</td>
+</tr>
+<tr>
+<td>subsets/combinations summing to target</td>
+<td>subsets/combinations</td>
+<td><code>start</code> + bound prune</td>
+</tr>
+<tr>
+<td>all permutations / orderings</td>
+<td>permutations</td>
+<td><code>used[]</code> array, loop from 0</td>
+</tr>
+<tr>
+<td>choose k of n</td>
+<td>combinations</td>
+<td><code>start</code> + size leaf + bound prune</td>
+</tr>
+<tr>
+<td>arrangements with duplicate inputs</td>
+<td>the above + sort</td>
+<td>skip equal siblings</td>
+</tr>
+<tr>
+<td>valid configuration under constraints</td>
+<td>universal skeleton</td>
+<td>validity prune</td>
+</tr>
+</tbody>
+</table>
+<p>When duplicates are present, the rule is always the same: <strong>sort first</strong>, then apply the level-skip (<code>i &gt; start</code> for combinations, <code>!used[i-1]</code> for permutations). When the problem says "no duplicate results," that's your cue.</p>
+<hr>
+<h2 id="chapter-7-practice-problems">Chapter 7: Practice Problems</h2>
+<h3 id="must-solve-before-proceeding-these-are-the-templates">Must Solve Before Proceeding (these ARE the templates)</h3>
+<ul>
+<li>Subsets (78) — include/exclude</li>
+<li>Subsets II (90) — sort + skip siblings</li>
+<li>Permutations (46) — used array</li>
+<li>Permutations II (47) — duplicate permutations</li>
+<li>Combinations (77) — choose k from n</li>
+<li>Combination Sum (39) — reuse allowed (start = i, not i+1)</li>
+</ul>
+<h3 id="reinforcement">Reinforcement</h3>
+<ul>
+<li>Combination Sum II (40) — each used once + duplicates</li>
+<li>Combination Sum III (216) — fixed size + target</li>
+<li>Letter Combinations of a Phone Number (17) — branch over digit→letters</li>
+<li>Generate Parentheses (22) — branch over open/close with constraints</li>
+</ul>
+<p>If the three generators and the two duplicate guards aren't automatic — especially <code>i &gt; start</code> vs <code>!used[i-1]</code> — stay here. Parts 3–5 assume these templates are reflexes.</p>
+<hr>
+<h2 id="summary-key-takeaways-from-part-2">Summary: Key Takeaways from Part 2</h2>
+<ul>
+<li><strong>Subsets</strong>: include/exclude with a <strong><code>start</code> index</strong> that enforces order and kills reordering duplicates; record every node.</li>
+<li><strong>Permutations</strong>: a <strong><code>used[]</code> array</strong>, loop from 0 (reorderings wanted); choose/unchoose must flip <code>used</code> symmetrically.</li>
+<li><strong>Combinations</strong>: subsets of fixed size <code>k</code> via <code>start</code> + a size-based leaf + a <strong>bound prune</strong>.</li>
+<li><strong>Duplicates</strong>: always <strong>sort first</strong>, then skip equal siblings — <code>i &gt; start &amp;&amp; nums[i]==nums[i-1]</code> for combinations/subsets, <code>nums[i]==nums[i-1] &amp;&amp; !used[i-1]</code> for permutations.</li>
+<li>The <strong>universal skeleton</strong> is isSolution / candidates / isValid / apply+revert; symmetric apply/revert is correctness, tight candidates + prune is performance.</li>
+<li><strong>Prune</strong> by validity, bound, duplicate, and feasibility; use <code>break</code> on sorted arrays when later choices are all doomed, <code>continue</code> otherwise.</li>
+</ul>
+<hr>
+<h2 id="whats-next-in-part-3">What's Next in Part 3</h2>
+<p>Part 3 is your first problem bank: the foundational generation problems that drill each template — subsets and permutations with and without duplicates, combinations and combination sums, phone-letter combinations, and generating valid parentheses. Each cements one generator and the choose/explore/unchoose discipline, building the recognition you'll lean on for grid search, partitioning, and constraint problems in Parts 4 and 5.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/backtracking/part2.html">Mark as read</button></div>
+<nav class="band pn"><a href="part1.html"><span>Previous</span>Backtracking Mastery Guide — Part 1: Foundations</a><a href="part3.html"><span>Next</span>Backtracking Mastery Guide — Part 3: Foundational Problems</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

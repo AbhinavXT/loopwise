@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>11. News Feed System</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design notes / Volume 1</p><h1>11. News Feed System</h1></header>
+<main class="band doc"><h2 id="introduction">Introduction</h2>
+<p>A <strong>news feed system</strong> displays a constantly updating list of posts (status updates, photos, videos, and links) from a user’s connections. Examples include Facebook’s news feed, Instagram’s feed, and Twitter’s timeline. This chapter explores the design of a scalable news feed system.</p>
+<hr>
+<h2 id="step-1-understanding-the-problem">Step 1: Understanding the Problem</h2>
+<h3 id="requirements">Requirements</h3>
+<ol>
+<li><strong>Platform:</strong> The system supports both web and mobile apps.</li>
+<li><strong>Features:</strong><ul>
+<li>Users can publish posts.</li>
+<li>Users can view posts from friends in their news feed.</li>
+</ul>
+</li>
+<li><strong>Sorting:</strong> Feeds are sorted in <strong>reverse chronological order</strong> for simplicity.</li>
+<li><strong>Scale:</strong><ul>
+<li>Users can have up to 5,000 friends.</li>
+<li>10 million daily active users (DAU).</li>
+<li>Feeds may include text, images, and videos.</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="step-2-high-level-design">Step 2: High-Level Design</h2>
+<h3 id="overview">Overview</h3>
+<p>The design includes two main flows:</p>
+<ol>
+<li><strong>Feed Publishing:</strong> A user publishes a post, which is written to the database and propagated to their friends’ feeds.</li>
+<li><strong>News Feed Building:</strong> A user retrieves their news feed by aggregating posts from friends in reverse chronological order.</li>
+</ol>
+<hr>
+<h3 id="news-feed-apis">News Feed APIs</h3>
+<ol>
+<li>
+<p><strong>Feed Publishing API:</strong></p>
+<ul>
+<li><strong>Endpoint:</strong> <code>POST /v1/me/feed</code></li>
+<li><strong>Params:</strong> <code>content</code> (post text) and <code>auth_token</code> (authentication).</li>
+</ul>
+</li>
+<li>
+<p><strong>News Feed Retrieval API:</strong></p>
+<ul>
+<li><strong>Endpoint:</strong> <code>GET /v1/me/feed</code></li>
+<li><strong>Params:</strong> <code>auth_token</code> (authentication).</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h3 id="feed-publishing">Feed Publishing</h3>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/11. News Feed System/images/feed-publishing.webp" alt="Feed Publishing" width="400">
+   </div>
+
+<ol>
+<li><strong>User Interaction:</strong> The user publishes a post via the feed publishing API.</li>
+<li><strong>Load Balancer:</strong> Distributes traffic to web servers.</li>
+<li><strong>Web Servers:</strong> Authenticate requests and redirect to services.</li>
+<li><strong>Post Service:</strong> Stores the post in the database and cache.</li>
+<li><strong>Fanout Service:</strong> Propagates the post to friends’ news feeds in the cache.</li>
+<li><strong>Notification Service:</strong> Sends notifications to friends.</li>
+</ol>
+<hr>
+<h3 id="news-feed-building">News Feed Building</h3>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/11. News Feed System/images/news-feed-building.webp" alt="News Feed Building" width="400">
+   </div>
+
+<ol>
+<li><strong>User Interaction:</strong> The user requests their news feed via the retrieval API.</li>
+<li><strong>Load Balancer:</strong> Distributes traffic to web servers.</li>
+<li><strong>Web Servers:</strong> Forward requests to the news feed service.</li>
+<li><strong>News Feed Service:</strong> Fetches post IDs from the news feed cache and retrieves complete post details from the database or cache.</li>
+</ol>
+<hr>
+<h2 id="step-3-design-deep-dive">Step 3: Design Deep Dive</h2>
+<h3 id="feed-publishing-deep-dive">Feed Publishing Deep Dive</h3>
+<ol>
+<li>
+<p><strong>Web Servers:</strong></p>
+<ul>
+<li>Authenticate users using <code>auth_token</code>.</li>
+<li>Enforce rate limits to prevent spam.</li>
+</ul>
+</li>
+<li>
+<p><strong>Fanout Service:</strong></p>
+<ul>
+<li><strong>Fanout on Write:</strong> Push posts to friends’ feeds at write time.<ul>
+<li><strong>Pros:</strong> Real-time updates, fast feed retrieval.</li>
+<li><strong>Cons:</strong> Resource-intensive for users with many friends.</li>
+</ul>
+</li>
+<li><strong>Fanout on Read:</strong> Pull posts at read time.<ul>
+<li><strong>Pros:</strong> Efficient for inactive users.</li>
+<li><strong>Cons:</strong> Slower feed retrieval.</li>
+</ul>
+</li>
+<li><strong>Hybrid Approach:</strong> Use a push model for most users and a pull model for high-connection users (e.g., celebrities).</li>
+</ul>
+</li>
+</ol>
+<p><img loading="lazy" src="../../img/system-design-notes/11. News Feed System/images/feed-publishing-deep-dive.webp" alt="Feed Publishing Deep Dive" width="500"></p>
+<pre><code>The **fanout service** works as following:
+
+1. **Fetch Friend IDs:** Retrieve the friend list from a graph database.
+2. **Filter Friends from Cache:** Access user settings in the cache to exclude certain friends (e.g., muted friends or selective sharing preferences).
+3. **Send to Message Queue:** Send the filtered friend list along with the new post ID to a message queue for processing.
+4. **Fanout Workers:** Workers retrieve data from the message queue and update the news feed cache. The cache stores `&lt;post_id, user_id&gt;` mappings instead of full user and post objects to save memory.
+5. **Store in News Feed Cache:** Append new post IDs to the friends’ news feed cache. A configurable limit ensures that only recent posts are stored, as most users focus on the latest content, keeping cache memory consumption manageable.
+</code></pre>
+<p><img loading="lazy" src="../../img/system-design-notes/11. News Feed System/images/fanout-service.webp" alt="Fanout Service" width="500"></p>
+<h2 id="news-feed-retrieval-deep-dive">News Feed Retrieval Deep Dive</h2>
+<h3 id="cache-architecture">Cache Architecture</h3>
+<p>The cache is divided into five layers:</p>
+<ol>
+<li><strong>News Feed Cache:</strong> Stores post IDs for quick retrieval.</li>
+<li><strong>Content Cache:</strong> Stores post details (popular posts in hot cache).</li>
+<li><strong>Social Graph Cache:</strong> Stores user relationship data.</li>
+<li><strong>Action Cache:</strong> Tracks user actions (likes, replies, shares).</li>
+<li><strong>Counter Cache:</strong> Maintains counts for likes, replies, followers, etc.</li>
+</ol>
+<h2 id="_1"><img loading="lazy" src="../../img/system-design-notes/11. News Feed System/images/cache-architecture.webp" alt="Cache Architecture" width="500"></h2>
+<h2 id="key-optimizations">Key Optimizations</h2>
+<h3 id="scaling">Scaling</h3>
+<ol>
+<li><strong>Database Scaling:</strong><ul>
+<li>Horizontal scaling and sharding.</li>
+<li>Use of read replicas for high-traffic queries.</li>
+</ul>
+</li>
+<li><strong>Stateless Web Tier:</strong> Keep web servers stateless to enable horizontal scaling.</li>
+</ol>
+<h3 id="caching">Caching</h3>
+<ol>
+<li>Store frequently accessed data in memory.</li>
+<li>Use cache layers to reduce latency and database load.</li>
+</ol>
+<h3 id="reliability">Reliability</h3>
+<ol>
+<li><strong>Consistent Hashing:</strong> Distribute requests evenly across servers.</li>
+<li><strong>Message Queues:</strong> Decouple system components and buffer traffic.</li>
+</ol>
+<h3 id="monitoring">Monitoring</h3>
+<ol>
+<li>Track key metrics like QPS (queries per second) and latency.</li>
+<li>Monitor cache hit rates and adjust configurations accordingly.</li>
+</ol></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="notes/11/index.html">Mark as read</button></div>
+<nav class="band pn"><a href="../10/index.html"><span>Previous</span>10. Notification System</a><a href="../12/index.html"><span>Next</span>12. Chat System</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

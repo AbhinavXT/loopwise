@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dynamic Programming Mastery Guide — Part 2: Core Patterns &amp; 1D Linear DP</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Dynamic programming</p><h1>Dynamic Programming Mastery Guide — Part 2: Core Patterns &amp; 1D Linear DP</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/dynamic_programming/part-02"</p>
+<hr>
+<h1 id="dynamic-programming-mastery-guide-part-2-core-patterns-1d-linear-dp">Dynamic Programming Mastery Guide — Part 2: Core Patterns &amp; 1D Linear DP</h1>
+<h2 id="introduction-why-linear-dp-is-everything">Introduction: Why Linear DP Is Everything</h2>
+<p>Almost every DP intuition you'll ever need is visible in one dimension. Grid DP is linear DP with two indices. Knapsack is linear DP with a capacity axis. String DP is linear DP over two sequences. If you internalize the <em>method</em> here — the five-step framework executed cleanly, then collapsed in space — the higher-dimensional patterns in Parts 3–5 become mechanical.</p>
+<p>This part is deliberately about <em>technique</em>, not breadth. We take a handful of canonical 1D problems and solve each one slowly, deriving the recurrence rather than presenting it, so the habit sticks. Every problem follows the same skeleton:</p>
+<blockquote>
+<p><strong>State</strong> (the English sentence) → <strong>Recurrence</strong> → <strong>Base cases</strong> → <strong>Answer</strong> → <strong>Space optimization</strong>.</p>
+</blockquote>
+<p>Burn that rhythm in. It is the difference between solving DP and memorizing DP.</p>
+<hr>
+<h2 id="chapter-1-house-robber-leetcode-198-the-canonical-1d-dp">Chapter 1: House Robber (<a href="https://leetcode.com/problems/house-robber/">LeetCode 198</a>) — The Canonical 1D DP</h2>
+<p><strong>Problem</strong>: Houses in a row hold non-negative amounts of money. You can't rob two adjacent houses. Maximize the loot.</p>
+<p><strong>State</strong>: <code>dp[i]</code> = the maximum money robbable considering houses <code>0..i</code>.</p>
+<p><strong>Recurrence</strong>: at house <code>i</code>, you make a binary choice:</p>
+<ul>
+<li><strong>Skip</strong> house <code>i</code>: best is <code>dp[i-1]</code>.</li>
+<li><strong>Rob</strong> house <code>i</code>: you can't have robbed <code>i-1</code>, so it's <code>nums[i] + dp[i-2]</code>.</li>
+</ul>
+<p>Take the better: <code>dp[i] = max(dp[i-1], nums[i] + dp[i-2])</code>.</p>
+<p><strong>Base cases</strong>: <code>dp[0] = nums[0]</code>; <code>dp[1] = max(nums[0], nums[1])</code>.</p>
+<p><strong>Answer</strong>: <code>dp[n-1]</code>.</p>
+<pre><code class="language-cpp">int rob(vector&lt;int&gt;&amp; nums) {
+    int n = nums.size();
+    if (n == 0) return 0;
+    if (n == 1) return nums[0];
+
+    vector&lt;int&gt; dp(n);
+    dp[0] = nums[0];
+    dp[1] = max(nums[0], nums[1]);
+    for (int i = 2; i &lt; n; i++) {
+        dp[i] = max(dp[i - 1], nums[i] + dp[i - 2]);
+    }
+    return dp[n - 1];
+}
+</code></pre>
+<p><strong>Space optimization</strong> — the recurrence reaches back only two steps, so two variables suffice:</p>
+<pre><code class="language-cpp">int rob(vector&lt;int&gt;&amp; nums) {
+    int prev2 = 0;   // dp[i-2]
+    int prev1 = 0;   // dp[i-1]
+    for (int x : nums) {
+        int curr = max(prev1, x + prev2);   // dp[i]
+        prev2 = prev1;
+        prev1 = curr;
+    }
+    return prev1;
+}
+</code></pre>
+<p>Starting both at 0 elegantly absorbs the base cases (an empty prefix robs 0). <strong>Time</strong> O(n), <strong>Space</strong> O(1). This problem is the archetype: a per-element take-or-skip choice with a one-step dependency. You'll see it everywhere.</p>
+<hr>
+<h2 id="chapter-2-house-robber-ii-leetcode-213-reduce-a-new-problem-to-an-old-one">Chapter 2: House Robber II (<a href="https://leetcode.com/problems/house-robber-ii/">LeetCode 213</a>) — Reduce a New Problem to an Old One</h2>
+<p><strong>Problem</strong>: Same as before, but the houses are in a <strong>circle</strong> — the first and last are now adjacent.</p>
+<p><strong>The Core Insight</strong>: The circular constraint means you can't rob both house <code>0</code> and house <code>n-1</code>. So either house <code>0</code> is excluded, or house <code>n-1</code> is excluded. Run the <em>linear</em> robber twice — once on <code>[0 .. n-2]</code>, once on <code>[1 .. n-1]</code> — and take the max. This is a key DP skill: <strong>reduce a harder problem to a solved one by case-splitting.</strong></p>
+<pre><code class="language-cpp">int robLinear(vector&lt;int&gt;&amp; nums, int lo, int hi) {   // robber on a subrange
+    int prev2 = 0, prev1 = 0;
+    for (int i = lo; i &lt;= hi; i++) {
+        int curr = max(prev1, nums[i] + prev2);
+        prev2 = prev1;
+        prev1 = curr;
+    }
+    return prev1;
+}
+
+int rob(vector&lt;int&gt;&amp; nums) {
+    int n = nums.size();
+    if (n == 1) return nums[0];
+    return max(robLinear(nums, 0, n - 2),    // exclude last house
+               robLinear(nums, 1, n - 1));   // exclude first house
+}
+</code></pre>
+<p><strong>Time</strong> O(n), <strong>Space</strong> O(1). Notice we didn't invent new machinery — we reframed the circle as two linear problems. Always ask: <em>"can I reduce this to something I already know?"</em></p>
+<hr>
+<h2 id="chapter-3-min-cost-climbing-stairs-leetcode-746-base-case-discipline">Chapter 3: Min Cost Climbing Stairs (<a href="https://leetcode.com/problems/min-cost-climbing-stairs/">LeetCode 746</a>) — Base-Case Discipline</h2>
+<p><strong>Problem</strong>: <code>cost[i]</code> is the cost of stepping on stair <code>i</code>. You can climb 1 or 2 stairs at a time, starting from index 0 or 1. Reach "the top" (just past the last stair) for minimum cost.</p>
+<p><strong>State</strong>: <code>dp[i]</code> = minimum cost to <em>reach</em> stair <code>i</code>.</p>
+<p><strong>Recurrence</strong>: you arrive at <code>i</code> from <code>i-1</code> or <code>i-2</code>, paying that stair's cost when you stepped on it: <code>dp[i] = min(dp[i-1] + cost[i-1], dp[i-2] + cost[i-2])</code>.</p>
+<p><strong>Base cases</strong>: <code>dp[0] = dp[1] = 0</code> (you start at either for free).</p>
+<p><strong>Answer</strong>: <code>dp[n]</code> (the top is index <code>n</code>).</p>
+<pre><code class="language-cpp">int minCostClimbingStairs(vector&lt;int&gt;&amp; cost) {
+    int n = cost.size();
+    int prev2 = 0, prev1 = 0;        // dp[0], dp[1]
+    for (int i = 2; i &lt;= n; i++) {
+        int curr = min(prev1 + cost[i - 1], prev2 + cost[i - 2]);
+        prev2 = prev1;
+        prev1 = curr;
+    }
+    return prev1;                    // dp[n]
+}
+</code></pre>
+<p>The lesson here is <strong>base-case and indexing discipline</strong>: "the top" is index <code>n</code>, not <code>n-1</code>, and the cost is paid for the stair you <em>leave</em>, not the one you arrive at. Off-by-one and "which index is the answer" errors are the most common DP bugs after wrong state. Always re-read your state sentence when indexing.</p>
+<hr>
+<h2 id="chapter-4-decode-ways-leetcode-91-conditional-transitions">Chapter 4: Decode Ways (<a href="https://leetcode.com/problems/decode-ways/">LeetCode 91</a>) — Conditional Transitions</h2>
+<p><strong>Problem</strong>: A string of digits maps to letters (<code>'A'=1</code> ... <code>'Z'=26</code>). Count the ways to decode it. <code>"226"</code> → <code>"2 2 6"</code>, <code>"22 6"</code>, <code>"2 26"</code> = 3 ways.</p>
+<p><strong>State</strong>: <code>dp[i]</code> = number of ways to decode the prefix of length <code>i</code> (first <code>i</code> characters).</p>
+<p><strong>Recurrence</strong> — two possible "last moves," each gated by a validity condition:</p>
+<ul>
+<li><strong>Single digit</strong>: if <code>s[i-1] != '0'</code>, the last character decodes alone → add <code>dp[i-1]</code>.</li>
+<li><strong>Two digits</strong>: if <code>s[i-2..i-1]</code> is in <code>10..26</code>, the last two decode together → add <code>dp[i-2]</code>.</li>
+</ul>
+<p><strong>Base cases</strong>: <code>dp[0] = 1</code> (empty string: one way — decode nothing); <code>dp[1] = (s[0] != '0') ? 1 : 0</code>.</p>
+<p><strong>Answer</strong>: <code>dp[n]</code>.</p>
+<pre><code class="language-cpp">int numDecodings(string s) {
+    int n = s.size();
+    if (n == 0 || s[0] == '0') return 0;
+
+    int prev2 = 1;                       // dp[0]
+    int prev1 = 1;                       // dp[1] (s[0] != '0' guaranteed above)
+    for (int i = 2; i &lt;= n; i++) {
+        int curr = 0;
+        if (s[i - 1] != '0') curr += prev1;                  // single-digit decode
+        int two = (s[i - 2] - '0') * 10 + (s[i - 1] - '0');
+        if (two &gt;= 10 &amp;&amp; two &lt;= 26) curr += prev2;           // two-digit decode
+        prev2 = prev1;
+        prev1 = curr;
+    }
+    return prev1;
+}
+</code></pre>
+<p>The takeaway: <strong>transitions can be conditional.</strong> A "last move" only contributes if it's legal. Zeros are the trap — <code>'0'</code> can never stand alone, and a two-digit group must be <code>10..26</code>. This pattern (count ways with validity-gated transitions) recurs in Word Break and many counting problems.</p>
+<hr>
+<h2 id="chapter-5-maximum-subarray-kadanes-algorithm-leetcode-53">Chapter 5: Maximum Subarray — Kadane's Algorithm (<a href="https://leetcode.com/problems/maximum-subarray/">LeetCode 53</a>)</h2>
+<p><strong>Problem</strong>: Find the contiguous subarray with the largest sum.</p>
+<p><strong>State</strong>: <code>dp[i]</code> = the maximum sum of a subarray that <strong>ends exactly at index <code>i</code></strong>. (This "ending here" framing is the crucial modeling choice — it makes the recurrence local.)</p>
+<p><strong>Recurrence</strong>: a subarray ending at <code>i</code> either extends the best one ending at <code>i-1</code>, or starts fresh at <code>i</code>: <code>dp[i] = max(nums[i], nums[i] + dp[i-1])</code>.</p>
+<p><strong>Base case</strong>: <code>dp[0] = nums[0]</code>.</p>
+<p><strong>Answer</strong>: <code>max(dp[i])</code> over all <code>i</code> — not <code>dp[n-1]</code>, because the best subarray can end anywhere.</p>
+<pre><code class="language-cpp">int maxSubArray(vector&lt;int&gt;&amp; nums) {
+    int best = nums[0];
+    int endingHere = nums[0];            // dp[i], rolled
+    for (int i = 1; i &lt; nums.size(); i++) {
+        endingHere = max(nums[i], endingHere + nums[i]);
+        best = max(best, endingHere);
+    }
+    return best;
+}
+</code></pre>
+<p><strong>Time</strong> O(n), <strong>Space</strong> O(1). Two ideas worth extracting:</p>
+<ol>
+<li><strong>"Ending at i" is a powerful state framing</strong> — it localizes the recurrence so each step depends only on the previous one. Many array DPs become trivial once you frame the state as "best thing ending here."</li>
+<li><strong>The answer isn't always the last cell.</strong> When the optimum can occur anywhere, track a running <code>best</code>.</li>
+</ol>
+<h3 id="sibling-maximum-product-subarray-leetcode-152">Sibling: Maximum Product Subarray (<a href="https://leetcode.com/problems/maximum-product-subarray/">LeetCode 152</a>)</h3>
+<p><strong>The Twist</strong>: with products, a large <em>negative</em> times another negative becomes a large positive — so the <em>minimum</em> ending here matters too. Track both.</p>
+<pre><code class="language-cpp">int maxProduct(vector&lt;int&gt;&amp; nums) {
+    int best = nums[0];
+    int maxEnd = nums[0], minEnd = nums[0];   // max/min product ending here
+    for (int i = 1; i &lt; nums.size(); i++) {
+        int x = nums[i];
+        if (x &lt; 0) swap(maxEnd, minEnd);      // negative flips roles
+        maxEnd = max(x, maxEnd * x);
+        minEnd = min(x, minEnd * x);
+        best = max(best, maxEnd);
+    }
+    return best;
+}
+</code></pre>
+<p>The lesson: <strong>sometimes one state isn't enough.</strong> When a future transition can be helped by today's <em>minimum</em> (not just maximum), carry both. Recognizing that you need an auxiliary state is a recurring senior-level DP skill.</p>
+<hr>
+<h2 id="chapter-6-jump-game-ii-leetcode-45-dp-then-a-greedy-upgrade">Chapter 6: Jump Game II (<a href="https://leetcode.com/problems/jump-game-ii/">LeetCode 45</a>) — DP, Then a Greedy Upgrade</h2>
+<p><strong>Problem</strong>: <code>nums[i]</code> is the max jump length from index <code>i</code>. Return the minimum number of jumps to reach the last index (a jump always exists).</p>
+<p><strong>The DP view</strong>: <code>dp[i]</code> = minimum jumps to reach index <code>i</code>; <code>dp[j] = min over reachable i of dp[i] + 1</code>. That's O(n²) and a fine first answer — say it out loud.</p>
+<p><strong>The greedy upgrade</strong> (BFS-by-levels): each "level" is the set of indices reachable with the same number of jumps. Track the farthest index reachable in the current level; when you pass the current level's boundary, you've spent one more jump.</p>
+<pre><code class="language-cpp">int jump(vector&lt;int&gt;&amp; nums) {
+    int jumps = 0;
+    int currentEnd = 0;      // boundary of the current jump level
+    int farthest = 0;        // farthest index reachable so far
+    for (int i = 0; i + 1 &lt; (int)nums.size(); i++) {   // no jump needed at the last index
+        farthest = max(farthest, i + nums[i]);
+        if (i == currentEnd) {        // we've exhausted this level
+            jumps++;
+            currentEnd = farthest;    // next level extends to here
+        }
+    }
+    return jumps;
+}
+</code></pre>
+<p><strong>Time</strong> O(n), <strong>Space</strong> O(1). The lesson: <strong>state the DP solution first, then look for structure (here, monotonicity) that collapses it to greedy.</strong> In an interview, the O(n²) DP earns partial credit and shows correct modeling; the greedy earns the rest. Never skip straight to the clever version without naming the DP.</p>
+<hr>
+<h2 id="chapter-7-word-break-leetcode-139-dp-over-a-sequence-with-a-dictionary">Chapter 7: Word Break (<a href="https://leetcode.com/problems/word-break/">LeetCode 139</a>) — DP Over a Sequence with a Dictionary</h2>
+<p><strong>Problem</strong>: Given a string <code>s</code> and a dictionary of words, can <code>s</code> be segmented into a sequence of dictionary words?</p>
+<p><strong>State</strong>: <code>dp[i]</code> = is the prefix <code>s[0..i-1]</code> (length <code>i</code>) segmentable?</p>
+<p><strong>Recurrence</strong>: <code>dp[i]</code> is true if there's some split point <code>j &lt; i</code> where <code>dp[j]</code> is true <em>and</em> <code>s[j..i-1]</code> is a dictionary word.</p>
+<p><strong>Base case</strong>: <code>dp[0] = true</code> (the empty prefix is trivially segmentable).</p>
+<p><strong>Answer</strong>: <code>dp[n]</code>.</p>
+<pre><code class="language-cpp">#include &lt;unordered_set&gt;
+bool wordBreak(string s, vector&lt;string&gt;&amp; wordDict) {
+    unordered_set&lt;string&gt; dict(wordDict.begin(), wordDict.end());
+    int n = s.size();
+    vector&lt;bool&gt; dp(n + 1, false);
+    dp[0] = true;
+    for (int i = 1; i &lt;= n; i++) {
+        for (int j = 0; j &lt; i; j++) {
+            if (dp[j] &amp;&amp; dict.count(s.substr(j, i - j))) {
+                dp[i] = true;
+                break;                  // one valid split is enough
+            }
+        }
+    }
+    return dp[n];
+}
+</code></pre>
+<p><strong>Time</strong> O(n² · L) where L is average word length for the substring/hash work; <strong>Space</strong> O(n). The pattern — <em>"is the prefix of length <code>i</code> achievable, given some achievable shorter prefix plus a valid last piece?"</em> — is the <strong>feasibility</strong> flavor of DP, and it generalizes to "count the ways" (just sum instead of OR) and "min pieces" (min instead of OR).</p>
+<hr>
+<h2 id="chapter-8-the-three-dp-flavors-side-by-side">Chapter 8: The Three DP Flavors, Side by Side</h2>
+<p>Notice that the same skeleton produces three problem types depending on how you <em>combine</em> transitions:</p>
+<table>
+<thead>
+<tr>
+<th>Flavor</th>
+<th>Combine with</th>
+<th>Base</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Feasibility</strong> ("is it possible?")</td>
+<td>OR / any</td>
+<td><code>dp[0] = true</code></td>
+<td>Word Break, Subset Sum</td>
+</tr>
+<tr>
+<td><strong>Counting</strong> ("how many ways?")</td>
+<td>SUM</td>
+<td><code>dp[0] = 1</code></td>
+<td>Decode Ways, Climbing Stairs</td>
+</tr>
+<tr>
+<td><strong>Optimization</strong> ("min/max value?")</td>
+<td>MIN / MAX</td>
+<td><code>dp[0] = 0</code> or ±∞</td>
+<td>House Robber, Kadane, Coin Change</td>
+</tr>
+</tbody>
+</table>
+<p>The state and transition structure is identical; only the aggregation operator and the base-case value change. Once you see a problem's flavor, you know which operator to reach for. This single table resolves a surprising amount of confusion.</p>
+<hr>
+<h2 id="chapter-9-practice-problems">Chapter 9: Practice Problems</h2>
+<h3 id="must-solve-before-proceeding-these-establish-the-method">Must Solve Before Proceeding (these establish the method)</h3>
+<ul>
+<li>House Robber (198) and House Robber II (213)</li>
+<li>Min Cost Climbing Stairs (746)</li>
+<li>Decode Ways (91)</li>
+<li>Maximum Subarray (53) — Kadane's</li>
+<li>Maximum Product Subarray (152)</li>
+<li>Jump Game (55) and Jump Game II (45)</li>
+<li>Word Break (139)</li>
+</ul>
+<h3 id="reinforcement">Reinforcement</h3>
+<ul>
+<li>N-th Tribonacci Number (1137) — three-term linear</li>
+<li>Delete and Earn (740) — reframes to House Robber (key reduction skill)</li>
+<li>Wiggle Subsequence (376) — two-state linear DP</li>
+<li>Maximum Sum Circular Subarray (918) — Kadane + the circular case-split trick from Chapter 2</li>
+</ul>
+<p>If any "must solve" problem isn't automatic — especially if you can't state its <code>dp[i]</code> sentence cold — stay here. Parts 3–5 assume the five-step rhythm is reflexive.</p>
+<hr>
+<h2 id="summary-key-takeaways-from-part-2">Summary: Key Takeaways from Part 2</h2>
+<ul>
+<li>Run the <strong>five steps every time</strong>: state sentence → recurrence → base → answer → optimize. The state sentence is the hard part; nail it first.</li>
+<li><strong>House Robber</strong> is the archetypal take-or-skip 1D DP; its two-variable space collapse is the template for all short-reach recurrences.</li>
+<li><strong>Reduce hard problems to solved ones</strong> by case-splitting (House Robber II → two linear runs; Delete and Earn → House Robber).</li>
+<li><strong>"Ending here" framing</strong> (Kadane) localizes recurrences; <strong>the answer isn't always the last cell</strong> — track a running best when the optimum can occur anywhere.</li>
+<li><strong>Carry auxiliary state</strong> when a future transition needs more than the running optimum (Max Product needs the running min too).</li>
+<li><strong>State the DP before any greedy shortcut</strong> (Jump Game II): the DP shows correct modeling; the greedy is the optimization.</li>
+<li>The <strong>three flavors</strong> (feasibility/OR, counting/SUM, optimization/MIN-MAX) share one skeleton — only the combine operator and base value differ.</li>
+</ul>
+<hr>
+<h2 id="whats-next-in-part-3">What's Next in Part 3</h2>
+<p>Part 3 is your first broad problem bank: foundational problems grouped by pattern — more linear DP, plus the entry into <strong>2D grid DP</strong> (unique paths, minimum path sum, triangle) where the same five steps now run over two indices and an entire previous row. We'll establish grid traversal order, boundary initialization, and the row-rolling space trick — the bridge from one dimension to two.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/dynamic_programming/part2.html">Mark as read</button></div>
+<nav class="band pn"><a href="part1.html"><span>Previous</span>Dynamic Programming Mastery Guide — Part 1: Foundations</a><a href="part3.html"><span>Next</span>Dynamic Programming Mastery Guide — Part 3: Easy Problems</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

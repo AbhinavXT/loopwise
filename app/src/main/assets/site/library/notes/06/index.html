@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>6. Key-Value Store</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design notes / Volume 1</p><h1>6. Key-Value Store</h1></header>
+<main class="band doc"><h2 id="introduction">Introduction</h2>
+<p>A <strong>key-value store</strong> is a type of non-relational database where data is stored as key-value pairs. Each key is unique, and values are accessed using these keys. This chapter details how to design a scalable, high-availability distributed key-value store that supports operations like:</p>
+<ul>
+<li><code>put(key, value)</code> for inserting data.</li>
+<li><code>get(key)</code> for retrieving data.</li>
+</ul>
+<h3 id="characteristics-of-the-design">Characteristics of the Design</h3>
+<ul>
+<li>Small key-value pairs (&lt;10 KB).</li>
+<li>Supports big data with high availability and scalability.</li>
+<li>Automatic scaling and tunable consistency.</li>
+<li>Low latency.</li>
+</ul>
+<hr>
+<h2 id="single-server-key-value-store">Single Server Key-Value Store</h2>
+<h3 id="implementation">Implementation</h3>
+<ul>
+<li>Use a <strong>hash table</strong> to store key-value pairs in memory.</li>
+<li>Optimizations:<ul>
+<li>Data compression.</li>
+<li>Storing less frequently accessed data on disk.</li>
+</ul>
+</li>
+</ul>
+<h3 id="limitation">Limitation</h3>
+<p>A single server's memory is limited, requiring a <strong>distributed approach</strong> for scalability.</p>
+<hr>
+<h2 id="distributed-key-value-store">Distributed Key-Value Store</h2>
+<p>A <strong>distributed key-value store</strong> partitions data across multiple servers and must address trade-offs outlined by the <strong>CAP theorem</strong>.</p>
+<h3 id="cap-theorem">CAP Theorem</h3>
+<ol>
+<li><strong>Consistency:</strong> All clients see the same data simultaneously.</li>
+<li><strong>Availability:</strong> The system responds to every request, even if some nodes are down.</li>
+<li><strong>Partition Tolerance:</strong> The system continues to operate despite network partitions.</li>
+</ol>
+<p><strong>Trade-off:</strong> According to CAP theorem only two of the three guarantees can be achieved.</p>
+<p align="center">
+  <img loading="lazy" src="../../img/system-design-notes/06. Key-Value Store/images/cap.webp" alt="CAP" width="400">
+</p>
+
+<h4 id="system-types">System Types:</h4>
+<ul>
+<li><strong>CP Systems:</strong> Consistency and partition tolerance while sacrificing availability (e.g., banking systems).</li>
+<li><strong>AP Systems:</strong> Availability and partition tolerance while sacrificing consistency (e.g., eventual consistency).</li>
+<li>
+<p><strong>CA Systems:</strong> Consistency and Availability while sacrificing partition tolerance.</p>
+<p><strong>Since network failure is unavoidable, a distributed system must tolerate network partition. Thus, a CA system cannot exist in real-world applications.</strong></p>
+<p>In a distributed system, partitions are inevitable. When a partition occurs, we must choose between consistency and availability. For example, if node n3 goes down, 
+any data written to nodes n1 or n2 cannot be propagated to n3. Conversely, if data is written to n3 but not yet propagated to n1 and n2, nodes n1 and n2 will have stale data.</p>
+</li>
+</ul>
+<p align="center">
+<img loading="lazy" src="../../img/system-design-notes/06. Key-Value Store/images/server-down.webp"  alt="Server down" width="400">
+    </p>
+
+<ul>
+<li>If we choose CP system, we must block all write operations to n1 and n2 to avoid data inconsistency.</li>
+<li>If we choose AP system, the system keeps accepting reads, even though it might return stale data. 
+For writes, n1 and n2 keep accepting writes,
+and data will be synced to n3 when the network partition is resolved.</li>
+</ul>
+<hr>
+<h2 id="system-components">System Components</h2>
+<h3 id="1-data-partitioning">1. Data Partitioning</h3>
+<ul>
+<li><strong>Technique:</strong> Consistent Hashing is used to distribute data across multiple servers evenly.</li>
+<li><strong>Advantages:</strong><ul>
+<li>Automatic scaling with server addition/removal.</li>
+<li>Heterogeneity through virtual nodes. The number of virtual nodes for a server is proportional to the server capacity.</li>
+</ul>
+</li>
+</ul>
+<h3 id="2-data-replication">2. Data Replication</h3>
+<ul>
+<li>Replicate data across <code>N</code> servers for high availability.</li>
+<li>The N servers are chosen by walking clockwise from the server position and choose the first N servers on the ring to store data copies.Place replicas in distinct data centers to improve reliability in case of virtual nodes.</li>
+</ul>
+<p align="center">
+<img loading="lazy" src="../../img/system-design-notes/06. Key-Value Store/images/data-replication.webp" alt="Data replication" width="300">
+    </p>
+
+<h3 id="3-consistency">3. Consistency</h3>
+<p>Since data is replicated at multiple nodes, it must be synchronized across replicas.</p>
+<ul>
+<li><strong>Quorum Consensus:</strong><ul>
+<li><code>N</code>: Total replicas.</li>
+<li><code>W</code>: Write quorum size. For a write to be considered successful, write must be acknowledged from W replicas.</li>
+<li><code>R</code>: Read quorum size. For a read to be considered as successful, read must wait for responses from at least R replicas.</li>
+<li><strong>Rule:</strong> <code>W + R &gt; N</code> ensures strong consistency.</li>
+<li>The configuration of W, R and N is a typical tradeoff between latency and consistency. </li>
+</ul>
+</li>
+</ul>
+<p align="center">
+<img loading="lazy" src="../../img/system-design-notes/06. Key-Value Store/images/quorum-consensus.webp"   alt="Quorum consensus" width="400">
+    </p>
+
+<pre><code>    - If R = 1 and W = N, the system is optimized for a fast read.
+    - If W = 1 and R = N, the system is optimized for fast write.
+    - If W + R &gt; N, strong consistency is guaranteed (Usually N = 3, W = R = 2).
+    - If W + R &lt;= N, strong consistency is not guaranteed.
+</code></pre>
+<ul>
+<li><strong>Models</strong>:<ul>
+<li><strong>Strong Consistency:</strong> A read operation returns a value corresponding to the result of the most updated write data item.</li>
+<li><strong>Weak Consistency:</strong> Subsequent read operations may not see the most updated value.</li>
+<li><strong>Eventual Consistency:</strong> Given enough time, all updates are propagated, and all replicas are consisten</li>
+</ul>
+</li>
+</ul>
+<h3 id="4-inconsistency-resolution">4. Inconsistency Resolution</h3>
+<p>Replication gives high availability but causes inconsistencies among replicas. Versioning and
+vector locks are used to solve inconsistency problems.</p>
+<ul>
+<li><strong>Versioning:</strong> 
+        - Use <strong>vector clocks</strong> to track data versions and resolve conflicts.
+        - Versioning means treating each data modification as a new immutable version of data.</li>
+</ul>
+<div>
+<img loading="lazy" src="../../img/system-design-notes/06. Key-Value Store/images/consistent-server.webp"   alt="Consisten hashing" width="400">
+<img loading="lazy" src="../../img/system-design-notes/06. Key-Value Store/images/inconsistent-server.webp"   alt="Inconsistent server" height="230">
+        </div>
+
+<pre><code>    - Server 1 changes the name , and server 2 also changes the name. These two changes are performed simultaneously. Now, we have conflicting values, called versions v1 and v2.
+</code></pre>
+<ul>
+<li><strong>Vector Clock</strong>
+        1. <strong>Setup</strong>: A vector clock is a [server, version] pair associated with a data item. It can be used to check
+        if one version precedes, succeeds, or in conflict with others.
+                - Assume a vector clock represented by D([S1, v1], [S2, v2], …, [Sn, vn]), If data item D is written to server
+        Si, the system must perform one of the following tasks.
+                - Where: <code>D</code> is the data item.<code>Si</code> is the server identifier.<code>vi</code> is the version counter for the data at server <code>Si</code>.<pre><code>2. **Updating the Vector Clock:**  When a data item is modified at a server:
+        - If the server exists in the vector clock, its version counter is incremented.
+        - Otherwise, a new entry is added to the vector clock.
+
+3. **Conflict Detection:**
+        - **No Conflict:** A version X is an ancestor of version Y if all counters in X are less than or equal to those in Y.
+        - **Conflict Exists:** Two versions are siblings if there is at least one counter in Y that is less than its counterpart in X.
+
+4. **Conflict Resolution:** When conflicts are detected (sibling versions), the system relies on application-specific logic or client intervention to   reconcile the data.
+</code></pre>
+</li>
+</ul>
+<p align="center">
+<img loading="lazy" src="../../img/system-design-notes/06. Key-Value Store/images/vector-clock.webp"  alt="Server hashing" width="500">
+        </p>
+
+<ul>
+<li><strong>Challenges:</strong><ul>
+<li>Increased complexity for clients.</li>
+<li>Vector clock size may grow with many updates, requiring trimming strategies to limit its size.</li>
+</ul>
+</li>
+</ul>
+<h3 id="5-handling-failures">5. Handling Failures</h3>
+<h4 id="a-failure-detection">a. Failure Detection</h4>
+<p>It is insufficient to believe that a server is down because another server says so.Usually, it requires at least two independent sources of information to mark a server down.</p>
+<ul>
+<li><strong>Gossip Protocol:</strong></li>
+</ul>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/06. Key-Value Store/images/gossip-protocol.webp"  alt="Gossip protocol" width="600">
+    </div>
+
+<pre><code>    - Each node maintains member IDs and heartbeat counters.
+    - Each node periodically increments its heartbeat counter.
+    - Each node periodically sends heartbeats to a set of random nodes.
+    - If the heartbeat has not increased for more than predefined periods, the member is
+considered as offline
+</code></pre>
+<h4 id="b-temporary-failures">b. Temporary Failures</h4>
+<ul>
+<li><strong>Sloppy Quorum:</strong> Use healthy nodes to maintain operations temporarily.</li>
+</ul>
+<p align="center">
+<img loading="lazy" src="../../img/system-design-notes/06. Key-Value Store/images/sloppy-quorum.webp"   alt="Sloppy Quorum" width="400">
+        </p>
+
+<pre><code>    - After detecting failures, the system needs to deploy certain mechanisms to ensure availability
+    - Instead of enforcing the quorum requirement, the system chooses the first W healthy servers for writes and first R
+healthy servers for reads on the hash ring. 
+    - Offline servers are ignored. If a server is unavailable, another server will process requests temporarily
+</code></pre>
+<ul>
+<li><strong>Hinted Handoff:</strong> Offline servers catch up with changes upon recovery.
+        - When the down server is up, changes will be pushed back to achieve data consistency</li>
+</ul>
+<h4 id="c-permanent-failures">c. Permanent Failures</h4>
+<ul>
+<li>
+<p>Use <strong>Merkle Trees</strong> for efficient synchronization between replicas.
+    A <strong>Merkle Tree</strong> (or hash tree) is a data structure to efficiently detect and resolve inconsistencies between replicas during permanent failures. </p>
+</li>
+<li>
+<p>Working
+        1. <strong>Structure:</strong>
+                - <strong>Leaf Nodes</strong> store the hash of individual data blocks.
+                - <strong>Non-Leaf Nodes</strong> store the hash of their child nodes.
+                - The <strong>root hash</strong> represents the combined state of all data in the tree.</p>
+<pre><code>2. **Building a Merkle Tree:**
+        - **Step 1:** Divide the key space into buckets.
+</code></pre>
+</li>
+</ul>
+<p><img loading="lazy" src="../../img/system-design-notes/06. Key-Value Store/images/key-bucket.webp"   alt="Key Bucket" width="500"></p>
+<pre><code>            - **Step 2:** Hash each key in a bucket using uniform hashing.
+</code></pre>
+<p><img loading="lazy" src="../../img/system-design-notes/06. Key-Value Store/images/hash-key-bucket.webp"   alt="Hash Key Bucket" width="500"></p>
+<pre><code>            - **Step 3:** Create a single hash for each bucket.
+</code></pre>
+<p><img loading="lazy" src="../../img/system-design-notes/06. Key-Value Store/images/hash-bucket.webp"   alt="Hash Bucket" width="500"></p>
+<pre><code>            - **Step 4:** Combine hashes of buckets to compute higher-level hashes, culminating in the root hash.
+</code></pre>
+<p><img loading="lazy" src="../../img/system-design-notes/06. Key-Value Store/images/merkel-tree.webp"   alt="Merkel Tree" width="500"></p>
+<pre><code>    3. **Synchronization:**
+            - To synchronize two replicas:
+                    - Compare their root hashes.
+                    - If the root hashes match, the replicas are consistent.
+                    - If the root hashes differ, compare child hashes recursively to identify inconsistent buckets.
+            - Only the inconsistent data is synchronized.
+</code></pre>
+<ul>
+<li>Advantages
+        - <strong>Efficiency:</strong> Only inconsistent data is synchronized, reducing data transfer.
+        - <strong>Scalability:</strong> Effective for large datasets with minimal synchronization overhead.
+        - <strong>Reliability:</strong> Ensures data consistency across replicas.</li>
+</ul>
+<h3 id="6-handling-data-center-outages">6. Handling Data Center Outages</h3>
+<ul>
+<li>Replicate data across multiple data centers to ensure availability during outages.</li>
+</ul>
+<hr>
+<h2 id="write-and-read-paths">Write and Read Paths</h2>
+<h3 id="1-write-path-based-on-cassandra-architecture">1. Write Path (Based on Cassandra architecture)</h3>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/06. Key-Value Store/images/write-path.webp"   alt="Hash Bucket" width="500">
+</div>
+
+<ul>
+<li>Persist the write in a <strong>commit log</strong>.</li>
+<li>Save data to a <strong>memory cache</strong>.</li>
+<li>Flush data to <strong>SSTable</strong> (Sorted String Table) on disk when cache is full.</li>
+</ul>
+<h3 id="2-read-path">2. Read Path</h3>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/06. Key-Value Store/images/read-path.webp"   alt="Hash Bucket" width="500">
+<img loading="lazy" src="../../img/system-design-notes/06. Key-Value Store/images/read-path-without-cache.webp"   alt="Hash Bucket" width="500">
+</div>
+
+<ul>
+<li>Check <strong>memory cache</strong> for the data.</li>
+<li>If absent, use a <strong>Bloom Filter</strong> to locate the data in SSTables.</li>
+<li>Retrieve and return the data.</li>
+</ul>
+<hr>
+<h2 id="final-architecture">Final Architecture</h2>
+<p align="center">
+<img loading="lazy" src="../../img/system-design-notes/06. Key-Value Store/images/final-architecture.webp"   alt="Hash Bucket" width="500">
+</p>
+
+<ul>
+<li>
+<p>Clients communicate with the key-value store through simple APIs: get(key) and put(key,
+value).</p>
+</li>
+<li>
+<p>A coordinator is a node that acts as a proxy between the client and the key-value store.</p>
+</li>
+<li>Nodes are distributed on a ring using consistent hashing.</li>
+<li>The system is completely decentralized so adding and moving nodes can be automatic.</li>
+<li>Data is replicated at multiple nodes.</li>
+<li>There is no single point of failure as every node has the same set of responsibilities.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="notes/06/index.html">Mark as read</button></div>
+<nav class="band pn"><a href="../05/index.html"><span>Previous</span>5. Consistent Hashing</a><a href="../07/index.html"><span>Next</span>7. Unique-Id Generator</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

@@ -1,0 +1,1761 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MIN-HEAP OPERATIONS</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../../practice/">Practice</a><a href="../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / Pattern guides and checklists / Guides</p><h1>MIN-HEAP OPERATIONS</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: list
+tags: []</p>
+<hr>
+<p>Heaps are among the most versatile data structures in competitive programming and technical interviews, enabling efficient access to minimum or maximum elements in dynamic datasets. This guide transforms you from understanding basic heap operations to instantly recognizing and solving any heap problem pattern.</p>
+<p><strong>The core insight</strong>: whenever you need to repeatedly find or remove the smallest/largest element from a changing collection, a heap is almost certainly the right choice. Master the patterns in this guide, and heap problems become systematic rather than mysterious.</p>
+<hr>
+<h2 id="part-1-foundations-understanding-heaps-from-the-ground-up">Part 1: Foundations — Understanding Heaps from the Ground Up</h2>
+<h3 id="what-exactly-is-a-heap">What exactly is a heap?</h3>
+<p>A heap is a <strong>complete binary tree</strong> satisfying the <strong>heap property</strong>: in a min-heap, every parent node is smaller than or equal to its children; in a max-heap, every parent is greater than or equal to its children. This property guarantees the minimum (or maximum) element always sits at the root, accessible in <strong>O(1)</strong> time.</p>
+<p>The brilliance of heaps lies in their array representation. A complete binary tree maps perfectly to a contiguous array where for any element at index <code>i</code>:</p>
+<ul>
+<li><strong>Parent</strong> is at index <code>(i - 1) // 2</code></li>
+<li><strong>Left child</strong> is at index <code>2 * i + 1</code></li>
+<li><strong>Right child</strong> is at index <code>2 * i + 2</code></li>
+</ul>
+<p>This eliminates pointer overhead entirely, making heaps cache-friendly and memory-efficient.</p>
+<h3 id="min-heap-versus-max-heap-when-to-use-which">Min-heap versus max-heap: when to use which</h3>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th>Heap Type</th>
+<th>Reasoning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Find K largest elements</td>
+<td>Min-heap of size K</td>
+<td>Smallest of the K largest sits at root for comparison</td>
+</tr>
+<tr>
+<td>Find K smallest elements</td>
+<td>Max-heap of size K</td>
+<td>Largest of the K smallest sits at root for comparison</td>
+</tr>
+<tr>
+<td>Process tasks by earliest deadline</td>
+<td>Min-heap</td>
+<td>Smallest deadline = highest priority</td>
+</tr>
+<tr>
+<td>Process tasks by highest reward</td>
+<td>Max-heap</td>
+<td>Largest reward = highest priority</td>
+</tr>
+<tr>
+<td>Running median</td>
+<td>Both</td>
+<td>Max-heap for lower half, min-heap for upper half</td>
+</tr>
+</tbody>
+</table>
+<h3 id="heap-versus-alternatives-making-the-right-choice">Heap versus alternatives: making the right choice</h3>
+<p><strong>Use a heap when:</strong></p>
+<ul>
+<li>You need repeated min/max extraction (not just one-time)</li>
+<li>Elements are added dynamically between extractions</li>
+<li>You need better than O(n) for repeated minimum finding</li>
+</ul>
+<p><strong>Use a sorted array when:</strong></p>
+<ul>
+<li>Data is static and you need multiple queries</li>
+<li>You need binary search capabilities</li>
+<li>Memory is extremely constrained</li>
+</ul>
+<p><strong>Use a BST/TreeSet when:</strong></p>
+<ul>
+<li>You need O(log n) arbitrary element removal</li>
+<li>You need predecessor/successor queries</li>
+<li>You need range queries</li>
+</ul>
+<hr>
+<h2 id="part-2-core-operations-the-building-blocks">Part 2: Core Operations — The Building Blocks</h2>
+<h3 id="operation-complexity-summary">Operation complexity summary</h3>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Time Complexity</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Insert (push)</td>
+<td>O(log n)</td>
+<td>Sift up from leaf</td>
+</tr>
+<tr>
+<td>Extract min/max (pop)</td>
+<td>O(log n)</td>
+<td>Sift down from root</td>
+</tr>
+<tr>
+<td>Peek</td>
+<td>O(1)</td>
+<td>Direct root access</td>
+</tr>
+<tr>
+<td>Build heap from array</td>
+<td>O(n)</td>
+<td>Bottom-up heapify</td>
+</tr>
+<tr>
+<td>Search</td>
+<td>O(n)</td>
+<td>Heaps don't support efficient search</td>
+</tr>
+<tr>
+<td>Decrease/increase key</td>
+<td>O(log n)</td>
+<td>Requires index tracking</td>
+</tr>
+</tbody>
+</table>
+<h3 id="building-a-heap-on-versus-on-log-n">Building a heap: O(n) versus O(n log n)</h3>
+<p>A common misconception is that building a heap requires O(n log n) time by inserting elements one by one. The <strong>bottom-up heapify</strong> approach achieves <strong>O(n)</strong> by calling sift-down on each non-leaf node starting from the last non-leaf:</p>
+<pre><code class="language-python">def build_heap(arr):
+    &quot;&quot;&quot;Build min-heap in O(n) time using bottom-up heapify.&quot;&quot;&quot;
+    n = len(arr)
+    # Start from last non-leaf node and sift down each
+    # Last non-leaf is at index (n // 2 - 1)
+    for i in range(n // 2 - 1, -1, -1):
+        sift_down(arr, i, n)
+    return arr
+
+def sift_down(arr, i, n):
+    &quot;&quot;&quot;Move element at index i down to maintain heap property.&quot;&quot;&quot;
+    smallest = i
+    left = 2 * i + 1
+    right = 2 * i + 2
+
+    if left &lt; n and arr[left] &lt; arr[smallest]:
+        smallest = left
+    if right &lt; n and arr[right] &lt; arr[smallest]:
+        smallest = right
+
+    if smallest != i:
+        arr[i], arr[smallest] = arr[smallest], arr[i]
+        sift_down(arr, smallest, n)
+</code></pre>
+<p>The O(n) complexity comes from the fact that most nodes are near the bottom and require few comparisons—nodes at depth d require at most (h-d) comparisons, and there are many more nodes at deeper levels.</p>
+<h3 id="complete-custom-heap-implementation">Complete custom heap implementation</h3>
+<pre><code class="language-python">class MinHeap:
+    &quot;&quot;&quot;
+    Custom min-heap implementation with all essential operations.
+    Useful for understanding internals and when decrease-key is needed.
+    &quot;&quot;&quot;
+    def __init__(self):
+        self.heap = []
+        self.pos = {}  # For decrease-key: maps value -&gt; index
+
+    def push(self, val):
+        &quot;&quot;&quot;Insert element in O(log n) time.&quot;&quot;&quot;
+        self.heap.append(val)
+        idx = len(self.heap) - 1
+        self.pos[val] = idx
+        self._sift_up(idx)
+
+    def pop(self):
+        &quot;&quot;&quot;Remove and return minimum in O(log n) time.&quot;&quot;&quot;
+        if not self.heap:
+            raise IndexError(&quot;pop from empty heap&quot;)
+
+        min_val = self.heap[0]
+        last = self.heap.pop()
+        del self.pos[min_val]
+
+        if self.heap:
+            self.heap[0] = last
+            self.pos[last] = 0
+            self._sift_down(0)
+
+        return min_val
+
+    def peek(self):
+        &quot;&quot;&quot;Return minimum without removal in O(1) time.&quot;&quot;&quot;
+        if not self.heap:
+            raise IndexError(&quot;peek from empty heap&quot;)
+        return self.heap[0]
+
+    def decrease_key(self, old_val, new_val):
+        &quot;&quot;&quot;Decrease a key's value in O(log n) time.&quot;&quot;&quot;
+        if new_val &gt; old_val:
+            raise ValueError(&quot;New value must be smaller&quot;)
+
+        idx = self.pos[old_val]
+        self.heap[idx] = new_val
+        del self.pos[old_val]
+        self.pos[new_val] = idx
+        self._sift_up(idx)
+
+    def _sift_up(self, idx):
+        &quot;&quot;&quot;Move element up until heap property restored.&quot;&quot;&quot;
+        while idx &gt; 0:
+            parent = (idx - 1) // 2
+            if self.heap[idx] &lt; self.heap[parent]:
+                self._swap(idx, parent)
+                idx = parent
+            else:
+                break
+
+    def _sift_down(self, idx):
+        &quot;&quot;&quot;Move element down until heap property restored.&quot;&quot;&quot;
+        n = len(self.heap)
+        while True:
+            smallest = idx
+            left = 2 * idx + 1
+            right = 2 * idx + 2
+
+            if left &lt; n and self.heap[left] &lt; self.heap[smallest]:
+                smallest = left
+            if right &lt; n and self.heap[right] &lt; self.heap[smallest]:
+                smallest = right
+
+            if smallest == idx:
+                break
+
+            self._swap(idx, smallest)
+            idx = smallest
+
+    def _swap(self, i, j):
+        &quot;&quot;&quot;Swap elements and update position tracking.&quot;&quot;&quot;
+        self.pos[self.heap[i]] = j
+        self.pos[self.heap[j]] = i
+        self.heap[i], self.heap[j] = self.heap[j], self.heap[i]
+</code></pre>
+<hr>
+<h2 id="part-3-language-specific-implementations">Part 3: Language-Specific Implementations</h2>
+<h3 id="python-heapq-min-heap-only-negate-for-max">Python heapq — min-heap only (negate for max)</h3>
+<p>Python's <code>heapq</code> module provides only min-heap operations. For max-heap behavior, negate values on insert and negate again on extraction.</p>
+<pre><code class="language-python">import heapq
+
+# MIN-HEAP OPERATIONS
+min_heap = []
+heapq.heappush(min_heap, 5)          # Insert
+heapq.heappush(min_heap, 2)
+heapq.heappush(min_heap, 8)
+smallest = heapq.heappop(min_heap)   # Extract min: returns 2
+peek = min_heap[0]                    # Peek at min: 5
+
+# MAX-HEAP SIMULATION (negate values)
+max_heap = []
+heapq.heappush(max_heap, -5)         # Insert negated
+heapq.heappush(max_heap, -2)
+heapq.heappush(max_heap, -8)
+largest = -heapq.heappop(max_heap)   # Negate back: returns 8
+
+# BUILD HEAP IN O(n) FROM EXISTING LIST
+arr = [5, 2, 8, 1, 9]
+heapq.heapify(arr)                   # In-place heapify
+
+# USEFUL FUNCTIONS
+k_smallest = heapq.nsmallest(3, arr) # [1, 2, 5]
+k_largest = heapq.nlargest(3, arr)   # [9, 8, 5]
+
+# HEAP WITH TUPLES (sorts by first element, then second)
+task_heap = []
+heapq.heappush(task_heap, (1, 'low priority'))
+heapq.heappush(task_heap, (0, 'high priority'))
+next_task = heapq.heappop(task_heap) # (0, 'high priority')
+</code></pre>
+<p><strong>Critical pitfall</strong>: Python compares tuples lexicographically. If first elements are equal, it compares second elements—which fails if those elements aren't comparable (like custom objects). Solution: include a unique tiebreaker:</p>
+<pre><code class="language-python">import itertools
+counter = itertools.count()
+heapq.heappush(heap, (priority, next(counter), task_object))
+</code></pre>
+<h3 id="c-priority_queue-max-heap-by-default">C++ priority_queue — max-heap by default</h3>
+<pre><code class="language-cpp">#include &lt;queue&gt;
+#include &lt;vector&gt;
+#include &lt;functional&gt;
+
+// MAX-HEAP (default)
+priority_queue&lt;int&gt; maxHeap;
+maxHeap.push(5);
+maxHeap.push(2);
+maxHeap.push(8);
+int largest = maxHeap.top();  // 8
+maxHeap.pop();
+
+// MIN-HEAP (use greater&lt;int&gt;)
+priority_queue&lt;int, vector&lt;int&gt;, greater&lt;int&gt;&gt; minHeap;
+minHeap.push(5);
+minHeap.push(2);
+minHeap.push(8);
+int smallest = minHeap.top(); // 2
+
+// CUSTOM COMPARATOR WITH PAIRS
+// Min-heap by first element, max by second if tie
+auto cmp = [](const pair&lt;int,int&gt;&amp; a, const pair&lt;int,int&gt;&amp; b) {
+    if (a.first != b.first) return a.first &gt; b.first;  // Min by first
+    return a.second &lt; b.second;  // Max by second
+};
+priority_queue&lt;pair&lt;int,int&gt;, vector&lt;pair&lt;int,int&gt;&gt;, decltype(cmp)&gt; pq(cmp);
+</code></pre>
+<h3 id="java-priorityqueue-min-heap-by-default">Java PriorityQueue — min-heap by default</h3>
+<pre><code class="language-java">import java.util.PriorityQueue;
+import java.util.Collections;
+
+// MIN-HEAP (default)
+PriorityQueue&lt;Integer&gt; minHeap = new PriorityQueue&lt;&gt;();
+minHeap.offer(5);
+minHeap.offer(2);
+int smallest = minHeap.poll(); // 2
+
+// MAX-HEAP (use reverseOrder)
+PriorityQueue&lt;Integer&gt; maxHeap = new PriorityQueue&lt;&gt;(Collections.reverseOrder());
+
+// CUSTOM COMPARATOR
+PriorityQueue&lt;int[]&gt; pq = new PriorityQueue&lt;&gt;((a, b) -&gt; {
+    if (a[0] != b[0]) return a[0] - b[0];  // Min by first
+    return b[1] - a[1];  // Max by second if tie
+});
+</code></pre>
+<hr>
+<h2 id="part-4-top-k-patterns-the-most-common-interview-questions">Part 4: Top-K Patterns — The Most Common Interview Questions</h2>
+<h3 id="pattern-recognition-checklist">Pattern recognition checklist</h3>
+<p>You should think "Top-K pattern" when you see:</p>
+<ul>
+<li>"Find K largest/smallest elements"</li>
+<li>"Kth largest/smallest element"</li>
+<li>"Top K frequent"</li>
+<li>"K closest to X"</li>
+<li>Any ranking with a fixed K</li>
+</ul>
+<h3 id="the-counterintuitive-insight">The counterintuitive insight</h3>
+<p>To find <strong>K largest</strong> elements, use a <strong>min-heap</strong> of size K. Why? The min-heap's root is the <em>smallest among the K largest</em>—exactly what we need to compare against new candidates. If a new element exceeds the root, pop the root and push the new element.</p>
+<pre><code class="language-python">def find_k_largest(nums: list, k: int) -&gt; list:
+    &quot;&quot;&quot;
+    Find K largest elements using min-heap of size K.
+    Time: O(n log k) — much better than O(n log n) sorting when k &lt;&lt; n
+    Space: O(k)
+    &quot;&quot;&quot;
+    import heapq
+
+    # Min-heap stores the k largest elements seen so far
+    # Root is smallest of the k largest
+    heap = []
+
+    for num in nums:
+        if len(heap) &lt; k:
+            heapq.heappush(heap, num)
+        elif num &gt; heap[0]:  # Larger than smallest of k largest
+            heapq.heapreplace(heap, num)  # More efficient than pop + push
+
+    return heap  # Contains k largest (unordered)
+
+def find_kth_largest(nums: list, k: int) -&gt; int:
+    &quot;&quot;&quot;Kth largest = root of min-heap of size K.&quot;&quot;&quot;
+    heap = find_k_largest(nums, k)
+    return heap[0]
+</code></pre>
+<h3 id="top-k-frequent-elements-template">Top K Frequent Elements template</h3>
+<pre><code class="language-python">def top_k_frequent(nums: list, k: int) -&gt; list:
+    &quot;&quot;&quot;
+    Find k most frequent elements.
+    Time: O(n log k) using heap, or O(n) using bucket sort
+    &quot;&quot;&quot;
+    from collections import Counter
+    import heapq
+
+    count = Counter(nums)
+
+    # Min-heap of size k, storing (frequency, element)
+    heap = []
+    for num, freq in count.items():
+        if len(heap) &lt; k:
+            heapq.heappush(heap, (freq, num))
+        elif freq &gt; heap[0][0]:
+            heapq.heapreplace(heap, (freq, num))
+
+    return [item[1] for item in heap]
+</code></pre>
+<h3 id="k-closest-points-template">K Closest Points template</h3>
+<pre><code class="language-python">def k_closest_points(points: list, k: int) -&gt; list:
+    &quot;&quot;&quot;
+    Find k points closest to origin.
+    Use MAX-heap of size k (negate distances).
+    &quot;&quot;&quot;
+    import heapq
+
+    # Max-heap (negate distances): stores k smallest distances
+    heap = []
+
+    for x, y in points:
+        dist = x*x + y*y  # No sqrt needed for comparison
+        if len(heap) &lt; k:
+            heapq.heappush(heap, (-dist, x, y))
+        elif -dist &gt; heap[0][0]:  # Closer than furthest in heap
+            heapq.heapreplace(heap, (-dist, x, y))
+
+    return [[x, y] for _, x, y in heap]
+</code></pre>
+<h3 id="curated-top-k-problems-easiest-to-hardest">Curated Top-K problems (easiest to hardest)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Technique</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Relative Ranks</td>
+<td>LeetCode 506</td>
+<td>Easy</td>
+<td>Basic top-k sorting</td>
+</tr>
+<tr>
+<td>Kth Largest Element in Stream</td>
+<td>LeetCode 703</td>
+<td>Easy</td>
+<td>Maintain min-heap size k</td>
+</tr>
+<tr>
+<td>K Weakest Rows in Matrix</td>
+<td>LeetCode 1337</td>
+<td>Easy</td>
+<td>Custom comparison in heap</td>
+</tr>
+<tr>
+<td>High Five</td>
+<td>LeetCode 1086</td>
+<td>Easy</td>
+<td>Top-k per student</td>
+</tr>
+<tr>
+<td>Kth Largest Element in Array</td>
+<td>LeetCode 215</td>
+<td>Medium</td>
+<td>Classic quickselect or heap</td>
+</tr>
+<tr>
+<td>Top K Frequent Elements</td>
+<td>LeetCode 347</td>
+<td>Medium</td>
+<td>Frequency + heap</td>
+</tr>
+<tr>
+<td>Top K Frequent Words</td>
+<td>LeetCode 692</td>
+<td>Medium</td>
+<td>Frequency + lexicographic tiebreak</td>
+</tr>
+<tr>
+<td>K Closest Points to Origin</td>
+<td>LeetCode 973</td>
+<td>Medium</td>
+<td>Distance comparison</td>
+</tr>
+<tr>
+<td>Find K Closest Elements</td>
+<td>LeetCode 658</td>
+<td>Medium</td>
+<td>Binary search + two pointers or heap</td>
+</tr>
+<tr>
+<td>Sort Characters by Frequency</td>
+<td>LeetCode 451</td>
+<td>Medium</td>
+<td>Frequency heap</td>
+</tr>
+<tr>
+<td>Find K Pairs with Smallest Sums</td>
+<td>LeetCode 373</td>
+<td>Medium</td>
+<td>Multi-source heap exploration</td>
+</tr>
+<tr>
+<td>Kth Smallest Element in Sorted Matrix</td>
+<td>LeetCode 378</td>
+<td>Medium</td>
+<td>Merge-K pattern or binary search</td>
+</tr>
+<tr>
+<td>Kth Smallest Sum of Matrix Sorted Rows</td>
+<td>LeetCode 1439</td>
+<td>Hard</td>
+<td>Multi-dimensional exploration</td>
+</tr>
+<tr>
+<td>Find K-th Smallest Pair Distance</td>
+<td>LeetCode 719</td>
+<td>Hard</td>
+<td>Binary search + sliding window</td>
+</tr>
+</tbody>
+</table>
+<p><strong>CSES Problems:</strong></p>
+<ul>
+<li>Concert Tickets — https://cses.fi/problemset/task/1091 — Multiset matching</li>
+</ul>
+<p><strong>Codeforces:</strong></p>
+<ul>
+<li>Maximum Median (1201C, *1400) — https://codeforces.com/problemset/problem/1201/C</li>
+<li>Median (166C, *1300) — https://codeforces.com/problemset/problem/166/C</li>
+</ul>
+<hr>
+<h2 id="part-5-two-heaps-pattern-running-median-mastery">Part 5: Two Heaps Pattern — Running Median Mastery</h2>
+<h3 id="when-to-recognize-this-pattern">When to recognize this pattern</h3>
+<p>The two heaps pattern applies when you need to:</p>
+<ul>
+<li>Track the <strong>median</strong> of a streaming dataset</li>
+<li>Efficiently access <strong>both</strong> the maximum of a lower partition AND minimum of an upper partition</li>
+<li>Solve problems where you select from two pools based on different criteria (like IPO)</li>
+</ul>
+<h3 id="the-elegant-solution">The elegant solution</h3>
+<p>Maintain two heaps that split the data in half:</p>
+<ul>
+<li><strong>Max-heap</strong> (<code>lower</code>): stores the smaller half; root is largest of smaller elements</li>
+<li><strong>Min-heap</strong> (<code>upper</code>): stores the larger half; root is smallest of larger elements</li>
+</ul>
+<p>The median is either the root of the larger heap (odd count) or the average of both roots (even count).</p>
+<pre><code class="language-python">class MedianFinder:
+    &quot;&quot;&quot;
+    Find median from data stream in O(log n) per insert, O(1) per query.
+
+    Invariants maintained:
+    1. All elements in max_heap (lower) &lt;= all elements in min_heap (upper)
+    2. Size difference between heaps is at most 1
+    3. If sizes differ, lower (max_heap) has the extra element
+    &quot;&quot;&quot;
+    def __init__(self):
+        self.lower = []  # Max-heap (negate values)
+        self.upper = []  # Min-heap
+
+    def addNum(self, num: int) -&gt; None:
+        import heapq
+
+        # Step 1: Add to appropriate heap
+        if not self.lower or num &lt;= -self.lower[0]:
+            heapq.heappush(self.lower, -num)
+        else:
+            heapq.heappush(self.upper, num)
+
+        # Step 2: Rebalance if necessary
+        # Lower can have at most 1 more element than upper
+        if len(self.lower) &gt; len(self.upper) + 1:
+            heapq.heappush(self.upper, -heapq.heappop(self.lower))
+        elif len(self.upper) &gt; len(self.lower):
+            heapq.heappush(self.lower, -heapq.heappop(self.upper))
+
+    def findMedian(self) -&gt; float:
+        if len(self.lower) &gt; len(self.upper):
+            return -self.lower[0]
+        return (-self.lower[0] + self.upper[0]) / 2
+</code></pre>
+<h3 id="ipo-problem-two-heaps-for-different-criteria">IPO Problem — Two heaps for different criteria</h3>
+<p>The IPO problem (LeetCode 502) demonstrates two heaps for tracking different attributes:</p>
+<pre><code class="language-python">def findMaximizedCapital(k: int, w: int, profits: list, capital: list) -&gt; int:
+    &quot;&quot;&quot;
+    Start with capital w, can do k projects.
+    Each project i requires capital[i] to start, yields profits[i].
+
+    Strategy: Greedily pick the most profitable affordable project.
+    - Min-heap by capital: which projects become affordable
+    - Max-heap by profit: which affordable project to pick
+    &quot;&quot;&quot;
+    import heapq
+
+    projects = sorted(zip(capital, profits))  # Sort by capital
+    idx = 0
+    max_profit_heap = []  # Available projects, max-heap by profit
+
+    for _ in range(k):
+        # Move all affordable projects to available heap
+        while idx &lt; len(projects) and projects[idx][0] &lt;= w:
+            heapq.heappush(max_profit_heap, -projects[idx][1])
+            idx += 1
+
+        if not max_profit_heap:
+            break  # No affordable projects
+
+        w += -heapq.heappop(max_profit_heap)  # Take most profitable
+
+    return w
+</code></pre>
+<h3 id="curated-two-heaps-problems">Curated two heaps problems</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Variation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Find Median from Data Stream</td>
+<td>LeetCode 295</td>
+<td>Hard</td>
+<td>Classic two heaps</td>
+</tr>
+<tr>
+<td>Sliding Window Median</td>
+<td>LeetCode 480</td>
+<td>Hard</td>
+<td>Two heaps + lazy deletion</td>
+</tr>
+<tr>
+<td>IPO</td>
+<td>LeetCode 502</td>
+<td>Hard</td>
+<td>Two heaps for different criteria</td>
+</tr>
+<tr>
+<td>Avoid Flood in The City</td>
+<td>LeetCode 1488</td>
+<td>Medium</td>
+<td>Heap for optimal drying days</td>
+</tr>
+</tbody>
+</table>
+<p><strong>CSES:</strong></p>
+<ul>
+<li>Sliding Median — https://cses.fi/problemset/task/1076 — Two heaps or policy-based DS</li>
+</ul>
+<hr>
+<h2 id="part-6-merge-k-sorted-streams-efficient-multi-source-processing">Part 6: Merge K Sorted Streams — Efficient Multi-Source Processing</h2>
+<h3 id="pattern-recognition">Pattern recognition</h3>
+<p>This pattern applies when:</p>
+<ul>
+<li>Merging K sorted arrays/lists into one sorted output</li>
+<li>Finding smallest/largest element across K sorted sources</li>
+<li>Processing K streams where you always need the minimum across all streams</li>
+</ul>
+<h3 id="core-insight">Core insight</h3>
+<p>Maintain a heap of size K containing the current "head" element from each stream. Extract the minimum, then push the next element from that same stream.</p>
+<pre><code class="language-python">def merge_k_sorted_lists(lists: list) -&gt; list:
+    &quot;&quot;&quot;
+    Merge k sorted linked lists into one sorted list.
+    Time: O(n log k) where n = total elements across all lists
+    Space: O(k) for the heap
+    &quot;&quot;&quot;
+    import heapq
+
+    # Heap contains (value, list_index, node)
+    # list_index for tiebreaking (nodes aren't comparable)
+    heap = []
+
+    for i, lst in enumerate(lists):
+        if lst:
+            heapq.heappush(heap, (lst.val, i, lst))
+
+    dummy = ListNode(0)
+    current = dummy
+
+    while heap:
+        val, i, node = heapq.heappop(heap)
+        current.next = node
+        current = current.next
+
+        if node.next:
+            heapq.heappush(heap, (node.next.val, i, node.next))
+
+    return dummy.next
+</code></pre>
+<h3 id="smallest-range-covering-elements-from-k-lists">Smallest range covering elements from K lists</h3>
+<p>This advanced problem requires tracking both minimum AND maximum across K lists:</p>
+<pre><code class="language-python">def smallest_range(nums: list) -&gt; list:
+    &quot;&quot;&quot;
+    Find smallest range [a,b] including at least one element from each list.
+
+    Strategy: Use heap to track minimum, track maximum separately.
+    Always advance the minimum pointer to try shrinking the range.
+    &quot;&quot;&quot;
+    import heapq
+
+    # (value, list_idx, element_idx)
+    heap = []
+    max_val = float('-inf')
+
+    for i, lst in enumerate(nums):
+        heapq.heappush(heap, (lst[0], i, 0))
+        max_val = max(max_val, lst[0])
+
+    result = [float('-inf'), float('inf')]
+
+    while True:
+        min_val, list_idx, elem_idx = heapq.heappop(heap)
+
+        # Update result if current range is smaller
+        if max_val - min_val &lt; result[1] - result[0]:
+            result = [min_val, max_val]
+
+        # Try to advance the list that contributed minimum
+        if elem_idx + 1 == len(nums[list_idx]):
+            break  # One list exhausted
+
+        next_val = nums[list_idx][elem_idx + 1]
+        heapq.heappush(heap, (next_val, list_idx, elem_idx + 1))
+        max_val = max(max_val, next_val)
+
+    return result
+</code></pre>
+<h3 id="curated-merge-k-problems">Curated merge-K problems</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Insight</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Merge K Sorted Lists</td>
+<td>LeetCode 23</td>
+<td>Hard</td>
+<td>Classic K-way merge</td>
+</tr>
+<tr>
+<td>Ugly Number II</td>
+<td>LeetCode 264</td>
+<td>Medium</td>
+<td>Generate sorted sequence from multiple sources</td>
+</tr>
+<tr>
+<td>Super Ugly Number</td>
+<td>LeetCode 313</td>
+<td>Medium</td>
+<td>Extended ugly numbers</td>
+</tr>
+<tr>
+<td>Design Twitter</td>
+<td>LeetCode 355</td>
+<td>Medium</td>
+<td>Merge K user feeds</td>
+</tr>
+<tr>
+<td>Smallest Range Covering K Lists</td>
+<td>LeetCode 632</td>
+<td>Hard</td>
+<td>Track min and max simultaneously</td>
+</tr>
+<tr>
+<td>Employee Free Time</td>
+<td>LeetCode 759</td>
+<td>Hard</td>
+<td>Merge intervals from K schedules</td>
+</tr>
+</tbody>
+</table>
+<p><strong>CSES:</strong></p>
+<ul>
+<li>Shortest Routes I — https://cses.fi/problemset/task/1671 — Dijkstra uses merge-K concept</li>
+</ul>
+<hr>
+<h2 id="part-7-greedy-with-heaps-optimal-scheduling-and-selection">Part 7: Greedy with Heaps — Optimal Scheduling and Selection</h2>
+<h3 id="pattern-recognition_1">Pattern recognition</h3>
+<p>Greedy + heap problems share these characteristics:</p>
+<ul>
+<li>Make locally optimal choice at each step</li>
+<li>Need efficient access to best available option</li>
+<li>Often involve scheduling, selection, or resource allocation</li>
+<li>Sorting + heap is a common combination</li>
+</ul>
+<h3 id="meeting-rooms-ii-minimum-rooms-needed">Meeting Rooms II — Minimum rooms needed</h3>
+<pre><code class="language-python">def min_meeting_rooms(intervals: list) -&gt; int:
+    &quot;&quot;&quot;
+    Find minimum number of meeting rooms required.
+
+    Strategy: Sort by start time, use min-heap to track room end times.
+    For each meeting, if it starts after earliest ending room, reuse that room.
+    &quot;&quot;&quot;
+    import heapq
+
+    if not intervals:
+        return 0
+
+    intervals.sort(key=lambda x: x[0])  # Sort by start time
+    rooms = []  # Min-heap of end times (one entry per room)
+
+    for start, end in intervals:
+        if rooms and rooms[0] &lt;= start:
+            # Earliest ending room is free, reuse it
+            heapq.heapreplace(rooms, end)
+        else:
+            # Need new room
+            heapq.heappush(rooms, end)
+
+    return len(rooms)
+</code></pre>
+<h3 id="task-scheduler-with-cooldown">Task Scheduler with cooldown</h3>
+<pre><code class="language-python">def least_interval(tasks: list, n: int) -&gt; int:
+    &quot;&quot;&quot;
+    Schedule tasks with cooldown n between same tasks.
+    Minimize total time including idle slots.
+
+    Strategy: Always execute the task with highest remaining count
+    that isn't in cooldown. Max-heap for task counts.
+    &quot;&quot;&quot;
+    import heapq
+    from collections import Counter
+
+    counts = Counter(tasks)
+    max_heap = [-cnt for cnt in counts.values()]  # Max-heap by count
+    heapq.heapify(max_heap)
+
+    time = 0
+    cooldown = []  # (available_time, remaining_count)
+
+    while max_heap or cooldown:
+        time += 1
+
+        # Move tasks out of cooldown
+        while cooldown and cooldown[0][0] &lt;= time:
+            _, cnt = heapq.heappop(cooldown)
+            heapq.heappush(max_heap, cnt)
+
+        if max_heap:
+            cnt = heapq.heappop(max_heap) + 1  # Execute one
+            if cnt &lt; 0:  # Still has remaining executions
+                heapq.heappush(cooldown, (time + n + 1, cnt))
+
+    return time
+</code></pre>
+<h3 id="maximum-performance-of-a-team">Maximum Performance of a Team</h3>
+<p>This problem beautifully demonstrates sorting + heap synergy:</p>
+<pre><code class="language-python">def max_performance(n: int, speed: list, efficiency: list, k: int) -&gt; int:
+    &quot;&quot;&quot;
+    Pick at most k engineers to maximize: sum(speeds) * min(efficiency).
+
+    Key insight: Sort by efficiency descending. As we iterate,
+    current engineer has minimum efficiency. Maintain max sum of speeds
+    using a min-heap of size k.
+    &quot;&quot;&quot;
+    import heapq
+
+    engineers = sorted(zip(efficiency, speed), reverse=True)
+    speed_heap = []
+    speed_sum = 0
+    max_perf = 0
+
+    for eff, spd in engineers:
+        # Add current engineer
+        heapq.heappush(speed_heap, spd)
+        speed_sum += spd
+
+        # Remove slowest if exceeding k
+        if len(speed_heap) &gt; k:
+            speed_sum -= heapq.heappop(speed_heap)
+
+        # Current efficiency is minimum (due to sorting)
+        max_perf = max(max_perf, speed_sum * eff)
+
+    return max_perf % (10**9 + 7)
+</code></pre>
+<h3 id="curated-greedy-heap-problems">Curated greedy + heap problems</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>How Many Apples in Basket</td>
+<td>LeetCode 1196</td>
+<td>Easy</td>
+<td>Greedy selection</td>
+</tr>
+<tr>
+<td>Last Stone Weight</td>
+<td>LeetCode 1046</td>
+<td>Easy</td>
+<td>Repeated max extraction</td>
+</tr>
+<tr>
+<td>Car Pooling</td>
+<td>LeetCode 1094</td>
+<td>Medium</td>
+<td>Event-based simulation</td>
+</tr>
+<tr>
+<td>Meeting Rooms II</td>
+<td>LeetCode 253</td>
+<td>Medium</td>
+<td>Resource allocation</td>
+</tr>
+<tr>
+<td>Task Scheduler</td>
+<td>LeetCode 621</td>
+<td>Medium</td>
+<td>Cooldown management</td>
+</tr>
+<tr>
+<td>Reorganize String</td>
+<td>LeetCode 767</td>
+<td>Medium</td>
+<td>Interleaving with cooldown</td>
+</tr>
+<tr>
+<td>Hand of Straights</td>
+<td>LeetCode 846</td>
+<td>Medium</td>
+<td>Greedy grouping</td>
+</tr>
+<tr>
+<td>Distant Barcodes</td>
+<td>LeetCode 1054</td>
+<td>Medium</td>
+<td>Interleaving pattern</td>
+</tr>
+<tr>
+<td>Max Events That Can Be Attended</td>
+<td>LeetCode 1353</td>
+<td>Medium</td>
+<td>Deadline scheduling</td>
+</tr>
+<tr>
+<td>Minimum Cost to Hire K Workers</td>
+<td>LeetCode 857</td>
+<td>Hard</td>
+<td>Ratio-based sorting + heap</td>
+</tr>
+<tr>
+<td>Maximum Performance of a Team</td>
+<td>LeetCode 1383</td>
+<td>Hard</td>
+<td>Sort + maintain best k</td>
+</tr>
+<tr>
+<td>Course Schedule III</td>
+<td>LeetCode 630</td>
+<td>Hard</td>
+<td>Deadline + regret-based selection</td>
+</tr>
+<tr>
+<td>Meeting Rooms III</td>
+<td>LeetCode 2402</td>
+<td>Hard</td>
+<td>Room assignment simulation</td>
+</tr>
+<tr>
+<td>Rearrange String k Distance Apart</td>
+<td>LeetCode 358</td>
+<td>Hard</td>
+<td>Extended reorganize string</td>
+</tr>
+<tr>
+<td>Minimum Cost to Connect Sticks</td>
+<td>LeetCode 1167</td>
+<td>Medium</td>
+<td>Huffman-style merging</td>
+</tr>
+</tbody>
+</table>
+<p><strong>CSES:</strong></p>
+<ul>
+<li>Room Allocation — https://cses.fi/problemset/task/1164 — Classic meeting rooms</li>
+<li>Movie Festival II — https://cses.fi/problemset/task/1632 — K members scheduling</li>
+<li>Stick Division — https://cses.fi/problemset/task/1161 — Huffman coding</li>
+</ul>
+<p><strong>Codeforces:</strong></p>
+<ul>
+<li>Queue (545D, *1300) — https://codeforces.com/problemset/problem/545/D</li>
+<li>Heap Operations (681C, *1600) — https://codeforces.com/problemset/problem/681/C</li>
+</ul>
+<hr>
+<h2 id="part-8-simulation-problems-event-driven-processing">Part 8: Simulation Problems — Event-Driven Processing</h2>
+<h3 id="pattern-characteristics">Pattern characteristics</h3>
+<p>Simulation problems with heaps involve:</p>
+<ul>
+<li>Processing events in order of priority/time</li>
+<li>System state changes based on processed events</li>
+<li>Often involve "what happens next" logic</li>
+</ul>
+<h3 id="furthest-building-you-can-reach">Furthest Building You Can Reach</h3>
+<pre><code class="language-python">def furthest_building(heights: list, bricks: int, ladders: int) -&gt; int:
+    &quot;&quot;&quot;
+    Reach furthest building using limited bricks and ladders.
+    Ladders handle any height difference; bricks are consumed.
+
+    Strategy: Use ladders for largest climbs. Min-heap tracks ladder usage.
+    When heap exceeds ladder count, convert smallest ladder use to bricks.
+    &quot;&quot;&quot;
+    import heapq
+
+    ladder_uses = []  # Min-heap of climb heights where ladder used
+
+    for i in range(len(heights) - 1):
+        climb = heights[i + 1] - heights[i]
+
+        if climb &lt;= 0:  # Downhill or flat
+            continue
+
+        # Use a ladder for this climb
+        heapq.heappush(ladder_uses, climb)
+
+        # If used too many ladders, convert smallest to bricks
+        if len(ladder_uses) &gt; ladders:
+            bricks -= heapq.heappop(ladder_uses)
+
+        # Out of bricks
+        if bricks &lt; 0:
+            return i
+
+    return len(heights) - 1
+</code></pre>
+<h3 id="single-threaded-cpu">Single-Threaded CPU</h3>
+<pre><code class="language-python">def get_order(tasks: list) -&gt; list:
+    &quot;&quot;&quot;
+    Process tasks on single CPU. Pick shortest available task.
+    Ties broken by task index.
+    &quot;&quot;&quot;
+    import heapq
+
+    # (enqueue_time, processing_time, original_index)
+    indexed = [(t[0], t[1], i) for i, t in enumerate(tasks)]
+    indexed.sort()  # Sort by enqueue time
+
+    result = []
+    heap = []  # (processing_time, index) — available tasks
+    time = 0
+    i = 0
+
+    while i &lt; len(indexed) or heap:
+        # If CPU idle and no available tasks, jump to next task
+        if not heap and i &lt; len(indexed):
+            time = max(time, indexed[i][0])
+
+        # Add all tasks that arrived by current time
+        while i &lt; len(indexed) and indexed[i][0] &lt;= time:
+            heapq.heappush(heap, (indexed[i][1], indexed[i][2]))
+            i += 1
+
+        # Process shortest task
+        proc_time, idx = heapq.heappop(heap)
+        time += proc_time
+        result.append(idx)
+
+    return result
+</code></pre>
+<h3 id="curated-simulation-problems">Curated simulation problems</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Simulation Type</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Last Stone Weight</td>
+<td>LeetCode 1046</td>
+<td>Easy</td>
+<td>Repeated collision</td>
+</tr>
+<tr>
+<td>Process Tasks Using Servers</td>
+<td>LeetCode 1882</td>
+<td>Medium</td>
+<td>Server assignment</td>
+</tr>
+<tr>
+<td>Single-Threaded CPU</td>
+<td>LeetCode 1834</td>
+<td>Medium</td>
+<td>Task scheduling</td>
+</tr>
+<tr>
+<td>Number of Orders in Backlog</td>
+<td>LeetCode 1801</td>
+<td>Medium</td>
+<td>Order matching</td>
+</tr>
+<tr>
+<td>Furthest Building You Can Reach</td>
+<td>LeetCode 1642</td>
+<td>Medium</td>
+<td>Resource optimization</td>
+</tr>
+<tr>
+<td>Maximum Average Pass Ratio</td>
+<td>LeetCode 1792</td>
+<td>Medium</td>
+<td>Greedy improvement</td>
+</tr>
+<tr>
+<td>Minimum Operations to Halve Array Sum</td>
+<td>LeetCode 2208</td>
+<td>Medium</td>
+<td>Repeated halving</td>
+</tr>
+<tr>
+<td>Minimize Deviation in Array</td>
+<td>LeetCode 1675</td>
+<td>Hard</td>
+<td>Bidirectional adjustment</td>
+</tr>
+<tr>
+<td>Minimum Refueling Stops</td>
+<td>LeetCode 871</td>
+<td>Hard</td>
+<td>Regret-based refueling</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-9-lazy-deletion-pattern-efficient-deferred-removal">Part 9: Lazy Deletion Pattern — Efficient Deferred Removal</h2>
+<h3 id="when-lazy-deletion-is-necessary">When lazy deletion is necessary</h3>
+<p>Standard heaps only support O(log n) removal of the root element. Removing arbitrary elements requires O(n) search. Lazy deletion solves this by marking elements as deleted and cleaning up only when they reach the root.</p>
+<p><strong>Use when:</strong></p>
+<ul>
+<li>Elements become invalid but removal is expensive</li>
+<li>Sliding window problems where elements expire</li>
+<li>You need heap efficiency but also arbitrary "invalidation"</li>
+</ul>
+<h3 id="sliding-window-median-with-lazy-deletion">Sliding Window Median with lazy deletion</h3>
+<pre><code class="language-python">class SlidingWindowMedian:
+    &quot;&quot;&quot;
+    Track median over sliding window of size k.
+    Uses two heaps + lazy deletion via invalidation counts.
+    &quot;&quot;&quot;
+    def __init__(self):
+        from collections import defaultdict
+        self.lower = []  # Max-heap (negated)
+        self.upper = []  # Min-heap
+        self.delayed = defaultdict(int)  # Invalidation counts
+        self.lower_size = 0
+        self.upper_size = 0
+
+    def add(self, num):
+        import heapq
+
+        if not self.lower or num &lt;= -self.lower[0]:
+            heapq.heappush(self.lower, -num)
+            self.lower_size += 1
+        else:
+            heapq.heappush(self.upper, num)
+            self.upper_size += 1
+
+        self._rebalance()
+
+    def remove(self, num):
+        &quot;&quot;&quot;Mark element for lazy deletion.&quot;&quot;&quot;
+        self.delayed[num] += 1
+
+        if num &lt;= -self.lower[0]:
+            self.lower_size -= 1
+        else:
+            self.upper_size -= 1
+
+        self._rebalance()
+
+    def _prune(self, heap, is_lower):
+        &quot;&quot;&quot;Remove invalidated elements from heap top.&quot;&quot;&quot;
+        import heapq
+
+        while heap:
+            val = -heap[0] if is_lower else heap[0]
+            if self.delayed[val] &gt; 0:
+                self.delayed[val] -= 1
+                heapq.heappop(heap)
+            else:
+                break
+
+    def _rebalance(self):
+        import heapq
+
+        # Balance sizes: lower can have at most 1 more
+        while self.lower_size &gt; self.upper_size + 1:
+            heapq.heappush(self.upper, -heapq.heappop(self.lower))
+            self.lower_size -= 1
+            self.upper_size += 1
+            self._prune(self.lower, True)
+
+        while self.upper_size &gt; self.lower_size:
+            heapq.heappush(self.lower, -heapq.heappop(self.upper))
+            self.upper_size -= 1
+            self.lower_size += 1
+            self._prune(self.upper, False)
+
+        self._prune(self.lower, True)
+        self._prune(self.upper, False)
+
+    def get_median(self):
+        if self.lower_size &gt; self.upper_size:
+            return -self.lower[0]
+        return (-self.lower[0] + self.upper[0]) / 2
+</code></pre>
+<h3 id="curated-lazy-deletion-problems">Curated lazy deletion problems</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Application</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sliding Window Median</td>
+<td>LeetCode 480</td>
+<td>Hard</td>
+<td>Two heaps + lazy deletion</td>
+</tr>
+<tr>
+<td>Sliding Window Maximum</td>
+<td>LeetCode 239</td>
+<td>Hard</td>
+<td>Monotonic deque (alternative) or lazy heap</td>
+</tr>
+<tr>
+<td>Max Stack</td>
+<td>LeetCode 716</td>
+<td>Hard</td>
+<td>Track max with lazy removal</td>
+</tr>
+<tr>
+<td>The Skyline Problem</td>
+<td>LeetCode 218</td>
+<td>Hard</td>
+<td>Active buildings management</td>
+</tr>
+<tr>
+<td>Minimum Interval to Include Query</td>
+<td>LeetCode 1851</td>
+<td>Hard</td>
+<td>Interval management</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-10-graph-algorithms-with-heaps-dijkstra-and-prim">Part 10: Graph Algorithms with Heaps — Dijkstra and Prim</h2>
+<h3 id="dijkstras-algorithm">Dijkstra's algorithm</h3>
+<p>Dijkstra finds shortest paths from a source to all other vertices in graphs with <strong>non-negative</strong> edge weights. The heap ensures we always process the vertex with smallest tentative distance.</p>
+<pre><code class="language-python">def dijkstra(graph: dict, source: int) -&gt; dict:
+    &quot;&quot;&quot;
+    Single-source shortest path for non-negative weights.
+
+    Time: O((V + E) log V) with binary heap
+    Space: O(V) for distances + O(V) for heap
+
+    graph: adjacency list where graph[u] = [(v, weight), ...]
+    &quot;&quot;&quot;
+    import heapq
+
+    dist = {source: 0}
+    heap = [(0, source)]  # (distance, vertex)
+
+    while heap:
+        d, u = heapq.heappop(heap)
+
+        # Skip if we've found a better path already
+        if d &gt; dist.get(u, float('inf')):
+            continue
+
+        for v, weight in graph.get(u, []):
+            new_dist = d + weight
+            if new_dist &lt; dist.get(v, float('inf')):
+                dist[v] = new_dist
+                heapq.heappush(heap, (new_dist, v))
+
+    return dist
+</code></pre>
+<h3 id="prims-mst-algorithm">Prim's MST algorithm</h3>
+<pre><code class="language-python">def prim_mst(graph: dict, start: int) -&gt; int:
+    &quot;&quot;&quot;
+    Minimum Spanning Tree using Prim's algorithm.
+    Time: O((V + E) log V)
+    &quot;&quot;&quot;
+    import heapq
+
+    visited = set()
+    heap = [(0, start)]  # (edge_weight, vertex)
+    total_weight = 0
+
+    while heap and len(visited) &lt; len(graph):
+        weight, u = heapq.heappop(heap)
+
+        if u in visited:
+            continue
+
+        visited.add(u)
+        total_weight += weight
+
+        for v, w in graph[u]:
+            if v not in visited:
+                heapq.heappush(heap, (w, v))
+
+    return total_weight
+</code></pre>
+<h3 id="modified-dijkstra-patterns">Modified Dijkstra patterns</h3>
+<p>Many problems require Dijkstra variants:</p>
+<p><strong>Path with Minimum Effort</strong> — minimize maximum edge weight:</p>
+<pre><code class="language-python"># Priority: max edge weight along path so far
+# Update condition: new_max &lt; dist[v]
+new_max = max(d, abs(heights[nx][ny] - heights[x][y]))
+</code></pre>
+<p><strong>Cheapest Flights Within K Stops</strong> — track stops as additional state:</p>
+<pre><code class="language-python"># State: (cost, node, stops_remaining)
+# Allow revisiting nodes with more stops remaining
+</code></pre>
+<h3 id="curated-dijkstraprim-problems">Curated Dijkstra/Prim problems</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Variant</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Network Delay Time</td>
+<td>LeetCode 743</td>
+<td>Medium</td>
+<td>Standard Dijkstra</td>
+</tr>
+<tr>
+<td>Path with Maximum Probability</td>
+<td>LeetCode 1514</td>
+<td>Medium</td>
+<td>Maximize product</td>
+</tr>
+<tr>
+<td>Path With Minimum Effort</td>
+<td>LeetCode 1631</td>
+<td>Medium</td>
+<td>Minimax path</td>
+</tr>
+<tr>
+<td>Min Cost to Connect All Points</td>
+<td>LeetCode 1584</td>
+<td>Medium</td>
+<td>Prim's MST</td>
+</tr>
+<tr>
+<td>Cheapest Flights Within K Stops</td>
+<td>LeetCode 787</td>
+<td>Medium</td>
+<td>Dijkstra with constraints</td>
+</tr>
+<tr>
+<td>Swim in Rising Water</td>
+<td>LeetCode 778</td>
+<td>Hard</td>
+<td>Binary search + BFS or modified Dijkstra</td>
+</tr>
+<tr>
+<td>Reachable Nodes in Subdivided Graph</td>
+<td>LeetCode 882</td>
+<td>Hard</td>
+<td>Edge node counting</td>
+</tr>
+<tr>
+<td>The Maze II</td>
+<td>LeetCode 505</td>
+<td>Medium</td>
+<td>Rolling ball distances</td>
+</tr>
+<tr>
+<td>Path Maximum Minimum Value</td>
+<td>LeetCode 1102</td>
+<td>Medium</td>
+<td>Bottleneck path</td>
+</tr>
+<tr>
+<td>Minimum Cost Valid Path</td>
+<td>LeetCode 1368</td>
+<td>Hard</td>
+<td>0-1 BFS or Dijkstra</td>
+</tr>
+</tbody>
+</table>
+<p><strong>CSES:</strong></p>
+<ul>
+<li>Shortest Routes I — https://cses.fi/problemset/task/1671 — Classic Dijkstra</li>
+<li>Flight Discount — https://cses.fi/problemset/task/1195 — State-augmented Dijkstra</li>
+<li>Flight Routes — https://cses.fi/problemset/task/1196 — K shortest paths</li>
+<li>Investigation — https://cses.fi/problemset/task/1202 — Dijkstra + counting</li>
+<li>Road Reparation — https://cses.fi/problemset/task/1675 — MST</li>
+</ul>
+<p><strong>Codeforces:</strong></p>
+<ul>
+<li>Dijkstra? (20C, *1900) — https://codeforces.com/problemset/problem/20/C — Standard implementation</li>
+<li>Jzzhu and Cities (449B, *2000) — https://codeforces.com/problemset/problem/449/B — Modified Dijkstra</li>
+<li>Complete The Graph (715B, *2200) — https://codeforces.com/problemset/problem/715/B — Dijkstra with edge modifications</li>
+</ul>
+<hr>
+<h2 id="part-11-advanced-applications">Part 11: Advanced Applications</h2>
+<h3 id="huffman-coding-with-heaps">Huffman coding with heaps</h3>
+<p>Huffman coding constructs optimal prefix-free codes by repeatedly merging the two smallest-frequency nodes:</p>
+<pre><code class="language-python">def huffman_coding(frequencies: dict) -&gt; dict:
+    &quot;&quot;&quot;
+    Build Huffman tree and return character encodings.
+    Time: O(n log n) for n unique characters
+    &quot;&quot;&quot;
+    import heapq
+
+    # Create leaf nodes: (frequency, unique_id, char, left, right)
+    heap = [(freq, i, char, None, None) 
+            for i, (char, freq) in enumerate(frequencies.items())]
+    heapq.heapify(heap)
+
+    counter = len(heap)
+
+    while len(heap) &gt; 1:
+        # Extract two smallest
+        freq1, _, char1, left1, right1 = heapq.heappop(heap)
+        freq2, _, char2, left2, right2 = heapq.heappop(heap)
+
+        # Create internal node
+        internal = (freq1 + freq2, counter, None,
+                   (freq1, char1, left1, right1),
+                   (freq2, char2, left2, right2))
+        counter += 1
+
+        heapq.heappush(heap, internal)
+
+    # Build codes by traversing tree
+    codes = {}
+    def build_codes(node, code):
+        freq, _, char, left, right = node
+        if char is not None:
+            codes[char] = code or '0'
+        else:
+            if left: build_codes(left, code + '0')
+            if right: build_codes(right, code + '1')
+
+    if heap:
+        build_codes(heap[0], '')
+
+    return codes
+</code></pre>
+<h3 id="minimum-cost-to-connect-sticks">Minimum cost to connect sticks</h3>
+<p>Direct Huffman application:</p>
+<pre><code class="language-python">def connect_sticks(sticks: list) -&gt; int:
+    &quot;&quot;&quot;
+    Connect n sticks into one with minimum total cost.
+    Cost of connecting two sticks = sum of their lengths.
+    &quot;&quot;&quot;
+    import heapq
+
+    heapq.heapify(sticks)
+    total_cost = 0
+
+    while len(sticks) &gt; 1:
+        first = heapq.heappop(sticks)
+        second = heapq.heappop(sticks)
+        cost = first + second
+        total_cost += cost
+        heapq.heappush(sticks, cost)
+
+    return total_cost
+</code></pre>
+<h3 id="the-skyline-problem">The Skyline Problem</h3>
+<p>Complex event-driven simulation with lazy deletion:</p>
+<pre><code class="language-python">def get_skyline(buildings: list) -&gt; list:
+    &quot;&quot;&quot;
+    Compute skyline outline from building rectangles.
+    Uses sweep line + max-heap with lazy deletion.
+    &quot;&quot;&quot;
+    import heapq
+
+    # Create events: (x, type, height)
+    # type: 0 for start (process first), 1 for end
+    events = []
+    for left, right, height in buildings:
+        events.append((left, 0, -height, right))  # Start: negative height for max-heap
+        events.append((right, 1, height, right))  # End
+
+    events.sort(key=lambda x: (x[0], x[1], x[2]))
+
+    result = []
+    # Max-heap of (negative height, end x)
+    active = [(0, float('inf'))]  # Ground level
+
+    for x, event_type, height, end in events:
+        if event_type == 0:  # Building starts
+            heapq.heappush(active, (height, end))
+
+        # Lazy deletion: remove buildings that have ended
+        while active[0][1] &lt;= x:
+            heapq.heappop(active)
+
+        max_height = -active[0][0]
+
+        if not result or result[-1][1] != max_height:
+            result.append([x, max_height])
+
+    return result
+</code></pre>
+<hr>
+<h2 id="part-12-complete-problem-reference">Part 12: Complete Problem Reference</h2>
+<h3 id="leetcode-problems-by-pattern-77-problems">LeetCode problems by pattern (77 problems)</h3>
+<p><strong>Basic Operations (6):</strong> 215, 703, 378, 230, 719, 1439</p>
+<p><strong>Top-K (8):</strong> 347, 692, 973, 658, 373, 451, 506, 1337</p>
+<p><strong>Two Heaps (4):</strong> 295, 480, 502, 436</p>
+<p><strong>Merge K Streams (6):</strong> 23, 632, 355, 264, 313, 759</p>
+<p><strong>Greedy + Heap (14):</strong> 621, 253, 2402, 767, 358, 857, 2462, 1383, 630, 1094, 1353, 1751, 1167, 1196</p>
+<p><strong>Simulation (6):</strong> 1046, 1049, 1642, 1792, 2208, 1675</p>
+<p><strong>Lazy Deletion (4):</strong> 480, 239, 716, 1851</p>
+<p><strong>Dijkstra-style (11):</strong> 743, 787, 778, 1514, 1631, 505, 499, 1102, 882, 1584, 1368</p>
+<p><strong>Additional (14):</strong> 407, 218, 263, 252, 1229, 272, 1086, 1882, 1834, 1801, 2542, 846, 1054, 659</p>
+<h3 id="cses-problems-14-problems">CSES problems (14 problems)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>URL</th>
+<th>Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Room Allocation</td>
+<td>https://cses.fi/problemset/task/1164</td>
+<td>Greedy scheduling</td>
+</tr>
+<tr>
+<td>Traffic Lights</td>
+<td>https://cses.fi/problemset/task/1163</td>
+<td>Gap tracking</td>
+</tr>
+<tr>
+<td>Towers</td>
+<td>https://cses.fi/problemset/task/1073</td>
+<td>Multiset operations</td>
+</tr>
+<tr>
+<td>Concert Tickets</td>
+<td>https://cses.fi/problemset/task/1091</td>
+<td>Matching</td>
+</tr>
+<tr>
+<td>Movie Festival II</td>
+<td>https://cses.fi/problemset/task/1632</td>
+<td>K-member scheduling</td>
+</tr>
+<tr>
+<td>Sliding Median</td>
+<td>https://cses.fi/problemset/task/1076</td>
+<td>Two heaps</td>
+</tr>
+<tr>
+<td>Factory Machines</td>
+<td>https://cses.fi/problemset/task/1620</td>
+<td>Binary search (heap alternative)</td>
+</tr>
+<tr>
+<td>Shortest Routes I</td>
+<td>https://cses.fi/problemset/task/1671</td>
+<td>Dijkstra</td>
+</tr>
+<tr>
+<td>Flight Discount</td>
+<td>https://cses.fi/problemset/task/1195</td>
+<td>Modified Dijkstra</td>
+</tr>
+<tr>
+<td>Flight Routes</td>
+<td>https://cses.fi/problemset/task/1196</td>
+<td>K shortest paths</td>
+</tr>
+<tr>
+<td>Investigation</td>
+<td>https://cses.fi/problemset/task/1202</td>
+<td>Dijkstra + DP</td>
+</tr>
+<tr>
+<td>Road Reparation</td>
+<td>https://cses.fi/problemset/task/1675</td>
+<td>Prim's MST</td>
+</tr>
+<tr>
+<td>Stick Division</td>
+<td>https://cses.fi/problemset/task/1161</td>
+<td>Huffman coding</td>
+</tr>
+</tbody>
+</table>
+<h3 id="codeforces-problems-by-rating-15-problems">Codeforces problems by rating (15 problems)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>URL</th>
+<th>Rating</th>
+<th>Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Median</td>
+<td>https://codeforces.com/problemset/problem/166/C</td>
+<td>*1300</td>
+<td>Median manipulation</td>
+</tr>
+<tr>
+<td>Queue</td>
+<td>https://codeforces.com/problemset/problem/545/D</td>
+<td>*1300</td>
+<td>Greedy scheduling</td>
+</tr>
+<tr>
+<td>Maximum Median</td>
+<td>https://codeforces.com/problemset/problem/1201/C</td>
+<td>*1400</td>
+<td>Median + greedy</td>
+</tr>
+<tr>
+<td>Heap Operations</td>
+<td>https://codeforces.com/problemset/problem/681/C</td>
+<td>*1600</td>
+<td>Heap simulation</td>
+</tr>
+<tr>
+<td>Queue</td>
+<td>https://codeforces.com/problemset/problem/141/C</td>
+<td>*1800</td>
+<td>Queue reconstruction</td>
+</tr>
+<tr>
+<td>Nastya Is Buying Lunch</td>
+<td>https://codeforces.com/problemset/problem/1136/D</td>
+<td>*1800</td>
+<td>Queue optimization</td>
+</tr>
+<tr>
+<td>Dijkstra?</td>
+<td>https://codeforces.com/problemset/problem/20/C</td>
+<td>*1900</td>
+<td>Standard Dijkstra</td>
+</tr>
+<tr>
+<td>Priority Queue</td>
+<td>https://codeforces.com/problemset/problem/1542/D</td>
+<td>*1900</td>
+<td>PQ simulation + DP</td>
+</tr>
+<tr>
+<td>Max Median</td>
+<td>https://codeforces.com/problemset/problem/1486/D</td>
+<td>*1900</td>
+<td>Binary search + median</td>
+</tr>
+<tr>
+<td>Jzzhu and Cities</td>
+<td>https://codeforces.com/problemset/problem/449/B</td>
+<td>*2000</td>
+<td>Modified Dijkstra</td>
+</tr>
+<tr>
+<td>A Heap of Heaps</td>
+<td>https://codeforces.com/problemset/problem/538/F</td>
+<td>*2100</td>
+<td>K-ary heap analysis</td>
+</tr>
+<tr>
+<td>Complete The Graph</td>
+<td>https://codeforces.com/problemset/problem/715/B</td>
+<td>*2200</td>
+<td>Dijkstra constraints</td>
+</tr>
+<tr>
+<td>Printer</td>
+<td>https://codeforces.com/problemset/problem/253/E</td>
+<td>*2200</td>
+<td>Priority scheduling</td>
+</tr>
+<tr>
+<td>Deterministic Heap Easy</td>
+<td>https://codeforces.com/problemset/problem/2001/E1</td>
+<td>*2300</td>
+<td>Heap combinatorics</td>
+</tr>
+<tr>
+<td>Drazil Likes Heap</td>
+<td>https://codeforces.com/problemset/problem/1329/C</td>
+<td>*2400</td>
+<td>Heap manipulation</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-13-common-pitfalls-and-edge-cases">Part 13: Common Pitfalls and Edge Cases</h2>
+<h3 id="critical-mistakes-to-avoid">Critical mistakes to avoid</h3>
+<p><strong>1. Python max-heap negation errors</strong></p>
+<pre><code class="language-python"># WRONG: Forgetting to negate back
+largest = heapq.heappop(max_heap)  # Returns negative!
+
+# CORRECT
+largest = -heapq.heappop(max_heap)
+</code></pre>
+<p><strong>2. Tuple comparison with non-comparable elements</strong></p>
+<pre><code class="language-python"># WRONG: Crashes if priorities tie and objects can't compare
+heapq.heappush(heap, (priority, custom_object))
+
+# CORRECT: Add unique tiebreaker
+heapq.heappush(heap, (priority, counter, custom_object))
+counter += 1
+</code></pre>
+<p><strong>3. Modifying elements in heap</strong></p>
+<pre><code class="language-python"># WRONG: Breaks heap property
+heap[5] = new_value
+
+# CORRECT: Remove and re-add, or use lazy deletion
+</code></pre>
+<p><strong>4. Empty heap operations</strong></p>
+<pre><code class="language-python"># WRONG: Crashes on empty heap
+smallest = heapq.heappop(heap)
+
+# CORRECT: Check first
+if heap:
+    smallest = heapq.heappop(heap)
+</code></pre>
+<p><strong>5. Using heap for wrong problem</strong></p>
+<ul>
+<li>Need arbitrary element removal → Use BST/TreeSet instead</li>
+<li>Data is static → Sort once, don't use heap</li>
+<li>Need both min and max → Consider two heaps or TreeSet</li>
+</ul>
+<h3 id="edge-cases-checklist">Edge cases checklist</h3>
+<ul>
+<li><strong>Empty input</strong>: Return appropriate default</li>
+<li><strong>Single element</strong>: Often trivial case</li>
+<li><strong>All equal elements</strong>: Test tie-breaking</li>
+<li><strong>K larger than n</strong>: Return all elements</li>
+<li><strong>K equals 0</strong>: Return empty result</li>
+<li><strong>Negative numbers</strong>: Ensure max-heap negation still works</li>
+<li><strong>Integer overflow</strong>: Use appropriate types for sums/products</li>
+<li><strong>Floating point</strong>: Consider precision in comparisons</li>
+</ul>
+<hr>
+<h2 id="conclusion-mastering-heap-problem-recognition">Conclusion: Mastering Heap Problem Recognition</h2>
+<p>The key to solving heap problems lies not in memorizing solutions, but in recognizing patterns. When you encounter a new problem, ask yourself these questions in order:</p>
+<p><strong>First</strong>, do I need repeated access to min/max elements? If you only need one query, sorting or linear scan suffices. Heaps shine when the "best" element changes dynamically.</p>
+<p><strong>Second</strong>, what defines "best"? This determines min-heap versus max-heap, and whether custom comparators are needed. The counterintuitive Top-K pattern—using min-heap for K largest—stems from needing to compare new candidates against the weakest of current winners.</p>
+<p><strong>Third</strong>, is this a multi-source problem? Merging K sorted streams, processing K schedules, or maintaining partitions all suggest the merge-K or two-heaps patterns.</p>
+<p><strong>Fourth</strong>, do elements become invalid? Lazy deletion handles expiration without expensive removal. Sliding window problems often require this technique.</p>
+<p><strong>Fifth</strong>, is this a shortest path problem? Dijkstra and Prim are really just "greedily process the best unexplored option," which heaps enable efficiently.</p>
+<p>The patterns in this guide cover virtually every heap problem you'll encounter. Practice recognizing them quickly, implement the templates until they're automatic, and you'll find that heap problems—once intimidating—become among the most systematic to solve.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="lists/7-the-complete-guide-to-heap-and-priority-queue-problems.html">Mark as read</button></div>
+<nav class="band pn"><a href="6-the-complete-guide-to-backtracking-from-fundamentals-to-competitive-programming-mastery.html"><span>Previous</span>In combination sum: if smallest remaining element exceeds remaining target</a><a href="8-the-complete-stack-mastery-guide-from-fundamentals-to-competition-ready.html"><span>Next</span>Recursive DFS (implicit stack)</a></nav>
+<script src="../lib.js"></script>
+</body></html>

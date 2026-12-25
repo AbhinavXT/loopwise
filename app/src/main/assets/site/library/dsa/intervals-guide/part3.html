@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Intervals — Part 3: Easy Problems</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Intervals</p><h1>Intervals — Part 3: Easy Problems</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/intervals-guide/part-03"</p>
+<hr>
+<h1 id="intervals-part-3-easy-problems">Intervals — Part 3: Easy Problems</h1>
+<blockquote>
+<p>Seven warmups on the merge scan and the overlap test. Series format: <strong>Core Insight</strong> (with the semantics stated), commented C++, a trace, complexity. Chapters: <strong>merge scan</strong> (1–3), <strong>overlap check</strong> (4), <strong>range building</strong> (5–7). The point is to make "sort by start, run one boundary" and the overlap primitive automatic.</p>
+</blockquote>
+<hr>
+<h2 id="chapter-a-the-merge-scan">Chapter A — The Merge Scan</h2>
+<h3 id="a1-merge-intervals">A1. Merge Intervals ★</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/merge-intervals/">LC 56 — Merge Intervals</a></p>
+<p><em>Merge all overlapping intervals. <code>[[1,3],[2,6],[8,10],[15,18]] -&gt; [[1,6],[8,10],[15,18]]</code>.</em></p>
+<p><strong>Core Insight.</strong> Sort by start; keep one running block; extend its end while the next interval overlaps (<code>next.start &lt;= curEnd</code>), else emit and start anew. <strong>Semantics:</strong> <code>&lt;=</code> treats touching as overlap.</p>
+<pre><code class="language-cpp">vector&lt;vector&lt;int&gt;&gt; merge(vector&lt;vector&lt;int&gt;&gt;&amp; iv) {
+    sort(iv.begin(), iv.end());                       // by start
+    vector&lt;vector&lt;int&gt;&gt; res;
+    for (auto&amp; x : iv) {
+        if (!res.empty() &amp;&amp; x[0] &lt;= res.back()[1])
+            res.back()[1] = max(res.back()[1], x[1]);  // max: x might be nested
+        else res.push_back(x);
+    }
+    return res;
+}
+</code></pre>
+<p><strong>Trace</strong> <code>[1,3],[2,6]</code> → <code>[1,6]</code>; <code>[8,10]</code> disjoint; <code>[15,18]</code> disjoint.</p>
+<p><strong>Complexity.</strong> O(n log n) time, O(n) space. <em>The template the whole topic is built on. The <code>max</code> on extend is the detail people miss — <code>[1,9]</code> then <code>[2,3]</code> must stay <code>[1,9]</code>.</em></p>
+<hr>
+<h3 id="a2-remove-covered-intervals">A2. Remove Covered Intervals</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/remove-covered-intervals/">LC 1288 — Remove Covered Intervals</a></p>
+<p><em>Remove intervals fully covered by another; count what remains. <code>[[1,4],[3,6],[2,8]] -&gt; 2</code>.</em></p>
+<p><strong>Core Insight.</strong> Sort by <strong>start ascending, end descending</strong> (so a covering interval comes first). Scan keeping the largest end seen; an interval is covered iff its end <code>&lt;= maxEnd</code>. <strong>Semantics:</strong> covering includes equal endpoints.</p>
+<pre><code class="language-cpp">int removeCoveredIntervals(vector&lt;vector&lt;int&gt;&gt;&amp; iv) {
+    sort(iv.begin(), iv.end(), [](auto&amp; a, auto&amp; b){
+        return a[0] != b[0] ? a[0] &lt; b[0] : a[1] &gt; b[1];   // start asc, end desc on ties
+    });
+    int remaining = 0, maxEnd = 0;
+    for (auto&amp; x : iv) {
+        if (x[1] &gt; maxEnd) { ++remaining; maxEnd = x[1]; }  // not covered -&gt; keep
+        // else: end &lt;= maxEnd and start &gt;= prior start  =&gt; covered, skip
+    }
+    return remaining;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n log n) time, O(1) space. <em>The two-key sort (start asc, end desc) is the trick — it guarantees the potential coverer is processed before the covered, so a single <code>maxEnd</code> decides coverage.</em></p>
+<hr>
+<h3 id="a3-teemo-attacking">A3. Teemo Attacking</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/teemo-attacking/">LC 495 — Teemo Attacking</a></p>
+<p><em>Each attack at time <code>t</code> poisons for <code>duration</code>; overlapping attacks refresh, not stack. Total poisoned time. <code>times=[1,4], duration=2 -&gt; 4</code>.</em></p>
+<p><strong>Core Insight.</strong> Each attack is an interval <code>[t, t+duration)</code>. Walk consecutive attacks: if the next starts within the current poison window, you only add the <strong>gap</strong> (<code>next − cur</code>); otherwise add the full <code>duration</code>.</p>
+<pre><code class="language-cpp">int findPoisonedDuration(vector&lt;int&gt;&amp; times, int duration) {
+    int total = 0;
+    for (int i = 0; i + 1 &lt; (int)times.size(); ++i)
+        total += min(times[i+1] - times[i], duration);    // gap if overlapping, else full
+    return total + duration;                               // last attack always full
+}
+</code></pre>
+<p><strong>Trace</strong> <code>[1,4], d=2</code>: gap 4−1=3 but min(3,2)=2; +last 2 → 4.</p>
+<p><strong>Complexity.</strong> O(n) time, O(1) space. <em>Overlap = "refresh" means adding the </em>gap<em>, not the duration. A clean disguised-merge: you never build intervals, just reason about consecutive gaps.</em></p>
+<hr>
+<h2 id="chapter-b-overlap-check">Chapter B — Overlap Check</h2>
+<h3 id="b1-meeting-rooms">B1. Meeting Rooms</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/meeting-rooms/">LC 252 — Meeting Rooms</a></p>
+<p><em>Can a person attend all meetings (no two overlap)? <code>[[0,30],[5,10],[15,20]] -&gt; false</code>.</em></p>
+<p><strong>Core Insight.</strong> Sort by start; if any meeting starts before the previous one ends, there's a conflict. <strong>Semantics:</strong> half-open — a meeting ending at <code>t</code> frees the slot for one starting at <code>t</code>, so use <code>&lt;</code>.</p>
+<pre><code class="language-cpp">bool canAttendMeetings(vector&lt;vector&lt;int&gt;&gt;&amp; m) {
+    sort(m.begin(), m.end());                         // by start
+    for (int i = 1; i &lt; (int)m.size(); ++i)
+        if (m[i][0] &lt; m[i-1][1]) return false;        // starts before previous ends -&gt; overlap
+    return true;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n log n) time, O(1) space. <em>The simplest overlap-detection: sorted, just compare each start to the previous end. <code>&lt;</code> (not <code>&lt;=</code>) because back-to-back meetings are fine. Meeting Rooms II (Part 4) asks "how many rooms" — the sweep/heap upgrade.</em></p>
+<hr>
+<h2 id="chapter-c-building-ranges">Chapter C — Building Ranges</h2>
+<h3 id="c1-summary-ranges">C1. Summary Ranges</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/summary-ranges/">LC 228 — Summary Ranges</a></p>
+<p><em>Summarize a sorted unique array as ranges. <code>[0,1,2,4,5,7] -&gt; ["0-&gt;2","4-&gt;5","7"]</code>.</em></p>
+<p><strong>Core Insight.</strong> A range continues while consecutive numbers differ by 1; emit when the chain breaks. It's interval-<em>building</em> rather than merging — group runs of consecutive integers.</p>
+<pre><code class="language-cpp">vector&lt;string&gt; summaryRanges(vector&lt;int&gt;&amp; nums) {
+    vector&lt;string&gt; res; int n = nums.size();
+    for (int i = 0; i &lt; n; ) {
+        int start = nums[i];
+        while (i + 1 &lt; n &amp;&amp; nums[i+1] == nums[i] + 1) ++i;   // extend the run
+        if (nums[i] == start) res.push_back(to_string(start));
+        else res.push_back(to_string(start) + &quot;-&gt;&quot; + to_string(nums[i]));
+        ++i;
+    }
+    return res;
+}
+</code></pre>
+<p><strong>Trace</strong> <code>[0,1,2,4,5,7]</code>: run 0..2; run 4..5; single 7.</p>
+<p><strong>Complexity.</strong> O(n) time, O(n) space. <em>"Consecutive by 1" is the overlap condition for integer ranges. The single-element formatting is the edge case.</em></p>
+<hr>
+<h3 id="c2-missing-ranges">C2. Missing Ranges</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/missing-ranges/">LC 163 — Missing Ranges</a></p>
+<p><em>Given sorted <code>nums</code> in <code>[lower, upper]</code>, return the missing ranges. <code>nums=[0,1,3,50,75], lower=0, upper=99 -&gt; ["2","4-&gt;49","51-&gt;74","76-&gt;99"]</code>.</em></p>
+<p><strong>Core Insight.</strong> Walk a <code>prev</code> pointer one past the last covered number; each <code>nums[i]</code> reveals the missing stretch <code>[prev, nums[i]−1]</code>. Bracket with <code>lower−1</code> and <code>upper+1</code> sentinels to handle the ends uniformly.</p>
+<pre><code class="language-cpp">vector&lt;string&gt; findMissingRanges(vector&lt;int&gt;&amp; nums, int lower, int upper) {
+    vector&lt;string&gt; res;
+    long long prev = (long long)lower - 1;
+    for (int i = 0; i &lt;= (int)nums.size(); ++i) {
+        long long cur = (i &lt; (int)nums.size()) ? nums[i] : (long long)upper + 1;  // sentinel
+        if (cur - prev &gt;= 2) {                        // a gap exists
+            long long a = prev + 1, b = cur - 1;
+            res.push_back(a == b ? to_string(a) : to_string(a) + &quot;-&gt;&quot; + to_string(b));
+        }
+        prev = cur;
+    }
+    return res;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n) time, O(n) space. <em>The <code>lower−1</code>/<code>upper+1</code> sentinels fold the boundary cases into the main loop — a recurring trick to avoid special-casing the first and last gaps.</em></p>
+<hr>
+<h3 id="c3-set-intersection-size-at-least-two-orientation-problem">C3. Set Intersection Size At Least Two <em>(orientation problem)</em></h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/set-intersection-size-at-least-two/">LC 757 — Set Intersection Size At Least Two</a></p>
+<p><em>Choose the smallest set of integers such that every interval contains at least two of them. Greedy by end.</em> (A bridge to Part 4's selection problems.)</p>
+<p><strong>Core Insight.</strong> Sort by <strong>end ascending</strong> (ties by start descending). Greedily, for each interval not yet covered by two chosen points, add the <strong>two largest points in it</strong> (its end and end−1) — placing points as far right as possible to help later intervals. <strong>Semantics:</strong> closed intervals, points are integers.</p>
+<pre><code class="language-cpp">int intersectionSizeTwo(vector&lt;vector&lt;int&gt;&gt;&amp; iv) {
+    sort(iv.begin(), iv.end(), [](auto&amp; a, auto&amp; b){
+        return a[1] != b[1] ? a[1] &lt; b[1] : a[0] &gt; b[0];
+    });
+    int p1 = -1, p2 = -1, cnt = 0;                    // the two most recently placed points
+    for (auto&amp; x : iv) {
+        int s = x[0], e = x[1];
+        bool has1 = (s &lt;= p2 &amp;&amp; p2 &lt;= e);             // p2 inside?
+        bool has2 = (s &lt;= p1 &amp;&amp; p1 &lt;= e);             // p1 inside?
+        if (has1 &amp;&amp; has2) continue;                   // already has two -&gt; skip
+        if (has1) { p1 = p2; p2 = e; cnt += 1; }      // has one -&gt; add one (the end)
+        else { p1 = e - 1; p2 = e; cnt += 2; }        // has none -&gt; add two (end-1, end)
+    }
+    return cnt;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n log n) time, O(1) space. <em>A tougher "easy" — place points as far right as possible (end, end−1) so they're reusable by later intervals. The end-sort + rightmost-placement is the greedy interval instinct, previewing Part 4.</em></p>
+<hr>
+<h2 id="pattern-recap">Pattern recap</h2>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Technique</th>
+<th>Key idea</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Merge Intervals</td>
+<td>merge scan</td>
+<td>sort by start, <code>max</code>-extend end</td>
+</tr>
+<tr>
+<td>Remove Covered Intervals</td>
+<td>sort + maxEnd</td>
+<td>start asc, end desc; covered if end≤maxEnd</td>
+</tr>
+<tr>
+<td>Teemo Attacking</td>
+<td>gap-on-overlap</td>
+<td>add <code>min(gap, duration)</code></td>
+</tr>
+<tr>
+<td>Meeting Rooms</td>
+<td>overlap check</td>
+<td>start &lt; prev end → conflict</td>
+</tr>
+<tr>
+<td>Summary Ranges</td>
+<td>range building</td>
+<td>consecutive-by-1 run</td>
+</tr>
+<tr>
+<td>Missing Ranges</td>
+<td>gap walk + sentinels</td>
+<td><code>lower−1</code>/<code>upper+1</code> brackets</td>
+</tr>
+<tr>
+<td>Intersection Size ≥ 2</td>
+<td>end-sort greedy</td>
+<td>place points rightmost (end, end−1)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="whats-next">What's Next</h2>
+<p><strong>Part 4 — Medium</strong> is the interview core: <strong>Insert Interval</strong>, <strong>Meeting Rooms II</strong> (sweep vs heap), <strong>Non-overlapping Intervals</strong> and <strong>Min Arrows</strong> (end-sort selection), <strong>Interval List Intersections</strong> (two-pointer), <strong>Car Pooling</strong> (difference array), <strong>My Calendar I</strong> (ordered-map booking), <strong>Employee Free Time</strong>, and <strong>Minimum Interval to Include Each Query</strong> (offline sort + heap). Each leads with the technique choice and the boundary semantics.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/intervals-guide/part3.html">Mark as read</button></div>
+<nav class="band pn"><a href="part2.html"><span>Previous</span>Intervals — Part 2: Core Techniques</a><a href="part4.html"><span>Next</span>Intervals — Part 4: Medium Problems (The Interview Core)</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dynamic Programming Mastery Guide — Part 1: Foundations</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Dynamic programming</p><h1>Dynamic Programming Mastery Guide — Part 1: Foundations</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/dynamic_programming/part-01"</p>
+<hr>
+<h1 id="dynamic-programming-mastery-guide-part-1-foundations">Dynamic Programming Mastery Guide — Part 1: Foundations</h1>
+<h2 id="welcome-what-this-guide-will-transform-you-into">Welcome: What This Guide Will Transform You Into</h2>
+<p>By the end of this six-part guide, you will:</p>
+<ul>
+<li><strong>Recognize</strong> a DP problem on sight — the two telltale signs (optimal substructure + overlapping subproblems) — instead of guessing</li>
+<li><strong>Design state</strong> deliberately: decide what your subproblem <em>is</em> before writing a single line</li>
+<li><strong>Translate</strong> any recurrence into both top-down memoization and bottom-up tabulation, then optimize the space</li>
+<li><strong>Solve</strong> 100+ curated problems from LeetCode, CSES, AtCoder, and Codeforces spanning linear, grid, knapsack, string, interval, tree, bitmask, and digit DP</li>
+</ul>
+<p>This is not a guide you skim — it's a guide you work through with pen, paper, and IDE open. DP is the topic where pattern-matching memorized solutions fails hardest and where understanding the <em>method</em> pays off most. We will always derive the recurrence, never just present it.</p>
+<p>The single most important sentence in this entire guide: <strong>dynamic programming is recursion plus memory.</strong> Everything else is detail.</p>
+<hr>
+<h2 id="chapter-1-what-is-dynamic-programming-building-mental-models">Chapter 1: What Is Dynamic Programming? Building Mental Models</h2>
+<h3 id="the-intuitive-picture">The Intuitive Picture</h3>
+<p>Imagine you're climbing a staircase and someone asks, "how many distinct ways can you reach step 10, taking 1 or 2 steps at a time?" You realize: the ways to reach step 10 = (ways to reach step 9) + (ways to reach step 8), because your last move was either a 1-step from 9 or a 2-step from 8.</p>
+<p>That's the whole idea. A big problem (<code>step 10</code>) breaks into smaller versions of <em>the same problem</em> (<code>step 9</code>, <code>step 8</code>). And those overlap — computing <code>step 9</code> also needs <code>step 8</code>. If you recompute <code>step 8</code> every time it's asked, you do exponential redundant work. If you <strong>remember</strong> each answer the first time, the work collapses to linear.</p>
+<pre><code>Naive recursion (recomputes):           DP (remembers):
+        f(10)                            f(1)=1
+       /     \                           f(2)=2
+    f(9)     f(8)                        f(3)=f(2)+f(1)=3
+    /  \     /  \                        f(4)=f(3)+f(2)=5
+ f(8) f(7) f(7) f(6)   &lt;- f(8), f(7)     ...
+ ...   ...  ...  ...       computed       f(10)=f(9)+f(8)=89
+                          many times!     each value computed ONCE
+</code></pre>
+<h3 id="the-two-conditions-memorize-these">The Two Conditions (Memorize These)</h3>
+<p>A problem is solvable by DP <strong>if and only if</strong> it has both:</p>
+<ol>
+<li><strong>Optimal substructure</strong>: the optimal solution to the problem can be built from optimal solutions to its subproblems. (The best way to step 10 uses the best ways to steps 9 and 8.)</li>
+<li><strong>Overlapping subproblems</strong>: the same subproblems recur many times in the naive recursion. (Step 8 is needed by both step 9 and step 10.)</li>
+</ol>
+<p>If subproblems <em>don't</em> overlap, you have plain divide-and-conquer (merge sort, binary search), not DP — memoizing would buy nothing. If there's <em>no</em> optimal substructure (the global optimum can't be assembled from sub-optima), DP doesn't apply and you likely need greedy reasoning or search.</p>
+<h3 id="why-dp-matters">Why DP Matters</h3>
+<p>DP is the backbone of an enormous range of problems:</p>
+<ul>
+<li><strong>Sequence alignment</strong> (edit distance, diff tools, DNA alignment)</li>
+<li><strong>Resource allocation</strong> (knapsack, scheduling, budgeting)</li>
+<li><strong>Shortest/optimal paths</strong> (Bellman-Ford, Floyd-Warshall, Viterbi)</li>
+<li><strong>Parsing and matching</strong> (regex, CYK parsing, wildcard matching)</li>
+<li><strong>Counting</strong> (number of ways to do X — combinatorial DP)</li>
+<li><strong>Game theory</strong> (optimal play, minimax with memoization)</li>
+</ul>
+<p>In interviews, DP problems are the great discriminator. They test whether you can <em>model</em> a problem (define state), reason about correctness (recurrence + base cases), and analyze complexity (states × transition cost). Done well, they're the most satisfying problems in the canon.</p>
+<hr>
+<h2 id="chapter-2-the-two-formulations">Chapter 2: The Two Formulations</h2>
+<p>Every DP can be written two ways. You must be fluent in both and know when to prefer each.</p>
+<h3 id="top-down-memoization">Top-Down (Memoization)</h3>
+<p>Write the natural recursion, then cache results. You "remember" answers in a table (array or hash map) and return the cached value if you've seen the state before.</p>
+<pre><code class="language-cpp">#include &lt;vector&gt;
+using namespace std;
+
+vector&lt;int&gt; memo;   // memo[n] = answer for n, or -1 if not computed
+
+int climbStairs(int n) {
+    if (n &lt;= 2) return n;              // base cases
+    if (memo[n] != -1) return memo[n]; // already solved? return it
+    memo[n] = climbStairs(n - 1) + climbStairs(n - 2);  // solve &amp; store
+    return memo[n];
+}
+// caller: memo.assign(n + 1, -1); return climbStairs(n);
+</code></pre>
+<p><strong>Pros</strong>: closest to the recursive intuition; only computes states you actually need (good for sparse state spaces); easy to write once you have the recurrence.
+<strong>Cons</strong>: recursion overhead and stack depth (can overflow on deep states); hash-map memo can be slow.</p>
+<h3 id="bottom-up-tabulation">Bottom-Up (Tabulation)</h3>
+<p>Fill a table from base cases upward, in an order that guarantees every dependency is ready before you need it. No recursion.</p>
+<pre><code class="language-cpp">int climbStairs(int n) {
+    if (n &lt;= 2) return n;
+    vector&lt;int&gt; dp(n + 1);
+    dp[1] = 1;
+    dp[2] = 2;
+    for (int i = 3; i &lt;= n; i++) {
+        dp[i] = dp[i - 1] + dp[i - 2];   // dependencies already filled
+    }
+    return dp[n];
+}
+</code></pre>
+<p><strong>Pros</strong>: no recursion (no stack overflow), usually faster constants, and it exposes the dependency order — which is exactly what you need to <strong>optimize space</strong> (see Chapter 5).
+<strong>Cons</strong>: you must work out the correct fill order; computes every state in range even if some aren't needed.</p>
+<h3 id="which-to-use">Which to Use?</h3>
+<ul>
+<li>Reaching for it quickly under pressure, or the state space is sparse/irregular → <strong>memoization</strong> (just add a cache to the recursion).</li>
+<li>You want maximum speed, minimal memory, or the problem has a clean iteration order → <strong>tabulation</strong>.</li>
+<li>They are equivalent in time complexity. We'll present whichever is clearer per problem, and frequently show both.</li>
+</ul>
+<hr>
+<h2 id="chapter-3-the-five-step-dp-framework">Chapter 3: The Five-Step DP Framework</h2>
+<p>This is the method. Apply it to <em>every</em> DP problem, in order. Skipping a step is how people get stuck.</p>
+<h3 id="step-1-define-the-state">Step 1: Define the State</h3>
+<p>Write a precise English sentence: <em>"<code>dp[i]</code> = the number of ways to reach step <code>i</code>."</em> The state is the set of parameters that uniquely identify a subproblem. <strong>If you can't state this sentence, you don't understand the problem yet — stop and think more.</strong> Getting the state right is 80% of DP.</p>
+<h3 id="step-2-write-the-recurrence-transition">Step 2: Write the Recurrence (Transition)</h3>
+<p>Express <code>dp[state]</code> in terms of <em>smaller</em> states: <em>"<code>dp[i] = dp[i-1] + dp[i-2]</code>."</em> This encodes "what was the last decision, and what did the world look like before it?"</p>
+<h3 id="step-3-establish-base-cases">Step 3: Establish Base Cases</h3>
+<p>The smallest states you can answer directly, with no recursion: <em>"<code>dp[1] = 1</code>, <code>dp[2] = 2</code>."</em> Wrong base cases are the second most common DP bug (after wrong state).</p>
+<h3 id="step-4-determine-the-iteration-order-tabulation-or-trust-recursion-memo">Step 4: Determine the Iteration Order (tabulation) or trust recursion (memo)</h3>
+<p>Every state must be computed <em>after</em> the states it depends on. For 1D forward recurrences that's just <code>i</code> increasing; for grids it's row-by-row; for intervals it's by increasing length. Get this wrong and you read uninitialized cells.</p>
+<h3 id="step-5-identify-the-answer-and-optimize">Step 5: Identify the Answer and Optimize</h3>
+<p>Which cell holds the final answer? (<code>dp[n]</code>, or <code>max(dp[i])</code>, or <code>dp[n][m]</code>.) Then, if only the last few states are ever read, <strong>reduce the table</strong> to a couple of rolling variables (Chapter 5).</p>
+<p>We'll write "<strong>State / Recurrence / Base / Answer</strong>" headers for nearly every problem in this guide. Internalize that rhythm.</p>
+<hr>
+<h2 id="chapter-4-complexity-states-transitions">Chapter 4: Complexity — States × Transitions</h2>
+<p>DP complexity has a beautifully simple formula:</p>
+<pre><code>Time  = (number of distinct states) × (cost to compute one state)
+Space = (number of states you must keep) [+ recursion stack if top-down]
+</code></pre>
+<ul>
+<li>Climbing stairs: <code>n</code> states, O(1) per transition → <strong>O(n) time, O(n) space</strong> (or O(1) space after optimization).</li>
+<li>Edit distance: <code>n × m</code> states, O(1) per transition → <strong>O(nm) time, O(nm) space</strong>.</li>
+<li>Coin change with <code>n</code> states and <code>k</code> coins per transition → <strong>O(nk)</strong>.</li>
+<li>Interval DP: <code>O(n²)</code> intervals, O(n) per transition → <strong>O(n³)</strong>.</li>
+</ul>
+<p>This formula is your estimation tool <em>before</em> you code. If states × transitions looks too big, your state definition is probably too rich — look for a smaller sufficient state. Conversely, if you're missing states, your recurrence will be wrong. <strong>Always state the complexity in terms of this product.</strong></p>
+<hr>
+<h2 id="chapter-5-space-optimization-the-rolling-trick">Chapter 5: Space Optimization — The Rolling Trick</h2>
+<p>If <code>dp[i]</code> depends only on <code>dp[i-1]</code> and <code>dp[i-2]</code>, you never need the whole array — just the last two values. This is the single most common optimization, and interviewers love it.</p>
+<pre><code class="language-cpp">// Full table: O(n) space
+int climbStairs(int n) {
+    if (n &lt;= 2) return n;
+    int prev2 = 1, prev1 = 2;        // dp[1], dp[2]
+    for (int i = 3; i &lt;= n; i++) {
+        int curr = prev1 + prev2;    // dp[i]
+        prev2 = prev1;               // roll forward
+        prev1 = curr;
+    }
+    return prev1;                    // O(1) space
+}
+</code></pre>
+<p>The general rule: <strong>the number of variables you need equals how far back the recurrence reaches.</strong> A recurrence touching <code>dp[i-1]</code> and <code>dp[i-2]</code> needs two; one touching the whole previous row of a grid needs one row. We'll apply this constantly — first write the clear full-table version, then collapse it. Never optimize before the full version is correct.</p>
+<hr>
+<h2 id="chapter-6-how-to-recognize-a-dp-problem">Chapter 6: How to Recognize a DP Problem</h2>
+<p>Train yourself to spot these signals:</p>
+<ul>
+<li><strong>"Count the number of ways to..."</strong> — counting DP.</li>
+<li><strong>"Find the minimum/maximum cost/length/value to..."</strong> — optimization DP.</li>
+<li><strong>"Is it possible to..."</strong> (reach a target, partition, match) — feasibility DP (boolean states).</li>
+<li><strong>The problem asks for an optimum, and a greedy choice provably fails</strong> — strong DP signal.</li>
+<li><strong>You can describe the answer as "make a choice now, then solve a smaller version of the same problem"</strong> — that's the recursive substructure DP needs.</li>
+<li><strong>Small constraints with exponential brute force</strong> (e.g. <code>n ≤ 20</code> screams bitmask DP; <code>n ≤ 500</code> with pairs screams O(n²) or O(n³) interval DP).</li>
+</ul>
+<p>Constraints are a huge hint. Read them first:</p>
+<table>
+<thead>
+<tr>
+<th>Constraint</th>
+<th>Likely intended complexity</th>
+<th>Common technique</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>n ≤ 20–24</td>
+<td>O(2ⁿ · n)</td>
+<td>bitmask DP</td>
+</tr>
+<tr>
+<td>n ≤ 100–500</td>
+<td>O(n³)</td>
+<td>interval DP, Floyd-Warshall</td>
+</tr>
+<tr>
+<td>n ≤ 1,000–5,000</td>
+<td>O(n²)</td>
+<td>grid/string/LIS DP</td>
+</tr>
+<tr>
+<td>n ≤ 10⁵–10⁶</td>
+<td>O(n) or O(n log n)</td>
+<td>linear DP, LIS with binary search</td>
+</tr>
+<tr>
+<td>huge n, linear recurrence</td>
+<td>O(log n)</td>
+<td>matrix exponentiation</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="chapter-7-the-hello-world-of-dp-fibonacci-three-ways">Chapter 7: The "Hello World" of DP — Fibonacci Three Ways</h2>
+<p>Every DP concept lives in this one tiny problem. Study all three versions.</p>
+<pre><code class="language-cpp">// 1. Naive recursion — O(2^n), recomputes everything. NEVER ship this.
+long long fib(int n) {
+    if (n &lt;= 1) return n;
+    return fib(n - 1) + fib(n - 2);
+}
+
+// 2. Top-down memoization — O(n) time, O(n) space.
+vector&lt;long long&gt; memo;
+long long fibMemo(int n) {
+    if (n &lt;= 1) return n;
+    if (memo[n] != -1) return memo[n];
+    return memo[n] = fibMemo(n - 1) + fibMemo(n - 2);
+}
+
+// 3. Bottom-up, space-optimized — O(n) time, O(1) space.
+long long fibDP(int n) {
+    if (n &lt;= 1) return n;
+    long long a = 0, b = 1;
+    for (int i = 2; i &lt;= n; i++) {
+        long long c = a + b;
+        a = b;
+        b = c;
+    }
+    return b;
+}
+</code></pre>
+<p>The progression — naive → memoized → tabulated → space-optimized — is the journey you take on <em>every</em> DP problem. (In Part 5 we even compute Fibonacci in O(log n) via matrix exponentiation, for absurdly large <code>n</code>.)</p>
+<hr>
+<h2 id="chapter-8-practice-problems-for-part-1">Chapter 8: Practice Problems for Part 1</h2>
+<h3 id="conceptual-exercises-answer-without-coding">Conceptual Exercises (answer without coding)</h3>
+<ol>
+<li>Explain why merge sort is <em>not</em> dynamic programming, even though it's recursive and divides the problem. Which of the two DP conditions does it lack?</li>
+<li>For "number of ways to climb <code>n</code> stairs taking 1, 2, or 3 steps," write the state, recurrence, and base cases before coding.</li>
+<li>A problem has states described by <code>(index, remaining_budget)</code> with <code>index ≤ 1000</code> and <code>budget ≤ 10000</code>. Estimate the time complexity if each transition is O(1). Is that feasible?</li>
+<li>You wrote a memoized solution that still times out. Name two likely causes (hint: one is about what you're memoizing on, one is about the cache structure).</li>
+</ol>
+<h3 id="coding-exercises-warm-up-before-part-2">Coding Exercises (warm-up before Part 2)</h3>
+<ol start="5">
+<li>Climbing Stairs (<a href="https://leetcode.com/problems/climbing-stairs/">LeetCode 70</a>) — write all three versions (naive, memo, O(1) space).</li>
+<li>N-th Tribonacci Number (<a href="https://leetcode.com/problems/n-th-tribonacci-number/">LeetCode 1137</a>) — extend Fibonacci to three terms, O(1) space.</li>
+<li>Min Cost Climbing Stairs (<a href="https://leetcode.com/problems/min-cost-climbing-stairs/">LeetCode 746</a>) — <code>dp[i] = cost[i] + min(dp[i-1], dp[i-2])</code>. Watch the base cases.</li>
+<li>Fibonacci Number (<a href="https://leetcode.com/problems/fibonacci-number/">LeetCode 509</a>) — memoized and tabulated.</li>
+<li>Given the recurrence <code>dp[i] = dp[i-1] + dp[i-3]</code> with <code>dp[0]=dp[1]=dp[2]=1</code>, compute <code>dp[10]</code> by hand, then verify with code. How many rolling variables do you need?</li>
+</ol>
+<hr>
+<h2 id="summary-key-takeaways-from-part-1">Summary: Key Takeaways from Part 1</h2>
+<ul>
+<li><strong>DP is recursion plus memory.</strong> If naive recursion recomputes the same subproblems, cache them.</li>
+<li>A problem is DP <strong>iff</strong> it has <strong>optimal substructure</strong> <em>and</em> <strong>overlapping subproblems</strong>. No overlap → divide-and-conquer; no optimal substructure → greedy/search.</li>
+<li>Two formulations: <strong>top-down memoization</strong> (recursion + cache) and <strong>bottom-up tabulation</strong> (fill a table in dependency order). Same time complexity; choose by clarity, speed, and space needs.</li>
+<li>The <strong>five-step framework</strong>: define state → write recurrence → base cases → iteration order → answer + optimize. Run it every time.</li>
+<li><strong>Complexity = states × transition cost.</strong> Use it to sanity-check your state design <em>before</em> coding.</li>
+<li><strong>Space optimization (rolling variables)</strong>: keep only as many past states as the recurrence reaches back. Optimize <em>after</em> the full version works.</li>
+<li><strong>Read the constraints first</strong> — they telegraph the intended complexity and technique.</li>
+</ul>
+<hr>
+<h2 id="whats-next-in-part-2">What's Next in Part 2</h2>
+<p>Part 2 is the engine room: the systematic methodology applied to <strong>1D linear DP</strong>, the family every DP intuition is built on. We'll drill the five-step framework on House Robber (and its circular variant), Decode Ways, Maximum Subarray (Kadane's algorithm), Maximum Product Subarray, Jump Game II, and Word Break — establishing the habits (state sentence, recurrence derivation, base-case care, space collapse) that carry through Parts 3–5. Once linear DP is automatic, the grid, knapsack, and string patterns are just higher-dimensional versions of the same moves.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/dynamic_programming/part1.html">Mark as read</button></div>
+<nav class="band pn"><a href="../binary_tree/part7.html"><span>Previous</span>Binary Trees — Part 7: Recognition Training + CSES/CF Ladder</a><a href="part2.html"><span>Next</span>Dynamic Programming Mastery Guide — Part 2: Core Patterns &amp; 1D Linear DP</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arrays, Two Pointers &amp; Sliding Window Mastery Guide — Part 2: Core Techniques</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Arrays and strings</p><h1>Arrays, Two Pointers &amp; Sliding Window Mastery Guide — Part 2: Core Techniques</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/arrays_and_strings/part-02"</p>
+<hr>
+<h1 id="arrays-two-pointers-sliding-window-mastery-guide-part-2-core-techniques">Arrays, Two Pointers &amp; Sliding Window Mastery Guide — Part 2: Core Techniques</h1>
+<h2 id="introduction-why-these-templates-are-everything">Introduction: Why These Templates Are Everything</h2>
+<p>There are essentially four templates in this entire topic:</p>
+<ol>
+<li><strong>Opposite-ends two pointers</strong> — converge from both sides</li>
+<li><strong>Same-direction two pointers</strong> — a read pointer and a write pointer</li>
+<li><strong>Sliding window</strong> — fixed size, and the expand/contract variable-size loop</li>
+<li><strong>Prefix sums</strong> — precompute once, query ranges in O(1) (often paired with a hash map)</li>
+</ol>
+<p>Master these until your hands type them without thought, and Parts 3–5 become "which template, and what's the condition?" This part is the highest-leverage reading in the guide. Every problem here states the <strong>template</strong>, the <strong>invariant</strong> (what stays true as the pointers move), and a trace.</p>
+<hr>
+<h2 id="chapter-1-opposite-ends-two-pointers">Chapter 1: Opposite-Ends Two Pointers</h2>
+<p><code>left</code> starts at the beginning, <code>right</code> at the end. They move toward each other. The magic works when the array is <strong>sorted</strong> (or has some monotonic structure), because then each pointer move lets you <em>permanently discard</em> possibilities.</p>
+<h3 id="the-template">The Template</h3>
+<pre><code class="language-cpp">int left = 0, right = n - 1;
+while (left &lt; right) {
+    // evaluate the pair (a[left], a[right])
+    if (/* need a bigger value */)      left++;     // discard the small end
+    else if (/* need a smaller value */) right--;    // discard the big end
+    else { /* found it / record it */ left++; right--; }
+}
+</code></pre>
+<h3 id="worked-example-two-sum-on-a-sorted-array-leetcode-167">Worked Example: Two Sum on a Sorted Array (<a href="https://leetcode.com/problems/two-sum-ii-input-array-is-sorted/">LeetCode 167</a>)</h3>
+<p><strong>Problem</strong>: Return indices of the two numbers that add up to <code>target</code> (array is sorted).</p>
+<p><strong>Invariant</strong>: every pair not yet considered lies between <code>left</code> and <code>right</code>. If the current sum is too small, the <em>only</em> way to grow it is to move <code>left</code> right (a bigger small element); too big, move <code>right</code> left. Each move discards an entire row/column of pairs safely.</p>
+<pre><code class="language-cpp">vector&lt;int&gt; twoSum(vector&lt;int&gt;&amp; a, int target) {
+    int left = 0, right = a.size() - 1;
+    while (left &lt; right) {
+        int sum = a[left] + a[right];
+        if (sum == target) return {left + 1, right + 1};   // 1-indexed per problem
+        else if (sum &lt; target) left++;                     // need bigger -&gt; raise the floor
+        else right--;                                      // need smaller -&gt; lower the ceiling
+    }
+    return {};
+}
+</code></pre>
+<p><strong>Trace</strong> for <code>[2,7,11,15]</code>, target 18:</p>
+<pre><code>left=0(2) right=3(15): sum 17 &lt; 18 -&gt; left++
+left=1(7) right=3(15): sum 22 &gt; 18 -&gt; right--
+left=1(7) right=2(11): sum 18 == 18 -&gt; return {2,3}
+</code></pre>
+<p><strong>Why it's O(n), not O(n²)</strong>: each iteration moves a pointer one step inward and they never cross back, so at most <code>n</code> total moves. The sorted order is what makes discarding safe — without it, moving a pointer might skip a valid pair.</p>
+<ul>
+<li><strong>Time</strong> O(n), <strong>Space</strong> O(1).</li>
+</ul>
+<h3 id="variant-palindrome-check">Variant: Palindrome Check</h3>
+<p>Same template, comparing instead of summing.</p>
+<pre><code class="language-cpp">bool isPalindrome(const string&amp; s) {
+    int left = 0, right = s.size() - 1;
+    while (left &lt; right) {
+        if (s[left] != s[right]) return false;
+        left++; right--;
+    }
+    return true;
+}
+</code></pre>
+<p>The opposite-ends pattern covers pair sums, palindromes, reversing, container/wall problems (Part 4), and the partition step of quicksort. When you see "sorted + pair," "two ends," or "mirror," reach for it.</p>
+<hr>
+<h2 id="chapter-2-same-direction-two-pointers-readwrite">Chapter 2: Same-Direction Two Pointers (Read/Write)</h2>
+<p>Both pointers move left-to-right. A <code>read</code> pointer scans <strong>every</strong> element; a <code>write</code> pointer marks where the next <em>kept</em> element belongs. This does in-place filtering and partitioning in O(1) extra space.</p>
+<h3 id="the-template_1">The Template</h3>
+<pre><code class="language-cpp">int write = 0;
+for (int read = 0; read &lt; n; read++) {
+    if (/* keep a[read] */) {
+        a[write] = a[read];     // place it at the write frontier
+        write++;
+    }
+}
+return write;                   // new logical length / partition boundary
+</code></pre>
+<h3 id="worked-example-move-zeroes-leetcode-283">Worked Example: Move Zeroes (<a href="https://leetcode.com/problems/move-zeroes/">LeetCode 283</a>)</h3>
+<p><strong>Problem</strong>: Move all zeroes to the end, keeping the order of non-zeroes, in place.</p>
+<p><strong>Invariant</strong>: everything left of <code>write</code> is the non-zeroes seen so far, packed tight. We first pack non-zeroes, then fill the rest with zeroes.</p>
+<pre><code class="language-cpp">void moveZeroes(vector&lt;int&gt;&amp; a) {
+    int write = 0;
+    for (int read = 0; read &lt; (int)a.size(); read++)
+        if (a[read] != 0) a[write++] = a[read];     // pack non-zeroes
+    while (write &lt; (int)a.size()) a[write++] = 0;    // fill the tail with zeroes
+}
+</code></pre>
+<p>(A swap-based version avoids the second loop: <code>if (a[read]) swap(a[write++], a[read]);</code>. Both are O(n).)</p>
+<h3 id="worked-example-remove-duplicates-from-sorted-array-leetcode-26">Worked Example: Remove Duplicates from Sorted Array (<a href="https://leetcode.com/problems/remove-duplicates-from-sorted-array/">LeetCode 26</a>)</h3>
+<p><strong>Problem</strong>: In a sorted array, keep one of each value in place; return the new length.</p>
+<p><strong>Invariant</strong>: <code>a[0..write]</code> holds the distinct values found so far. Because the array is sorted, a new distinct value is simply one that differs from the last kept value.</p>
+<pre><code class="language-cpp">int removeDuplicates(vector&lt;int&gt;&amp; a) {
+    if (a.empty()) return 0;
+    int write = 0;                          // a[write] is the last unique value
+    for (int read = 1; read &lt; (int)a.size(); read++)
+        if (a[read] != a[write])            // a new distinct value
+            a[++write] = a[read];
+    return write + 1;                       // count = index + 1
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n), <strong>Space</strong> O(1). The read/write pattern is the answer to nearly every "do X in place with O(1) space" array prompt.</li>
+</ul>
+<hr>
+<h2 id="chapter-3-sliding-window-fixed-size">Chapter 3: Sliding Window — Fixed Size</h2>
+<p>A window of exactly <code>k</code> elements slides across the array. Instead of recomputing each window's aggregate from scratch (O(nk)), you <strong>add the entering element and subtract the leaving one</strong> (O(n)).</p>
+<h3 id="the-template_2">The Template</h3>
+<pre><code class="language-cpp">// Sum of every window of size k, tracking the maximum.
+long long windowSum = 0;
+long long best = LLONG_MIN;
+for (int i = 0; i &lt; n; i++) {
+    windowSum += a[i];                      // element enters on the right
+    if (i &gt;= k) windowSum -= a[i - k];      // element leaves on the left
+    if (i &gt;= k - 1) best = max(best, windowSum);   // window is full
+}
+</code></pre>
+<h3 id="worked-example-maximum-average-subarray-i-leetcode-643">Worked Example: Maximum Average Subarray I (<a href="https://leetcode.com/problems/maximum-average-subarray-i/">LeetCode 643</a>)</h3>
+<p><strong>Problem</strong>: Find the contiguous subarray of length <code>k</code> with the maximum average.</p>
+<p><strong>The Core Insight</strong>: Maximum average of a fixed length = maximum sum of that length. Slide a fixed window, updating the sum incrementally.</p>
+<pre><code class="language-cpp">double findMaxAverage(vector&lt;int&gt;&amp; a, int k) {
+    long long sum = 0;
+    for (int i = 0; i &lt; k; i++) sum += a[i];     // first window
+    long long best = sum;
+    for (int i = k; i &lt; (int)a.size(); i++) {
+        sum += a[i] - a[i - k];                  // slide: +new, -old
+        best = max(best, sum);
+    }
+    return (double)best / k;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n), <strong>Space</strong> O(1). The <code>+new, -old</code> update is the entire fixed-window idea — never recompute the whole window.</li>
+</ul>
+<hr>
+<h2 id="chapter-4-sliding-window-variable-size-the-big-one">Chapter 4: Sliding Window — Variable Size (The Big One)</h2>
+<p>This is the most powerful template in the guide. The window <strong>grows</strong> (move <code>right</code>) to include more, and <strong>shrinks</strong> (move <code>left</code>) to restore a constraint. It solves "longest/shortest/contains subarray-or-substring satisfying a condition" in O(n).</p>
+<h3 id="the-universal-template">The Universal Template</h3>
+<pre><code class="language-cpp">int left = 0;
+/* window state: a count/sum/hashmap describing a[left..right] */
+for (int right = 0; right &lt; n; right++) {
+    // 1. EXPAND: add a[right] to the window state
+    addToWindow(a[right]);
+
+    // 2. CONTRACT: while the window is invalid (or to optimize), shrink from the left
+    while (/* window violates the constraint */) {
+        removeFromWindow(a[left]);
+        left++;
+    }
+
+    // 3. RECORD: the window [left, right] is now valid; update the answer
+    best = max(best, right - left + 1);   // or min, or a count, depending on the problem
+}
+</code></pre>
+<p>The three beats — <strong>expand, contract, record</strong> — never change. What changes per problem is (a) what "window state" you track and (b) what makes the window "invalid." Get those two right and the template writes itself.</p>
+<h3 id="worked-example-longest-substring-without-repeating-characters-leetcode-3">Worked Example: Longest Substring Without Repeating Characters (<a href="https://leetcode.com/problems/longest-substring-without-repeating-characters/">LeetCode 3</a>)</h3>
+<p><strong>Problem</strong>: Length of the longest substring with all distinct characters.</p>
+<p><strong>Window state</strong>: a set/count of characters currently in the window. <strong>Invalid when</strong>: a character appears twice.</p>
+<pre><code class="language-cpp">#include &lt;unordered_map&gt;
+int lengthOfLongestSubstring(string s) {
+    unordered_map&lt;char, int&gt; count;     // window character counts
+    int left = 0, best = 0;
+    for (int right = 0; right &lt; (int)s.size(); right++) {
+        count[s[right]]++;                       // expand
+        while (count[s[right]] &gt; 1) {            // a duplicate -&gt; invalid
+            count[s[left]]--;                    // contract from the left
+            left++;
+        }
+        best = max(best, right - left + 1);      // record
+    }
+    return best;
+}
+</code></pre>
+<p><strong>Trace</strong> for <code>"abcabcbb"</code>:</p>
+<pre><code>right=0 'a': window &quot;a&quot;        best=1
+right=1 'b': window &quot;ab&quot;       best=2
+right=2 'c': window &quot;abc&quot;      best=3
+right=3 'a': dup -&gt; shrink past first 'a' -&gt; window &quot;bca&quot;  best=3
+right=4 'b': dup -&gt; shrink past first 'b' -&gt; window &quot;cab&quot;  best=3
+... best stays 3
+</code></pre>
+<p><strong>Why O(n)</strong>: <code>right</code> advances n times; <code>left</code> only ever moves forward and never past <code>right</code>, so it also advances at most n times total. Combined: O(n), even though there's a nested <code>while</code>. State this "each pointer moves forward at most n times" argument out loud — it's the proof interviewers want.</p>
+<ul>
+<li><strong>Time</strong> O(n), <strong>Space</strong> O(min(n, alphabet)).</li>
+</ul>
+<h3 id="the-shrink-to-exactly-valid-vs-shrink-while-invalid-distinction">The "Shrink to Exactly Valid" vs "Shrink While Invalid" Distinction</h3>
+<ul>
+<li>For <strong>longest</strong> problems, shrink <em>while invalid</em>, then record — the window is the largest valid one ending at <code>right</code>.</li>
+<li>For <strong>shortest</strong> problems, expand until <em>valid</em>, then shrink <em>while still valid</em>, recording each time — you want the smallest valid window (Part 4's Minimum Size Subarray Sum).</li>
+</ul>
+<p>Knowing which direction you're optimizing tells you where the <code>record</code> step goes relative to the <code>while</code>. We'll see both repeatedly.</p>
+<hr>
+<h2 id="chapter-5-prefix-sums">Chapter 5: Prefix Sums</h2>
+<p>Precompute cumulative sums so any <strong>range sum</strong> is O(1). The foundation for subarray-sum problems.</p>
+<h3 id="the-template-1d">The Template (1D)</h3>
+<pre><code class="language-cpp">vector&lt;long long&gt; prefix(n + 1, 0);
+for (int i = 0; i &lt; n; i++) prefix[i + 1] = prefix[i] + a[i];
+// sum of a[i..j] inclusive = prefix[j + 1] - prefix[i]
+</code></pre>
+<p>The <code>+1</code> offset (so <code>prefix[0] = 0</code> means "sum of nothing") is what makes the range formula clean and handles <code>i = 0</code> without a special case — the same sentinel idea as a dummy node.</p>
+<h3 id="prefix-sums-hash-map-subarray-sum-equals-k-leetcode-560">Prefix Sums + Hash Map: Subarray Sum Equals K (<a href="https://leetcode.com/problems/subarray-sum-equals-k/">LeetCode 560</a>)</h3>
+<p><strong>Problem</strong>: Count the subarrays whose sum equals <code>k</code>.</p>
+<p><strong>The Core Insight</strong>: A subarray <code>a[i..j]</code> sums to <code>k</code> iff <code>prefix[j+1] - prefix[i] = k</code>, i.e. <code>prefix[i] = prefix[j+1] - k</code>. So as we sweep, we ask: <em>how many earlier prefix sums equal <code>currentPrefix - k</code>?</em> A hash map of prefix-sum frequencies answers that in O(1).</p>
+<pre><code class="language-cpp">#include &lt;unordered_map&gt;
+int subarraySum(vector&lt;int&gt;&amp; a, int k) {
+    unordered_map&lt;long long, int&gt; seen;
+    seen[0] = 1;                                // empty prefix: sum 0 occurs once
+    long long prefix = 0;
+    int count = 0;
+    for (int x : a) {
+        prefix += x;
+        count += seen[prefix - k];             // earlier prefixes that complete a sum of k
+        seen[prefix]++;                         // record this prefix
+    }
+    return count;
+}
+</code></pre>
+<p><strong>Why <code>seen[0] = 1</code></strong>: a subarray starting at index 0 with sum <code>k</code> needs <code>prefix[i] = 0</code> to exist — that's the empty prefix. Forgetting this seed is the #1 bug in prefix-sum-hash problems.</p>
+<ul>
+<li><strong>Time</strong> O(n), <strong>Space</strong> O(n). This prefix-sum-plus-hash-map combo is one of the most reused patterns in all of array problems (subarray sums divisible by k, contiguous equal counts, etc.).</li>
+</ul>
+<hr>
+<h2 id="chapter-6-choosing-the-right-template">Chapter 6: Choosing the Right Template</h2>
+<table>
+<thead>
+<tr>
+<th>The problem says…</th>
+<th>Use…</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>sorted array, find a pair/triplet to a target</td>
+<td>opposite-ends two pointers</td>
+<td>each move safely discards options</td>
+</tr>
+<tr>
+<td>palindrome / reverse / two walls</td>
+<td>opposite-ends two pointers</td>
+<td>mirror structure</td>
+</tr>
+<tr>
+<td>remove/move/dedupe/partition in place</td>
+<td>read/write two pointers</td>
+<td>O(1) space filtering</td>
+</tr>
+<tr>
+<td>max/min over every window of size k</td>
+<td>fixed sliding window</td>
+<td>incremental +new/-old</td>
+</tr>
+<tr>
+<td>longest/shortest contiguous span with a condition</td>
+<td>variable sliding window</td>
+<td>expand/contract</td>
+</tr>
+<tr>
+<td>subarray sum equals/divisible by k; range queries</td>
+<td>prefix sums (+ hash map)</td>
+<td>O(1) range, O(1) lookup</td>
+</tr>
+</tbody>
+</table>
+<p>When two could apply, prefer the one with less state: a fixed window beats a variable window when <code>k</code> is given; two pointers beat a window when there's no "window" to maintain, just two converging cursors.</p>
+<hr>
+<h2 id="chapter-7-practice-problems">Chapter 7: Practice Problems</h2>
+<h3 id="must-solve-before-proceeding-these-are-the-templates">Must Solve Before Proceeding (these ARE the templates)</h3>
+<ul>
+<li>Two Sum II – Input Array Is Sorted (167) — opposite-ends</li>
+<li>Valid Palindrome (125) — opposite-ends with filtering</li>
+<li>Remove Duplicates from Sorted Array (26) — read/write</li>
+<li>Move Zeroes (283) — read/write</li>
+<li>Maximum Average Subarray I (643) — fixed window</li>
+<li>Longest Substring Without Repeating Characters (3) — variable window</li>
+<li>Minimum Size Subarray Sum (209) — variable window (shortest)</li>
+<li>Subarray Sum Equals K (560) — prefix sums + hash map</li>
+</ul>
+<h3 id="reinforcement">Reinforcement</h3>
+<ul>
+<li>Reverse String (344) — opposite-ends</li>
+<li>Squares of a Sorted Array (977) — opposite-ends merge</li>
+<li>Running Sum of 1d Array (1480) — prefix sums</li>
+<li>Find Pivot Index (724) — prefix sums</li>
+</ul>
+<p>If any "must solve" problem isn't automatic — especially the variable-window expand/contract loop — stay here. Parts 3–5 assume these templates are reflexes.</p>
+<hr>
+<h2 id="summary-key-takeaways-from-part-2">Summary: Key Takeaways from Part 2</h2>
+<ul>
+<li><strong>Opposite-ends two pointers</strong> work on sorted/monotonic data: each move discards possibilities permanently, turning O(n²) pair search into O(n).</li>
+<li><strong>Read/write two pointers</strong> filter and partition in place with O(1) space — the answer to "do this in place."</li>
+<li><strong>Fixed sliding window</strong> updates incrementally (<code>+new, -old</code>); never recompute the whole window.</li>
+<li><strong>Variable sliding window</strong> is the big one: <strong>expand, contract, record</strong>. What changes per problem is the window state and the invalidity condition. It's O(n) because each pointer moves forward at most n times.</li>
+<li><strong>Prefix sums</strong> make range sums O(1); the <strong>prefix-sum + hash map</strong> combo counts subarrays with a target sum in O(n) — seed <code>seen[0] = 1</code>.</li>
+<li>Choose the template with the least state that fits; state your O(n) justification ("each element enters/leaves the window once") out loud.</li>
+</ul>
+<hr>
+<h2 id="whats-next-in-part-3">What's Next in Part 3</h2>
+<p>Part 3 is your first problem bank: easy problems that drill each template in isolation — opposite-ends pair and palindrome problems, read/write in-place edits, fixed-window aggregates, and basic prefix sums. Each cements one template and the index discipline behind it, building the pattern recognition you'll lean on for the harder combinations in Parts 4 and 5.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/arrays_and_strings/part2.html">Mark as read</button></div>
+<nav class="band pn"><a href="part1.html"><span>Previous</span>Arrays, Two Pointers &amp; Sliding Window Mastery Guide — Part 1: Foundations</a><a href="part3.html"><span>Next</span>Arrays, Two Pointers &amp; Sliding Window Mastery Guide — Part 3: Easy Problems</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

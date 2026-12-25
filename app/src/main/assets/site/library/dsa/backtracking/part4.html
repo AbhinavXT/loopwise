@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backtracking Mastery Guide — Part 4: Medium Problems</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Backtracking</p><h1>Backtracking Mastery Guide — Part 4: Medium Problems</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/backtracking/part-04"</p>
+<hr>
+<h1 id="backtracking-mastery-guide-part-4-medium-problems">Backtracking Mastery Guide — Part 4: Medium Problems</h1>
+<h2 id="introduction-the-interview-core">Introduction: The Interview Core</h2>
+<p>This is the band most interviews draw from. The generators from Part 2 now meet real structure: a <strong>grid</strong> you walk (marking and unmarking cells), a <strong>string</strong> you split into valid pieces, or a set you <strong>partition into groups</strong> under a sum constraint. The recurring skills are managing the mark/unmark on shared state, defining "is this piece/placement valid," and pruning hard enough to finish. We state the <strong>choice</strong>, the <strong>validity check</strong>, and the <strong>prune</strong> for each.</p>
+<hr>
+<h2 id="chapter-1-grid-search-mark-and-unmark">Chapter 1: Grid Search — Mark and Unmark</h2>
+<h3 id="problem-1-word-search-leetcode-79">Problem 1: Word Search (LeetCode 79)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/word-search/">LC 79 — Word Search</a></p>
+<p><strong>Problem</strong>: Does <code>word</code> exist in the grid as a path of orthogonally adjacent cells (each cell used once)?</p>
+<p><strong>The Core Insight</strong>: DFS from each cell; at depth <code>i</code>, the current cell must equal <code>word[i]</code>. <strong>Mark the cell visited before recursing and unmark after</strong> — the classic backtracking on shared mutable state. Overwriting the cell with a sentinel is a cheap visited-marker.</p>
+<pre><code class="language-cpp">bool exist(vector&lt;vector&lt;char&gt;&gt;&amp; board, string word) {
+    int rows = board.size(), cols = board[0].size();
+    function&lt;bool(int,int,int)&gt; dfs = [&amp;](int r, int c, int idx) -&gt; bool {
+        if (idx == (int)word.size()) return true;                 // matched the whole word
+        if (r &lt; 0 || r &gt;= rows || c &lt; 0 || c &gt;= cols) return false;
+        if (board[r][c] != word[idx]) return false;               // mismatch -&gt; dead end
+        char tmp = board[r][c];
+        board[r][c] = '#';                                        // CHOOSE: mark visited
+        bool found = dfs(r+1,c,idx+1) || dfs(r-1,c,idx+1)
+                  || dfs(r,c+1,idx+1) || dfs(r,c-1,idx+1);
+        board[r][c] = tmp;                                        // UNCHOOSE: restore
+        return found;
+    };
+    for (int r = 0; r &lt; rows; r++)
+        for (int c = 0; c &lt; cols; c++)
+            if (dfs(r, c, 0)) return true;
+    return false;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(rows·cols·4ᴸ) worst case (L = word length), <strong>Space</strong> O(L). The mark/unmark on <code>board[r][c]</code> is the whole technique — forget the restore and a cell is wrongly blocked for sibling paths.</li>
+</ul>
+<h3 id="problem-2-path-with-maximum-gold-leetcode-1219">Problem 2: Path with Maximum Gold (LeetCode 1219)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/path-with-maximum-gold/">LC 1219 — Path with Maximum Gold</a></p>
+<p><strong>Problem</strong>: Collect the most gold on a path of adjacent non-zero cells (start anywhere, each cell once).</p>
+<p><strong>The Core Insight</strong>: Grid DFS that <em>accumulates and returns</em> the best gold from a cell, with mark/unmark so each cell is used once per path. Try every starting cell.</p>
+<pre><code class="language-cpp">int getMaximumGold(vector&lt;vector&lt;int&gt;&gt;&amp; grid) {
+    int rows = grid.size(), cols = grid[0].size(), best = 0;
+    function&lt;int(int,int)&gt; dfs = [&amp;](int r, int c) -&gt; int {
+        if (r &lt; 0 || r &gt;= rows || c &lt; 0 || c &gt;= cols || grid[r][c] == 0) return 0;
+        int gold = grid[r][c];
+        grid[r][c] = 0;                                          // mark visited (gold taken)
+        int sub = max({dfs(r+1,c), dfs(r-1,c), dfs(r,c+1), dfs(r,c-1)});
+        grid[r][c] = gold;                                       // restore for other start points
+        return gold + sub;
+    };
+    for (int r = 0; r &lt; rows; r++)
+        for (int c = 0; c &lt; cols; c++)
+            if (grid[r][c]) best = max(best, dfs(r, c));
+    return best;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(rows·cols·4^(rows·cols)) worst, far less in practice, <strong>Space</strong> O(rows·cols). Returning an aggregate (max gold) from a backtracking DFS, with restore, is the "search + optimize" flavor.</li>
+</ul>
+<hr>
+<h2 id="chapter-2-string-splitting">Chapter 2: String Splitting</h2>
+<h3 id="problem-3-palindrome-partitioning-leetcode-131">Problem 3: Palindrome Partitioning (LeetCode 131)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/palindrome-partitioning/">LC 131 — Palindrome Partitioning</a></p>
+<p><strong>Problem</strong>: Partition <code>s</code> so every piece is a palindrome; return all partitions.</p>
+<p><strong>The Core Insight</strong>: At each position, try every prefix as the next piece; recurse only if that prefix is a palindrome. The <code>start</code> index marks where the next piece begins.</p>
+<pre><code class="language-cpp">vector&lt;vector&lt;string&gt;&gt; partition(string s) {
+    vector&lt;vector&lt;string&gt;&gt; res; vector&lt;string&gt; path;
+    auto isPal = [](const string&amp; t, int l, int r) {
+        while (l &lt; r) if (t[l++] != t[r--]) return false;
+        return true;
+    };
+    function&lt;void(int)&gt; bt = [&amp;](int start) {
+        if (start == (int)s.size()) { res.push_back(path); return; }   // consumed the whole string
+        for (int end = start; end &lt; (int)s.size(); end++) {
+            if (!isPal(s, start, end)) continue;          // prune: piece must be a palindrome
+            path.push_back(s.substr(start, end - start + 1));   // choose this piece
+            bt(end + 1);                                  // next piece starts after it
+            path.pop_back();                              // unchoose
+        }
+    };
+    bt(0);
+    return res;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n · 2ⁿ) worst, <strong>Space</strong> O(n). "Try each prefix as the next piece, recurse on validity" is the universal string-partition shape.</li>
+</ul>
+<h3 id="problem-4-restore-ip-addresses-leetcode-93">Problem 4: Restore IP Addresses (LeetCode 93)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/restore-ip-addresses/">LC 93 — Restore IP Addresses</a></p>
+<p><strong>Problem</strong>: Insert dots into a digit string to form all valid IP addresses (4 parts, each 0–255, no leading zeros).</p>
+<p><strong>The Core Insight</strong>: Choose the next segment's length (1–3 digits), validate it (range and leading-zero rules), recurse; stop at exactly 4 segments consuming all digits.</p>
+<pre><code class="language-cpp">vector&lt;string&gt; restoreIpAddresses(string s) {
+    vector&lt;string&gt; res; vector&lt;string&gt; parts;
+    function&lt;void(int)&gt; bt = [&amp;](int start) {
+        if (parts.size() == 4) {                          // need exactly 4 segments
+            if (start == (int)s.size()) {
+                res.push_back(parts[0]+&quot;.&quot;+parts[1]+&quot;.&quot;+parts[2]+&quot;.&quot;+parts[3]);
+            }
+            return;
+        }
+        for (int len = 1; len &lt;= 3 &amp;&amp; start + len &lt;= (int)s.size(); len++) {
+            string seg = s.substr(start, len);
+            if (len &gt; 1 &amp;&amp; seg[0] == '0') break;          // no leading zeros
+            if (stoi(seg) &gt; 255) break;                   // out of range
+            parts.push_back(seg);
+            bt(start + len);
+            parts.pop_back();
+        }
+    };
+    bt(0);
+    return res;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(1) (bounded: at most 3⁴ splits), <strong>Space</strong> O(1). The two validity prunes (leading zero, &gt; 255) keep the tiny tree clean.</li>
+</ul>
+<h3 id="problem-5-additive-number-leetcode-306">Problem 5: Additive Number (LeetCode 306)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/additive-number/">LC 306 — Additive Number</a></p>
+<p><strong>Problem</strong>: Is the string an additive sequence (each number is the sum of the previous two)?</p>
+<p><strong>The Core Insight</strong>: Fix the first two numbers by trying all length splits; then the rest is <em>determined</em> — repeatedly check that the next chunk equals the sum. Backtracking only over the first two; the tail is verification.</p>
+<pre><code class="language-cpp">bool isAdditiveNumber(string num) {
+    int n = num.size();
+    function&lt;bool(int,long long,long long)&gt; check = [&amp;](int start, long long a, long long b) -&gt; bool {
+        if (start == n) return true;                      // consumed everything
+        long long sum = a + b;
+        string s = to_string(sum);
+        if (num.compare(start, s.size(), s) != 0) return false;   // next chunk must equal a+b
+        return check(start + s.size(), b, sum);
+    };
+    for (int i = 1; i &lt;= n/2; i++) {                      // length of the first number
+        if (num[0] == '0' &amp;&amp; i &gt; 1) break;               // no leading zero
+        for (int j = i + 1; j &lt; n; j++) {                // end of the second number
+            if (num[i] == '0' &amp;&amp; j - i &gt; 1) break;       // no leading zero
+            long long a = stoll(num.substr(0, i));
+            long long b = stoll(num.substr(i, j - i));
+            if (check(j, a, b)) return true;
+        }
+    }
+    return false;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n³) (two split points × O(n) verification), <strong>Space</strong> O(n). Once the seeds are chosen the sequence is forced — a "choose the start, verify the rest" pattern.</li>
+</ul>
+<hr>
+<h2 id="chapter-3-partition-into-groups">Chapter 3: Partition Into Groups</h2>
+<p>These assign each element to one of <code>k</code> buckets under a sum constraint — backtracking with aggressive pruning, because the naive tree is <code>k^n</code>.</p>
+<h3 id="problem-6-matchsticks-to-square-leetcode-473">Problem 6: Matchsticks to Square (LeetCode 473)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/matchsticks-to-square/">LC 473 — Matchsticks to Square</a></p>
+<p><strong>Problem</strong>: Can all matchsticks form a square (4 equal sides, every stick used)?</p>
+<p><strong>The Core Insight</strong>: Four buckets, each must reach <code>total/4</code>. Place each stick into some bucket; prune buckets that would overflow and skip buckets with equal current sums (symmetry). Sorting <strong>descending</strong> prunes far earlier.</p>
+<pre><code class="language-cpp">bool makesquare(vector&lt;int&gt;&amp; sticks) {
+    int total = 0; for (int x : sticks) total += x;
+    if (total % 4) return false;
+    int side = total / 4;
+    sort(sticks.rbegin(), sticks.rend());                 // big sticks first -&gt; prune fast
+    if (sticks[0] &gt; side) return false;
+    vector&lt;int&gt; buckets(4, 0);
+    function&lt;bool(int)&gt; bt = [&amp;](int idx) -&gt; bool {
+        if (idx == (int)sticks.size()) return true;       // all placed -&gt; all sides equal
+        for (int b = 0; b &lt; 4; b++) {
+            if (buckets[b] + sticks[idx] &gt; side) continue;        // overflow prune
+            if (b &gt; 0 &amp;&amp; buckets[b] == buckets[b-1]) continue;    // symmetry: equal bucket already tried
+            buckets[b] += sticks[idx];
+            if (bt(idx + 1)) return true;
+            buckets[b] -= sticks[idx];                            // unchoose
+        }
+        return false;
+    };
+    return bt(0);
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(4ⁿ) worst, vastly pruned, <strong>Space</strong> O(n). Two prunes — overflow and the equal-bucket symmetry skip — are what make it pass; descending sort multiplies their effect.</li>
+</ul>
+<h3 id="problem-7-partition-to-k-equal-sum-subsets-leetcode-698">Problem 7: Partition to K Equal Sum Subsets (LeetCode 698)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/partition-to-k-equal-sum-subsets/">LC 698 — Partition to K Equal Sum Subsets</a></p>
+<p><strong>Problem</strong>: Can the array be partitioned into <code>k</code> subsets of equal sum?</p>
+<p><strong>The Core Insight</strong>: Generalizes Matchsticks. Fill one bucket to <code>target</code> at a time using a <code>used[]</code> array; on success, recurse to fill the next bucket. Sort descending and use a <code>start</code> index per bucket to avoid re-trying the same element.</p>
+<pre><code class="language-cpp">bool canPartitionKSubsets(vector&lt;int&gt;&amp; nums, int k) {
+    int total = 0; for (int x : nums) total += x;
+    if (total % k) return false;
+    int target = total / k;
+    sort(nums.rbegin(), nums.rend());
+    if (nums[0] &gt; target) return false;
+    vector&lt;bool&gt; used(nums.size(), false);
+    function&lt;bool(int,int,int)&gt; bt = [&amp;](int bucketsDone, int curSum, int start) -&gt; bool {
+        if (bucketsDone == k) return true;                       // all buckets filled
+        if (curSum == target) return bt(bucketsDone + 1, 0, 0);  // this bucket done -&gt; next bucket
+        for (int i = start; i &lt; (int)nums.size(); i++) {
+            if (used[i] || curSum + nums[i] &gt; target) continue;  // skip used / overflow
+            used[i] = true;
+            if (bt(bucketsDone, curSum + nums[i], i + 1)) return true;
+            used[i] = false;                                     // unchoose
+        }
+        return false;
+    };
+    return bt(0, 0, 0);
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(k · 2ⁿ) worst, heavily pruned, <strong>Space</strong> O(n). Filling one bucket completely before starting the next (rather than all buckets at once) plus the <code>start</code> index dramatically shrinks the tree. (Bitmask DP, from the DP guide, is the alternative for small n.)</li>
+</ul>
+<hr>
+<h2 id="chapter-4-constraint-placement-sequence-building">Chapter 4: Constraint Placement &amp; Sequence Building</h2>
+<h3 id="problem-8-beautiful-arrangement-leetcode-526">Problem 8: Beautiful Arrangement (LeetCode 526)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/beautiful-arrangement/">LC 526 — Beautiful Arrangement</a></p>
+<p><strong>Problem</strong>: Count permutations of <code>1..n</code> where, at every position <code>i</code>, either <code>i % perm[i] == 0</code> or <code>perm[i] % i == 0</code>.</p>
+<p><strong>The Core Insight</strong>: Backtrack position by position, placing only numbers satisfying the divisibility rule at that position. Pruning by the constraint as you place keeps the tree small.</p>
+<pre><code class="language-cpp">int countArrangement(int n) {
+    vector&lt;bool&gt; used(n + 1, false);
+    int count = 0;
+    function&lt;void(int)&gt; bt = [&amp;](int pos) {
+        if (pos &gt; n) { count++; return; }                 // filled all positions
+        for (int num = 1; num &lt;= n; num++) {
+            if (!used[num] &amp;&amp; (pos % num == 0 || num % pos == 0)) {   // divisibility constraint
+                used[num] = true;
+                bt(pos + 1);
+                used[num] = false;
+            }
+        }
+    };
+    bt(1);
+    return count;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> much less than O(n!) due to pruning, <strong>Space</strong> O(n). Placing only valid numbers per position is constraint-satisfaction backtracking — the bridge to N-Queens and Sudoku in Part 5.</li>
+</ul>
+<h3 id="problem-9-splitting-a-string-into-descending-consecutive-values-leetcode-1849">Problem 9: Splitting a String Into Descending Consecutive Values (LeetCode 1849)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/splitting-a-string-into-descending-consecutive-values/">LC 1849 — Splitting a String Into Descending Consecutive Values</a></p>
+<p><strong>Problem</strong>: Can the string split into ≥ 2 numbers, each exactly 1 less than the previous?</p>
+<p><strong>The Core Insight</strong>: Choose the first number's length; thereafter each next number is <em>forced</em> (prev − 1), so we verify rather than branch widely. Backtrack only over the first number's length.</p>
+<pre><code class="language-cpp">bool splitString(string s) {
+    function&lt;bool(int,long long)&gt; bt = [&amp;](int start, long long prev) -&gt; bool {
+        if (start == (int)s.size()) return true;          // consumed all -&gt; valid (&gt;=2 ensured below)
+        for (int end = start; end &lt; (int)s.size(); end++) {
+            long long cur = stoll(s.substr(start, end - start + 1));
+            if (cur &gt;= prev) break;                        // must be strictly less; numbers grow -&gt; stop
+            if (cur == prev - 1 &amp;&amp; bt(end + 1, cur)) return true;
+        }
+        return false;
+    };
+    for (int i = 0; i &lt; (int)s.size() - 1; i++) {          // first number ends before the last char
+        long long first = stoll(s.substr(0, i + 1));
+        if (bt(i + 1, first)) return true;
+    }
+    return false;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n²) (overflow risk on huge strings handled by the early <code>break</code>), <strong>Space</strong> O(n). Branch on the seed, then the sequence is determined — same shape as Additive Number.</li>
+</ul>
+<h3 id="problem-10-letter-tile-possibilities-leetcode-1079">Problem 10: Letter Tile Possibilities (LeetCode 1079)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/letter-tile-possibilities/">LC 1079 — Letter Tile Possibilities</a></p>
+<p><strong>Problem</strong>: Count the distinct non-empty sequences makeable from a multiset of letter tiles.</p>
+<p><strong>The Core Insight</strong>: Count permutations of all lengths with duplicate letters. Use a <strong>frequency count</strong> of letters; at each step, pick any letter with remaining count, decrement, recurse, restore. Each placement is one sequence.</p>
+<pre><code class="language-cpp">int numTilePossibilities(string tiles) {
+    vector&lt;int&gt; count(26, 0);
+    for (char c : tiles) count[c - 'A']++;
+    function&lt;int()&gt; bt = [&amp;]() -&gt; int {
+        int total = 0;
+        for (int i = 0; i &lt; 26; i++) {
+            if (count[i] == 0) continue;
+            total++;                                       // using this letter forms one new sequence
+            count[i]--;
+            total += bt();                                 // extend the sequence
+            count[i]++;                                    // restore
+        }
+        return total;
+    };
+    return bt();
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(sequences), <strong>Space</strong> O(distinct). Using a frequency array (not a <code>used[]</code> per index) naturally handles duplicates — each <em>distinct letter choice</em> is one branch, so identical sequences are never double-counted.</li>
+</ul>
+<hr>
+<h2 id="chapter-5-practice-problems-summary">Chapter 5: Practice Problems Summary</h2>
+<h3 id="core-medium-problems-must-solve">Core Medium Problems (Must Solve)</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>LeetCode</th>
+<th>Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Word Search</td>
+<td>79</td>
+<td>grid DFS + mark/unmark</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Path with Maximum Gold</td>
+<td>1219</td>
+<td>grid DFS + return aggregate</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Palindrome Partitioning</td>
+<td>131</td>
+<td>string split on validity</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Restore IP Addresses</td>
+<td>93</td>
+<td>string split + range prune</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Additive Number</td>
+<td>306</td>
+<td>choose seeds, verify rest</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Matchsticks to Square</td>
+<td>473</td>
+<td>4-bucket partition + prune</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Partition to K Equal Sum Subsets</td>
+<td>698</td>
+<td>k-bucket partition</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Beautiful Arrangement</td>
+<td>526</td>
+<td>constraint placement</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Splitting Descending Values</td>
+<td>1849</td>
+<td>seed + forced verify</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Letter Tile Possibilities</td>
+<td>1079</td>
+<td>frequency-count permutations</td>
+</tr>
+</tbody>
+</table>
+<h3 id="additional-medium-problems">Additional Medium Problems</h3>
+<ul>
+<li>Combination Sum III (216) — fixed-size target combos (Part 3)</li>
+<li>Target Sum (494) — assign ± (backtracking or DP)</li>
+<li>Gray Code (89) — build sequence with one-bit changes</li>
+<li>Find Unique Binary String (1980) — construct avoiding a set</li>
+<li>Word Squares (425) — grid-of-words with a trie (previews Part 5)</li>
+</ul>
+<hr>
+<h2 id="summary-key-patterns-from-medium-problems">Summary: Key Patterns from Medium Problems</h2>
+<ul>
+<li><strong>Grid backtracking</strong> marks a cell before recursing and <strong>restores it after</strong> (overwrite with a sentinel, or save/restore the value). The restore is essential for sibling paths.</li>
+<li><strong>String splitting</strong>: at each position, try each prefix as the next piece, recurse only if the piece is <strong>valid</strong> (palindrome, in-range IP segment). The <code>start</code> index marks the next piece.</li>
+<li><strong>"Choose the seeds, then verify the forced rest"</strong> (Additive Number, Splitting Descending) limits branching to the first one or two choices.</li>
+<li><strong>Partition into k buckets</strong>: fill one bucket to <code>target</code> before starting the next; prune overflow and equal-bucket symmetry; sort <strong>descending</strong> to prune early. This beats the naive <code>k^n</code>.</li>
+<li><strong>Constraint placement</strong> (Beautiful Arrangement) places only choices satisfying the rule at each position — the gateway to N-Queens/Sudoku.</li>
+<li><strong>A frequency-count array</strong> (not per-index <code>used[]</code>) handles duplicate elements cleanly when generating distinct sequences.</li>
+</ul>
+<hr>
+<h2 id="whats-next-in-part-5">What's Next in Part 5</h2>
+<p>Part 5 is the expert tier: full constraint-satisfaction (N-Queens with O(1) attack checks, Sudoku Solver with constraint propagation), backtracking fused with a <strong>trie</strong> (Word Search II), expression construction (Expression Add Operators, with the multiplication-precedence trick), and the hardest search problems (Remove Invalid Parentheses, Word Break II, 24 Game). These reward total fluency with the generators and pruning, so make sure Parts 2–4 are reflexes first.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/backtracking/part4.html">Mark as read</button></div>
+<nav class="band pn"><a href="part3.html"><span>Previous</span>Backtracking Mastery Guide — Part 3: Foundational Problems</a><a href="part5.html"><span>Next</span>Backtracking Mastery Guide — Part 5: Hard Problems &amp; Advanced Techniques</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

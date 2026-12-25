@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graphs — Part 7: Recognition Training + CSES/CF Ladder</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Graphs</p><h1>Graphs — Part 7: Recognition Training + CSES/CF Ladder</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/graphs/part-07"</p>
+<hr>
+<h1 id="graphs-part-7-recognition-training-csescf-ladder">Graphs — Part 7: Recognition Training + CSES/CF Ladder</h1>
+<blockquote>
+<p>Graph recognition has a unique failure mode: the graph often <strong>isn't given</strong> — you must see that states are nodes and moves are edges. Half of "hard" BFS problems are easy once you say out loud what a node is. Train the modeling reflex here.</p>
+</blockquote>
+<hr>
+<h2 id="71-recognition-signals">7.1 Recognition signals</h2>
+<p><strong>Choosing the algorithm (the table to burn in):</strong></p>
+<table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>Algorithm</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fewest steps/moves, unweighted (grids, word ladders, states)</td>
+<td><strong>BFS</strong></td>
+</tr>
+<tr>
+<td>Connectivity, components, "islands," cycle existence</td>
+<td><strong>DFS</strong> or <strong>Union-Find</strong></td>
+</tr>
+<tr>
+<td>Dynamic connectivity (edges arrive over time, "are they connected <em>now</em>?")</td>
+<td><strong>Union-Find</strong> (DFS would re-run each query)</td>
+</tr>
+<tr>
+<td>"Prerequisites," "build order," "depends on"</td>
+<td><strong>Topological sort</strong> (Kahn's detects cycles for free)</td>
+</tr>
+<tr>
+<td>Shortest path, weighted, non-negative</td>
+<td><strong>Dijkstra</strong></td>
+</tr>
+<tr>
+<td>Weights only 0 and 1</td>
+<td><strong>0-1 BFS</strong> (deque — expert reflex)</td>
+</tr>
+<tr>
+<td>Negative edges / "detect negative cycle" / ≤ k edges</td>
+<td><strong>Bellman-Ford</strong></td>
+</tr>
+<tr>
+<td>All pairs, n ≤ 500</td>
+<td><strong>Floyd–Warshall</strong></td>
+</tr>
+<tr>
+<td>Connect everything at min total cost</td>
+<td><strong>MST</strong> (Kruskal + union-find)</td>
+</tr>
+<tr>
+<td>2-coloring, "two groups such that…"</td>
+<td><strong>Bipartite check</strong> (BFS colors)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The implicit-graph reflex — ask "what is a node?":</strong></p>
+<ul>
+<li>Word ladder: node = word, edge = one-letter change.</li>
+<li>Lock combinations: node = 4-digit state, edges = ±1 per wheel.</li>
+<li>"Pour water between jugs": node = (a, b) amounts.</li>
+<li>Grid + "you may break k walls": node = (r, c, walls_used) — <strong>state augmentation</strong>, the #1 disguise-buster.</li>
+<li>Currency conversion: node = currency, edge weight = −log(rate) → negative cycle = arbitrage.</li>
+</ul>
+<p><strong>Anti-signals:</strong></p>
+<ul>
+<li>Tree given as n−1 edges → often lighter tools apply (see adjacency-list guide: subtree DP, LCA), no visited-set complications.</li>
+<li>Dense implicit edges (all pairs within distance d) → don't materialize edges; think geometry/sorting.</li>
+<li>BFS on weighted graph → wrong; Dijkstra on unweighted → wasteful (log factor). Match precisely.</li>
+</ul>
+<hr>
+<h2 id="72-disguise-gallery">7.2 Disguise gallery</h2>
+<p><strong>D1.</strong> <em>"A rumor spreads between friends daily; how many days until everyone knows?"</em>
+→ Multi-source-or-single BFS; answer = max distance. "Spreads simultaneously" = BFS levels. (Rotting Oranges shape.)</p>
+<p><strong>D2.</strong> <em>"Course prerequisites; can you finish? In what order?"</em>
+→ Topo sort; cycle → impossible. Kahn's queue gives the order.</p>
+<p><strong>D3.</strong> <em>"n cities, build roads at cost w or airports at cost aᵢ per city; connect everyone cheapest."</em>
+→ MST with a virtual node: airport = edge (city → virtual hub, cost aᵢ). Virtual-node modeling is a recurring CF/interview expert move.</p>
+<p><strong>D4.</strong> <em>"A knight on a chessboard: min moves from A to B."</em>
+→ BFS on an implicit grid graph, 8 moves. Every "min moves of a piece/robot" is this.</p>
+<p><strong>D5.</strong> <em>"You can flip one 0-wall into a passage; shortest path through a maze."</em>
+→ State augmentation: (r, c, flipped?) → BFS on doubled graph. Generalizes to k flips.</p>
+<p><strong>D6.</strong> <em>"Determine if a graph's nodes can be split into two rival teams."</em>
+→ Bipartite check. Any "two groups, edges must cross" (or "must NOT cross" — invert) is 2-coloring.</p>
+<p><strong>D7.</strong> <em>"Flight discounts: one flight is half price; cheapest route?"</em>
+→ Dijkstra with state (city, coupon_used?) — <a href="https://cses.fi/problemset/task/1195">CSES Flight Discount</a>. Augmented Dijkstra = tier-3 canon.</p>
+<p><strong>D8.</strong> <em>"Deep-copy an object graph with random pointers."</em>
+→ Graph clone via BFS/DFS + old→new map. Interviews love hiding graphs inside "design" wrappers.</p>
+<hr>
+<h2 id="73-the-ladder">7.3 The ladder</h2>
+<h3 id="tier-1-cses-graph-section-core">Tier 1 — CSES graph section core</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1192">CSES — Counting Rooms</a></td>
+<td>grid DFS/BFS components</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1193">CSES — Labyrinth</a></td>
+<td>BFS + path reconstruction (parent array)</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1666">CSES — Building Roads</a></td>
+<td>components + connecting (union-find)</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1667">CSES — Message Route</a></td>
+<td>BFS shortest + reconstruct</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1668">CSES — Building Teams</a></td>
+<td>bipartite (D6)</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1669">CSES — Round Trip</a></td>
+<td>cycle finding + reconstruction</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1679">CSES — Course Schedule</a></td>
+<td>topo sort (D2)</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1671">CSES — Shortest Routes I</a></td>
+<td>Dijkstra template, <code>long long</code>, skip-stale-pops</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tier-2-modeling-under-disguise">Tier 2 — modeling under disguise</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Rating</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/580/C">CF 580C</a> — Kefa and Park</td>
+<td>1500</td>
+<td>DFS with a path constraint carried down</td>
+</tr>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/520/B">CF 520B</a> — Two Buttons</td>
+<td>1400</td>
+<td>implicit graph BFS on numbers (×2 / −1)</td>
+</tr>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/601/A">CF 601A</a> — The Two Routes</td>
+<td>1600</td>
+<td>complement-graph insight + BFS</td>
+</tr>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/20/C">CF 20C</a> — Dijkstra?</td>
+<td>1900</td>
+<td>Dijkstra + path reconstruction (yes, that's the title)</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/word-ladder/">LC 127</a> — Word Ladder</td>
+<td>—</td>
+<td>implicit graph over words</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/snakes-and-ladders/">LC 909</a> — Snakes and Ladders</td>
+<td>—</td>
+<td>BFS with a board-to-cell mapping (pure modeling pain)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tier-3-expert">Tier 3 — expert</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1195">CSES — Flight Discount</a></td>
+<td>augmented Dijkstra (D7)</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1673">CSES — High Score</a></td>
+<td>Bellman-Ford + reachable negative cycle (the double-reachability subtlety)</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1675">CSES — Road Reparation</a> / Road Construction</td>
+<td>MST / union-find under time pressure</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/bus-routes/">LC 815</a> — Bus Routes</td>
+<td>BFS on the ROUTE graph, not the stop graph (node redefinition)</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/path-with-minimum-effort/">LC 1631</a> — Path With Minimum Effort</td>
+<td>binary search on answer + BFS, or Dijkstra-on-max-edge — two-pattern fusion</td>
+</tr>
+<tr>
+<td>01-BFS classic: <a href="https://codeforces.com/problemset/problem/1063/B">CF 1063B</a> — Labyrinth (~1800)</td>
+<td>deque BFS where left-moves cost, downs free</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="74-self-test">7.4 Self-test</h2>
+<ul>
+<li>[ ] For any ladder problem you can answer "what is a node? what is an edge? weighted?" in ≤3 sentences.</li>
+<li>[ ] You match the algorithm table from constraints + signals without trying BFS everywhere first.</li>
+<li>[ ] You've solved at least one problem by <em>adding a dimension to the state</em> and one by <em>adding a virtual node</em>.</li>
+<li>[ ] Your Dijkstra template has the stale-pop check and <code>long long</code> distances by default.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/graphs/part7.html">Mark as read</button></div>
+<nav class="band pn"><a href="part6.html"><span>Previous</span>Graph Algorithms Mastery Guide — Part 6: Interview Strategy &amp; Quick Reference</a><a href="../greedy-guide/part1.html"><span>Next</span>Greedy Algorithms — Part 1: Foundations</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

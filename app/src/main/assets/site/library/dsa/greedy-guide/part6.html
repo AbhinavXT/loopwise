@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Greedy Algorithms — Part 6: Interview Strategy &amp; Quick Reference</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Greedy</p><h1>Greedy Algorithms — Part 6: Interview Strategy &amp; Quick Reference</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/greedy-guide/part-06"</p>
+<hr>
+<h1 id="greedy-algorithms-part-6-interview-strategy-quick-reference">Greedy Algorithms — Part 6: Interview Strategy &amp; Quick Reference</h1>
+<blockquote>
+<p>Everything compressed into what you do in the room: decide whether greedy is even <em>safe</em> (the counterexample hunt), pick the sort key, choose between greedy and DP, dodge the seven traps, and — uniquely for this topic — <strong>justify</strong> your greedy out loud. Keep this open during practice.</p>
+</blockquote>
+<hr>
+<h2 id="61-the-5-minute-decision-framework">6.1 The 5-minute decision framework</h2>
+<ol>
+<li><strong>Spot the greedy signal</strong> — "max/min number of …", intervals/scheduling, "obvious best move each step", sorting clearly helps, or a heap can pull the current best.</li>
+<li><strong>HUNT A COUNTEREXAMPLE (mandatory).</strong> Spend ~60 seconds trying to break the natural greedy with a tiny adversarial input — a giant item, a tie, a nested interval, "greedy now blocks better later." This is the most important step in the whole topic.</li>
+<li><strong>If it survives</strong> → identify the <strong>sort key</strong> (via the exchange argument: which order lets you always swap toward greedy?), then code the one-pass scan.</li>
+<li><strong>If it breaks</strong> → it's <strong>DP</strong> (you'd need to compare/undo choices) or search. Pivot.</li>
+<li><strong>State your justification</strong> as you code ("sort by end because finishing early leaves the most room").</li>
+</ol>
+<blockquote>
+<p>The discipline that defines a strong greedy answer: <em>never code a greedy you haven't tried to disprove, and always say why the choice is safe.</em></p>
+</blockquote>
+<hr>
+<h2 id="62-phrasing-pattern-flowchart">6.2 Phrasing → pattern flowchart</h2>
+<pre><code>&quot;max non-overlapping / min removals / min arrows&quot;  -&gt; sort by END, keep when start&gt;=lastEnd
+&quot;merge / insert intervals&quot;                          -&gt; sort by START, extend running end
+&quot;max simultaneous overlap / min rooms&quot;              -&gt; SWEEP LINE (events + running max)
+&quot;min jumps / can reach end&quot;                         -&gt; reach frontier greedy
+&quot;unlimited transactions, max profit&quot;               -&gt; bank every rise
+&quot;min coins (nice denominations) / fractional value&quot;-&gt; take biggest / best-ratio first
+&quot;pair items to a capacity (boats)&quot;                  -&gt; sort, two pointers from ends
+&quot;min total with deadlines / lateness&quot;              -&gt; sort by DEADLINE (EDF)
+&quot;as many tasks/courses as possible&quot;                -&gt; sort by deadline + heap regret
+&quot;min stops / best passed option, retroactively&quot;    -&gt; greedy + MAX-HEAP (regret)
+&quot;unlock by X, pick by Y&quot;                            -&gt; TWO heaps (IPO)
+&quot;smallest/largest number after removing k&quot;         -&gt; monotonic-stack greedy (Stacks guide)
+&quot;two opposing neighbor constraints&quot;                -&gt; TWO-PASS greedy, take the max (Candy)
+&quot;can't see a safe exchange / found a counterexample&quot;-&gt; DP, not greedy
+</code></pre>
+<hr>
+<h2 id="63-the-sort-key-cheat-sheet">6.3 The sort-key cheat sheet</h2>
+<table>
+<thead>
+<tr>
+<th>Problem family</th>
+<th>Sort by</th>
+<th>Then…</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Max non-overlapping / min removals / arrows</td>
+<td><strong>end</strong> asc</td>
+<td>keep/shoot at earliest end</td>
+</tr>
+<tr>
+<td>Merge / insert intervals</td>
+<td><strong>start</strong> asc</td>
+<td>extend the running end</td>
+</tr>
+<tr>
+<td>Value under budget (fractional)</td>
+<td><strong>value/weight</strong> desc</td>
+<td>take greedily until full</td>
+</tr>
+<tr>
+<td>Deadlines / minimize lateness</td>
+<td><strong>deadline</strong> asc</td>
+<td>run earliest-deadline-first</td>
+</tr>
+<tr>
+<td>As-many-jobs as possible</td>
+<td><strong>deadline</strong> asc</td>
+<td>+ max-heap to evict the longest</td>
+</tr>
+<tr>
+<td>Pairing to a capacity</td>
+<td><strong>value</strong> asc</td>
+<td>two pointers from both ends</td>
+</tr>
+<tr>
+<td>Arrangement with a dominant dimension</td>
+<td>dominant <strong>desc</strong>, constrained <strong>asc</strong></td>
+<td>insert by the constraint</td>
+</tr>
+<tr>
+<td>Rate-setting (wage/quality)</td>
+<td><strong>ratio</strong> asc</td>
+<td>size-k heap for the rest</td>
+</tr>
+</tbody>
+</table>
+<p>When two keys seem plausible, run a 2–3 element exchange/counterexample for each — it resolves instantly.</p>
+<hr>
+<h2 id="64-greedy-vs-dp-decision-table">6.4 Greedy vs DP — decision table</h2>
+<table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>Verdict</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A valid exchange (swap toward greedy, no loss) exists</td>
+<td><strong>greedy</strong></td>
+</tr>
+<tr>
+<td>You never need to undo a committed choice</td>
+<td><strong>greedy</strong></td>
+</tr>
+<tr>
+<td>Honest counterexample hunt finds nothing</td>
+<td><strong>greedy</strong> (proceed, note you tested)</td>
+</tr>
+<tr>
+<td>Choices interact; must compare alternatives</td>
+<td><strong>DP</strong></td>
+</tr>
+<tr>
+<td>You'd need to "take back" a choice (0/1 knapsack)</td>
+<td><strong>DP</strong></td>
+</tr>
+<tr>
+<td>You <em>can</em> construct a counterexample to the greedy</td>
+<td><strong>DP</strong></td>
+</tr>
+<tr>
+<td>Genuinely unsure, time-pressured</td>
+<td><strong>DP</strong> is the safe superset (slower)</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="65-complexity-cheat-sheet">6.5 Complexity cheat sheet</h2>
+<table>
+<thead>
+<tr>
+<th>Pattern</th>
+<th>Time</th>
+<th>Space</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sort + single greedy pass</td>
+<td>O(n log n)</td>
+<td>O(1)–O(n)</td>
+</tr>
+<tr>
+<td>Pure single pass (no sort)</td>
+<td>O(n)</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>Two-pass greedy (Candy)</td>
+<td>O(n)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Sweep line</td>
+<td>O(n log n)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Greedy + heap (regret / IPO)</td>
+<td>O(n log n)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Ratio-sort + size-k heap</td>
+<td>O(n log n)</td>
+<td>O(k)</td>
+</tr>
+<tr>
+<td>Mono-stack greedy</td>
+<td>O(n)</td>
+<td>O(n)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The speech:</strong> <em>"Greedy is O(n log n) here, dominated by the sort — much cheaper than the DP alternative — and it's correct because [exchange argument]."</em> The "and it's correct because…" is what separates a confident greedy answer from a lucky guess.</p>
+<hr>
+<h2 id="66-the-seven-traps-that-cost-interviews">6.6 The seven traps that cost interviews</h2>
+<ol>
+<li><strong>Trusting an unproven greedy.</strong> The cardinal sin. Always hunt a counterexample first; coin change with {25,10,1} and 0/1 knapsack are the cautionary tales.</li>
+<li><strong>Wrong sort key.</strong> "By end" vs "by start" vs "by ratio" — same code, wrong answer. The key <em>is</em> the algorithm.</li>
+<li><strong>Boundary semantics in intervals.</strong> <code>&gt;=</code> vs <code>&gt;</code>; does touching count as overlap? Decide from the statement before coding.</li>
+<li><strong>Ignoring ties.</strong> Many greedies need a secondary sort key; equal ratios/ends break naive versions.</li>
+<li><strong>One pass when two are needed</strong> (Candy) — opposing constraints can't both be satisfied left-to-right.</li>
+<li><strong>Wrong heap direction</strong> in greedy + heap — min vs max is the whole correctness.</li>
+<li><strong>Overflow</strong> in sums/products — use <code>long long</code>.</li>
+</ol>
+<hr>
+<h2 id="67-communication-scripts">6.7 Communication scripts</h2>
+<p><strong>Testing the greedy (say first — this is the signature move):</strong></p>
+<blockquote>
+<p>"Before committing, let me try to break this greedy. If I take the locally best move here… [tiny example]… does it block a better global solution? It doesn't, so the greedy looks safe."</p>
+</blockquote>
+<p><strong>Justifying the sort key (exchange argument):</strong></p>
+<blockquote>
+<p>"I'll sort by end time. If an optimal solution differs from greedy, I can swap its choice for the earliest-ending one without conflict, since that ends no later — so greedy is at least as good."</p>
+</blockquote>
+<p><strong>Choosing greedy over DP:</strong></p>
+<blockquote>
+<p>"DP would work but is O(n·W). Since one choice is provably safe — I couldn't construct a counterexample — greedy gets it in O(n log n)."</p>
+</blockquote>
+<p><strong>Greedy + heap:</strong></p>
+<blockquote>
+<p>"I'll defer the choice: remember every option I pass in a max-heap, and only when I'm stuck do I retroactively take the best one. That minimizes the number of choices."</p>
+</blockquote>
+<p><strong>When you find a counterexample:</strong></p>
+<blockquote>
+<p>"The natural greedy fails on [example] — the locally best move blocks a better one — so this is actually a DP problem. Let me set up the states."</p>
+</blockquote>
+<hr>
+<h2 id="68-phased-study-plan">6.8 Phased study plan</h2>
+<p><strong>Phase 1 — Safe greedies (1–2 days).</strong> Buy/Sell Stock II, Assign Cookies, Jump Game, Maximum Units, Lemonade Change. Goal: spot the obvious best move and <em>state why it's safe</em> in one line.</p>
+<p><strong>Phase 2 — Intervals (2–3 days).</strong> Non-overlapping Intervals, Min Arrows, Merge/Insert Intervals, Partition Labels. Goal: the "sort by end vs start" reflex and the boundary-semantics habit. Run the exchange argument out loud for each.</p>
+<p><strong>Phase 3 — Classic single-pass (2 days).</strong> Gas Station, Task Scheduler, Jump Game II, Queue Reconstruction, Hand of Straights. Goal: the non-obvious greedies — and for each, the counterexample hunt that confirms them.</p>
+<p><strong>Phase 4 — Greedy + heap (2–3 days).</strong> Minimum Refueling Stops, IPO, Course Schedule III, Min Cost to Hire K Workers. Goal: the "regret" pattern and min-vs-max-heap correctness. (Lean on the Heaps guide.)</p>
+<p><strong>Phase 5 — Hard &amp; review (1–2 days).</strong> Candy (two-pass), Remove K Digits (mono-stack greedy), read Huffman and the matroid note. Then re-solve one problem per phase, timed, narrating the justification each time.</p>
+<p><strong>The one-line summary of this entire guide:</strong> <em>Greedy makes the locally best choice and never looks back — which is blazing fast and often wrong, so the real skill is proving it safe (the exchange argument) or breaking it (the counterexample hunt) before you trust it, and picking the sort key that makes the greedy choice correct. Don't code a greedy you haven't tried to disprove; always say why it works.</em></p>
+<hr>
+<h2 id="series-cross-reference">Series cross-reference</h2>
+<table>
+<thead>
+<tr>
+<th>If the problem also involves…</th>
+<th>See guide</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"Take back a choice" / combos interacting</td>
+<td>Dynamic Programming</td>
+</tr>
+<tr>
+<td>Pulling the current best repeatedly</td>
+<td>Heaps (greedy + heap)</td>
+</tr>
+<tr>
+<td>Smallest/largest sequence by removing</td>
+<td>Stacks (monotonic greedy)</td>
+</tr>
+<tr>
+<td>Min spanning tree (Kruskal/Prim are greedy)</td>
+<td>Graphs</td>
+</tr>
+<tr>
+<td>Sorted/range interval queries</td>
+<td>Arrays / Binary Search</td>
+</tr>
+<tr>
+<td>Counting overlaps via a structure</td>
+<td>Hashing (sweep with a map)</td>
+</tr>
+</tbody>
+</table>
+<p>That's the greedy guide — twelve guides now in the set. The cleanest remaining gaps are <strong>bit manipulation</strong> (masks, XOR idioms — touched via the binary trie) and <strong>union-find / math (number theory)</strong>. Any would round out the edges. Say the word.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/greedy-guide/part6.html">Mark as read</button></div>
+<nav class="band pn"><a href="part5.html"><span>Previous</span>Greedy Algorithms — Part 5: Hard Problems &amp; Advanced Techniques</a><a href="part7.html"><span>Next</span>Greedy — Part 7: Recognition Training + CSES/CF Ladder</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

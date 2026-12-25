@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hashing &amp; Hash Maps — Part 6: Interview Strategy &amp; Quick Reference</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Hashing</p><h1>Hashing &amp; Hash Maps — Part 6: Interview Strategy &amp; Quick Reference</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/hashing-guide/part-06"</p>
+<hr>
+<h1 id="hashing-hash-maps-part-6-interview-strategy-quick-reference">Hashing &amp; Hash Maps — Part 6: Interview Strategy &amp; Quick Reference</h1>
+<blockquote>
+<p>Everything compressed into what you do in the room: recognize which of the five patterns it is, pick the right container and key, dodge the seven bugs, narrate the average-vs-worst caveat convincingly, and study in the right order. Keep this open during practice.</p>
+</blockquote>
+<hr>
+<h2 id="61-the-5-minute-decision-framework">6.1 The 5-minute decision framework</h2>
+<p>Ask, in order:</p>
+<ol>
+<li><strong>"Have I seen this exact thing?" / duplicates / membership</strong> → <strong><code>unordered_set</code></strong> (Pattern 1).</li>
+<li><strong>"How many of each?" / most-common / anagram</strong> → <strong><code>unordered_map&lt;K,int&gt;</code></strong> (Pattern 2). <em>Small fixed alphabet → use a plain array.</em></li>
+<li><strong>"Two (or more) things that combine to a target"</strong> → <strong>complement lookup</strong>, store-then-query (Pattern 3).</li>
+<li><strong>"Group / collect things that are the same after a transformation"</strong> → <strong>canonical key → bucket</strong> (Pattern 4). The work is choosing the key.</li>
+<li><strong>"Subarray sum / count / divisibility over a contiguous range"</strong> → <strong>prefix-sum (or prefix-mod) + map</strong> (Pattern 5). Seed <code>cnt[0]=1</code>.</li>
+<li><strong>Need sorted order / nearest / range?</strong> → <strong>NOT hashing</strong> — use an ordered <code>map</code>/<code>set</code> or a different structure.</li>
+</ol>
+<p>If it's a <em>contiguous window</em> problem, you're likely combining a frequency map with a sliding window (Part 4–5). If it's a <em>design</em> problem with O(1) requirements, it's a map fused with an array or linked list (Part 5).</p>
+<hr>
+<h2 id="62-phrasing-pattern-flowchart">6.2 Phrasing → pattern flowchart</h2>
+<pre><code>&quot;contains duplicate / have I seen&quot;        -&gt; set (existence)
+&quot;how many times / most frequent&quot;          -&gt; count map (+ bucket/heap for top-k)
+&quot;two numbers sum to target&quot;               -&gt; complement: map[target - x]
+&quot;difference / pair with diff k&quot;           -&gt; map, look up x-k and x+k
+&quot;group anagrams / by signature&quot;           -&gt; map&lt;canonical_key, vector&gt;
+&quot;subarray sum equals k&quot;                   -&gt; prefix sum + map, cnt[0]=1
+&quot;subarray sum divisible by k&quot;             -&gt; prefix MOD k + map (first index)
+&quot;longest substring, all distinct&quot;         -&gt; sliding window + last-index map
+&quot;smallest window containing all of t&quot;     -&gt; window + need-map + formed counter
+&quot;exactly k distinct&quot;                      -&gt; atMost(k) - atMost(k-1)
+&quot;longest run of consecutive ints&quot;         -&gt; set + start-of-run guard
+&quot;O(1) insert/delete/getRandom&quot;            -&gt; array + value-&gt;index map
+&quot;O(1) cache with eviction&quot;                -&gt; map + doubly linked list (LRU/LFU)
+&quot;sorted / nearest / floor-ceiling / range&quot;-&gt; ordered map/set, NOT hashing
+</code></pre>
+<hr>
+<h2 id="63-the-five-patterns-copy-paste-reference">6.3 The five patterns — copy-paste reference</h2>
+<pre><code class="language-cpp">// 1. EXISTENCE
+unordered_set&lt;int&gt; seen;
+for (int x : a) { if (seen.count(x)) {/*dup*/} seen.insert(x); }
+
+// 2. FREQUENCY  (small alphabet -&gt; int cnt[26])
+unordered_map&lt;int,int&gt; freq; for (int x : a) freq[x]++;
+
+// 3. COMPLEMENT LOOKUP
+unordered_map&lt;int,int&gt; idx;                      // value -&gt; index
+for (int i = 0; i &lt; n; ++i) {
+    if (idx.count(target - a[i])) { /* pair found */ }
+    idx[a[i]] = i;
+}
+
+// 4. GROUPING BY CANONICAL KEY
+unordered_map&lt;string, vector&lt;string&gt;&gt; g;
+for (auto&amp; w : words) g[signature(w)].push_back(w);
+
+// 5. PREFIX-SUM + MAP
+unordered_map&lt;long long,int&gt; cnt; cnt[0] = 1;    // SEED
+long long pre = 0; int res = 0;
+for (int x : a) { pre += x; res += cnt[pre - k]; cnt[pre]++; }  // look up before insert
+</code></pre>
+<hr>
+<h2 id="64-choosing-the-key-cheat-sheet">6.4 Choosing the key — cheat sheet</h2>
+<table>
+<thead>
+<tr>
+<th>Problem says…</th>
+<th>Canonical key</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"anagrams"</td>
+<td>sorted string, or <code>#</code>-delimited 26-count</td>
+</tr>
+<tr>
+<td>"same after sorting"</td>
+<td>the sorted form</td>
+</tr>
+<tr>
+<td>grid cell <code>(r,c)</code></td>
+<td><code>r*COLS + c</code>, or <code>pair</code>+custom hash, or <code>map</code></td>
+</tr>
+<tr>
+<td>"divisible by k" subarray</td>
+<td><code>prefix mod k</code> (normalize negatives)</td>
+</tr>
+<tr>
+<td>"equal #A and #B"</td>
+<td>map A→+1, B→−1, key on the running balance</td>
+</tr>
+<tr>
+<td>points on a line / same slope</td>
+<td>reduced fraction <code>(dy/g, dx/g)</code> as the key</td>
+</tr>
+<tr>
+<td>multi-field key, small ranges</td>
+<td>pack into one int; else delimited string</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Reflex:</strong> "group the ones that are the same after X" → <em>name X as the key.</em></p>
+<hr>
+<h2 id="65-c-gotchas-cheat-sheet">6.5 C++ gotchas cheat sheet</h2>
+<table>
+<thead>
+<tr>
+<th>Gotcha</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>m[k]</code> inserts on read</td>
+<td>test with <code>count</code>/<code>find</code>; use <code>[]</code> only to write</td>
+</tr>
+<tr>
+<td><code>unordered_map&lt;pair,...&gt;</code> won't compile</td>
+<td>custom hash, or encode key, or use <code>map</code></td>
+</tr>
+<tr>
+<td>worst case O(n)</td>
+<td>say "O(1) average"; in contests, randomized hash</td>
+</tr>
+<tr>
+<td>rehash cost on big inputs</td>
+<td><code>m.reserve(n)</code></td>
+</tr>
+<tr>
+<td>small alphabet via map = slow</td>
+<td><code>int cnt[26]</code> instead</td>
+</tr>
+<tr>
+<td>negative <code>% k</code></td>
+<td><code>((x % k) + k) % k</code></td>
+</tr>
+<tr>
+<td>prefix-sum / rolling-hash overflow</td>
+<td>use <code>long long</code> / mod a large prime</td>
+</tr>
+<tr>
+<td>iterator invalidated after rehash</td>
+<td>don't hold iterators across inserts (or <code>reserve</code> first)</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="66-complexity-cheat-sheet">6.6 Complexity cheat sheet</h2>
+<table>
+<thead>
+<tr>
+<th>Pattern</th>
+<th>Average</th>
+<th>Worst</th>
+<th>Space</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>set/map insert·find·erase</td>
+<td>O(1)</td>
+<td>O(n)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Two-Sum / complement one pass</td>
+<td>O(n)</td>
+<td>O(n²)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Frequency build</td>
+<td>O(n)</td>
+<td>O(n)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Group anagrams (count key)</td>
+<td>O(N·L)</td>
+<td>—</td>
+<td>O(N·L)</td>
+</tr>
+<tr>
+<td>Prefix-sum + map</td>
+<td>O(n)</td>
+<td>O(n²)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Sliding window + map</td>
+<td>O(n)</td>
+<td>O(n·Σ)</td>
+<td>O(Σ)</td>
+</tr>
+<tr>
+<td>Top-K (bucket)</td>
+<td>O(n)</td>
+<td>O(n)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>LRU/LFU per op</td>
+<td>O(1)</td>
+<td>O(n)</td>
+<td>O(cap)</td>
+</tr>
+<tr>
+<td>Ordered map/set</td>
+<td>O(log n)</td>
+<td>O(log n)</td>
+<td>O(n)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The speech:</strong> <em>"Hash operations are O(1) average — amortized over rehashing — but O(n) worst case if keys collide adversarially. For this input that's not a concern, so the whole algorithm is O(n)."</em> Say the caveat unprompted; it signals you actually understand hashing.</p>
+<hr>
+<h2 id="67-the-seven-bugs-that-cost-interviews">6.7 The seven bugs that cost interviews</h2>
+<ol>
+<li><strong><code>operator[]</code> silently inserts.</strong> <code>if (m[k] == 0)</code> creates <code>k</code>. Query with <code>count</code>/<code>find</code>.</li>
+<li><strong>Forgetting <code>cnt[0] = 1</code></strong> in prefix-sum problems — misses every subarray starting at index 0.</li>
+<li><strong>Looking up <em>after</em> inserting</strong> the current prefix/element — counts a zero-length match or pairs an element with itself. Always check before insert.</li>
+<li><strong>One map where you need two</strong> (isomorphic strings, word pattern) — misses the reverse-direction conflict.</li>
+<li><strong>Undelimited multi-field keys</strong> — <code>[1,12]</code> and <code>[11,2]</code> both stringify to <code>"112"</code>. Delimit.</li>
+<li><strong>Negative modulo</strong> — <code>−1 % 3 == −1</code> in C++; normalize with <code>((x%k)+k)%k</code>.</li>
+<li><strong>Integer overflow</strong> in prefix sums / rolling hashes — silent wrong answers; use <code>long long</code> and mod.</li>
+</ol>
+<hr>
+<h2 id="68-communication-scripts">6.8 Communication scripts</h2>
+<p><strong>Pattern recognition (say first):</strong></p>
+<blockquote>
+<p>"For each element I need to know if its complement has appeared, so I'll hash values to indices and check <code>target − x</code> in one pass — O(n)."</p>
+</blockquote>
+<p><strong>Prefix-sum problems:</strong></p>
+<blockquote>
+<p>"I'll track prefix sums in a map. A subarray sums to k exactly when an earlier prefix equals <code>current − k</code>, so I count those. I seed the map with prefix 0 so subarrays starting at index 0 are counted."</p>
+</blockquote>
+<p><strong>Complexity caveat (say when you finish):</strong></p>
+<blockquote>
+<p>"Hash ops are O(1) average, O(n) worst case under adversarial collisions; for this input it's O(n) overall, O(n) space."</p>
+</blockquote>
+<p><strong>Key choice (grouping problems):</strong></p>
+<blockquote>
+<p>"Two words group together iff they have the same character counts, so I'll use a delimited 26-count string as the key — O(L) per word, beating the O(L log L) sort."</p>
+</blockquote>
+<p><strong>Container choice:</strong></p>
+<blockquote>
+<p>"I only need membership, so a set; I need order, so I'll switch to an ordered map and pay O(log n)."</p>
+</blockquote>
+<hr>
+<h2 id="69-phased-study-plan">6.9 Phased study plan</h2>
+<p><strong>Phase 1 — Patterns 1–3 (1–2 days).</strong> Two Sum, Contains Duplicate I/II, Valid Anagram, Ransom Note, Intersection, Happy Number. Goal: set-vs-map reflex; "check before insert."</p>
+<p><strong>Phase 2 — Prefix-sum + map (2 days).</strong> Subarray Sum Equals K (write it five times), Continuous Subarray Sum, then "longest subarray with sum k" and "binary subarray equal 0s/1s." Goal: <code>cnt[0]=1</code>, look-up-before-insert, and the mod-key + first-index variations cold.</p>
+<p><strong>Phase 3 — Grouping &amp; windows (2–3 days).</strong> Group Anagrams, Top-K Frequent, Longest Substring Without Repeat, Find All Anagrams, Longest Consecutive Sequence. Goal: choose canonical keys; pair a frequency map with a sliding window.</p>
+<p><strong>Phase 4 — Design &amp; hard windows (3 days).</strong> LRU Cache (map + <code>std::list</code>, write it twice), Insert/Delete/GetRandom, Minimum Window Substring, Subarrays with K Distinct (the atMost trick). Goal: fuse a map with another structure; the <code>formed/required</code> counter.</p>
+<p><strong>Phase 5 — Advanced &amp; review (1–2 days).</strong> Rolling hash (Repeated DNA / Rabin-Karp), LFU, and the randomized-hash anti-TLE defense. Then re-solve one problem per phase, timed.</p>
+<p><strong>The one-line summary of this entire guide:</strong> <em>A hash table answers "seen it?" and "how many?" in O(1) average — so store what you've seen and query for what you need, turning nested O(n²) scans into single O(n) passes. The skill is choosing the right key (canonical forms), seeding prefix-sum maps correctly, querying with <code>count</code>/<code>find</code> rather than <code>[]</code>, and stating the average-vs-worst-case caveat out loud.</em></p>
+<hr>
+<h2 id="series-cross-reference">Series cross-reference</h2>
+<table>
+<thead>
+<tr>
+<th>If the problem also involves…</th>
+<th>See guide</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Top-K / streaming extremes by count</td>
+<td>Heaps (+ this for the count map)</td>
+</tr>
+<tr>
+<td>Contiguous window with sums</td>
+<td>Arrays/Sliding-Window</td>
+</tr>
+<tr>
+<td>O(1) cache eviction ordering</td>
+<td>Linked Lists (the DLL)</td>
+</tr>
+<tr>
+<td>Prefix-set membership / autocomplete</td>
+<td>Tries (next guide candidate)</td>
+</tr>
+<tr>
+<td>"Binary search on the answer"</td>
+<td>Binary Search</td>
+</tr>
+<tr>
+<td>Counting subarrays via DP states</td>
+<td>Dynamic Programming</td>
+</tr>
+<tr>
+<td>Cycle detection without extra space</td>
+<td>Linked Lists (Floyd's)</td>
+</tr>
+</tbody>
+</table>
+<p>That's the hashing &amp; hash-maps guide — ten guides now in the set. The natural remaining gap is <strong>tries</strong> (prefix trees, autocomplete, word-dictionary problems), which pairs naturally with the grouping and string patterns here. Say the word.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/hashing-guide/part6.html">Mark as read</button></div>
+<nav class="band pn"><a href="part5.html"><span>Previous</span>Hashing &amp; Hash Maps — Part 5: Hard Problems &amp; Advanced Techniques</a><a href="part7.html"><span>Next</span>Hashing — Part 7: Recognition Training + CSES/CF Ladder</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

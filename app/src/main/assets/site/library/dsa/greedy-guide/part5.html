@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Greedy Algorithms — Part 5: Hard Problems &amp; Advanced Techniques</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Greedy</p><h1>Greedy Algorithms — Part 5: Hard Problems &amp; Advanced Techniques</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/greedy-guide/part-05"</p>
+<hr>
+<h1 id="greedy-algorithms-part-5-hard-problems-advanced-techniques">Greedy Algorithms — Part 5: Hard Problems &amp; Advanced Techniques</h1>
+<blockquote>
+<p>The summit, where greedy fuses with heaps and runs in multiple passes. Chapters: <strong>two-pass greedy</strong> (Candy), <strong>greedy + heap "regret"</strong> (Refueling Stops, Course Schedule III), <strong>two-heap greedy</strong> (IPO), <strong>ratio-sort + heap</strong> (Min Cost to Hire K Workers), <strong>mono-stack greedy</strong> (Remove K / cross-ref Stacks), and an <strong>advanced</strong> chapter on Huffman coding, scheduling-to-minimize-lateness, and the matroid theory behind <em>why greedy works</em>.</p>
+</blockquote>
+<hr>
+<h2 id="chapter-a-two-pass-greedy">Chapter A — Two-Pass Greedy</h2>
+<h3 id="a1-candy">A1. Candy ★★</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/candy/">LC 135 — Candy</a></p>
+<p><em>Children in a line with ratings; each gets ≥ 1 candy, and a child with a higher rating than a neighbor gets more candy than that neighbor. Min total candy. <code>[1,0,2] -&gt; 5</code> (2,1,2).</em></p>
+<p><strong>Core Insight.</strong> One pass can't satisfy both neighbors at once, so use <strong>two passes</strong>: left-to-right enforce the left-neighbor rule, right-to-left enforce the right-neighbor rule, taking the <strong>max</strong> of the two constraints per child. <strong>Safe because</strong> each child's candy is the tightest value meeting both local rules, and the max of two lower bounds is the minimal feasible value.</p>
+<pre><code class="language-cpp">int candy(vector&lt;int&gt;&amp; r) {
+    int n = r.size();
+    vector&lt;int&gt; c(n, 1);
+    for (int i = 1; i &lt; n; ++i)                       // left-to-right
+        if (r[i] &gt; r[i-1]) c[i] = c[i-1] + 1;
+    for (int i = n - 2; i &gt;= 0; --i)                  // right-to-left
+        if (r[i] &gt; r[i+1]) c[i] = max(c[i], c[i+1] + 1);   // satisfy BOTH -&gt; max
+    return accumulate(c.begin(), c.end(), 0);
+}
+</code></pre>
+<p><strong>Trace</strong> <code>[1,0,2]</code>: L→R <code>[1,1,2]</code>; R→L child0 (1&gt;0) → max(1,2)=... gives <code>[2,1,2]</code> → 5.</p>
+<p><strong>Complexity.</strong> O(n) time, O(n) space. <em>The "two opposing constraints → two passes, take the max" pattern recurs (Trapping Rain Water's two-pointer cousin). One pass is the classic wrong answer here.</em></p>
+<hr>
+<h2 id="chapter-b-greedy-heap-regret">Chapter B — Greedy + Heap ("Regret")</h2>
+<h3 id="b1-minimum-number-of-refueling-stops">B1. Minimum Number of Refueling Stops ★★</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/minimum-number-of-refueling-stops/">LC 871 — Minimum Number of Refueling Stops</a></p>
+<p><em>Reach <code>target</code> starting with <code>startFuel</code>; stations at <code>(position, gas)</code>. Min stops, else −1.</em></p>
+<p><strong>Core Insight.</strong> Drive as far as the tank allows; <strong>defer</strong> which station to refuel at. Push every passed station's gas into a <strong>max-heap</strong>; when you'd run dry before the target, "regret" and retroactively take the <strong>largest</strong> gas you've passed. Repeat. <strong>Safe because</strong> any feasible plan's stations are a subset of those you passed, and always grabbing the biggest minimizes the count.</p>
+<pre><code class="language-cpp">int minRefuelStops(int target, int startFuel, vector&lt;vector&lt;int&gt;&gt;&amp; st) {
+    priority_queue&lt;int&gt; heap;                         // max-heap of passed gas
+    int fuel = startFuel, stops = 0, i = 0, n = st.size();
+    while (fuel &lt; target) {
+        while (i &lt; n &amp;&amp; st[i][0] &lt;= fuel) heap.push(st[i++][1]);  // reachable -&gt; remember
+        if (heap.empty()) return -1;                  // stuck, nothing to draw on
+        fuel += heap.top(); heap.pop(); ++stops;      // take the biggest gas seen
+    }
+    return stops;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n log n) time, O(n) space. <em>The defining "greedy with regret" problem. You commit late: only when forced do you reach back for the best option you'd passed. Max-heap = "best so far in O(log n)."</em></p>
+<hr>
+<h3 id="b2-course-schedule-iii">B2. Course Schedule III</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/course-schedule-iii/">LC 630 — Course Schedule III</a></p>
+<p><em>Courses <code>(duration, lastDay)</code>; starting at day 0, take as many as possible (each occupies consecutive days, must finish by its lastDay).</em></p>
+<p><strong>Core Insight.</strong> Sort by <strong>deadline ascending</strong>; greedily take each course, tracking total time. If a course overruns its deadline, <strong>swap out the longest course taken so far</strong> (a max-heap of durations) if that course is longer than the current — freeing time without losing count. <strong>Safe because</strong> among courses considered, replacing the longest with a shorter never reduces how many you can fit.</p>
+<pre><code class="language-cpp">int scheduleCourse(vector&lt;vector&lt;int&gt;&gt;&amp; courses) {
+    sort(courses.begin(), courses.end(), [](auto&amp; a, auto&amp; b){ return a[1] &lt; b[1]; });  // by deadline
+    priority_queue&lt;int&gt; taken;                        // max-heap of durations taken
+    int time = 0;
+    for (auto&amp; c : courses) {
+        int dur = c[0], dl = c[1];
+        if (time + dur &lt;= dl) { taken.push(dur); time += dur; }      // fits -&gt; take
+        else if (!taken.empty() &amp;&amp; taken.top() &gt; dur) {              // swap out a longer one
+            time += dur - taken.top(); taken.pop(); taken.push(dur);
+        }
+    }
+    return taken.size();
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n log n) time, O(n) space. <em>Deadline-sort + "regret by evicting the worst taken" — the exchange is "a shorter course in place of a longer keeps you no worse and frees time."</em></p>
+<hr>
+<h2 id="chapter-c-two-heap-greedy">Chapter C — Two-Heap Greedy</h2>
+<h3 id="c1-ipo">C1. IPO</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/ipo/">LC 502 — IPO</a></p>
+<p><em>Start with capital <code>w</code>; each project has <code>(profit, capital)</code>. Do at most <code>k</code> projects (profit adds to capital). Maximize final capital.</em></p>
+<p><strong>Core Insight.</strong> Two heaps. A <strong>min-heap by capital</strong> holds projects not yet affordable; a <strong>max-heap by profit</strong> holds affordable ones. Each round: move all now-affordable projects into the profit heap, then take the <strong>most profitable</strong> affordable project. <strong>Safe because</strong> with capital monotonically non-decreasing, taking the highest profit available each round is dominant.</p>
+<pre><code class="language-cpp">long long findMaximizedCapital(int k, int w, vector&lt;int&gt;&amp; profits, vector&lt;int&gt;&amp; capital) {
+    int n = profits.size();
+    vector&lt;pair&lt;int,int&gt;&gt; proj(n);                    // (capital, profit)
+    for (int i = 0; i &lt; n; ++i) proj[i] = {capital[i], profits[i]};
+    sort(proj.begin(), proj.end());                   // by capital ascending
+    priority_queue&lt;int&gt; affordable;                   // max-heap of profits
+    int i = 0; long long cap = w;
+    while (k--) {
+        while (i &lt; n &amp;&amp; proj[i].first &lt;= cap) affordable.push(proj[i++].second);
+        if (affordable.empty()) break;                // nothing affordable -&gt; stop
+        cap += affordable.top(); affordable.pop();    // take the most profitable
+    }
+    return cap;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n log n) time, O(n) space. <em>"Unlock by capital, pick by profit" — the two-heap split keeps both queries O(log n). Capital only grows, so a greedy max-profit choice each round is provably best.</em></p>
+<hr>
+<h2 id="chapter-d-ratio-sort-heap">Chapter D — Ratio-Sort + Heap</h2>
+<h3 id="d1-minimum-cost-to-hire-k-workers">D1. Minimum Cost to Hire K Workers</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/minimum-cost-to-hire-k-workers/">LC 857 — Minimum Cost to Hire K Workers</a></p>
+<p><em>Hire exactly <code>k</code> workers; each is paid <code>max(their minimum wage, proportional to quality within the group)</code>. Min total cost.</em></p>
+<p><strong>Core Insight.</strong> Pay is set by the group's highest <strong>wage/quality ratio</strong>. Sort workers by ratio; iterate, treating each worker's ratio as the group's rate; keep a <strong>max-heap of qualities</strong> of size <code>k</code> (evict the largest quality to minimize total quality × rate). At each ratio, if you have <code>k</code> workers, the cost is <code>ratio × sumOfKSmallestQualities</code>. <strong>Safe because</strong> fixing the rate at a worker's ratio, the cheapest valid group is the k lowest-quality workers among those with ratio ≤ that.</p>
+<pre><code class="language-cpp">double mincostToHireWorkers(vector&lt;int&gt;&amp; quality, vector&lt;int&gt;&amp; wage, int k) {
+    int n = quality.size();
+    vector&lt;pair&lt;double,int&gt;&gt; w(n);                    // (ratio, quality)
+    for (int i = 0; i &lt; n; ++i) w[i] = {(double)wage[i]/quality[i], quality[i]};
+    sort(w.begin(), w.end());                         // by ratio ascending
+    priority_queue&lt;int&gt; q;                            // max-heap of qualities
+    long long sumQ = 0; double best = 1e18;
+    for (auto&amp; [ratio, qual] : w) {
+        q.push(qual); sumQ += qual;
+        if ((int)q.size() &gt; k) { sumQ -= q.top(); q.pop(); }   // drop largest quality
+        if ((int)q.size() == k) best = min(best, ratio * sumQ);// this ratio sets the rate
+    }
+    return best;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n log n) time, O(k) space. <em>Ratio-sort fixes the rate; the size-k max-heap keeps the cheapest qualities. "Sort by the rate-setting key, heap the rest" is a powerful combined greedy.</em></p>
+<hr>
+<h2 id="chapter-e-mono-stack-greedy-cross-reference">Chapter E — Mono-Stack Greedy (cross-reference)</h2>
+<h3 id="e1-remove-k-digits-create-maximum-number">E1. Remove K Digits / Create Maximum Number</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/remove-k-digits/">LC 402 — Remove K Digits</a> · <a href="https://leetcode.com/problems/create-maximum-number/">LC 321 — Create Maximum Number</a></p>
+<p><em>Remove <code>k</code> digits to make the smallest number (or build the largest). Greedy via a monotonic stack.</em></p>
+<p><strong>Core Insight.</strong> Greedily build the result so that a digit "too big too early" is popped when a smaller one arrives — a <strong>monotonic stack</strong> maintaining non-decreasing (for smallest) order, spending removals on pops. <strong>Safe because</strong> a higher digit in a more significant place always loses; removing it the moment a smaller successor appears is optimal.</p>
+<pre><code class="language-cpp">string removeKdigits(string num, int k) {
+    string st;
+    for (char c : num) {
+        while (k &gt; 0 &amp;&amp; !st.empty() &amp;&amp; st.back() &gt; c) { st.pop_back(); --k; }  // pop a too-early peak
+        st.push_back(c);
+    }
+    while (k--) st.pop_back();                         // spend leftover removals
+    int i = 0; while (i &lt; (int)st.size() &amp;&amp; st[i]=='0') ++i;
+    string res = st.substr(i);
+    return res.empty() ? &quot;0&quot; : res;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n) time, O(n) space. <em>This is the greedy face of the monotonic stack — full treatment in the </em><em>Stacks</em><em> guide (Part 4). Worth seeing in both: the </em>stack<em> is the mechanism, the </em>greedy<em> ("drop the earliest bigger digit") is the justification.</em></p>
+<hr>
+<h2 id="chapter-f-advanced-huffman-lateness-and-why-greedy-works">Chapter F — Advanced: Huffman, Lateness, and Why Greedy Works</h2>
+<h3 id="huffman-coding-greedy-min-heap">Huffman Coding (greedy + min-heap)</h3>
+<p>Build an optimal prefix-free code: repeatedly <strong>merge the two least-frequent symbols</strong> into a subtree, pushing the combined frequency back. A min-heap supplies the two smallest in O(log n).</p>
+<pre><code class="language-cpp">// min-heap of frequencies; while &gt;1 node: pop two smallest a,b; push a+b (a new internal node);
+// the merge cost a+b accumulates into the total weighted path length -&gt; provably optimal.
+</code></pre>
+<p><strong>Why it's optimal (exchange):</strong> the two least-frequent symbols can always be made deepest siblings in <em>some</em> optimal tree, so merging them first is safe — the classic greedy-choice proof. This is the textbook example where the exchange argument is clean and complete.</p>
+<h3 id="scheduling-to-minimize-maximum-lateness">Scheduling to Minimize Maximum Lateness</h3>
+<p>Jobs with <code>(duration, deadline)</code>; minimize the maximum lateness. <strong>Earliest Deadline First</strong> (sort by deadline, run in that order) is optimal. <strong>Exchange:</strong> any inversion (a later-deadline job before an earlier one) can be swapped without increasing max lateness — repeat until sorted.</p>
+<h3 id="matroids-the-theory-of-why-greedy-works">Matroids — the theory of <em>why</em> greedy works</h3>
+<p>There's a deep reason some problems yield to greedy and others don't: <strong>matroids.</strong> A matroid is a structure (a ground set + a family of "independent" subsets closed under taking subsets, satisfying an exchange axiom). <strong>The greedy algorithm is guaranteed optimal for maximizing a weight over the independent sets of a matroid.</strong> Activity selection, minimum spanning trees (Kruskal — see the Graphs guide), and others are matroid optimizations, which is <em>why</em> their greedies are provably correct.</p>
+<blockquote>
+<p>You won't invoke matroid theory in an interview, but the takeaway is real: <strong>greedy works precisely when the problem has this exchange structure.</strong> If you can't see the exchange (the swap that never makes things worse), the problem probably isn't a matroid, and greedy probably fails — which is exactly the §2.4 counterexample-hunting instinct, formalized.</p>
+</blockquote>
+<hr>
+<h2 id="advanced-techniques-recap">Advanced techniques recap</h2>
+<ul>
+<li><strong>Two-pass greedy</strong> resolves two opposing local constraints by taking the per-element max (Candy).</li>
+<li><strong>Greedy + max-heap "regret"</strong> defers commitment and retroactively grabs the best passed option (Refueling Stops, Course Schedule III).</li>
+<li><strong>Two-heap greedy</strong> separates "unlock" and "select" keys (IPO).</li>
+<li><strong>Ratio-sort + heap</strong> fixes a rate-setting key and heaps the remainder (Hire K Workers).</li>
+<li><strong>Mono-stack greedy</strong> builds an optimal sequence by popping locally-bad choices (Remove K — see Stacks guide).</li>
+<li><strong>Huffman / EDF</strong> are clean exchange-argument greedies; <strong>matroid theory</strong> explains <em>why</em> greedy is ever correct.</li>
+</ul>
+<h2 id="whats-next">What's Next</h2>
+<p><strong>Part 6 — Interview Strategy &amp; Quick Reference</strong> distills it: the 5-minute "is greedy safe?" framework (with the mandatory counterexample hunt), a phrasing→pattern flowchart, the sort-key cheat sheet, a greedy-vs-DP decision table, complexity reference, the seven traps (led by trusting an unproven greedy and the wrong sort key), communication scripts for <em>justifying</em> a greedy, and a phased study plan.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/greedy-guide/part5.html">Mark as read</button></div>
+<nav class="band pn"><a href="part4.html"><span>Previous</span>Greedy Algorithms — Part 4: Medium Problems (The Interview Core)</a><a href="part6.html"><span>Next</span>Greedy Algorithms — Part 6: Interview Strategy &amp; Quick Reference</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

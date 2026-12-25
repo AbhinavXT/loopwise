@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arrays &amp; Strings — Part 7: Recognition Training + CSES/CF Ladder</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Arrays and strings</p><h1>Arrays &amp; Strings — Part 7: Recognition Training + CSES/CF Ladder</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/arrays_and_strings/part-07"</p>
+<hr>
+<h1 id="arrays-strings-part-7-recognition-training-csescf-ladder">Arrays &amp; Strings — Part 7: Recognition Training + CSES/CF Ladder</h1>
+<blockquote>
+<p>Parts 1–6 taught the techniques. This part teaches you to <em>see</em> them when the problem doesn't say "sliding window" — because it never will. Method: read each disguised statement, commit to a pattern in ≤3 minutes, then check the reveal.</p>
+</blockquote>
+<hr>
+<h2 id="71-recognition-signals">7.1 Recognition signals</h2>
+<p><strong>It's TWO POINTERS when:</strong></p>
+<ul>
+<li>Sorted (or sortable) input + you need a <em>pair/triple</em> with a sum/difference property.</li>
+<li>"Remove/keep elements in place," "partition," "move zeros" — read pointer + write pointer.</li>
+<li>Two sequences compared front-to-front ("is s a subsequence of t?").</li>
+</ul>
+<p><strong>It's SLIDING WINDOW when:</strong></p>
+<ul>
+<li>The answer is about a <strong>contiguous</strong> subarray/substring, AND</li>
+<li>The window's validity is <strong>monotone</strong>: growing the window can only make a valid property invalid (or vice versa). "At most k distinct," "sum ≥ target with positives," "no repeats."</li>
+</ul>
+<p><strong>It's PREFIX SUMS when:</strong></p>
+<ul>
+<li>Many range-sum queries, or "subarray sum equals / divisible by k" (→ prefix + hash map, see hashing guide), or 2D submatrix sums, or "difference array" for range updates.</li>
+</ul>
+<p><strong>Anti-signals — it is NOT these patterns when:</strong></p>
+<ul>
+<li>Negatives + "subarray sum ≥ k" → window monotonicity breaks → prefix sums + monotonic deque (hard tier).</li>
+<li>"Subsequence" (non-contiguous) → almost always DP or greedy, never a window.</li>
+<li>"Any order allowed" / can sort freely → sorting + two pointers usually beats windowing.</li>
+<li>"Max/min of each window" → monotonic deque (stacks guide), not recomputation.</li>
+</ul>
+<hr>
+<h2 id="72-disguise-gallery">7.2 Disguise gallery</h2>
+<p>Cover the reveals. 3 minutes per statement.</p>
+<p><strong>D1.</strong> <em>"A gardener waters flowers for k consecutive days each spray. Given growth per day, maximize the minimum growth achieved."</em>
+→ <strong>Reveal:</strong> "maximize the minimum" = binary search on answer; the feasibility check <code>canDo(x)</code> uses a <strong>difference array</strong> to apply range updates in O(1). Two patterns composed. (This is <a href="https://codeforces.com/problemset/problem/460/C">CF 460C</a> "Present," ~1700.)</p>
+<p><strong>D2.</strong> <em>"Given n trades with profits (can be negative), find the best consecutive run to keep."</em>
+→ Maximum subarray = <strong>Kadane</strong> (a 1-line DP, but lives in the arrays toolbox). Signal: contiguous + max sum + negatives allowed.</p>
+<p><strong>D3.</strong> <em>"A DNA scanner reads windows of 10 bases; report repeated windows."</em>
+→ Fixed-size sliding window + hashing (rolling hash or set of encoded windows). Fixed k = the easy window variant.</p>
+<p><strong>D4.</strong> <em>"Count pairs of players whose skill difference is at most d, list is unsorted."</em>
+→ Sort + two pointers (or for each i, binary search the boundary). "Pairs with difference/sum bound" + sortable = two pointers.</p>
+<p><strong>D5.</strong> <em>"Serve customers in a queue; you may skip at most k. Longest streak served?"</em>
+→ "Longest run with at most k violations" = elastic window with a violation counter. The story hides "longest subarray with at most k zeros" (Max Consecutive Ones III).</p>
+<p><strong>D6.</strong> <em>"Given hourly visitors, answer q queries: total visitors between hour l and r."</em>
+→ Pure prefix sums. q large + static array = precompute once.</p>
+<hr>
+<h2 id="73-the-ladder">7.3 The ladder</h2>
+<p>Tier 1 = make templates automatic (clean statements). Tier 2 = one disguise layer. Tier 3 = composition/expert. Solve in order; use the hint column only after committing to a guess.</p>
+<h3 id="tier-1-cses-clean-pattern-practice">Tier 1 — CSES (clean pattern practice)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Trains</th>
+<th>Hint (after guessing)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1646">CSES — Static Range Sum Queries</a></td>
+<td>prefix sums</td>
+<td><code>P[r]−P[l−1]</code></td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1643">CSES — Maximum Subarray Sum</a></td>
+<td>Kadane</td>
+<td>best ending here</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1640">CSES — Sum of Two Values</a></td>
+<td>two pointers on sorted copy</td>
+<td>keep original indices</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1141">CSES — Playlist</a></td>
+<td>elastic window, all-distinct</td>
+<td>last-seen map shrinks left</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1660">CSES — Subarray Sums I</a></td>
+<td>window (positives only)</td>
+<td>grow right, shrink while &gt; x</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1661">CSES — Subarray Sums II</a></td>
+<td>prefix + hash map</td>
+<td>negatives kill the window</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1652">CSES — Forest Queries</a></td>
+<td>2D prefix sums</td>
+<td>inclusion–exclusion, 4 terms</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tier-2-recognition-under-disguise-cf-9001500">Tier 2 — recognition under disguise (CF 900–1500)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Rating</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/279/B">CF 279B</a> — Books</td>
+<td>1400</td>
+<td>window: max books within budget t</td>
+</tr>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/466/C">CF 466C</a> — Number of Ways</td>
+<td>1700</td>
+<td>prefix sums + counting split points</td>
+</tr>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/1354/B">CF 1354B</a> — Ternary String</td>
+<td>1200</td>
+<td>min window containing 1,2,3</td>
+</tr>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/6/C">CF 6C</a> — Alice, Bob and Chocolate</td>
+<td>900</td>
+<td>two pointers from both ends</td>
+</tr>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/363/B">CF 363B</a> — Fence</td>
+<td>1100</td>
+<td>fixed-k window minimum sum</td>
+</tr>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/1234/B2">CF 1234B2</a> — Social Network (hard)</td>
+<td>1300</td>
+<td>window + set as a queue</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tier-3-expert-composition">Tier 3 — expert composition</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/460/C">CF 460C</a> — Present (~1700)</td>
+<td>BS on answer + difference array (D1 above)</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/shortest-subarray-with-sum-at-least-k/">LeetCode 862</a> — Shortest Subarray Sum ≥ K</td>
+<td>prefix sums + monotonic deque (negatives!)</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1662">CSES — Subarray Divisibility</a></td>
+<td>prefix mod + map, negative-mod care</td>
+</tr>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/1398/C">CF 1398C</a> — Good Subarrays (~1600)</td>
+<td>transform aᵢ−1, then "prefix sums equal" trick</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/minimum-window-substring/">LeetCode 76</a> — Minimum Window Substring</td>
+<td>window + need-map + formed counter</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="74-self-test-youre-done-with-this-topic-when">7.4 Self-test (you're done with this topic when…)</h2>
+<ul>
+<li>[ ] Given only constraints (n ≤ 2·10⁵, contiguous, positives), you name the pattern in &lt;30s.</li>
+<li>[ ] You can state <em>why</em> sliding window fails with negatives, and what replaces it.</li>
+<li>[ ] You've been fooled by at least 3 ladder problems and written the disguises in your burn list.</li>
+<li>[ ] You can hand-write the elastic-window template with zero off-by-ones, cold.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/arrays_and_strings/part7.html">Mark as read</button></div>
+<nav class="band pn"><a href="part6.html"><span>Previous</span>Arrays, Two Pointers &amp; Sliding Window Mastery Guide — Part 6: Interview Strategy &amp; Quick Reference</a><a href="../backtracking/part1.html"><span>Next</span>Backtracking Mastery Guide — Part 1: Foundations</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

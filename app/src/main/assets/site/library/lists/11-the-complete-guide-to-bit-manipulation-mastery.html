@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>11. The complete guide to bit manipulation mastery</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../../practice/">Practice</a><a href="../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / Pattern guides and checklists / Guides</p><h1>11. The complete guide to bit manipulation mastery</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: list
+tags: []</p>
+<hr>
+<p><strong>Bit manipulation is the art of solving problems by thinking in binary.</strong> This guide teaches you to recognize when bits provide elegant solutions, understand <em>why</em> each trick works at the binary level, and master patterns from basic XOR to advanced bitmask DP. After working through these concepts and <strong>100+ curated problems</strong> from LeetCode, CSES, and Codeforces, you'll approach any bit manipulation challenge with confidence.</p>
+<hr>
+<h2 id="part-1-building-your-binary-foundation">Part 1: Building your binary foundation</h2>
+<p>Before manipulating bits, you must internalize how computers represent numbers. Every integer is a sequence of binary digits, where each position represents a power of 2.</p>
+<h3 id="how-positive-numbers-work-in-binary">How positive numbers work in binary</h3>
+<p>Each bit position has a value: position 0 is 2⁰ = 1, position 1 is 2¹ = 2, position 2 is 2² = 4, and so on.</p>
+<pre><code>Example: 13 in binary (8-bit representation)
+Position:  7    6    5    4    3    2    1    0
+Value:    128   64   32   16   8    4    2    1
+Bits:      0    0    0    0    1    1    0    1
+                              8  + 4  +     1  = 13
+</code></pre>
+<p>The <strong>Least Significant Bit (LSB)</strong> is position 0 (rightmost), determining whether a number is odd or even. The <strong>Most Significant Bit (MSB)</strong> is the leftmost bit, which in signed numbers indicates the sign.</p>
+<h3 id="twos-complement-encodes-negative-numbers">Two's complement encodes negative numbers</h3>
+<p>Two's complement is the standard representation for signed integers. To encode a negative number: take the positive value in binary, invert all bits (1's complement), then add 1.</p>
+<pre><code>Example: -6 in 8-bit two's complement
+Step 1: +6 in binary     = 00000110
+Step 2: Invert all bits  = 11111001  (1's complement)
+Step 3: Add 1            = 11111010  (two's complement of -6)
+</code></pre>
+<p>Why does this work? Adding a number to its two's complement produces zero (with overflow). For 8-bit numbers, <strong>6 + 250 = 256</strong>, which overflows to 0. The range for N bits is <strong>-2^(N-1) to 2^(N-1) - 1</strong>: an 8-bit signed integer spans -128 to +127.</p>
+<h3 id="the-six-bitwise-operators">The six bitwise operators</h3>
+<table>
+<thead>
+<tr>
+<th>Operator</th>
+<th>Symbol</th>
+<th>Rule</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AND</td>
+<td><code>&amp;</code></td>
+<td>Both bits must be 1</td>
+<td><code>1010 &amp; 0110 = 0010</code></td>
+</tr>
+<tr>
+<td>OR</td>
+<td><code>\|</code></td>
+<td>Either bit can be 1</td>
+<td><code>1010 \| 0110 = 1110</code></td>
+</tr>
+<tr>
+<td>XOR</td>
+<td><code>^</code></td>
+<td>Bits must differ</td>
+<td><code>1010 ^ 0110 = 1100</code></td>
+</tr>
+<tr>
+<td>NOT</td>
+<td><code>~</code></td>
+<td>Invert all bits</td>
+<td><code>~1010 = 0101</code> (in limited bits)</td>
+</tr>
+<tr>
+<td>Left shift</td>
+<td><code>&lt;&lt;</code></td>
+<td>Multiply by 2^n</td>
+<td><code>5 &lt;&lt; 2 = 20</code></td>
+</tr>
+<tr>
+<td>Right shift</td>
+<td><code>&gt;&gt;</code></td>
+<td>Divide by 2^n</td>
+<td><code>20 &gt;&gt; 2 = 5</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Signed vs unsigned right shift</strong> matters for negative numbers. Signed right shift (<code>&gt;&gt;</code>) preserves the sign bit, filling with 1s for negative numbers. Unsigned right shift (<code>&gt;&gt;&gt;</code> in Java) always fills with 0s. In C++, right-shifting negative integers is implementation-defined, so use unsigned types when bit manipulation matters.</p>
+<h3 id="why-xor-is-the-most-powerful-operator">Why XOR is the most powerful operator</h3>
+<p>XOR has three properties that make it uniquely valuable for bit manipulation:</p>
+<pre><code>1. Self-inverse:     a ^ a = 0     (any value XOR itself gives zero)
+2. Identity:         a ^ 0 = a     (XOR with zero preserves the value)
+3. Associative:      (a ^ b) ^ c = a ^ (b ^ c)
+4. Commutative:      a ^ b = b ^ a
+</code></pre>
+<p>These properties enable the most elegant bit manipulation solutions. When you XOR a collection of numbers where all except one appear twice, the pairs cancel out, leaving only the unique element:</p>
+<pre><code>Array: [2, 3, 2, 4, 4]
+2 ^ 3 ^ 2 ^ 4 ^ 4 = (2 ^ 2) ^ (4 ^ 4) ^ 3 = 0 ^ 0 ^ 3 = 3
+</code></pre>
+<hr>
+<h2 id="part-2-essential-bit-manipulation-tricks">Part 2: Essential bit manipulation tricks</h2>
+<p>These tricks form the vocabulary of bit manipulation. For each, understanding <em>why</em> it works builds intuition for more complex problems.</p>
+<h3 id="check-if-a-number-is-odd-or-even-n-1">Check if a number is odd or even: <code>n &amp; 1</code></h3>
+<pre><code>Even number: 12 = 1100  →  1100 &amp; 0001 = 0
+Odd number:  13 = 1101  →  1101 &amp; 0001 = 1
+</code></pre>
+<p><strong>Why it works</strong>: The LSB determines parity. AND-ing with 1 isolates just that bit. This works for negative numbers in two's complement because the LSB still determines divisibility by 2.</p>
+<h3 id="check-if-a-number-is-a-power-of-2-n-0-n-n-1-0">Check if a number is a power of 2: <code>n &gt; 0 &amp;&amp; (n &amp; (n-1)) == 0</code></h3>
+<pre><code>Power of 2:     8 = 1000,  7 = 0111  →  8 &amp; 7 = 0000 ✓
+Not power of 2: 6 = 0110,  5 = 0101  →  6 &amp; 5 = 0100 ✗
+</code></pre>
+<p><strong>Why it works</strong>: Powers of 2 have exactly <strong>one bit set</strong>. Subtracting 1 flips that bit and sets all lower bits. AND-ing produces zero only when there's a single bit. Critical edge case: you must check <code>n &gt; 0</code> because <code>0 &amp; (-1) = 0</code>, but zero isn't a power of 2.</p>
+<h3 id="get-set-clear-and-toggle-a-specific-bit">Get, set, clear, and toggle a specific bit</h3>
+<pre><code class="language-cpp">int getBit(int n, int i)    { return (n &gt;&gt; i) &amp; 1; }
+int setBit(int n, int i)    { return n | (1 &lt;&lt; i); }
+int clearBit(int n, int i)  { return n &amp; ~(1 &lt;&lt; i); }
+int toggleBit(int n, int i) { return n ^ (1 &lt;&lt; i); }
+</code></pre>
+<p><strong>Binary visualization for setting bit 2 in n = 10:</strong></p>
+<pre><code>n = 10    = 1010
+mask      = 1 &lt;&lt; 2 = 0100
+n | mask  = 1010 | 0100 = 1110 = 14
+</code></pre>
+<h3 id="isolate-the-rightmost-set-bit-n-n">Isolate the rightmost set bit: <code>n &amp; -n</code></h3>
+<pre><code>n  = 12 = 1100
+-n = (two's complement) = 0100
+n &amp; -n = 1100 &amp; 0100 = 0100 = 4
+</code></pre>
+<p><strong>Why it works</strong>: Two's complement of n flips all bits left of the rightmost 1, but keeps that rightmost 1 and the zeros after it unchanged. AND-ing isolates just that single bit. This is invaluable for Fenwick trees and finding the lowest significant difference between numbers.</p>
+<h3 id="clear-the-rightmost-set-bit-n-n-1">Clear the rightmost set bit: <code>n &amp; (n-1)</code></h3>
+<pre><code>n     = 12 = 1100
+n - 1 = 11 = 1011
+n &amp; (n-1) = 1100 &amp; 1011 = 1000 = 8
+</code></pre>
+<p><strong>Why it works</strong>: Subtracting 1 flips the rightmost 1 and sets all bits after it. AND-ing with the original clears that rightmost 1 while preserving everything else. This is the foundation of Brian Kernighan's algorithm.</p>
+<h3 id="brian-kernighans-algorithm-for-counting-set-bits">Brian Kernighan's algorithm for counting set bits</h3>
+<pre><code class="language-cpp">int countSetBits(int n) {
+    int count = 0;
+    while (n) {
+        n = n &amp; (n - 1);  // Clear rightmost set bit
+        count++;
+    }
+    return count;
+}
+</code></pre>
+<p><strong>Time complexity</strong>: O(number of set bits), not O(total bits). For sparse numbers, this is much faster than checking each bit.</p>
+<pre><code>n = 52 = 00110100, counting set bits:
+52 &amp; 51 = 00110100 &amp; 00110011 = 00110000 (count=1)
+48 &amp; 47 = 00110000 &amp; 00101111 = 00100000 (count=2)
+32 &amp; 31 = 00100000 &amp; 00011111 = 00000000 (count=3) ✓
+</code></pre>
+<h3 id="check-if-two-numbers-have-opposite-signs-x-y-0">Check if two numbers have opposite signs: <code>(x ^ y) &lt; 0</code></h3>
+<pre><code>x = 5  (positive): MSB = 0
+y = -3 (negative): MSB = 1
+x ^ y: MSB = 0 ^ 1 = 1 → result is negative → opposite signs!
+</code></pre>
+<h3 id="swap-two-numbers-without-a-temporary-variable">Swap two numbers without a temporary variable</h3>
+<pre><code class="language-cpp">a = a ^ b;    // a now holds a^b
+b = a ^ b;    // b = (a^b)^b = a
+a = a ^ b;    // a = (a^b)^a = b
+</code></pre>
+<p><strong>Edge case</strong>: Never use this when a and b reference the same memory location—the value becomes zero.</p>
+<h3 id="quick-reference-table">Quick reference table</h3>
+<table>
+<thead>
+<tr>
+<th>Trick</th>
+<th>Formula</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Check odd/even</td>
+<td><code>n &amp; 1</code></td>
+<td>1 = odd, 0 = even</td>
+</tr>
+<tr>
+<td>Power of 2</td>
+<td><code>n &gt; 0 &amp;&amp; (n &amp; (n-1)) == 0</code></td>
+<td>Validation</td>
+</tr>
+<tr>
+<td>Get bit i</td>
+<td><code>(n &gt;&gt; i) &amp; 1</code></td>
+<td>Bit extraction</td>
+</tr>
+<tr>
+<td>Set bit i</td>
+<td><code>n \| (1 &lt;&lt; i)</code></td>
+<td>Turn bit on</td>
+</tr>
+<tr>
+<td>Clear bit i</td>
+<td><code>n &amp; ~(1 &lt;&lt; i)</code></td>
+<td>Turn bit off</td>
+</tr>
+<tr>
+<td>Toggle bit i</td>
+<td><code>n ^ (1 &lt;&lt; i)</code></td>
+<td>Flip bit</td>
+</tr>
+<tr>
+<td>Rightmost 1</td>
+<td><code>n &amp; -n</code></td>
+<td>Isolation</td>
+</tr>
+<tr>
+<td>Clear rightmost 1</td>
+<td><code>n &amp; (n-1)</code></td>
+<td>Brian Kernighan</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-3-xor-patterns-and-single-number-problems">Part 3: XOR patterns and single number problems</h2>
+<p>XOR's self-inverse property (<code>a ^ a = 0</code>) enables elegant solutions to finding unique elements.</p>
+<h3 id="single-number-i-one-element-appears-once-others-twice">Single Number I: one element appears once, others twice</h3>
+<p>When all elements except one appear in pairs, XOR-ing everything leaves only the unique element.</p>
+<pre><code class="language-python">def singleNumber(nums):
+    result = 0
+    for num in nums:
+        result ^= num
+    return result
+</code></pre>
+<p><strong>Pattern recognition</strong>: Array with pairs plus one singleton; need O(n) time and O(1) space.</p>
+<h3 id="single-number-ii-one-element-appears-once-others-three-times">Single Number II: one element appears once, others three times</h3>
+<p>XOR doesn't work directly (a ^ a ^ a = a). Instead, count bits at each position modulo 3.</p>
+<pre><code class="language-python">def singleNumberII(nums):
+    result = 0
+    for i in range(32):
+        bit_count = sum((num &gt;&gt; i) &amp; 1 for num in nums)
+        if bit_count % 3:
+            if i == 31:  # Handle negative numbers (sign bit)
+                result -= (1 &lt;&lt; i)
+            else:
+                result |= (1 &lt;&lt; i)
+    return result
+</code></pre>
+<p><strong>Why it works</strong>: For each bit position, if the unique number has that bit set, the count mod 3 will be 1. Otherwise, it's 0.</p>
+<p>An elegant <strong>state machine approach</strong> uses two variables to track bit states:</p>
+<pre><code class="language-python">def singleNumberII(nums):
+    ones, twos = 0, 0
+    for num in nums:
+        ones = (ones ^ num) &amp; ~twos
+        twos = (twos ^ num) &amp; ~ones
+    return ones
+</code></pre>
+<h3 id="single-number-iii-two-elements-appear-once-others-twice">Single Number III: two elements appear once, others twice</h3>
+<p>XOR-ing everything gives <code>a ^ b</code> (the two unique numbers combined). Find a bit where they differ, then partition the array.</p>
+<pre><code class="language-python">def singleNumberIII(nums):
+    xor_sum = 0
+    for num in nums:
+        xor_sum ^= num
+
+    # Find rightmost bit where a and b differ
+    diff_bit = xor_sum &amp; -xor_sum
+
+    a, b = 0, 0
+    for num in nums:
+        if num &amp; diff_bit:
+            a ^= num
+        else:
+            b ^= num
+    return [a, b]
+</code></pre>
+<p><strong>Why it works</strong>: Since a ≠ b, at least one bit differs. Partitioning by this bit puts a and b in different groups, while pairs still cancel within each group.</p>
+<h3 id="xor-of-all-numbers-from-1-to-n-in-o1">XOR of all numbers from 1 to n in O(1)</h3>
+<p>A remarkable pattern emerges:</p>
+<pre><code>n % 4 == 0  →  result = n
+n % 4 == 1  →  result = 1
+n % 4 == 2  →  result = n + 1
+n % 4 == 3  →  result = 0
+</code></pre>
+<pre><code class="language-python">def xorFrom1ToN(n):
+    mod = n % 4
+    if mod == 0: return n
+    if mod == 1: return 1
+    if mod == 2: return n + 1
+    return 0
+</code></pre>
+<p>To compute XOR from L to R: <code>xorFrom1ToN(R) ^ xorFrom1ToN(L - 1)</code></p>
+<hr>
+<h2 id="part-4-subset-enumeration-with-bitmasks">Part 4: Subset enumeration with bitmasks</h2>
+<p>A bitmask is an integer where each bit represents whether an element is included (1) or excluded (0). For a set of n elements, there are 2^n possible subsets, represented by integers 0 to 2^n - 1.</p>
+<h3 id="generating-all-subsets-of-a-set">Generating all subsets of a set</h3>
+<pre><code class="language-cpp">void generateAllSubsets(int n) {
+    for (int mask = 0; mask &lt; (1 &lt;&lt; n); mask++) {
+        vector&lt;int&gt; subset;
+        for (int i = 0; i &lt; n; i++) {
+            if (mask &amp; (1 &lt;&lt; i)) {
+                subset.push_back(i);  // Element i is included
+            }
+        }
+        // Process subset
+    }
+}
+</code></pre>
+<p><strong>Binary as subset indicator</strong>:</p>
+<pre><code>Set A = {a, b, c}  →  n=3, so 2^3 = 8 subsets
+
+Mask  Binary  Subset
+0     000     {}
+1     001     {a}
+2     010     {b}
+3     011     {a,b}
+4     100     {c}
+5     101     {a,c}
+6     110     {b,c}
+7     111     {a,b,c}
+</code></pre>
+<h3 id="iterating-all-subsets-of-a-given-mask">Iterating all subsets of a given mask</h3>
+<p>To enumerate all submasks of a mask (essential for bitmask DP transitions):</p>
+<pre><code class="language-cpp">for (int s = mask; s &gt; 0; s = (s - 1) &amp; mask) {
+    // s is a non-empty submask of mask
+}
+</code></pre>
+<p><strong>Why <code>(s - 1) &amp; mask</code> works</strong>: Subtracting 1 clears the rightmost set bit and sets all bits to its right. AND-ing with mask filters out bits not in the original mask, giving the next smaller submask.</p>
+<pre><code>mask = 13 (1101)
+s = 13 (1101), s-1 = 12, (s-1) &amp; mask = 12 (1100)
+s = 12 (1100), s-1 = 11, (s-1) &amp; mask = 9  (1001)
+s = 9  (1001), s-1 = 8,  (s-1) &amp; mask = 8  (1000)
+s = 8  (1000), s-1 = 7,  (s-1) &amp; mask = 5  (0101)
+s = 5  (0101), s-1 = 4,  (s-1) &amp; mask = 4  (0100)
+s = 4  (0100), s-1 = 3,  (s-1) &amp; mask = 1  (0001)
+s = 1  (0001), s-1 = 0,  (s-1) &amp; mask = 0  (stop)
+</code></pre>
+<p><strong>Total complexity</strong>: O(3^n) when iterating all masks with their submasks (each bit has 3 states: not in mask, in mask but not submask, in both).</p>
+<h3 id="gospers-hack-iterate-subsets-of-exactly-size-k">Gosper's hack: iterate subsets of exactly size k</h3>
+<p>To generate all n-choose-k combinations efficiently:</p>
+<pre><code class="language-cpp">void gospersHack(int n, int k) {
+    int mask = (1 &lt;&lt; k) - 1;  // Start with k rightmost bits set
+    while (mask &lt; (1 &lt;&lt; n)) {
+        // Process current mask (has exactly k bits set)
+
+        int c = mask &amp; -mask;           // Rightmost set bit
+        int r = mask + c;               // Carry the bit
+        mask = (((r ^ mask) &gt;&gt; 2) / c) | r;
+    }
+}
+</code></pre>
+<p><strong>Time complexity</strong>: O(C(n,k)) — iterates through exactly the number of k-subsets.</p>
+<hr>
+<h2 id="part-5-bitmask-dynamic-programming">Part 5: Bitmask dynamic programming</h2>
+<p>When a problem involves subsets of a small set (typically n ≤ 20), bitmask DP compresses exponential state spaces into manageable O(2^n) or O(n × 2^n) solutions.</p>
+<h3 id="when-to-use-bitmask-dp">When to use bitmask DP</h3>
+<p>Look for these signals: the problem involves permutations or subsets, the constraint n ≤ 20 appears, you need to track "which elements are used/visited," or you're converting an O(n!) brute force to something tractable.</p>
+<h3 id="state-representation-patterns">State representation patterns</h3>
+<p><strong>Single dimension</strong>: <code>dp[mask]</code> = optimal value when elements in mask are processed. Used for partition problems, subset sum variants.</p>
+<p><strong>Two dimensions</strong>: <code>dp[mask][i]</code> = optimal value when mask elements are processed and last element is i. Used for TSP, Hamiltonian paths, sequential selection.</p>
+<h3 id="bitmask-dp-template-for-tsp-style-problems">Bitmask DP template for TSP-style problems</h3>
+<pre><code class="language-cpp">const int INF = 1e9;
+int n, cost[20][20];
+int dp[1 &lt;&lt; 20][20];
+
+int solve() {
+    memset(dp, 0x3f, sizeof(dp));
+    dp[1][0] = 0;  // Start at node 0
+
+    for (int mask = 1; mask &lt; (1 &lt;&lt; n); mask++) {
+        for (int u = 0; u &lt; n; u++) {
+            if (!(mask &amp; (1 &lt;&lt; u))) continue;  // u must be in mask
+            if (dp[mask][u] &gt;= INF) continue;
+
+            for (int v = 0; v &lt; n; v++) {
+                if (mask &amp; (1 &lt;&lt; v)) continue;  // v must not be in mask
+                int newMask = mask | (1 &lt;&lt; v);
+                dp[newMask][v] = min(dp[newMask][v], dp[mask][u] + cost[u][v]);
+            }
+        }
+    }
+
+    int ans = INF;
+    int fullMask = (1 &lt;&lt; n) - 1;
+    for (int i = 0; i &lt; n; i++) {
+        ans = min(ans, dp[fullMask][i]);
+    }
+    return ans;
+}
+</code></pre>
+<p><strong>Time complexity</strong>: O(n² × 2^n), <strong>Space complexity</strong>: O(n × 2^n)</p>
+<h3 id="subset-dp-with-o3n-transitions">Subset DP with O(3^n) transitions</h3>
+<p>For problems like "partition into two non-empty subsets":</p>
+<pre><code class="language-cpp">for (int mask = 1; mask &lt; (1 &lt;&lt; n); mask++) {
+    for (int sub = mask; sub &gt; 0; sub = (sub - 1) &amp; mask) {
+        int complement = mask ^ sub;
+        dp[mask] = min(dp[mask], dp[sub] + dp[complement]);
+    }
+}
+</code></pre>
+<hr>
+<h2 id="part-6-bit-manipulation-with-tries">Part 6: Bit manipulation with tries</h2>
+<p>Binary tries enable O(log MAX_VALUE) XOR queries, essential for maximum XOR problems.</p>
+<h3 id="xor-trie-for-maximum-xor-pair">XOR trie for maximum XOR pair</h3>
+<p>Store numbers as 32-bit paths in a trie. To maximize XOR with a query number, greedily traverse toward opposite bits.</p>
+<pre><code class="language-cpp">class TrieNode {
+public:
+    TrieNode* children[2];
+    TrieNode() { children[0] = children[1] = nullptr; }
+};
+
+class XorTrie {
+    TrieNode* root;
+    const int BITS = 31;
+
+public:
+    XorTrie() { root = new TrieNode(); }
+
+    void insert(int num) {
+        TrieNode* node = root;
+        for (int i = BITS; i &gt;= 0; i--) {
+            int bit = (num &gt;&gt; i) &amp; 1;
+            if (!node-&gt;children[bit])
+                node-&gt;children[bit] = new TrieNode();
+            node = node-&gt;children[bit];
+        }
+    }
+
+    int findMaxXOR(int num) {
+        TrieNode* node = root;
+        int maxXOR = 0;
+        for (int i = BITS; i &gt;= 0; i--) {
+            int bit = (num &gt;&gt; i) &amp; 1;
+            int opposite = 1 - bit;
+            if (node-&gt;children[opposite]) {
+                maxXOR |= (1 &lt;&lt; i);
+                node = node-&gt;children[opposite];
+            } else {
+                node = node-&gt;children[bit];
+            }
+        }
+        return maxXOR;
+    }
+};
+</code></pre>
+<p><strong>Why greedy works</strong>: XOR produces 1 when bits differ. By always trying the opposite bit at each level, we maximize the result from the most significant bit down.</p>
+<hr>
+<h2 id="part-7-arithmetic-with-bits">Part 7: Arithmetic with bits</h2>
+<h3 id="addition-without-the-operator">Addition without the + operator</h3>
+<p>XOR computes the sum ignoring carries; AND with shift computes the carry. Repeat until no carry remains.</p>
+<pre><code class="language-cpp">int add(int a, int b) {
+    while (b != 0) {
+        int carry = (a &amp; b) &lt;&lt; 1;
+        a = a ^ b;
+        b = carry;
+    }
+    return a;
+}
+</code></pre>
+<p><strong>Binary walkthrough for 5 + 3:</strong></p>
+<pre><code>a=0101, b=0011
+  XOR = 0110 (sum without carry)
+  Carry = (0101 &amp; 0011) &lt;&lt; 1 = 0010
+
+a=0110, b=0010
+  XOR = 0100
+  Carry = 0100
+
+a=0100, b=0100
+  XOR = 0000
+  Carry = 1000
+
+a=0000, b=1000
+  XOR = 1000 = 8 ✓
+  Carry = 0 → done
+</code></pre>
+<h3 id="gray-code-generation">Gray code generation</h3>
+<p>Gray code sequences have the property that adjacent codes differ by exactly one bit. The conversion is elegant: <code>G(n) = n ^ (n &gt;&gt; 1)</code>.</p>
+<pre><code class="language-cpp">vector&lt;int&gt; grayCode(int n) {
+    vector&lt;int&gt; result;
+    for (int i = 0; i &lt; (1 &lt;&lt; n); i++) {
+        result.push_back(i ^ (i &gt;&gt; 1));
+    }
+    return result;
+}
+</code></pre>
+<hr>
+<h2 id="part-8-curated-problem-list-100-problems">Part 8: Curated problem list (100+ problems)</h2>
+<h3 id="leetcode-fundamentals-easy">LeetCode fundamentals (Easy)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Number</th>
+<th>Link</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Number of 1 Bits</td>
+<td>191</td>
+<td>https://leetcode.com/problems/number-of-1-bits/</td>
+</tr>
+<tr>
+<td>Counting Bits</td>
+<td>338</td>
+<td>https://leetcode.com/problems/counting-bits/</td>
+</tr>
+<tr>
+<td>Power of Two</td>
+<td>231</td>
+<td>https://leetcode.com/problems/power-of-two/</td>
+</tr>
+<tr>
+<td>Reverse Bits</td>
+<td>190</td>
+<td>https://leetcode.com/problems/reverse-bits/</td>
+</tr>
+<tr>
+<td>Single Number</td>
+<td>136</td>
+<td>https://leetcode.com/problems/single-number/</td>
+</tr>
+<tr>
+<td>Missing Number</td>
+<td>268</td>
+<td>https://leetcode.com/problems/missing-number/</td>
+</tr>
+<tr>
+<td>Complement of Base 10 Integer</td>
+<td>1009</td>
+<td>https://leetcode.com/problems/complement-of-base-10-integer/</td>
+</tr>
+<tr>
+<td>Hamming Distance</td>
+<td>461</td>
+<td>https://leetcode.com/problems/hamming-distance/</td>
+</tr>
+<tr>
+<td>XOR Operation in an Array</td>
+<td>1486</td>
+<td>https://leetcode.com/problems/xor-operation-in-an-array/</td>
+</tr>
+<tr>
+<td>Decode XORed Array</td>
+<td>1720</td>
+<td>https://leetcode.com/problems/decode-xored-array/</td>
+</tr>
+<tr>
+<td>Minimum Bit Flips to Convert Number</td>
+<td>2220</td>
+<td>https://leetcode.com/problems/minimum-bit-flips-to-convert-number/</td>
+</tr>
+</tbody>
+</table>
+<h3 id="leetcode-xor-and-bit-patterns-medium">LeetCode XOR and bit patterns (Medium)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Number</th>
+<th>Link</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Single Number II</td>
+<td>137</td>
+<td>https://leetcode.com/problems/single-number-ii/</td>
+</tr>
+<tr>
+<td>Single Number III</td>
+<td>260</td>
+<td>https://leetcode.com/problems/single-number-iii/</td>
+</tr>
+<tr>
+<td>Sum of Two Integers</td>
+<td>371</td>
+<td>https://leetcode.com/problems/sum-of-two-integers/</td>
+</tr>
+<tr>
+<td>Divide Two Integers</td>
+<td>29</td>
+<td>https://leetcode.com/problems/divide-two-integers/</td>
+</tr>
+<tr>
+<td>Gray Code</td>
+<td>89</td>
+<td>https://leetcode.com/problems/gray-code/</td>
+</tr>
+<tr>
+<td>UTF-8 Validation</td>
+<td>393</td>
+<td>https://leetcode.com/problems/utf-8-validation/</td>
+</tr>
+<tr>
+<td>Maximum Product of Word Lengths</td>
+<td>318</td>
+<td>https://leetcode.com/problems/maximum-product-of-word-lengths/</td>
+</tr>
+<tr>
+<td>Total Hamming Distance</td>
+<td>477</td>
+<td>https://leetcode.com/problems/total-hamming-distance/</td>
+</tr>
+<tr>
+<td>Maximum XOR of Two Numbers in Array</td>
+<td>421</td>
+<td>https://leetcode.com/problems/maximum-xor-of-two-numbers-in-an-array/</td>
+</tr>
+<tr>
+<td>XOR Queries of a Subarray</td>
+<td>1310</td>
+<td>https://leetcode.com/problems/xor-queries-of-a-subarray/</td>
+</tr>
+<tr>
+<td>Count Triplets That Can Form Two Arrays of Equal XOR</td>
+<td>1442</td>
+<td>https://leetcode.com/problems/count-triplets-that-can-form-two-arrays-of-equal-xor/</td>
+</tr>
+<tr>
+<td>Decode XORed Permutation</td>
+<td>1734</td>
+<td>https://leetcode.com/problems/decode-xored-permutation/</td>
+</tr>
+<tr>
+<td>Find the Duplicate Number</td>
+<td>287</td>
+<td>https://leetcode.com/problems/find-the-duplicate-number/</td>
+</tr>
+<tr>
+<td>Find All Duplicates in an Array</td>
+<td>442</td>
+<td>https://leetcode.com/problems/find-all-duplicates-in-an-array/</td>
+</tr>
+</tbody>
+</table>
+<h3 id="leetcode-subsets-and-bitmask-dp-medium-hard">LeetCode subsets and bitmask DP (Medium-Hard)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Difficulty</th>
+<th>Link</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Subsets</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/subsets/</td>
+</tr>
+<tr>
+<td>Subsets II</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/subsets-ii/</td>
+</tr>
+<tr>
+<td>Partition to K Equal Sum Subsets</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/partition-to-k-equal-sum-subsets/</td>
+</tr>
+<tr>
+<td>Can I Win</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/can-i-win/</td>
+</tr>
+<tr>
+<td>Beautiful Arrangement</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/beautiful-arrangement/</td>
+</tr>
+<tr>
+<td>Matchsticks to Square</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/matchsticks-to-square/</td>
+</tr>
+<tr>
+<td>Minimum Number of Work Sessions</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/minimum-number-of-work-sessions-to-finish-the-tasks/</td>
+</tr>
+<tr>
+<td>Shortest Path Visiting All Nodes</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/shortest-path-visiting-all-nodes/</td>
+</tr>
+<tr>
+<td>Number of Ways to Wear Different Hats</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/number-of-ways-to-wear-different-hats-to-each-other/</td>
+</tr>
+<tr>
+<td>Find Minimum Time to Finish All Jobs</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/find-minimum-time-to-finish-all-jobs/</td>
+</tr>
+<tr>
+<td>Maximum Students Taking Exam</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/maximum-students-taking-exam/</td>
+</tr>
+<tr>
+<td>Parallel Courses II</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/parallel-courses-ii/</td>
+</tr>
+<tr>
+<td>Stickers to Spell Word</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/stickers-to-spell-word/</td>
+</tr>
+<tr>
+<td>Smallest Sufficient Team</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/smallest-sufficient-team/</td>
+</tr>
+<tr>
+<td>Maximum XOR With an Element From Array</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/maximum-xor-with-an-element-from-array/</td>
+</tr>
+</tbody>
+</table>
+<h3 id="cses-introductory-and-bitwise-section">CSES introductory and bitwise section</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Category</th>
+<th>Link</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Weird Algorithm</td>
+<td>Intro</td>
+<td>https://cses.fi/problemset/task/1068</td>
+</tr>
+<tr>
+<td>Bit Strings</td>
+<td>Intro</td>
+<td>https://cses.fi/problemset/task/1617</td>
+</tr>
+<tr>
+<td>Two Sets</td>
+<td>Intro</td>
+<td>https://cses.fi/problemset/task/1092</td>
+</tr>
+<tr>
+<td>Apple Division</td>
+<td>Intro</td>
+<td>https://cses.fi/problemset/task/1623</td>
+</tr>
+<tr>
+<td>Gray Code</td>
+<td>Intro</td>
+<td>https://cses.fi/problemset/task/2205</td>
+</tr>
+<tr>
+<td>Missing Number</td>
+<td>Intro</td>
+<td>https://cses.fi/problemset/task/1083</td>
+</tr>
+<tr>
+<td>Counting Bits</td>
+<td>Bitwise</td>
+<td>https://cses.fi/problemset/task/1146</td>
+</tr>
+<tr>
+<td>Maximum Xor Subarray</td>
+<td>Bitwise</td>
+<td>https://cses.fi/problemset/task/1655</td>
+</tr>
+<tr>
+<td>Maximum Xor Subset</td>
+<td>Bitwise</td>
+<td>https://cses.fi/problemset/task/3191</td>
+</tr>
+<tr>
+<td>Number of Subset Xors</td>
+<td>Bitwise</td>
+<td>https://cses.fi/problemset/task/3211</td>
+</tr>
+<tr>
+<td>K Subset Xors</td>
+<td>Bitwise</td>
+<td>https://cses.fi/problemset/task/3192</td>
+</tr>
+<tr>
+<td>All Subarray Xors</td>
+<td>Bitwise</td>
+<td>https://cses.fi/problemset/task/3233</td>
+</tr>
+<tr>
+<td>Xor Pyramid Peak</td>
+<td>Bitwise</td>
+<td>https://cses.fi/problemset/task/2419</td>
+</tr>
+<tr>
+<td>SOS Bit Problem</td>
+<td>Bitwise</td>
+<td>https://cses.fi/problemset/task/1654</td>
+</tr>
+<tr>
+<td>And Subset Count</td>
+<td>Bitwise</td>
+<td>https://cses.fi/problemset/task/3141</td>
+</tr>
+<tr>
+<td>Range Xor Queries</td>
+<td>Range</td>
+<td>https://cses.fi/problemset/task/1650</td>
+</tr>
+</tbody>
+</table>
+<h3 id="cses-bitmask-dp">CSES bitmask DP</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Link</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Hamiltonian Flights</td>
+<td>https://cses.fi/problemset/task/1690</td>
+</tr>
+<tr>
+<td>Elevator Rides</td>
+<td>https://cses.fi/problemset/task/1653</td>
+</tr>
+<tr>
+<td>Counting Tilings</td>
+<td>https://cses.fi/problemset/task/2181</td>
+</tr>
+</tbody>
+</table>
+<h3 id="atcoder-dp-contest">AtCoder DP contest</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Link</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Matching (dp_o)</td>
+<td>https://atcoder.jp/contests/dp/tasks/dp_o</td>
+</tr>
+<tr>
+<td>Grouping (dp_u)</td>
+<td>https://atcoder.jp/contests/dp/tasks/dp_u</td>
+</tr>
+</tbody>
+</table>
+<h3 id="codeforces-by-rating-1200-1500-beginner">Codeforces by rating (1200-1500, Beginner)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Rating</th>
+<th>Link</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Petr and a Combination Lock</td>
+<td>1200</td>
+<td>https://codeforces.com/problemset/problem/1097/B</td>
+</tr>
+<tr>
+<td>Rock and Lever</td>
+<td>1200</td>
+<td>https://codeforces.com/problemset/problem/1420/B</td>
+</tr>
+<tr>
+<td>AND 0, Sum Big</td>
+<td>1200</td>
+<td>https://codeforces.com/problemset/problem/1514/B</td>
+</tr>
+<tr>
+<td>Bits</td>
+<td>1400</td>
+<td>https://codeforces.com/problemset/problem/484/A</td>
+</tr>
+<tr>
+<td>Short Program</td>
+<td>1400</td>
+<td>https://codeforces.com/problemset/problem/878/A</td>
+</tr>
+</tbody>
+</table>
+<h3 id="codeforces-by-rating-1500-1800-intermediate">Codeforces by rating (1500-1800, Intermediate)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Rating</th>
+<th>Link</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AND, OR and square sum</td>
+<td>1500</td>
+<td>https://codeforces.com/problemset/problem/1368/D</td>
+</tr>
+<tr>
+<td>Dima and a Bad XOR</td>
+<td>1500</td>
+<td>https://codeforces.com/problemset/problem/1151/B</td>
+</tr>
+<tr>
+<td>Little Girl and Maximum XOR</td>
+<td>1700</td>
+<td>https://codeforces.com/problemset/problem/276/D</td>
+</tr>
+<tr>
+<td>Take a Guess</td>
+<td>1700</td>
+<td>https://codeforces.com/problemset/problem/1492/D</td>
+</tr>
+<tr>
+<td>Don't Blame Me</td>
+<td>1700</td>
+<td>https://codeforces.com/problemset/problem/1829/H</td>
+</tr>
+<tr>
+<td>Baby Ehab Partitions Again</td>
+<td>1700</td>
+<td>https://codeforces.com/problemset/problem/1516/C</td>
+</tr>
+<tr>
+<td>Jon Snow and His Favorite Number</td>
+<td>1800</td>
+<td>https://codeforces.com/problemset/problem/768/C</td>
+</tr>
+</tbody>
+</table>
+<h3 id="codeforces-by-rating-1800-2100-advanced">Codeforces by rating (1800-2100, Advanced)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Rating</th>
+<th>Link</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fish</td>
+<td>1900</td>
+<td>https://codeforces.com/problemset/problem/16/E</td>
+</tr>
+<tr>
+<td>Ehab and the Expected XOR Problem</td>
+<td>1900</td>
+<td>https://codeforces.com/problemset/problem/1174/D</td>
+</tr>
+<tr>
+<td>XOR and Favorite Number</td>
+<td>2000</td>
+<td>https://codeforces.com/problemset/problem/617/E</td>
+</tr>
+<tr>
+<td>Little Pony and Harmony Chest</td>
+<td>2000</td>
+<td>https://codeforces.com/problemset/problem/453/B</td>
+</tr>
+<tr>
+<td>Square Subsets</td>
+<td>2000</td>
+<td>https://codeforces.com/problemset/problem/895/C</td>
+</tr>
+<tr>
+<td>Playlist for Polycarp (hard)</td>
+<td>2100</td>
+<td>https://codeforces.com/problemset/problem/1185/G2</td>
+</tr>
+</tbody>
+</table>
+<h3 id="codeforces-by-rating-2100-expert">Codeforces by rating (2100+, Expert)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Rating</th>
+<th>Link</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Compatible Numbers</td>
+<td>2200</td>
+<td>https://codeforces.com/problemset/problem/165/E</td>
+</tr>
+<tr>
+<td>Keyboard Purchase</td>
+<td>2200</td>
+<td>https://codeforces.com/problemset/problem/1238/E</td>
+</tr>
+<tr>
+<td>Marbles</td>
+<td>2200</td>
+<td>https://codeforces.com/problemset/problem/1215/E</td>
+</tr>
+<tr>
+<td>Make it One</td>
+<td>2200</td>
+<td>https://codeforces.com/problemset/problem/1043/F</td>
+</tr>
+<tr>
+<td>Team Building</td>
+<td>2300</td>
+<td>https://codeforces.com/problemset/problem/1316/E</td>
+</tr>
+<tr>
+<td>Professional Layer</td>
+<td>2800</td>
+<td>https://codeforces.com/problemset/problem/1103/D</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="conclusion-developing-bit-manipulation-intuition">Conclusion: Developing bit manipulation intuition</h2>
+<p>Mastering bit manipulation requires shifting your mental model from decimal arithmetic to binary patterns. The key insights that unlock most problems:</p>
+<p><strong>XOR is your most versatile tool.</strong> Its self-inverse property (<code>a ^ a = 0</code>) solves finding unique elements, its associative property enables range XOR in O(1), and pairing it with tries solves maximum XOR problems efficiently.</p>
+<p><strong>Bitmasks encode subsets as integers.</strong> When n ≤ 20, you can enumerate all 2^n subsets, iterate submasks with <code>(s-1) &amp; mask</code>, or use Gosper's hack for k-sized subsets. Bitmask DP transforms O(n!) problems into O(n × 2^n).</p>
+<p><strong>The essential tricks are few but powerful.</strong> <code>n &amp; (n-1)</code> clears the rightmost bit (enabling efficient bit counting), <code>n &amp; -n</code> isolates it (useful for Fenwick trees and partitioning), and <code>n ^ (n &gt;&gt; 1)</code> generates Gray codes.</p>
+<p>Practice the curated problems systematically: start with the easy LeetCode problems to internalize the basics, progress through CSES for structured learning, and tackle Codeforces problems to handle the full complexity of competition-level bit manipulation. Within weeks of focused practice, thinking in bits will become natural, and you'll recognize bit manipulation opportunities that others miss.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="lists/11-the-complete-guide-to-bit-manipulation-mastery.html">Mark as read</button></div>
+<nav class="band pn"><a href="10-the-complete-guide-to-greedy-algorithms-building-intuition-and-mastering-patterns.html"><span>Previous</span>Time: O(n log n), Space: O(n)</a><a href="12-the-complete-guide-to-segment-trees-from-fundamentals-to-competition-mastery.html"><span>Next</span>12. The Complete Guide to Segment Trees - From Fundamentals to Competition Mastery</a></nav>
+<script src="../lib.js"></script>
+</body></html>

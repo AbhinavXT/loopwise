@@ -1,0 +1,1318 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>12. The Complete Guide to Segment Trees - From Fundamentals to Competition Mastery</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../../practice/">Practice</a><a href="../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / Pattern guides and checklists / Guides</p><h1>12. The Complete Guide to Segment Trees - From Fundamentals to Competition Mastery</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: list
+tags: []</p>
+<hr>
+<p><strong>Segment trees are the Swiss Army knife of competitive programming range queries.</strong> This data structure enables O(log n) queries and updates on array ranges—transforming problems that would require O(n) per operation into elegant logarithmic solutions. Whether you're counting inversions, finding maximum subarray sums, or handling complex lazy updates, mastering segment trees unlocks an entire class of algorithmic problems.</p>
+<p>This guide builds intuition from the ground up, explains why each technique works, provides battle-tested templates, and curates <strong>100+ problems</strong> from LeetCode, CSES, and Codeforces sorted by difficulty.</p>
+<hr>
+<h2 id="part-1-understanding-segment-trees-from-first-principles">Part 1: Understanding segment trees from first principles</h2>
+<h3 id="the-core-insight-divide-and-conquer-on-intervals">The core insight: divide and conquer on intervals</h3>
+<p>A segment tree recursively divides an array into halves, storing precomputed information at each level. For an array <code>[1, 3, 5, 7, 9, 11]</code>, the tree structure looks like this:</p>
+<pre><code>                    [0,5]: 36 (sum)
+                   /              \
+           [0,2]: 9               [3,5]: 27
+          /       \              /        \
+      [0,1]: 4   [2,2]: 5    [3,4]: 16   [5,5]: 11
+      /    \                  /    \
+  [0]: 1  [1]: 3          [3]: 7  [4]: 9
+</code></pre>
+<p><strong>Why this works:</strong> Any range query [L, R] can be decomposed into at most O(log n) precomputed segments. When querying [1, 4], we combine [1,1] + [2,2] + [3,4] = 3 + 5 + 16 = 24.</p>
+<p><strong>The key invariant:</strong> Each node stores the answer for its entire range. Parent nodes combine children using an associative merge function (sum, min, max, GCD, etc.).</p>
+<h3 id="array-representation-fitting-a-tree-into-linear-memory">Array representation: fitting a tree into linear memory</h3>
+<p>Instead of pointers, we store the tree in an array where:</p>
+<ul>
+<li><strong>Root</strong> is at index 1</li>
+<li><strong>Left child</strong> of node <code>i</code> is at <code>2*i</code></li>
+<li><strong>Right child</strong> of node <code>i</code> is at <code>2*i + 1</code></li>
+<li><strong>Parent</strong> of node <code>i</code> is at <code>i/2</code></li>
+</ul>
+<p><strong>Memory requirement:</strong> A segment tree needs <strong>4n</strong> nodes for safety (to handle non-power-of-2 sizes), though exactly <strong>2n</strong> suffices for iterative implementations. For n = 10^5, allocate <code>int tree[400005]</code>.</p>
+<h3 id="the-three-fundamental-operations">The three fundamental operations</h3>
+<p><strong>Building</strong> (O(n)): Recursively construct bottom-up, with leaves holding array values and internal nodes merging children.</p>
+<p><strong>Point Update</strong> (O(log n)): Traverse from root to the target leaf, then propagate changes back up.</p>
+<p><strong>Range Query</strong> (O(log n)): Recursively decompose [L, R] into at most 2·log(n) disjoint tree nodes.</p>
+<hr>
+<h2 id="part-2-basic-segment-tree-implementations">Part 2: Basic segment tree implementations</h2>
+<h3 id="template-1-range-sum-with-point-updates">Template 1: Range Sum with Point Updates</h3>
+<pre><code class="language-cpp">const int MAXN = 100005;
+int n;
+int tree[4 * MAXN];
+int arr[MAXN];
+
+// Build the tree from array arr
+void build(int node, int start, int end) {
+    if (start == end) {
+        tree[node] = arr[start];  // Leaf node
+    } else {
+        int mid = (start + end) / 2;
+        build(2*node, start, mid);           // Build left child
+        build(2*node+1, mid+1, end);         // Build right child
+        tree[node] = tree[2*node] + tree[2*node+1];  // Merge
+    }
+}
+
+// Update arr[idx] to val
+void update(int node, int start, int end, int idx, int val) {
+    if (start == end) {
+        arr[idx] = val;
+        tree[node] = val;
+    } else {
+        int mid = (start + end) / 2;
+        if (idx &lt;= mid) {
+            update(2*node, start, mid, idx, val);
+        } else {
+            update(2*node+1, mid+1, end, idx, val);
+        }
+        tree[node] = tree[2*node] + tree[2*node+1];  // Re-merge after update
+    }
+}
+
+// Query sum of [l, r]
+int query(int node, int start, int end, int l, int r) {
+    if (r &lt; start || end &lt; l) {
+        return 0;  // Out of range - return identity element
+    }
+    if (l &lt;= start &amp;&amp; end &lt;= r) {
+        return tree[node];  // Completely inside query range
+    }
+    int mid = (start + end) / 2;
+    int leftSum = query(2*node, start, mid, l, r);
+    int rightSum = query(2*node+1, mid+1, end, l, r);
+    return leftSum + rightSum;
+}
+</code></pre>
+<h3 id="template-2-range-minimum-query-rmq">Template 2: Range Minimum Query (RMQ)</h3>
+<p>The only change is the merge function and identity element:</p>
+<pre><code class="language-cpp">void build(int node, int start, int end) {
+    if (start == end) {
+        tree[node] = arr[start];
+    } else {
+        int mid = (start + end) / 2;
+        build(2*node, start, mid);
+        build(2*node+1, mid+1, end);
+        tree[node] = min(tree[2*node], tree[2*node+1]);  // MIN instead of +
+    }
+}
+
+int query(int node, int start, int end, int l, int r) {
+    if (r &lt; start || end &lt; l) return INT_MAX;  // Identity for min
+    if (l &lt;= start &amp;&amp; end &lt;= r) return tree[node];
+    int mid = (start + end) / 2;
+    return min(query(2*node, start, mid, l, r),
+               query(2*node+1, mid+1, end, l, r));
+}
+</code></pre>
+<h3 id="choosing-the-merge-function">Choosing the merge function</h3>
+<p>The merge function must be <strong>associative</strong>: f(f(a,b), c) = f(a, f(b,c)). Common choices:</p>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Merge Function</th>
+<th>Identity Element</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sum</td>
+<td><code>a + b</code></td>
+<td>0</td>
+</tr>
+<tr>
+<td>Product</td>
+<td><code>a * b</code></td>
+<td>1</td>
+</tr>
+<tr>
+<td>Minimum</td>
+<td><code>min(a, b)</code></td>
+<td>INT_MAX</td>
+</tr>
+<tr>
+<td>Maximum</td>
+<td><code>max(a, b)</code></td>
+<td>INT_MIN</td>
+</tr>
+<tr>
+<td>GCD</td>
+<td><code>gcd(a, b)</code></td>
+<td>0</td>
+</tr>
+<tr>
+<td>XOR</td>
+<td><code>a ^ b</code></td>
+<td>0</td>
+</tr>
+<tr>
+<td>AND</td>
+<td><code>a &amp; b</code></td>
+<td>~0 (all 1s)</td>
+</tr>
+<tr>
+<td>OR</td>
+<td><code>a \| b</code></td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-3-lazy-propagation-for-range-updates">Part 3: Lazy propagation for range updates</h2>
+<h3 id="why-lazy-propagation-is-essential">Why lazy propagation is essential</h3>
+<p>Without lazy propagation, updating a range [L, R] requires O(R-L+1) individual updates. <strong>Lazy propagation defers updates</strong>: instead of modifying all leaves immediately, we store "pending operations" at ancestor nodes and only push them down when needed.</p>
+<p><strong>The mental model:</strong> Think of lazy values as "IOUs"—promises to update children later. When we finally visit a node, we first "cash in" any IOUs from ancestors before proceeding.</p>
+<h3 id="the-push-down-mechanism-visualized">The push-down mechanism visualized</h3>
+<p>Consider adding +5 to range [0, 3] in an 8-element tree:</p>
+<pre><code>Before:                          After update [0,3] with lazy:
+       [0-7]                            [0-7]
+      /      \                         /      \
+   [0-3]    [4-7]                 [0-3]      [4-7]
+                                lazy:+5
+
+When querying [1,1], we push down:
+       [0-7]                     
+      /      \                   
+   [0-3]    [4-7]   →   [0-1]lazy:+5  [2-3]lazy:+5  [4-7]
+  lazy:+5
+</code></pre>
+<p>The lazy value propagates downward only when we need to access children.</p>
+<h3 id="template-3-lazy-propagation-range-add-range-sum">Template 3: Lazy Propagation (Range Add, Range Sum)</h3>
+<pre><code class="language-cpp">const int MAXN = 100005;
+long long tree[4 * MAXN];
+long long lazy[4 * MAXN];
+
+// Push lazy value to children
+void push(int node, int start, int end) {
+    if (lazy[node] != 0) {
+        int mid = (start + end) / 2;
+        // Update children's values
+        tree[2*node] += lazy[node] * (mid - start + 1);
+        tree[2*node+1] += lazy[node] * (end - mid);
+        // Transfer lazy to children
+        lazy[2*node] += lazy[node];
+        lazy[2*node+1] += lazy[node];
+        // Clear current lazy
+        lazy[node] = 0;
+    }
+}
+
+// Add val to all elements in [l, r]
+void updateRange(int node, int start, int end, int l, int r, long long val) {
+    if (r &lt; start || end &lt; l) return;  // Out of range
+
+    if (l &lt;= start &amp;&amp; end &lt;= r) {      // Completely inside
+        tree[node] += val * (end - start + 1);
+        lazy[node] += val;
+        return;
+    }
+
+    push(node, start, end);  // Push before going to children
+    int mid = (start + end) / 2;
+    updateRange(2*node, start, mid, l, r, val);
+    updateRange(2*node+1, mid+1, end, l, r, val);
+    tree[node] = tree[2*node] + tree[2*node+1];
+}
+
+// Query sum of [l, r]
+long long queryRange(int node, int start, int end, int l, int r) {
+    if (r &lt; start || end &lt; l) return 0;
+
+    if (l &lt;= start &amp;&amp; end &lt;= r) return tree[node];
+
+    push(node, start, end);  // Push before going to children
+    int mid = (start + end) / 2;
+    return queryRange(2*node, start, mid, l, r) +
+           queryRange(2*node+1, mid+1, end, l, r);
+}
+</code></pre>
+<h3 id="template-4-range-assignment-set-all-values-to-x">Template 4: Range Assignment (Set all values to X)</h3>
+<p>Range assignment overwrites previous lazy values:</p>
+<pre><code class="language-cpp">const long long NONE = LLONG_MIN;  // Sentinel for &quot;no pending assignment&quot;
+long long tree[4 * MAXN];
+long long lazy[4 * MAXN];  // Initialize all to NONE
+
+void push(int node, int start, int end) {
+    if (lazy[node] != NONE) {
+        int mid = (start + end) / 2;
+        tree[2*node] = lazy[node] * (mid - start + 1);
+        tree[2*node+1] = lazy[node] * (end - mid);
+        lazy[2*node] = lazy[node];      // Assignment OVERWRITES
+        lazy[2*node+1] = lazy[node];
+        lazy[node] = NONE;
+    }
+}
+
+void assignRange(int node, int start, int end, int l, int r, long long val) {
+    if (r &lt; start || end &lt; l) return;
+
+    if (l &lt;= start &amp;&amp; end &lt;= r) {
+        tree[node] = val * (end - start + 1);
+        lazy[node] = val;
+        return;
+    }
+
+    push(node, start, end);
+    int mid = (start + end) / 2;
+    assignRange(2*node, start, mid, l, r, val);
+    assignRange(2*node+1, mid+1, end, l, r, val);
+    tree[node] = tree[2*node] + tree[2*node+1];
+}
+</code></pre>
+<h3 id="common-lazy-propagation-bugs-and-fixes">Common lazy propagation bugs and fixes</h3>
+<p><strong>Bug 1: Forgetting to push before recursing</strong>
+Always call <code>push()</code> before accessing children in both update and query.</p>
+<p><strong>Bug 2: Wrong order when combining assignment + addition</strong>
+When both operations exist, assignment must clear pending additions. Store two lazy values or handle precedence carefully.</p>
+<p><strong>Bug 3: Incorrect lazy calculation for non-sum queries</strong>
+For min/max queries, <code>tree[node] = lazy[node]</code> (not multiplied by range length).</p>
+<p><strong>Bug 4: Not initializing lazy array</strong>
+For assignment operations, initialize <code>lazy[]</code> to sentinel value (not 0).</p>
+<hr>
+<h2 id="part-4-advanced-segment-tree-techniques">Part 4: Advanced segment tree techniques</h2>
+<h3 id="iterative-segment-tree-implementation">Iterative segment tree implementation</h3>
+<p>Eliminates recursion overhead and uses exactly 2n memory:</p>
+<pre><code class="language-cpp">int n;
+int tree[2 * MAXN];  // Only 2n needed
+
+void build() {
+    for (int i = n - 1; i &gt; 0; --i)
+        tree[i] = tree[i &lt;&lt; 1] + tree[(i &lt;&lt; 1) | 1];
+}
+
+void update(int pos, int val) {
+    for (tree[pos += n] = val; pos &gt; 1; pos &gt;&gt;= 1)
+        tree[pos &gt;&gt; 1] = tree[pos] + tree[pos ^ 1];
+}
+
+int query(int l, int r) {  // Query [l, r)
+    int res = 0;
+    for (l += n, r += n; l &lt; r; l &gt;&gt;= 1, r &gt;&gt;= 1) {
+        if (l &amp; 1) res += tree[l++];
+        if (r &amp; 1) res += tree[--r];
+    }
+    return res;
+}
+</code></pre>
+<p><strong>Key insight:</strong> Leaves are stored at indices [n, 2n-1]. The query processes from bottom-up, including "orphan" nodes when boundaries are odd.</p>
+<h3 id="coordinate-compression-with-segment-trees">Coordinate compression with segment trees</h3>
+<p>When values span [1, 10^9] but there are only n ≤ 10^5 distinct values:</p>
+<pre><code class="language-cpp">vector&lt;int&gt; compress(vector&lt;int&gt;&amp; arr) {
+    vector&lt;int&gt; sorted = arr;
+    sort(sorted.begin(), sorted.end());
+    sorted.erase(unique(sorted.begin(), sorted.end()), sorted.end());
+
+    for (int&amp; x : arr) {
+        x = lower_bound(sorted.begin(), sorted.end(), x) - sorted.begin();
+    }
+    return sorted;  // Return mapping for decompression
+}
+</code></pre>
+<p>This reduces the segment tree size from 4×10^9 to 4n nodes.</p>
+<h3 id="merge-sort-tree-segment-tree-of-sorted-vectors">Merge sort tree: segment tree of sorted vectors</h3>
+<p>Each node stores a sorted list of all elements in its range, enabling queries like "count elements &lt; k in range [L, R]":</p>
+<pre><code class="language-cpp">vector&lt;int&gt; tree[4 * MAXN];
+
+void build(int node, int start, int end, int arr[]) {
+    if (start == end) {
+        tree[node] = {arr[start]};
+        return;
+    }
+    int mid = (start + end) / 2;
+    build(2*node, start, mid, arr);
+    build(2*node+1, mid+1, end, arr);
+    merge(tree[2*node].begin(), tree[2*node].end(),
+          tree[2*node+1].begin(), tree[2*node+1].end(),
+          back_inserter(tree[node]));
+}
+
+int countLess(int node, int start, int end, int l, int r, int k) {
+    if (r &lt; start || end &lt; l) return 0;
+    if (l &lt;= start &amp;&amp; end &lt;= r) {
+        return lower_bound(tree[node].begin(), tree[node].end(), k) 
+               - tree[node].begin();
+    }
+    int mid = (start + end) / 2;
+    return countLess(2*node, start, mid, l, r, k) +
+           countLess(2*node+1, mid+1, end, l, r, k);
+}
+</code></pre>
+<p><strong>Complexity:</strong> O(n log n) space, O(log²n) per query.</p>
+<h3 id="persistent-segment-tree-for-version-control">Persistent segment tree for version control</h3>
+<p>Creates new versions without destroying old ones using path copying:</p>
+<pre><code class="language-cpp">struct Node {
+    int val, left, right;
+} tree[MAXN * 40];  // Need ~n*log(n) nodes per version
+int roots[MAXN];
+int nodeCount = 0;
+
+int build(int l, int r) {
+    int node = nodeCount++;
+    if (l == r) {
+        tree[node] = {0, -1, -1};
+        return node;
+    }
+    int mid = (l + r) / 2;
+    tree[node].left = build(l, mid);
+    tree[node].right = build(mid+1, r);
+    tree[node].val = 0;
+    return node;
+}
+
+int update(int prev, int l, int r, int idx, int val) {
+    int node = nodeCount++;
+    if (l == r) {
+        tree[node] = {tree[prev].val + val, -1, -1};
+        return node;
+    }
+    int mid = (l + r) / 2;
+    if (idx &lt;= mid) {
+        tree[node].left = update(tree[prev].left, l, mid, idx, val);
+        tree[node].right = tree[prev].right;
+    } else {
+        tree[node].left = tree[prev].left;
+        tree[node].right = update(tree[prev].right, mid+1, r, idx, val);
+    }
+    tree[node].val = tree[tree[node].left].val + tree[tree[node].right].val;
+    return node;
+}
+</code></pre>
+<p><strong>Classic application:</strong> Finding kth smallest element in range [L, R] by comparing versions R and L-1.</p>
+<h3 id="dynamicimplicit-segment-tree-for-huge-ranges">Dynamic/implicit segment tree for huge ranges</h3>
+<p>When the index range is up to 10^18 but operations are sparse:</p>
+<pre><code class="language-cpp">struct Node {
+    long long val = 0;
+    int left = -1, right = -1;
+};
+vector&lt;Node&gt; tree(1);  // Start with root
+
+void update(int node, long long l, long long r, long long idx, long long val) {
+    if (l == r) {
+        tree[node].val += val;
+        return;
+    }
+    long long mid = (l + r) / 2;
+    if (idx &lt;= mid) {
+        if (tree[node].left == -1) {
+            tree[node].left = tree.size();
+            tree.push_back(Node());
+        }
+        update(tree[node].left, l, mid, idx, val);
+    } else {
+        if (tree[node].right == -1) {
+            tree[node].right = tree.size();
+            tree.push_back(Node());
+        }
+        update(tree[node].right, mid+1, r, idx, val);
+    }
+    long long leftVal = (tree[node].left != -1) ? tree[tree[node].left].val : 0;
+    long long rightVal = (tree[node].right != -1) ? tree[tree[node].right].val : 0;
+    tree[node].val = leftVal + rightVal;
+}
+</code></pre>
+<h3 id="segment-tree-beats-for-complex-range-operations">Segment tree beats for complex range operations</h3>
+<p>Handles operations like <code>chmin(l, r, x)</code> (set a[i] = min(a[i], x) for all i in [l,r]) with amortized O(log n):</p>
+<p>The key is maintaining <strong>second maximum</strong> (<code>max2</code>) alongside maximum (<code>max1</code>):</p>
+<ul>
+<li><strong>Break condition:</strong> If <code>x &gt;= max1</code>, no effect—return immediately</li>
+<li><strong>Tag condition:</strong> If <code>max2 &lt; x &lt; max1</code>, only maximum elements change</li>
+<li><strong>Otherwise:</strong> Recurse to children</li>
+</ul>
+<p>This technique achieves amortized O((n+q) log n) through careful potential analysis.</p>
+<hr>
+<h2 id="part-5-choosing-the-right-data-structure">Part 5: Choosing the right data structure</h2>
+<h3 id="segment-tree-vs-fenwick-tree-vs-sparse-table">Segment tree vs Fenwick tree vs sparse table</h3>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th>Best Choice</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Static array, min/max queries</td>
+<td><strong>Sparse Table</strong></td>
+<td>O(1) query time</td>
+</tr>
+<tr>
+<td>Point update + range sum</td>
+<td><strong>Fenwick Tree</strong></td>
+<td>Simpler, faster constants</td>
+</tr>
+<tr>
+<td>Point update + range min/max</td>
+<td><strong>Segment Tree</strong></td>
+<td>Fenwick can't do min/max</td>
+</tr>
+<tr>
+<td>Range update + range query</td>
+<td><strong>Segment Tree</strong></td>
+<td>Needs lazy propagation</td>
+</tr>
+<tr>
+<td>Version/history queries</td>
+<td><strong>Persistent Segment Tree</strong></td>
+<td>Preserves old versions</td>
+</tr>
+<tr>
+<td>Complex merge functions</td>
+<td><strong>Segment Tree</strong></td>
+<td>Most flexible</td>
+</tr>
+</tbody>
+</table>
+<h3 id="decision-flowchart">Decision flowchart</h3>
+<pre><code>Start: Need range queries?
+├─ Static data (no updates)?
+│  ├─ Min/max/GCD queries → SPARSE TABLE (O(1) query)
+│  └─ Other queries → Consider SEGMENT TREE or MO'S ALGORITHM
+│
+├─ Point updates only?
+│  ├─ Sum/XOR/prefix queries → FENWICK TREE (simpler)
+│  └─ Min/max queries → SEGMENT TREE
+│
+├─ Range updates needed?
+│  └─ SEGMENT TREE with LAZY PROPAGATION
+│
+└─ Need historical versions?
+   └─ PERSISTENT SEGMENT TREE
+</code></pre>
+<h3 id="when-fenwick-tree-wins">When Fenwick tree wins</h3>
+<p>Fenwick trees use <strong>half the memory</strong> (n vs 4n) and have <strong>2-3x faster constants</strong>. Use them for:</p>
+<ul>
+<li>Prefix sums with point updates</li>
+<li>Counting inversions</li>
+<li>2D range sums</li>
+<li>Order statistics with coordinate compression</li>
+</ul>
+<p><strong>Fenwick limitation:</strong> Cannot handle non-invertible operations (min, max) or range updates without tricks.</p>
+<hr>
+<h2 id="part-6-problem-walkthrough-examples">Part 6: Problem walkthrough examples</h2>
+<h3 id="example-1-maximum-subarray-sum-in-range-complex-merge">Example 1: Maximum subarray sum in range (complex merge)</h3>
+<p>Each node stores four values: <code>(total_sum, max_prefix, max_suffix, max_subarray)</code>.</p>
+<p><strong>Merge function:</strong></p>
+<pre><code class="language-cpp">Node merge(Node left, Node right) {
+    return {
+        left.sum + right.sum,
+        max(left.prefix, left.sum + right.prefix),
+        max(right.suffix, right.sum + left.suffix),
+        max({left.answer, right.answer, left.suffix + right.prefix})
+    };
+}
+</code></pre>
+<p>This enables O(log n) queries for maximum subarray sum in any range.</p>
+<h3 id="example-2-finding-first-element-x-tree-descent">Example 2: Finding first element ≥ X (tree descent)</h3>
+<p>Instead of querying then binary searching, descend directly:</p>
+<pre><code class="language-cpp">int findFirst(int node, int start, int end, int l, int x) {
+    if (tree[node] &lt; x || end &lt; l) return -1;  // No valid element
+    if (start == end) return start;
+
+    int mid = (start + end) / 2;
+    int leftResult = findFirst(2*node, start, mid, l, x);
+    if (leftResult != -1) return leftResult;
+    return findFirst(2*node+1, mid+1, end, l, x);
+}
+</code></pre>
+<p>This achieves O(log n) instead of O(log²n) for the combined query.</p>
+<hr>
+<h2 id="part-7-curated-problem-sets-by-technique">Part 7: Curated problem sets by technique</h2>
+<h3 id="fundamental-segment-tree-start-here">Fundamental segment tree (start here)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Link</th>
+<th>Difficulty</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dynamic Range Sum Queries</td>
+<td>CSES</td>
+<td>https://cses.fi/problemset/task/1648</td>
+<td>Easy</td>
+<td>First segment tree problem</td>
+</tr>
+<tr>
+<td>Range Sum Query - Mutable</td>
+<td>LeetCode 307</td>
+<td>https://leetcode.com/problems/range-sum-query-mutable/</td>
+<td>Medium</td>
+<td>Classic introduction</td>
+</tr>
+<tr>
+<td>Dynamic Range Minimum Queries</td>
+<td>CSES</td>
+<td>https://cses.fi/problemset/task/1649</td>
+<td>Easy</td>
+<td>Change merge to min</td>
+</tr>
+<tr>
+<td>Xenia and Bit Operations</td>
+<td>CF 339D</td>
+<td>https://codeforces.com/problemset/problem/339/D</td>
+<td>1700</td>
+<td>Alternating OR/XOR</td>
+</tr>
+<tr>
+<td>Range Xor Queries</td>
+<td>CSES</td>
+<td>https://cses.fi/problemset/task/1650</td>
+<td>Easy</td>
+<td>XOR segment tree</td>
+</tr>
+<tr>
+<td>Range Update Queries</td>
+<td>CSES</td>
+<td>https://cses.fi/problemset/task/1651</td>
+<td>Easy-Med</td>
+<td>Range add, point query</td>
+</tr>
+</tbody>
+</table>
+<h3 id="binary-search-on-segment-tree">Binary search on segment tree</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Link</th>
+<th>Difficulty</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Hotel Queries</td>
+<td>CSES</td>
+<td>https://cses.fi/problemset/task/1143</td>
+<td>Medium</td>
+<td>Find first with capacity</td>
+</tr>
+<tr>
+<td>List Removals</td>
+<td>CSES</td>
+<td>https://cses.fi/problemset/task/1749</td>
+<td>Medium</td>
+<td>Kth element queries</td>
+</tr>
+<tr>
+<td>Salary Queries</td>
+<td>CSES</td>
+<td>https://cses.fi/problemset/task/1144</td>
+<td>Medium-Hard</td>
+<td>Coordinate compression</td>
+</tr>
+<tr>
+<td>Prefix Sum Queries</td>
+<td>CSES</td>
+<td>https://cses.fi/problemset/task/2166</td>
+<td>Medium-Hard</td>
+<td>Max prefix in range</td>
+</tr>
+</tbody>
+</table>
+<h3 id="lazy-propagation-essentials">Lazy propagation essentials</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Link</th>
+<th>Difficulty</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Range Updates and Sums</td>
+<td>CSES</td>
+<td>https://cses.fi/problemset/task/1735</td>
+<td>Hard</td>
+<td>Add + assign + sum</td>
+</tr>
+<tr>
+<td>Circular RMQ</td>
+<td>CF 52C</td>
+<td>https://codeforces.com/problemset/problem/52/C</td>
+<td>2100</td>
+<td>Range add, range min</td>
+</tr>
+<tr>
+<td>Polynomial Queries</td>
+<td>CSES</td>
+<td>https://cses.fi/problemset/task/1736</td>
+<td>Hard</td>
+<td>Add arithmetic sequence</td>
+</tr>
+<tr>
+<td>Range Addition</td>
+<td>LeetCode 370</td>
+<td>https://leetcode.com/problems/range-addition/</td>
+<td>Medium</td>
+<td>Range add basics</td>
+</tr>
+<tr>
+<td>Handling Sum Queries After Update</td>
+<td>LeetCode 2569</td>
+<td>https://leetcode.com/problems/handling-sum-queries-after-update/</td>
+<td>Hard</td>
+<td>Lazy with flip</td>
+</tr>
+<tr>
+<td>A Simple Task</td>
+<td>CF 558E</td>
+<td>https://codeforces.com/problemset/problem/558/E</td>
+<td>2300</td>
+<td>26 trees, sorting</td>
+</tr>
+<tr>
+<td>Kefa and Watch</td>
+<td>CF 580E</td>
+<td>https://codeforces.com/problemset/problem/580/E</td>
+<td>2000</td>
+<td>Assignment + hashing</td>
+</tr>
+<tr>
+<td>Lucky Queries</td>
+<td>CF 145E</td>
+<td>https://codeforces.com/problemset/problem/145/E</td>
+<td>2300</td>
+<td>Lazy with LIS</td>
+</tr>
+<tr>
+<td>XOR on Segment</td>
+<td>CF 242E</td>
+<td>https://codeforces.com/problemset/problem/242/E</td>
+<td>2000</td>
+<td>Bitwise decomposition</td>
+</tr>
+</tbody>
+</table>
+<h3 id="complex-node-information">Complex node information</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Link</th>
+<th>Difficulty</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Subarray Sum Queries</td>
+<td>CSES</td>
+<td>https://cses.fi/problemset/task/1190</td>
+<td>Medium-Hard</td>
+<td>Max subarray sum</td>
+</tr>
+<tr>
+<td>Sereja and Brackets</td>
+<td>CF 380C</td>
+<td>https://codeforces.com/problemset/problem/380/C</td>
+<td>2000</td>
+<td>Max valid brackets</td>
+</tr>
+<tr>
+<td>Maximum Sum of Subsequence</td>
+<td>LeetCode 3165</td>
+<td>https://leetcode.com/problems/maximum-sum-of-subsequence-with-non-adjacent-elements/</td>
+<td>Hard</td>
+<td>Non-adjacent sum</td>
+</tr>
+<tr>
+<td>Pizzeria Queries</td>
+<td>CSES</td>
+<td>https://cses.fi/problemset/task/2206</td>
+<td>Medium-Hard</td>
+<td>Distance + value</td>
+</tr>
+</tbody>
+</table>
+<h3 id="counting-and-inversions">Counting and inversions</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Link</th>
+<th>Difficulty</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Count of Smaller Numbers After Self</td>
+<td>LeetCode 315</td>
+<td>https://leetcode.com/problems/count-of-smaller-numbers-after-self/</td>
+<td>Hard</td>
+<td>Inversion counting</td>
+</tr>
+<tr>
+<td>Reverse Pairs</td>
+<td>LeetCode 493</td>
+<td>https://leetcode.com/problems/reverse-pairs/</td>
+<td>Hard</td>
+<td>i &gt; 2*j pairs</td>
+</tr>
+<tr>
+<td>Count of Range Sum</td>
+<td>LeetCode 327</td>
+<td>https://leetcode.com/problems/count-of-range-sum/</td>
+<td>Hard</td>
+<td>Range sum constraints</td>
+</tr>
+<tr>
+<td>Create Sorted Array</td>
+<td>LeetCode 1649</td>
+<td>https://leetcode.com/problems/create-sorted-array-through-instructions/</td>
+<td>Hard</td>
+<td>Min cost insertion</td>
+</tr>
+<tr>
+<td>Pashmak and Parmida</td>
+<td>CF 459D</td>
+<td>https://codeforces.com/problemset/problem/459/D</td>
+<td>1800</td>
+<td>Frequency counting</td>
+</tr>
+<tr>
+<td>Enemy is weak</td>
+<td>CF 61E</td>
+<td>https://codeforces.com/problemset/problem/61/E</td>
+<td>1900</td>
+<td>Triple inversions</td>
+</tr>
+<tr>
+<td>Count Good Triplets</td>
+<td>LeetCode 2179</td>
+<td>https://leetcode.com/problems/count-good-triplets-in-an-array/</td>
+<td>Hard</td>
+<td>Triplet counting</td>
+</tr>
+</tbody>
+</table>
+<h3 id="segment-tree-on-trees-euler-tour">Segment tree on trees (Euler tour)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Link</th>
+<th>Difficulty</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Subtree Queries</td>
+<td>CSES</td>
+<td>https://cses.fi/problemset/task/1137</td>
+<td>Medium</td>
+<td>Euler tour + segment tree</td>
+</tr>
+<tr>
+<td>Path Queries</td>
+<td>CSES</td>
+<td>https://cses.fi/problemset/task/1138</td>
+<td>Medium-Hard</td>
+<td>Path sum from root</td>
+</tr>
+<tr>
+<td>Path Queries II</td>
+<td>CSES</td>
+<td>https://cses.fi/problemset/task/2134</td>
+<td>Hard</td>
+<td>HLD + segment tree</td>
+</tr>
+<tr>
+<td>Water Tree</td>
+<td>CF 343D</td>
+<td>https://codeforces.com/problemset/problem/343/D</td>
+<td>2000</td>
+<td>Fill/empty subtrees</td>
+</tr>
+<tr>
+<td>Propagating Tree</td>
+<td>CF 383C</td>
+<td>https://codeforces.com/problemset/problem/383/C</td>
+<td>1900</td>
+<td>Alternating signs</td>
+</tr>
+<tr>
+<td>Tree and Queries</td>
+<td>CF 375D</td>
+<td>https://codeforces.com/problemset/problem/375/D</td>
+<td>2200</td>
+<td>Mo on trees</td>
+</tr>
+</tbody>
+</table>
+<h3 id="2d-segment-trees-and-problems">2D segment trees and problems</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Link</th>
+<th>Difficulty</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Range Sum Query 2D - Mutable</td>
+<td>LeetCode 308</td>
+<td>https://leetcode.com/problems/range-sum-query-2d-mutable/</td>
+<td>Hard</td>
+<td>2D updates</td>
+</tr>
+<tr>
+<td>Forest Queries II</td>
+<td>CSES</td>
+<td>https://cses.fi/problemset/task/1739</td>
+<td>Medium-Hard</td>
+<td>2D toggle and count</td>
+</tr>
+<tr>
+<td>Rectangle Area II</td>
+<td>LeetCode 850</td>
+<td>https://leetcode.com/problems/rectangle-area-ii/</td>
+<td>Hard</td>
+<td>Sweep + segment tree</td>
+</tr>
+<tr>
+<td>The Untended Antiquity</td>
+<td>CF 869E</td>
+<td>https://codeforces.com/problemset/problem/869/E</td>
+<td>2400</td>
+<td>2D operations</td>
+</tr>
+</tbody>
+</table>
+<h3 id="persistent-segment-tree">Persistent segment tree</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Link</th>
+<th>Difficulty</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Range Queries and Copies</td>
+<td>CSES</td>
+<td>https://cses.fi/problemset/task/1737</td>
+<td>Hard</td>
+<td>Array versioning</td>
+</tr>
+<tr>
+<td>MKTHNUM</td>
+<td>SPOJ</td>
+<td>https://www.spoj.com/problems/MKTHNUM/</td>
+<td>Hard</td>
+<td>Kth in range classic</td>
+</tr>
+<tr>
+<td>COT</td>
+<td>SPOJ</td>
+<td>https://www.spoj.com/problems/COT/</td>
+<td>Hard</td>
+<td>Kth on tree path</td>
+</tr>
+<tr>
+<td>Persistent Bookcase</td>
+<td>CF 707D</td>
+<td>https://codeforces.com/problemset/problem/707/D</td>
+<td>2200</td>
+<td>Version operations</td>
+</tr>
+<tr>
+<td>Army Creation</td>
+<td>CF 813E</td>
+<td>https://codeforces.com/problemset/problem/813/E</td>
+<td>2200</td>
+<td>Distinct elements</td>
+</tr>
+</tbody>
+</table>
+<h3 id="segment-tree-beats-and-advanced">Segment tree beats and advanced</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Link</th>
+<th>Difficulty</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The Child and Sequence</td>
+<td>CF 438D</td>
+<td>https://codeforces.com/problemset/problem/438/D</td>
+<td>2300</td>
+<td>Range mod operation</td>
+</tr>
+<tr>
+<td>DZY Loves Fibonacci</td>
+<td>CF 446C</td>
+<td>https://codeforces.com/problemset/problem/446/C</td>
+<td>2400</td>
+<td>Fibonacci lazy</td>
+</tr>
+<tr>
+<td>Gorgeous Sequence</td>
+<td>HDU 5306</td>
+<td>http://acm.hdu.edu.cn/showproblem.php?pid=5306</td>
+<td>Hard</td>
+<td>Range chmin + sum</td>
+</tr>
+<tr>
+<td>Bear and Bad Powers</td>
+<td>CF 679E</td>
+<td>https://codeforces.com/problemset/problem/679/E</td>
+<td>2800</td>
+<td>Complex beats</td>
+</tr>
+</tbody>
+</table>
+<h3 id="calendar-and-interval-problems">Calendar and interval problems</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Link</th>
+<th>Difficulty</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>My Calendar I</td>
+<td>LeetCode 729</td>
+<td>https://leetcode.com/problems/my-calendar-i/</td>
+<td>Medium</td>
+<td>No double booking</td>
+</tr>
+<tr>
+<td>My Calendar II</td>
+<td>LeetCode 731</td>
+<td>https://leetcode.com/problems/my-calendar-ii/</td>
+<td>Medium</td>
+<td>Max 2 overlap</td>
+</tr>
+<tr>
+<td>My Calendar III</td>
+<td>LeetCode 732</td>
+<td>https://leetcode.com/problems/my-calendar-iii/</td>
+<td>Hard</td>
+<td>Max K booking</td>
+</tr>
+<tr>
+<td>Range Module</td>
+<td>LeetCode 715</td>
+<td>https://leetcode.com/problems/range-module/</td>
+<td>Hard</td>
+<td>Add/remove ranges</td>
+</tr>
+<tr>
+<td>Falling Squares</td>
+<td>LeetCode 699</td>
+<td>https://leetcode.com/problems/falling-squares/</td>
+<td>Hard</td>
+<td>Height tracking</td>
+</tr>
+<tr>
+<td>Booking Concert Tickets</td>
+<td>LeetCode 2286</td>
+<td>https://leetcode.com/problems/booking-concert-tickets-in-groups/</td>
+<td>Hard</td>
+<td>Seat allocation</td>
+</tr>
+</tbody>
+</table>
+<h3 id="dp-optimization-with-segment-trees">DP optimization with segment trees</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Link</th>
+<th>Difficulty</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LIS II</td>
+<td>LeetCode 2407</td>
+<td>https://leetcode.com/problems/longest-increasing-subsequence-ii/</td>
+<td>Hard</td>
+<td>LIS with difference constraint</td>
+</tr>
+<tr>
+<td>Number of LIS</td>
+<td>LeetCode 673</td>
+<td>https://leetcode.com/problems/number-of-longest-increasing-subsequence/</td>
+<td>Medium</td>
+<td>Count LIS</td>
+</tr>
+<tr>
+<td>Pillars</td>
+<td>CF 474E</td>
+<td>https://codeforces.com/problemset/problem/474/E</td>
+<td>2000</td>
+<td>LIS variant</td>
+</tr>
+<tr>
+<td>Subsequences</td>
+<td>CF 597C</td>
+<td>https://codeforces.com/problemset/problem/597/C</td>
+<td>1900</td>
+<td>Count IS of length k</td>
+</tr>
+<tr>
+<td>Best Team</td>
+<td>LeetCode 1626</td>
+<td>https://leetcode.com/problems/best-team-with-no-conflicts/</td>
+<td>Medium</td>
+<td>DP + segment tree</td>
+</tr>
+<tr>
+<td>Linear Kingdom Races</td>
+<td>CF 115E</td>
+<td>https://codeforces.com/problemset/problem/115/E</td>
+<td>2600</td>
+<td>Advanced DP</td>
+</tr>
+</tbody>
+</table>
+<h3 id="codeforces-by-rating-additional-problems">Codeforces by rating (additional problems)</h3>
+<p><strong>Rating 1700-1900:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Link</th>
+<th>Rating</th>
+<th>Technique</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Interesting Array</td>
+<td>https://codeforces.com/problemset/problem/482/B</td>
+<td>1800</td>
+<td>Bitwise + segment tree</td>
+</tr>
+<tr>
+<td>Copying Data</td>
+<td>https://codeforces.com/problemset/problem/292/E</td>
+<td>1700</td>
+<td>Basic segment tree</td>
+</tr>
+<tr>
+<td>Knight Tournament</td>
+<td>https://codeforces.com/problemset/problem/356/A</td>
+<td>1700</td>
+<td>Elimination tracking</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Rating 2000-2200:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Link</th>
+<th>Rating</th>
+<th>Technique</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Valera and Queries</td>
+<td>https://codeforces.com/problemset/problem/369/E</td>
+<td>2000</td>
+<td>Segment tree + vectors</td>
+</tr>
+<tr>
+<td>Points</td>
+<td>https://codeforces.com/problemset/problem/19/D</td>
+<td>2200</td>
+<td>Dynamic segment tree</td>
+</tr>
+<tr>
+<td>Yaroslav and Divisors</td>
+<td>https://codeforces.com/problemset/problem/301/D</td>
+<td>2200</td>
+<td>Offline + segment tree</td>
+</tr>
+<tr>
+<td>Segment Tree</td>
+<td>https://codeforces.com/problemset/problem/1278/D</td>
+<td>2000</td>
+<td>Graph + segment tree</td>
+</tr>
+<tr>
+<td>Vika and Segments</td>
+<td>https://codeforces.com/problemset/problem/610/D</td>
+<td>2000</td>
+<td>Sweep + segment tree</td>
+</tr>
+<tr>
+<td>Ant Colony</td>
+<td>https://codeforces.com/problemset/problem/474/F</td>
+<td>2200</td>
+<td>GCD segment tree</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Rating 2300-2500:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Link</th>
+<th>Rating</th>
+<th>Technique</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TorCoder</td>
+<td>https://codeforces.com/problemset/problem/240/F</td>
+<td>2400</td>
+<td>26 trees + lazy</td>
+</tr>
+<tr>
+<td>Alphabet Permutations</td>
+<td>https://codeforces.com/problemset/problem/610/E</td>
+<td>2400</td>
+<td>Pattern counting</td>
+</tr>
+<tr>
+<td>Drazil and Park</td>
+<td>https://codeforces.com/problemset/problem/515/E</td>
+<td>2200</td>
+<td>Circular segment tree</td>
+</tr>
+<tr>
+<td>Infinite Inversions</td>
+<td>https://codeforces.com/problemset/problem/540/E</td>
+<td>2200</td>
+<td>Coord compression</td>
+</tr>
+<tr>
+<td>Jeff and Removing</td>
+<td>https://codeforces.com/problemset/problem/351/D</td>
+<td>2300</td>
+<td>Arithmetic progressions</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Rating 2500+:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Link</th>
+<th>Rating</th>
+<th>Technique</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>REQ</td>
+<td>https://codeforces.com/problemset/problem/594/D</td>
+<td>2600</td>
+<td>Euler phi + segment tree</td>
+</tr>
+<tr>
+<td>Frogs and Mosquitoes</td>
+<td>https://codeforces.com/problemset/problem/609/F</td>
+<td>2500</td>
+<td>Binary search + ST</td>
+</tr>
+<tr>
+<td>Function</td>
+<td>https://codeforces.com/problemset/problem/455/E</td>
+<td>2800</td>
+<td>Advanced DP</td>
+</tr>
+<tr>
+<td>Optimize!</td>
+<td>https://codeforces.com/problemset/problem/338/E</td>
+<td>2700</td>
+<td>Greedy + segment tree</td>
+</tr>
+<tr>
+<td>Domino Principle</td>
+<td>https://codeforces.com/problemset/problem/56/E</td>
+<td>2300</td>
+<td>Chain reaction</td>
+</tr>
+</tbody>
+</table>
+<h3 id="itmo-academy-edu-problems-for-practice">ITMO Academy EDU problems (for practice)</h3>
+<p>The Codeforces EDU course at https://codeforces.com/edu/course/2 provides structured learning:</p>
+<p><strong>Part 1 - Basics:</strong> Segment Tree for Sum, Minimum, K-th One, First Element ≥ X, Inversions, Nested Segments</p>
+<p><strong>Part 2 - Lazy Propagation:</strong> Range Assignment, Addition + Assignment, Black/White Segments, Wall Heights</p>
+<hr>
+<h2 id="part-8-recognition-patterns-and-common-mistakes">Part 8: Recognition patterns and common mistakes</h2>
+<h3 id="when-to-suspect-segment-trees-are-needed">When to suspect segment trees are needed</h3>
+<ol>
+<li><strong>"Range queries with updates"</strong> - The classic signal</li>
+<li><strong>"Count/sum elements satisfying condition in [L,R]"</strong> - Especially with modifications</li>
+<li><strong>"First/last position where..."</strong> - Tree descent pattern</li>
+<li><strong>"Maximum/minimum subarray in range"</strong> - Complex merge</li>
+<li><strong>"Maintain multiple versions"</strong> - Persistent segment tree</li>
+<li><strong>"Values up to 10^9 but few operations"</strong> - Dynamic/implicit segment tree</li>
+<li><strong>Constraints: n, q ≤ 10^5 with "TLE on O(n) per query"</strong> - Strong hint</li>
+</ol>
+<h3 id="common-implementation-mistakes">Common implementation mistakes</h3>
+<ol>
+<li><strong>Off-by-one in range bounds</strong>: Be consistent with [l, r] inclusive vs [l, r) exclusive</li>
+<li><strong>Integer overflow</strong>: Use <code>long long</code> for sums; watch multiplication in lazy propagation</li>
+<li><strong>Forgetting identity elements</strong>: Return 0 for sum, INT_MAX for min, INT_MIN for max</li>
+<li><strong>Wrong array size</strong>: Use <code>4*MAXN</code> for safety in recursive implementation</li>
+<li><strong>Not pushing lazy before recursion</strong>: Both update AND query must push first</li>
+<li><strong>Mixing 0-indexed and 1-indexed</strong>: Pick one convention and stick with it</li>
+</ol>
+<h3 id="template-checklist-before-contests">Template checklist before contests</h3>
+<ul>
+<li>[ ] Build function handles base case correctly</li>
+<li>[ ] Query returns identity for out-of-range</li>
+<li>[ ] Update propagates changes back up (pull)</li>
+<li>[ ] Lazy push happens before accessing children</li>
+<li>[ ] Array sizes are sufficient (4n for recursive)</li>
+<li>[ ] All variables initialized properly</li>
+</ul>
+<hr>
+<h2 id="conclusion-mastery-through-practice">Conclusion: mastery through practice</h2>
+<p>Segment trees are not inherently difficult—they follow a clean recursive pattern. The challenge lies in recognizing when to apply them and implementing the right variant. <strong>Start with basic sum/min trees</strong>, master the recursive structure, then add lazy propagation. Advanced techniques like persistence and segment tree beats build naturally on these foundations.</p>
+<p>The 100+ problems in this guide form a complete curriculum. Work through them systematically: solve 5-10 problems per category before moving on. Pay attention to the "why"—understanding the tree descent pattern and merge function design transfers across all variants.</p>
+<p>With deliberate practice, you'll develop the intuition to recognize segment tree problems instantly and implement correct solutions under time pressure. The data structure that once seemed complex will become as natural as a simple for loop.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="lists/12-the-complete-guide-to-segment-trees-from-fundamentals-to-competition-mastery.html">Mark as read</button></div>
+<nav class="band pn"><a href="11-the-complete-guide-to-bit-manipulation-mastery.html"><span>Previous</span>11. The complete guide to bit manipulation mastery</a><a href="13-the-complete-guide-to-number-theory-for-competitive-programming.html"><span>Next</span>13. The Complete Guide to Number Theory for Competitive Programming</a></nav>
+<script src="../lib.js"></script>
+</body></html>

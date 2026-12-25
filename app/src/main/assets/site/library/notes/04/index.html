@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4. Rate Limiter</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design notes / Volume 1</p><h1>4. Rate Limiter</h1></header>
+<main class="band doc"><h2 id="introduction">Introduction</h2>
+<p>This chapter explores the design and implementation of a rate limiter—a system component used to control traffic rates sent by clients or services. Rate limiters are crucial for preventing abuse, reducing costs, and ensuring the stability of server resources. Examples of their use include limiting posts, account creations, and reward claims.</p>
+<h2 id="benefits-of-rate-limiting">Benefits of Rate Limiting</h2>
+<ul>
+<li><strong>Preventing DoS Attacks:</strong> Blocking excess calls to avoid resource starvation.</li>
+<li><strong>Cost Reduction:</strong> Limiting unnecessary requests to reduce server expenses.</li>
+<li><strong>Preventing Overloads:</strong> Filtering out excessive requests to stabilize server performance.</li>
+</ul>
+<h2 id="step-1-understanding-the-problem">Step 1: Understanding the Problem</h2>
+<h3 id="key-features">Key Features</h3>
+<ul>
+<li>Server-side API rate limiter.</li>
+<li>Support for multiple throttle rules.</li>
+<li>Handle large-scale systems in distributed environments.</li>
+<li>Option for a standalone service or application-level code.</li>
+<li>Inform users when throttled.</li>
+</ul>
+<h3 id="requirements">Requirements</h3>
+<ul>
+<li>Accurate request throttling.</li>
+<li>Minimal latency.</li>
+<li>Low memory usage.</li>
+<li>Distributed capability.</li>
+<li>Clear exception handling.</li>
+<li>High fault tolerance.</li>
+</ul>
+<h2 id="step-2-high-level-design">Step 2: High-Level Design</h2>
+<h3 id="placement-options">Placement Options</h3>
+<div style="margin-left:2rem">
+<img loading="lazy" src="../../img/system-design-notes/04. Rate Limiter/images/rate-limiter-architecture.webp"  alt="Rate Limiting Middleware Architecture" width="550">
+</div>
+
+<ol>
+<li><strong>Client-Side Implementation:</strong> Unreliable due to potential misuse.</li>
+<li><strong>Server-Side Implementation:</strong> Preferred for control and reliability.</li>
+<li><strong>Middleware (API Gateway):</strong> A flexible option for integrated rate limiting.</li>
+</ol>
+<h3 id="guidelines-for-placement">Guidelines for Placement</h3>
+<ul>
+<li>Evaluate current tech stack and choose efficient options.</li>
+<li>Select appropriate algorithms based on business needs.</li>
+<li>Use an API gateway if microservices are employed.</li>
+<li>Opt for commercial solutions if resources are limited.</li>
+</ul>
+<h2 id="step-3-rate-limiting-algorithms">Step 3: Rate Limiting Algorithms</h2>
+<h3 id="1-token-bucket">1. Token Bucket</h3>
+<div style="margin-left:2rem">
+  <img loading="lazy" src="../../img/system-design-notes/04. Rate Limiter/images/token-bucket.webp"  alt="Token Bucket Algorithm" width="550">
+</div>
+
+<ul>
+<li><strong>Description:</strong> Tokens are added to a bucket at a fixed rate; each request consumes a token.</li>
+<li><strong>Parameters:</strong> Bucket size and refill rate.</li>
+<li><strong>Pros:</strong> Easy to implement, memory-efficient, supports traffic bursts.</li>
+<li><strong>Cons:</strong> Requires careful parameter tuning.</li>
+</ul>
+<h3 id="2-leaking-bucket">2. Leaking Bucket</h3>
+<div style="margin-left:2rem">
+  <img loading="lazy" src="../../img/system-design-notes/04. Rate Limiter/images/leaking-bucket.webp"  alt="Leaking Bucket Algorithm" width="550">
+</div>
+
+<ul>
+<li><strong>Description:</strong> Processes requests at a fixed rate using a FIFO queue.</li>
+<li><strong>Pros:</strong> Memory-efficient, stable outflow rate.</li>
+<li><strong>Cons:</strong> Traffic bursts may delay recent requests.</li>
+</ul>
+<p>Example: https://github.com/uber-go/ratelimit</p>
+<h3 id="3-fixed-window-counter">3. Fixed Window Counter</h3>
+<div style="margin-left:2rem">
+  <img loading="lazy" src="../../img/system-design-notes/04. Rate Limiter/images/fixed-window-counter.webp"  alt="Fixed Window Counter" width="550">
+</div>
+
+<ul>
+<li><strong>Description:</strong> Divides time into fixed intervals and uses counters to limit requests.</li>
+<li><strong>Pros:</strong> Simple, efficient for specific use cases.</li>
+<li>
+<p><strong>Cons:</strong> Traffic spikes at window edges can exceed limits.</p>
+</li>
+<li>
+<p>Sudden burst of traffic at the edges of time windows
+could cause more requests than allowed quota to go through.</p>
+</li>
+</ul>
+<p><img loading="lazy" src="../../img/system-design-notes/04. Rate Limiter/images/fixed-window-issue.webp"  alt="Fixed Window Issue" width="550"></p>
+<h3 id="4-sliding-window-log">4. Sliding Window Log</h3>
+<div style="margin-left:2rem">
+  <img loading="lazy" src="../../img/system-design-notes/04. Rate Limiter/images/sliding-window-log.webp"  alt="Sliding Window Log" width="550">
+</div>
+
+<ul>
+<li><strong>Description:</strong> Tracks timestamps to allow a rolling time window.</li>
+<li><strong>Pros:</strong> Accurate rate limiting.</li>
+<li><strong>Cons:</strong> High memory consumption.</li>
+</ul>
+<h3 id="5-sliding-window-counter">5. Sliding Window Counter</h3>
+<div style="margin-left:2rem">
+  <img loading="lazy" src="../../img/system-design-notes/04. Rate Limiter/images/sliding-window-counter.webp"  alt="Fixed Window Counter" width="550">
+</div>
+
+<ul>
+<li><strong>Description:</strong> Combines fixed window and sliding log methods for smoothing spikes.</li>
+<li><strong>Pros:</strong> Memory-efficient, handles traffic bursts.</li>
+<li><strong>Cons:</strong> Approximation may not be perfectly strict.</li>
+</ul>
+<h2 id="high-level-architecture">High-Level Architecture</h2>
+<div style="margin-left:2rem">
+  <img loading="lazy" src="../../img/system-design-notes/04. Rate Limiter/images/architecture.webp" style="margin-left: 40px; margin-top: 40px; margin-bottom: 20px;" alt="Architecture" width="550">
+</div>
+
+<ul>
+<li><strong>Data Storage:</strong> Use in-memory caching (e.g., Redis) for fast counter operations.</li>
+<li><strong>Steps:</strong><ol>
+<li>Client sends request to middleware.</li>
+<li>Middleware checks counters in Redis.</li>
+<li>Request is processed or rejected based on limits.</li>
+</ol>
+</li>
+</ul>
+<h2 id="advanced-considerations">Advanced Considerations</h2>
+<h3 id="distributed-environments">Distributed Environments</h3>
+<ul>
+<li><strong>Challenges:</strong> Race conditions, synchronization issues.</li>
+<li><strong>Solutions:</strong> Use locks, Lua scripts, or sorted sets in Redis. Employ centralized data stores for synchronization.</li>
+</ul>
+<h3 id="performance-optimizations">Performance Optimizations</h3>
+<ul>
+<li>Multi-data center setups for reduced latency.</li>
+<li>Eventual consistency models for synchronization.</li>
+</ul>
+<h3 id="monitoring">Monitoring</h3>
+<ul>
+<li>Regular analytics to ensure algorithm effectiveness and adjust rules as needed.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="notes/04/index.html">Mark as read</button></div>
+<nav class="band pn"><a href="../03/index.html"><span>Previous</span>3. System Design Framework</a><a href="../05/index.html"><span>Next</span>5. Consistent Hashing</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

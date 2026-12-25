@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heaps &amp; Priority Queues Mastery Guide — Part 1: Foundations</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Heaps priority queues</p><h1>Heaps &amp; Priority Queues Mastery Guide — Part 1: Foundations</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/heaps_priority_queues/part-01"</p>
+<hr>
+<h1 id="heaps-priority-queues-mastery-guide-part-1-foundations">Heaps &amp; Priority Queues Mastery Guide — Part 1: Foundations</h1>
+<h2 id="welcome-what-this-guide-will-transform-you-into">Welcome: What This Guide Will Transform You Into</h2>
+<p>By the end of this six-part guide, you will:</p>
+<ul>
+<li><strong>Understand</strong> a heap from the metal up — the complete-tree shape, the heap property, and the index arithmetic that lets an array <em>be</em> a tree</li>
+<li><strong>Recognize</strong> the handful of problem shapes that scream "heap": top-K, k-way merge, running median, and greedy scheduling</li>
+<li><strong>Wield</strong> C++'s <code>priority_queue</code> fluently, including custom comparators, the min-heap-vs-max-heap decision, and the lazy-deletion trick</li>
+<li><strong>Solve</strong> 100+ curated problems from LeetCode and CSES spanning streaming, merging, scheduling, and the two-heaps pattern</li>
+</ul>
+<p>This is not a guide you skim — it's one you work through with pen, paper, and IDE open. Heaps are conceptually simple but quietly subtle: the single most common heap bug is reaching for a <strong>max</strong>-heap when the problem needs a <strong>min</strong>-heap (or vice versa), and we'll make that decision automatic.</p>
+<p>The single most important sentence in this guide: <strong>a heap gives you the smallest (or largest) element in O(1) and lets you remove it or add a new one in O(log n) — so whenever a problem repeatedly asks "what's the current best?", a heap is the tool.</strong></p>
+<hr>
+<h2 id="chapter-1-what-is-a-heap-building-mental-models">Chapter 1: What Is a Heap? Building Mental Models</h2>
+<h3 id="the-intuitive-picture">The Intuitive Picture</h3>
+<p>A heap is a binary tree with one rule: <strong>every parent is "better" than its children</strong> — smaller, for a min-heap; larger, for a max-heap. The single best element therefore sits at the <strong>root</strong>, instantly accessible.</p>
+<pre><code>        Min-heap                        Max-heap
+           1                               9
+         /   \                           /   \
+        3     2                         7     8
+       / \   / \                       / \   / \
+      5   4 8   9                      3   5 2   4
+
+   root = 1 (the minimum)          root = 9 (the maximum)
+</code></pre>
+<p>The heap does <strong>not</strong> keep everything sorted — only the parent/child relationship holds. That partial order is exactly enough to answer "what's the best element right now?" in O(1), while costing only O(log n) to maintain when you add or remove. This trade — give up full sorting, keep instant access to the extreme — is what makes heaps fast.</p>
+<h3 id="the-heap-property-the-one-rule">The Heap Property (the one rule)</h3>
+<ul>
+<li><strong>Min-heap</strong>: <code>parent ≤ both children</code> everywhere. The minimum is at the root.</li>
+<li><strong>Max-heap</strong>: <code>parent ≥ both children</code> everywhere. The maximum is at the root.</li>
+</ul>
+<p>Notice what's <em>not</em> guaranteed: siblings have no order, and a node deep in one subtree can be smaller than a node high in another. Only the vertical parent–child chain is ordered. Forgetting this — assuming a heap is sorted — is a classic conceptual error.</p>
+<h3 id="why-heaps-matter">Why Heaps Matter</h3>
+<p>A heap is the data structure behind:</p>
+<ul>
+<li><strong>Priority queues</strong> — process items by priority, not arrival order (OS schedulers, Dijkstra, A*, event simulation).</li>
+<li><strong>Top-K / streaming</strong> — keep the k best of a stream without storing or sorting everything.</li>
+<li><strong>k-way merge</strong> — merge many sorted sequences efficiently (external sort, merge k lists).</li>
+<li><strong>Running statistics</strong> — the median of a stream via two heaps.</li>
+<li><strong>Greedy scheduling</strong> — repeatedly pick the most urgent/cheapest task.</li>
+</ul>
+<p>In interviews, heaps test whether you can spot "repeatedly extract the best" and whether you pick the <em>right</em> heap (the subtle part). Done right, heap solutions are short and elegant.</p>
+<hr>
+<h2 id="chapter-2-the-array-representation-the-clever-part">Chapter 2: The Array Representation (The Clever Part)</h2>
+<p>A heap is almost never stored as actual tree nodes. Because it's a <strong>complete</strong> binary tree (every level full except possibly the last, which fills left-to-right), it packs perfectly into an array — and the parent/child links become arithmetic.</p>
+<pre><code>Array:   index  0   1   2   3   4   5   6
+                1   3   2   5   4   8   9
+
+As a tree (level by level, left to right):
+                1            &lt;- index 0
+              /   \
+            3       2        &lt;- indices 1, 2
+           / \     / \
+          5   4   8   9      &lt;- indices 3,4,5,6
+</code></pre>
+<p>For a node at index <code>i</code> (0-based):</p>
+<pre><code class="language-cpp">int parent(int i) { return (i - 1) / 2; }
+int leftChild(int i)  { return 2 * i + 1; }
+int rightChild(int i) { return 2 * i + 2; }
+</code></pre>
+<p>This is the heart of heaps: <strong>no pointers, no allocation — just an array and index math.</strong> Completeness guarantees the array has no gaps, so the tree's height is <code>⌊log₂ n⌋</code> and every operation that walks a root-to-leaf path is O(log n).</p>
+<hr>
+<h2 id="chapter-3-the-core-operations">Chapter 3: The Core Operations</h2>
+<p>Two operations maintain the heap property: <strong>sift-up</strong> (after inserting at the bottom) and <strong>sift-down</strong> (after removing the root). Everything else is built on these. We'll show a min-heap; flip the comparisons for a max-heap.</p>
+<h3 id="push-insert-append-then-sift-up">Push (insert) — append then sift up</h3>
+<p>Add the new element at the end (keeping completeness), then bubble it up while it's smaller than its parent.</p>
+<pre><code class="language-cpp">void siftUp(vector&lt;int&gt;&amp; h, int i) {
+    while (i &gt; 0 &amp;&amp; h[i] &lt; h[(i - 1) / 2]) {   // smaller than parent? swap up
+        swap(h[i], h[(i - 1) / 2]);
+        i = (i - 1) / 2;
+    }
+}
+void push(vector&lt;int&gt;&amp; h, int val) {
+    h.push_back(val);          // append at the bottom
+    siftUp(h, h.size() - 1);   // restore the heap property upward
+}
+</code></pre>
+<h3 id="pop-extract-root-swap-last-to-root-then-sift-down">Pop (extract root) — swap last to root then sift down</h3>
+<p>The minimum is the root. Move the last element to the root (keeping completeness), shrink, then push it down past its smaller child until the property holds.</p>
+<pre><code class="language-cpp">void siftDown(vector&lt;int&gt;&amp; h, int i) {
+    int n = h.size();
+    while (true) {
+        int smallest = i, l = 2*i + 1, r = 2*i + 2;
+        if (l &lt; n &amp;&amp; h[l] &lt; h[smallest]) smallest = l;
+        if (r &lt; n &amp;&amp; h[r] &lt; h[smallest]) smallest = r;
+        if (smallest == i) break;              // property holds -&gt; done
+        swap(h[i], h[smallest]);
+        i = smallest;
+    }
+}
+int pop(vector&lt;int&gt;&amp; h) {
+    int root = h[0];
+    h[0] = h.back();           // move last element to the root
+    h.pop_back();              // remove the old last slot
+    if (!h.empty()) siftDown(h, 0);   // restore downward
+    return root;
+}
+</code></pre>
+<h3 id="peek-read-the-root">Peek — read the root</h3>
+<pre><code class="language-cpp">int peek(vector&lt;int&gt;&amp; h) { return h[0]; }   // O(1) — the whole point
+</code></pre>
+<p>Each of push and pop walks at most one root-to-leaf path → <strong>O(log n)</strong>. Peek is <strong>O(1)</strong>. Memorize this trio; it <em>is</em> the heap.</p>
+<hr>
+<h2 id="chapter-4-building-a-heap-in-on-heapify">Chapter 4: Building a Heap in O(n) (Heapify)</h2>
+<p>You might think building a heap from <code>n</code> items costs <code>n × O(log n) = O(n log n)</code> via repeated pushes. But there's a faster way: place all items in the array, then <strong>sift down</strong> every non-leaf node, working from the last parent up to the root. This is <strong>O(n)</strong> — a surprising and useful fact.</p>
+<pre><code class="language-cpp">void buildHeap(vector&lt;int&gt;&amp; h) {
+    int n = h.size();
+    for (int i = n / 2 - 1; i &gt;= 0; i--)   // last non-leaf down to the root
+        siftDown(h, i);
+}
+</code></pre>
+<p><strong>Why it's O(n), not O(n log n)</strong>: most nodes are near the bottom, where sift-down does little work. Summing the work — each level's node count times its max sift distance — converges to a constant times <code>n</code>. (You don't need to reproduce the sum in an interview, but knowing "heapify is O(n)" matters for problems like "build then pop k times.")</p>
+<hr>
+<h2 id="chapter-5-the-standard-library-priority_queue">Chapter 5: The Standard Library — <code>priority_queue</code></h2>
+<p>In practice you almost always use C++'s <code>priority_queue</code>. <strong>Crucial default: it's a MAX-heap</strong> (the largest element is on top). This default trips up everyone at least once.</p>
+<pre><code class="language-cpp">#include &lt;queue&gt;
+using namespace std;
+
+priority_queue&lt;int&gt; maxHeap;        // DEFAULT = max-heap (top() is the largest)
+maxHeap.push(3); maxHeap.push(1); maxHeap.push(4);
+maxHeap.top();                      // 4
+maxHeap.pop();                      // removes 4
+
+// Min-heap: pass greater&lt;int&gt; as the comparator
+priority_queue&lt;int, vector&lt;int&gt;, greater&lt;int&gt;&gt; minHeap;
+minHeap.push(3); minHeap.push(1); minHeap.push(4);
+minHeap.top();                      // 1
+</code></pre>
+<p>Operations: <code>push</code> O(log n), <code>pop</code> O(log n), <code>top</code> O(1), <code>size</code>/<code>empty</code> O(1). There is <strong>no efficient "find arbitrary element" or "decrease-key"</strong> — the heap only exposes the extreme. (When you need those, you use lazy deletion or a different structure; Part 5.)</p>
+<h3 id="custom-comparators-the-practical-skill">Custom Comparators (the practical skill)</h3>
+<p>For pairs, tuples, or custom objects, supply a comparator. The mental rule for <code>priority_queue</code>: <strong>the comparator describes "less than," and the "greatest" element under that ordering ends up on top.</strong> So <code>greater&lt;&gt;</code> (which makes small things "win") yields a min-heap.</p>
+<pre><code class="language-cpp">// Min-heap of pairs by first element:
+priority_queue&lt;pair&lt;int,int&gt;, vector&lt;pair&lt;int,int&gt;&gt;, greater&lt;pair&lt;int,int&gt;&gt;&gt; pq;
+
+// Custom: min-heap of points by distance (a lambda comparator):
+auto cmp = [](const pair&lt;int,int&gt;&amp; a, const pair&lt;int,int&gt;&amp; b) {
+    return a.second &gt; b.second;     // 'a is less' when a's distance is LARGER -&gt; min-heap by distance
+};
+priority_queue&lt;pair&lt;int,int&gt;, vector&lt;pair&lt;int,int&gt;&gt;, decltype(cmp)&gt; pq2(cmp);
+</code></pre>
+<p>The comparator direction is the #1 source of heap bugs. We'll restate the rule until it's automatic: <strong><code>greater</code> / "return a &gt; b" → min-heap; <code>less</code> / "return a &lt; b" → max-heap.</strong> When unsure, push three known values and check what <code>top()</code> returns.</p>
+<hr>
+<h2 id="chapter-6-how-to-recognize-a-heap-problem">Chapter 6: How to Recognize a Heap Problem</h2>
+<p>Train yourself on these signals:</p>
+<ul>
+<li><strong>"Top K / K largest / K smallest / K closest / K most frequent"</strong> → a heap of size k.</li>
+<li><strong>"Median of a stream" / "running median"</strong> → two heaps.</li>
+<li><strong>"Merge K sorted ..."</strong> → a min-heap of the k current heads.</li>
+<li><strong>"Schedule / process by priority / most urgent / cheapest first," repeatedly</strong> → a priority queue driving a greedy loop.</li>
+<li><strong>"Kth smallest/largest"</strong> (single query) → a heap works (though Quickselect is O(n)).</li>
+<li><strong>"Repeatedly take the largest/smallest and put something back"</strong> (Last Stone Weight, IPO) → a heap.</li>
+</ul>
+<p>Constraints and phrasing help:</p>
+<table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>Likely approach</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"top k of n items," k ≪ n</td>
+<td>heap of size k → O(n log k)</td>
+</tr>
+<tr>
+<td>"median of a stream"</td>
+<td>two heaps (max-heap + min-heap)</td>
+</tr>
+<tr>
+<td>"merge k sorted lists/arrays"</td>
+<td>min-heap of heads → O(N log k)</td>
+</tr>
+<tr>
+<td>"process events/tasks by priority"</td>
+<td>priority queue + greedy</td>
+</tr>
+<tr>
+<td>"kth largest, one-off"</td>
+<td>heap O(n log k) or Quickselect O(n)</td>
+</tr>
+</tbody>
+</table>
+<p>The deepest tell: <strong>whenever your algorithm's inner loop is "find the current minimum/maximum among a changing set," replace that linear scan with a heap</strong> and an O(n) step becomes O(log n).</p>
+<hr>
+<h2 id="chapter-7-a-first-taste-kth-largest-with-a-min-heap">Chapter 7: A First Taste — Kth Largest with a Min-Heap</h2>
+<p>The counterintuitive cornerstone of top-K. To keep the <strong>k largest</strong> elements, use a <strong>min-heap of size k</strong>. The smallest of your k best sits at the top, ready to be evicted the moment a bigger element arrives. After processing everything, the heap's top is the k-th largest.</p>
+<pre><code class="language-cpp">int findKthLargest(vector&lt;int&gt;&amp; nums, int k) {
+    priority_queue&lt;int, vector&lt;int&gt;, greater&lt;int&gt;&gt; minHeap;   // MIN-heap of size k
+    for (int x : nums) {
+        minHeap.push(x);
+        if ((int)minHeap.size() &gt; k) minHeap.pop();   // evict the smallest of the k+1
+    }
+    return minHeap.top();                              // smallest of the k largest = kth largest
+}
+</code></pre>
+<p><strong>Why a min-heap for the k <em>largest</em>?</strong> The min-heap's top is the <em>weakest</em> of your current champions. When a new element beats it, you evict the weakling. This keeps exactly the k strongest, in O(n log k) time and O(k) space — far better than sorting all <code>n</code> when k is small. The mirror holds: for the k <em>smallest</em>, use a <strong>max-heap</strong> of size k. Burn in this inversion — it's the most common heap "aha."</p>
+<ul>
+<li><strong>Time</strong> O(n log k), <strong>Space</strong> O(k).</li>
+</ul>
+<hr>
+<h2 id="chapter-8-practice-problems-for-part-1">Chapter 8: Practice Problems for Part 1</h2>
+<h3 id="conceptual-exercises-answer-without-coding">Conceptual Exercises (answer without coding)</h3>
+<ol>
+<li>Draw the array <code>[5, 3, 8, 1, 4, 9]</code> as a complete binary tree using the index arithmetic. Is it a valid min-heap? If not, which nodes violate the property?</li>
+<li>Why is the C++ <code>priority_queue</code> a max-heap by default, and how do you make a min-heap? What does <code>greater&lt;int&gt;</code> do to the ordering?</li>
+<li>To keep the <strong>k smallest</strong> elements of a stream, which heap do you use (min or max) and why? Explain the eviction logic.</li>
+<li>Building a heap from n items via repeated <code>push</code> is O(n log n), but heapify is O(n). Explain intuitively why heapify is cheaper (hint: where do most nodes live?).</li>
+</ol>
+<h3 id="coding-exercises-warm-up-before-part-2">Coding Exercises (warm-up before Part 2)</h3>
+<ol start="5">
+<li>Implement <code>siftUp</code> and <code>siftDown</code> for a min-heap on a <code>vector&lt;int&gt;</code>, then <code>push</code>, <code>pop</code>, <code>peek</code>.</li>
+<li>Implement <code>buildHeap</code> (heapify) and verify it produces a valid heap on random input.</li>
+<li>Using <code>priority_queue</code>, write <code>kSmallest(nums, k)</code> returning the k smallest values (max-heap of size k).</li>
+<li>Write a min-heap of <code>pair&lt;int,int&gt;</code> ordered by the first element using <code>greater&lt;&gt;</code>; confirm <code>top()</code> is the smallest pair.</li>
+<li>Implement heapsort: build a max-heap, then repeatedly pop the max to the end of the array.</li>
+</ol>
+<hr>
+<h2 id="summary-key-takeaways-from-part-1">Summary: Key Takeaways from Part 1</h2>
+<ul>
+<li>A heap is a <strong>complete binary tree with the heap property</strong> (parent better than children); the best element is at the <strong>root</strong>, accessible in O(1).</li>
+<li>A heap is <strong>only partially ordered</strong> — siblings and cross-subtree nodes have no guaranteed order. It is <em>not</em> a sorted structure.</li>
+<li>It lives in an <strong>array</strong>, with parent/child found by index arithmetic; <strong>push and pop are O(log n)</strong>, <strong>peek is O(1)</strong>, and <strong>heapify builds in O(n)</strong>.</li>
+<li>C++ <code>priority_queue</code> is a <strong>max-heap by default</strong>; <code>greater&lt;&gt;</code> makes a min-heap. The comparator direction is the #1 heap bug — <em><code>greater</code> → min-heap</em>.</li>
+<li><strong>Recognize heaps</strong> by "top K," "median of a stream," "merge k," and "repeatedly take the best." The deepest tell: replace an inner "find the current min/max" scan with a heap.</li>
+<li><strong>Counterintuitive cornerstone</strong>: keep the <em>k largest</em> with a <strong>min-heap of size k</strong> (and the <em>k smallest</em> with a max-heap). O(n log k) beats sorting when k is small.</li>
+</ul>
+<hr>
+<h2 id="whats-next-in-part-2">What's Next in Part 2</h2>
+<p>Part 2 is the engine room: the four patterns nearly every heap problem reduces to — the <strong>fixed-size-k heap</strong> for top-K, the <strong>k-way merge</strong> with a heap of heads, the <strong>two-heaps</strong> technique for running median, and the <strong>heap-driven greedy loop</strong> for scheduling. We'll also drill custom comparators on real shapes (pairs, tuples, objects). Once these patterns and the min-vs-max decision are automatic, Parts 3–5 are recombinations of moves you already own.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/heaps_priority_queues/part1.html">Mark as read</button></div>
+<nav class="band pn"><a href="../hashing-guide/readme.html"><span>Previous</span>Hashing &amp; Hash Maps — Complete Interview Guide</a><a href="part2.html"><span>Next</span>Heaps &amp; Priority Queues Mastery Guide — Part 2: Core Techniques</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

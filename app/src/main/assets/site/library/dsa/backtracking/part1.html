@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backtracking Mastery Guide — Part 1: Foundations</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Backtracking</p><h1>Backtracking Mastery Guide — Part 1: Foundations</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/backtracking/part-01"</p>
+<hr>
+<h1 id="backtracking-mastery-guide-part-1-foundations">Backtracking Mastery Guide — Part 1: Foundations</h1>
+<h2 id="welcome-what-this-guide-will-transform-you-into">Welcome: What This Guide Will Transform You Into</h2>
+<p>By the end of this six-part guide, you will:</p>
+<ul>
+<li><strong>See</strong> every backtracking problem as a walk through a <strong>decision tree</strong> — choose, explore, undo</li>
+<li><strong>Write</strong> the three canonical generators (subsets, permutations, combinations) from memory, including the duplicate-handling that trips everyone up</li>
+<li><strong>Prune</strong> aggressively so exponential search spaces become tractable, and know when a problem is genuinely backtracking versus secretly dynamic programming</li>
+<li><strong>Solve</strong> 100+ curated problems from LeetCode spanning generation, partitioning, constraint satisfaction (N-Queens, Sudoku), and search</li>
+</ul>
+<p>This is not a guide you skim — it's one you work through with pen, paper, and IDE open. Backtracking is where a single missing "undo" silently corrupts every later branch, and where the difference between an accepted solution and a timeout is one pruning line. We'll be ruthless about the choose/explore/unchoose discipline.</p>
+<p>The single most important sentence in this guide: <strong>backtracking is depth-first search through the tree of partial solutions — at each node you make a choice, recurse, then undo the choice so the next branch starts clean.</strong> Master "make a choice, recurse, undo it" and the entire topic is variations on that one rhythm.</p>
+<hr>
+<h2 id="chapter-1-what-is-backtracking-building-mental-models">Chapter 1: What Is Backtracking? Building Mental Models</h2>
+<h3 id="the-intuitive-picture">The Intuitive Picture</h3>
+<p>You're navigating a maze with a ball of string. At each junction you pick a direction and walk on, unspooling string. If you hit a dead end, you <strong>follow the string back</strong> to the last junction and try a different direction. You never lose your way, and you eventually explore every reachable path.</p>
+<p>That's backtracking. The "junctions" are points where you make a <strong>choice</strong>; walking forward is <strong>recursion</strong>; following the string back is <strong>undoing the choice</strong>. The set of all paths forms a tree — the <strong>state-space tree</strong> — and backtracking is a depth-first traversal of it.</p>
+<pre><code>Build all subsets of {1,2,3} — the decision tree (include/exclude each element):
+
+                              []
+                  include 1 /    \ exclude 1
+                        [1]        []
+              inc 2 /   \ exc 2   ... (same structure)
+                [1,2]   [1]
+           inc3/  \exc3
+        [1,2,3] [1,2]   ...
+
+Every LEAF is a complete subset; backtracking visits them all.
+</code></pre>
+<h3 id="the-core-rhythm-choose-explore-unchoose">The Core Rhythm: Choose → Explore → Unchoose</h3>
+<p>Every backtracking algorithm has this shape:</p>
+<pre><code class="language-cpp">void backtrack(State&amp; state) {
+    if (isComplete(state)) { record(state); return; }   // reached a leaf / solution
+    for (Choice c : choices(state)) {
+        if (!valid(c, state)) continue;   // prune invalid choices early
+        make(c, state);                   // CHOOSE: apply the choice
+        backtrack(state);                 // EXPLORE: recurse deeper
+        undo(c, state);                   // UNCHOOSE: revert, so the next choice is clean
+    }
+}
+</code></pre>
+<p>The <code>undo</code> step is what makes it "backtracking." Without it, the state from one branch leaks into the next, and every solution after the first is wrong. <strong>The most common backtracking bug, by far, is a missing or incorrect undo.</strong> We'll return to this constantly.</p>
+<h3 id="why-backtracking-matters">Why Backtracking Matters</h3>
+<p>Backtracking is the universal tool for <strong>combinatorial generation and constraint satisfaction</strong>:</p>
+<ul>
+<li><strong>Generate all</strong> subsets, permutations, combinations, partitions.</li>
+<li><strong>Solve constraints</strong>: N-Queens, Sudoku, graph coloring, crosswords.</li>
+<li><strong>Search for a solution path</strong>: word search in a grid, maze solving, expression building.</li>
+<li><strong>Count or find</strong> arrangements satisfying a rule.</li>
+</ul>
+<p>In interviews, backtracking tests whether you can model a problem as a sequence of choices, manage state correctly through recursion (the undo discipline), and prune a search space that would otherwise explode. It's the natural sibling of dynamic programming: when subproblems <em>don't</em> overlap enough to memoize, or when you must produce the actual arrangements (not just count or optimize), you backtrack.</p>
+<hr>
+<h2 id="chapter-2-the-state-space-tree">Chapter 2: The State-Space Tree</h2>
+<p>The key mental model is the <strong>state-space tree</strong>: every node is a <em>partial</em> solution, every edge is a <em>choice</em>, and the leaves are <em>complete</em> solutions (or dead ends). Backtracking does a DFS over this tree.</p>
+<pre><code>Permutations of {1,2,3} — branch on &quot;which unused element comes next&quot;:
+
+                         ( )
+              1 /        2 |        \ 3
+            (1)          (2)         (3)
+          2/  \3       1/  \3      1/  \2
+        (12) (13)   (21) (23)   (31) (32)
+         |3   |2     |3   |1     |2   |1
+       (123)(132) (213)(231) (312)(321)   &lt;- 6 leaves = 3! permutations
+</code></pre>
+<p>Three quantities define the tree and thus the cost:</p>
+<ul>
+<li><strong>Branching factor</strong> <code>b</code>: how many choices at each node (here, the count of unused elements).</li>
+<li><strong>Depth</strong> <code>d</code>: how many choices form a complete solution (here, <code>n</code>).</li>
+<li><strong>Number of leaves</strong>: roughly <code>b^d</code> — this is why backtracking is <strong>exponential</strong> in the worst case.</li>
+</ul>
+<p>Understanding the tree tells you the complexity <em>and</em> where to prune: cutting a branch high in the tree eliminates its entire subtree of work. <strong>Pruning early is the single biggest lever on backtracking performance.</strong></p>
+<hr>
+<h2 id="chapter-3-the-two-things-you-track">Chapter 3: The Two Things You Track</h2>
+<p>Every backtracking solution juggles two pieces of state:</p>
+<ol>
+<li><strong>The path / current partial solution</strong> — the choices made so far (a <code>vector</code> you push to and pop from, a board you mark and unmark). This is what you <em>record</em> at a leaf.</li>
+<li><strong>What's still available / what constraints hold</strong> — which elements are unused, which columns/diagonals are occupied, a start index. This decides the valid choices at each node.</li>
+</ol>
+<p>The choose/unchoose pair must keep <em>both</em> consistent:</p>
+<pre><code class="language-cpp">path.push_back(choice);   used[choice] = true;    // CHOOSE: update path AND availability
+backtrack(...);
+path.pop_back();          used[choice] = false;   // UNCHOOSE: revert BOTH
+</code></pre>
+<p>If you update availability when choosing but forget to revert it when unchoosing, later branches see a corrupted world. Keeping the choose and unchoose <strong>symmetric</strong> — every mutation has an exact inverse — is the discipline that makes backtracking reliable.</p>
+<hr>
+<h2 id="chapter-4-recording-solutions-copy-dont-alias">Chapter 4: Recording Solutions — Copy, Don't Alias</h2>
+<p>When you reach a leaf, you record the current path. <strong>You must record a <em>copy</em>, not a reference</strong> — the path keeps mutating as backtracking continues, so a stored reference would later show garbage.</p>
+<pre><code class="language-cpp">vector&lt;vector&lt;int&gt;&gt; results;
+void backtrack(vector&lt;int&gt;&amp; path, ...) {
+    if (isComplete) {
+        results.push_back(path);   // COPY: pushes a snapshot (vector copy), correct
+        // results.push_back(ref-to-path) would alias and later corrupt — but C++ copies here, good
+        return;
+    }
+    ...
+}
+</code></pre>
+<p>In C++, <code>results.push_back(path)</code> copies the vector — which is exactly what you want. The subtle bug appears if you store <em>pointers</em> or <em>references</em> to a shared mutable structure. Rule of thumb: <strong>at a leaf, snapshot the path into the results.</strong> We'll see this every problem.</p>
+<hr>
+<h2 id="chapter-5-pruning-the-difference-between-ac-and-tle">Chapter 5: Pruning — The Difference Between AC and TLE</h2>
+<p>A naive backtracking that explores the full <code>b^d</code> tree often times out. <strong>Pruning</strong> cuts branches that can't lead to a valid or better solution, <em>before</em> recursing into them. Three kinds:</p>
+<ul>
+<li><strong>Validity pruning</strong>: skip a choice that violates a constraint now (a queen attacking another, a digit already in the Sudoku row). Never recurse into an invalid state.</li>
+<li><strong>Bound pruning</strong>: skip a branch that can't possibly reach the target (the remaining sum already exceeds the goal; not enough elements left to fill the combination).</li>
+<li><strong>Symmetry / duplicate pruning</strong>: skip choices that produce a solution already generated (the <code>sort + skip equal siblings</code> trick for duplicates).</li>
+</ul>
+<pre><code class="language-cpp">for (int i = start; i &lt; n; i++) {
+    if (sum + nums[i] &gt; target) break;          // bound prune (array sorted): no point continuing
+    if (i &gt; start &amp;&amp; nums[i] == nums[i-1]) continue;   // duplicate prune
+    // ... choose, recurse, unchoose ...
+}
+</code></pre>
+<p>A single well-placed prune can turn an exponential disaster into something that finishes instantly. The art of backtracking is largely the art of pruning — we'll develop it problem by problem.</p>
+<hr>
+<h2 id="chapter-6-backtracking-vs-dynamic-programming">Chapter 6: Backtracking vs Dynamic Programming</h2>
+<p>These two are siblings, and knowing which to use is a key interview skill.</p>
+<ul>
+<li>Use <strong>backtracking</strong> when you must <strong>enumerate or construct</strong> the actual solutions (all permutations, every valid board), or when the problem is <strong>constraint satisfaction</strong> (find <em>a</em> valid arrangement), or when subproblems <strong>don't overlap</strong> so memoization buys nothing.</li>
+<li>Use <strong>dynamic programming</strong> when you only need a <strong>count or an optimum</strong> (how many ways, the minimum cost) <em>and</em> subproblems <strong>overlap</strong> (the same state recurs), so caching collapses the exponential tree to polynomial.</li>
+</ul>
+<p>The tell: <em>"return all the ..."</em> or <em>"find a valid configuration"</em> → backtracking. <em>"how many ways"</em> or <em>"minimum/maximum value"</em> with overlapping subproblems → DP. Some problems admit both (Word Break I is DP; Word Break II needs backtracking to list the sentences). When the output is the arrangements themselves, no amount of memoization removes the need to actually build each one — so you backtrack.</p>
+<hr>
+<h2 id="chapter-7-how-to-recognize-a-backtracking-problem">Chapter 7: How to Recognize a Backtracking Problem</h2>
+<p>Train yourself on these signals:</p>
+<ul>
+<li><strong>"Generate / return all / find every ..."</strong> subsets, permutations, combinations, partitions, valid strings → backtracking generation.</li>
+<li><strong>"Find a valid / any arrangement satisfying [constraints]"</strong> → constraint-satisfaction backtracking (N-Queens, Sudoku).</li>
+<li><strong>"Does a path exist ..."</strong> through a grid/graph of choices → search backtracking (Word Search).</li>
+<li><strong>Small input with exponential brute force</strong>: <code>n ≤ ~15–20</code> for permutations, <code>n ≤ ~40</code> for subsets with pruning — the constraints quietly admit exponential work.</li>
+<li><strong>"Place / assign / partition into groups satisfying a rule"</strong> → backtracking with availability tracking.</li>
+</ul>
+<p>Constraints are a strong hint:</p>
+<table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>Likely approach</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"all subsets," n ≤ ~20</td>
+<td>subsets backtracking, O(2ⁿ)</td>
+</tr>
+<tr>
+<td>"all permutations," n ≤ ~10</td>
+<td>permutations backtracking, O(n·n!)</td>
+</tr>
+<tr>
+<td>"valid board / placement"</td>
+<td>constraint-satisfaction backtracking</td>
+</tr>
+<tr>
+<td>"path through a grid spelling X"</td>
+<td>grid DFS with mark/unmark</td>
+</tr>
+<tr>
+<td>small n, must list arrangements</td>
+<td>backtracking (DP can't list, only count)</td>
+</tr>
+</tbody>
+</table>
+<p>The deepest tell: <strong>the answer is a set of arrangements you must actually build, the input is small, and you can describe the solution as a sequence of choices.</strong> That's backtracking.</p>
+<hr>
+<h2 id="chapter-8-a-first-taste-generate-all-subsets">Chapter 8: A First Taste — Generate All Subsets</h2>
+<p>The "hello world" of backtracking, showing the choose/explore/unchoose rhythm at its clearest. At each element, we choose to include it or not.</p>
+<pre><code class="language-cpp">vector&lt;vector&lt;int&gt;&gt; subsets(vector&lt;int&gt;&amp; nums) {
+    vector&lt;vector&lt;int&gt;&gt; results;
+    vector&lt;int&gt; path;
+    backtrack(nums, 0, path, results);
+    return results;
+}
+void backtrack(vector&lt;int&gt;&amp; nums, int start, vector&lt;int&gt;&amp; path, vector&lt;vector&lt;int&gt;&gt;&amp; results) {
+    results.push_back(path);                 // every node is a valid subset -&gt; record it
+    for (int i = start; i &lt; (int)nums.size(); i++) {
+        path.push_back(nums[i]);             // CHOOSE: include nums[i]
+        backtrack(nums, i + 1, path, results);  // EXPLORE: subsets using elements after i
+        path.pop_back();                     // UNCHOOSE: remove it, try the next element
+    }
+}
+</code></pre>
+<p>Notice the three pieces: <code>path</code> (the current subset), <code>start</code> (what's still available — elements from index <code>start</code> onward, which prevents reusing earlier elements and avoids duplicate subsets), and the symmetric push/pop. The <code>start</code> index is the most important idea in combination/subset problems — it enforces <em>order</em> so <code>[1,2]</code> and <code>[2,1]</code> aren't both generated.</p>
+<ul>
+<li><strong>Time</strong> O(n · 2ⁿ) (2ⁿ subsets, O(n) to copy each), <strong>Space</strong> O(n) recursion depth.</li>
+</ul>
+<hr>
+<h2 id="chapter-9-practice-problems-for-part-1">Chapter 9: Practice Problems for Part 1</h2>
+<h3 id="conceptual-exercises-answer-without-coding">Conceptual Exercises (answer without coding)</h3>
+<ol>
+<li>Draw the state-space tree for all subsets of <code>{a, b}</code>. How many leaves? How many total nodes?</li>
+<li>In the subsets code, what goes wrong if you forget the <code>path.pop_back()</code> (the unchoose)? Trace two branches.</li>
+<li>Why does the <code>start</code> index prevent duplicate subsets like <code>[1,2]</code> and <code>[2,1]</code>? What would happen if you looped from <code>0</code> every time instead?</li>
+<li>A problem asks "how many ways to make change for amount N" — backtracking or DP? What if it asks "list every way"? Explain the difference.</li>
+</ol>
+<h3 id="coding-exercises-warm-up-before-part-2">Coding Exercises (warm-up before Part 2)</h3>
+<ol start="5">
+<li>Write the subsets generator above and verify it produces all 2ⁿ subsets for <code>{1,2,3}</code>.</li>
+<li>Modify it to record only subsets of size exactly <code>k</code> (a prune: stop when <code>path.size() == k</code>).</li>
+<li>Write a generator for all permutations of <code>{1,2,3}</code> using a <code>used[]</code> boolean array.</li>
+<li>Write a generator for all combinations C(n, k) (choose k from 1..n) using a start index.</li>
+<li>Add a print statement at each <code>backtrack</code> entry showing the current <code>path</code>, and run it on <code>{1,2}</code> — watch the choose/explore/unchoose order live.</li>
+</ol>
+<hr>
+<h2 id="summary-key-takeaways-from-part-1">Summary: Key Takeaways from Part 1</h2>
+<ul>
+<li>Backtracking is <strong>DFS through the tree of partial solutions</strong>: at each node, <strong>choose → explore → unchoose.</strong> The undo is what makes it backtracking.</li>
+<li>The <strong>state-space tree</strong> has branching factor <code>b</code> and depth <code>d</code>; it has roughly <code>b^d</code> leaves, so backtracking is <strong>exponential</strong> — which is why <strong>pruning</strong> matters enormously.</li>
+<li>Track <strong>two things</strong>: the <strong>path</strong> (current partial solution, recorded at leaves) and <strong>availability/constraints</strong> (what choices are valid). Keep choose/unchoose <strong>symmetric</strong> — every mutation has an exact inverse.</li>
+<li>At a leaf, <strong>record a copy</strong> of the path, never a reference to the mutating structure.</li>
+<li><strong>Prune</strong> by validity, by bound, and by symmetry/duplicates — one good prune can turn exponential into instant.</li>
+<li>Use <strong>backtracking to enumerate/construct or satisfy constraints</strong>; use <strong>DP to count/optimize with overlapping subproblems.</strong> "Return all ..." → backtracking.</li>
+</ul>
+<hr>
+<h2 id="whats-next-in-part-2">What's Next in Part 2</h2>
+<p>Part 2 is the engine room: the three canonical generators every backtracking problem builds on — <strong>subsets</strong> (include/exclude), <strong>permutations</strong> (used array or swap), and <strong>combinations</strong> (the start index) — plus the universal duplicate-handling pattern (sort + skip) and the pruning toolkit. Once these templates and the choose/explore/unchoose rhythm are automatic, Parts 3–5 are recombinations of moves you already own.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/backtracking/part1.html">Mark as read</button></div>
+<nav class="band pn"><a href="../arrays_and_strings/part7.html"><span>Previous</span>Arrays &amp; Strings — Part 7: Recognition Training + CSES/CF Ladder</a><a href="part2.html"><span>Next</span>Backtracking Mastery Guide — Part 2: Core Techniques</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

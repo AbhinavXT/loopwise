@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>26. Payment System</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design notes / Volume 2</p><h1>26. Payment System</h1></header>
+<main class="band doc"><h2 id="introduction">Introduction</h2>
+<p>We'll design a <strong>payment system</strong> in this chapter, which underpins all of modern <strong>e-commerce</strong>.</p>
+<p>A <strong>payment system</strong> is used to settle financial transactions, transferring monetary value.</p>
+<hr>
+<h2 id="step-1-understand-the-problem-and-establish-design-scope">Step 1: Understand the Problem and Establish Design Scope</h2>
+<pre><code>* C: What kind of payment system are we building?
+* I: A payment backend for an e-commerce system, similar to Amazon.com. It handles everything related to money movement.
+* C: What payment options are supported - Credit cards, PayPal, bank cards, etc?
+* I: The system should support all these options in real life. For the purposes of the interview, we can use credit card payments.
+* C: Do we handle credit card processing ourselves?
+* I: No, we use a third-party provider like Stripe, Braintree, Square, etc.
+* C: Do we store credit card data in our system?
+* I: Due to compliance reasons, we do not store credit card data directly in our systems. We rely on third-party payment processors.
+* C: Is the application global? Do we need to support different currencies and international payments?
+* I: The application is global, but we assume only one currency is used for the purposes of the interview.
+* C: How many payment transactions per day do we support?
+* I: 1mil transactions per day.
+* C: Do we need to support the payout flow to eg payout to payers each month?
+* I: Yes, we need to support that
+* C: Is there anything else I should pay attention to?
+* I: We need to support reconciliations to fix any inconsistencies in communicating with internal and external systems.
+</code></pre>
+<h3 id="functional-requirements"><strong>Functional requirements</strong></h3>
+<pre><code>* Pay-in flow - payment system receives money from customers on behalf of merchants
+* Pay-out flow - payment system sends money to sellers around the world
+</code></pre>
+<h3 id="non-functional-requirements"><strong>Non-functional requirements</strong></h3>
+<pre><code>* Reliability and fault-tolerance. Failed payments need to be carefully handled
+* A reconciliation between internal and external systems needs to be setup.
+</code></pre>
+<h3 id="back-of-the-envelope-estimation"><strong>Back-of-the-envelope estimation</strong></h3>
+<p>The system needs to process 1mil transactions per day, which is 10 transactions per second.</p>
+<p>This is not a high throughput for any database system, so it's not the focus of this interview.</p>
+<hr>
+<h2 id="step-2-propose-high-level-design-and-get-buy-in">Step 2: Propose High-Level Design and Get Buy-In</h2>
+<p>At a high-level, we have three actors, participating in money movement:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/26. Payment System/images/high-level-flow.webp" alt="high-level-flow" width="500" />
+</div>
+
+<h3 id="pay-in-flow"><strong>Pay-in flow</strong></h3>
+<p>Here's the high-level overview of the pay-in flow:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/26. Payment System/images/payin-flow-high-level.webp" alt="pay-in-flow-high-level" width="500" />
+</div>
+
+<pre><code>* Payment service - accepts payment events and coordinates the payment process. It typically also does a risk check using a third-party provider for AML violations or criminal activity.
+* Payment executor - executes a single payment order via the Payment Service Provider (PSP). Payment events may contain several payment orders.
+* Payment service provider (PSP) - moves money from one account to another, eg from buyer's credit card account to e-commerce site's bank account.
+* Card schemes - organizations that process credit card operations, eg Visa MasterCard, etc.
+* Ledger - keeps financial record of all payment transactions.
+* Wallet - keeps the account balance for all merchants.
+</code></pre>
+<p>Here's an example pay-in flow:</p>
+<pre><code>* user clicks "place order" and a payment event is sent to the payment service
+* payment service stores the event in its database
+* payment service calls the payment executor for all payment orders, part of that payment event
+* payment executor stores the payment order in its database
+* payment executor calls external PSP to process the credit card payment
+* After the payment executor processes the payment, the payment service updates the wallet to record how much money the seller has
+* wallet service stores updated balance information in its database
+* payment service calls the ledger to record all money movements
+</code></pre>
+<h3 id="apis-for-payment-service"><strong>APIs for payment service</strong></h3>
+<pre><code>POST /v1/payments
+{
+  &quot;buyer_info&quot;: {...},
+  &quot;checkout_id&quot;: &quot;some_id&quot;,
+  &quot;credit_card_info&quot;: {...},
+  &quot;payment_orders&quot;: [{...}, {...}, {...}]
+}
+</code></pre>
+<p>Example <code>payment_order</code>:</p>
+<pre><code>{
+  &quot;seller_account&quot;: &quot;SELLER_IBAN&quot;,
+  &quot;amount&quot;: &quot;3.15&quot;,
+  &quot;currency&quot;: &quot;USD&quot;,
+  &quot;payment_order_id&quot;: &quot;globally_unique_payment_id&quot;
+}
+</code></pre>
+<p>Caveats:</p>
+<pre><code>* The `payment_order_id` is forwarded to the PSP to deduplicate payments, ie it is the idempotency key.
+* The amount field is `string` as `double` is not appropriate for representing monetary values.
+</code></pre>
+<pre><code>GET /v1/payments/{:id}
+</code></pre>
+<p>This endpoint returns the execution status of a single payment, based on the <code>payment_order_id</code>.</p>
+<h3 id="payment-service-data-model"><strong>Payment service data model</strong></h3>
+<p>We need to maintain two tables - <code>payment_events</code> and <code>payment_orders</code>.</p>
+<p>For payments, performance is typically not an important factor. Strong consistency, however, is.</p>
+<p>Other considerations for choosing the database:</p>
+<pre><code>* Strong market of DBAs to hire to administer the databaseS
+* Proven track-record where the database has been used by other big financial institutions
+* Richness of supporting tools
+* Traditional SQL over NoSQL/NewSQL for its ACID guarantees
+</code></pre>
+<p>Here's what the <code>payment_events</code> table contains:</p>
+<pre><code>* `checkout_id` - string, primary key
+* `buyer_info` - string (personal note - prob a foreign key to another table is more appropriate)
+* `seller_info` - string (personal note - same remark as above)
+* `credit_card_info` - depends on card provider
+* `is_payment_done` - boolean
+</code></pre>
+<p>Here's what the <code>payment_orders</code> table contains:</p>
+<pre><code>* `payment_order_id` - string, primary key
+* `buyer_account` - string
+* `amount` - string
+* `currency` - string
+* `checkout_id` - string, foreign key
+* `payment_order_status` - enum (`NOT_STARTED`, `EXECUTING`, `SUCCESS`, `FAILED`)
+* `ledger_updated` - boolean
+* `wallet_updated` - boolean
+</code></pre>
+<p>Caveats:</p>
+<pre><code>* there are many payment orders, linked to a given payment event
+* we don't need the `seller_info` for the pay-in flow. That's required on pay-out only
+* `ledger_updated` and `wallet_updated` are updated when the respective service is called to record the result of a payment
+* payment transitions are managed by a background job, which checks updates of in-flight payments and triggers an alert if a payment is not processed in a reasonable timeframe
+</code></pre>
+<h3 id="double-entry-ledger-system"><strong>Double-entry ledger system</strong></h3>
+<p>The double-entry accounting mechanism is key to any payment system. It is a mechanism of tracking money movements by always applying money operations to two accounts, where one's account balance increases (credit) and the other decreases (debit):</p>
+<table>
+<thead>
+<tr>
+<th>Account</th>
+<th>Debit</th>
+<th>Credit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>buyer</td>
+<td>$1</td>
+<td></td>
+</tr>
+<tr>
+<td>seller</td>
+<td></td>
+<td>$1</td>
+</tr>
+</tbody>
+</table>
+<p>Sum of all transaction entries is always zero. This mechanism provides end-to-end traceability of all money movements within the system.</p>
+<h3 id="hosted-payment-page"><strong>Hosted payment page</strong></h3>
+<p>To avoid storing credit card information and having to comply with various heavy regulations, most companies prefer utilizing a widget, provided by PSPs, which store and handle credit card payments for you:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/26. Payment System/images/hosted-payment-page.webp" alt="hosted-payment-page" width="500" />
+</div>
+
+<h3 id="pay-out-flow"><strong>Pay-out flow</strong></h3>
+<p>The components of the pay-out flow are very similar to the pay-in flow.</p>
+<p>Main differences:</p>
+<pre><code>* money is moved from e-commerce site's bank account to merchant's bank account
+* we can utilize a third-party account payable provider such as Tipalti
+* There's a lot of bookkeeping and regulatory requirements to handle with regards to pay-outs as well
+</code></pre>
+<hr>
+<h2 id="step-3-design-deep-dive">Step 3: Design Deep Dive</h2>
+<p>This section focuses on making the system faster, more robust and secure.</p>
+<h3 id="psp-integration"><strong>PSP Integration</strong></h3>
+<p>If our system can directly connect to banks or card schemes, payment can be made without a PSP.
+These kinds of connections are very rare and uncommon, typically done at large companies which can justify the investment.</p>
+<p>If we go down the traditional route, a PSP can be integrated in one of two ways:</p>
+<pre><code>* Through API, if our payment system can collect payment information
+* Through a hosted payment page to avoid dealing with payment information regulations
+</code></pre>
+<p>Here's how the hosted payment page workflow works:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/26. Payment System/images/hosted-payment-page-workflow.webp" alt="hosted-payment-page-workflow" width="500" />
+</div>
+
+<pre><code>* User clicks "checkout" button in the browser
+* Client calls the payment service with the payment order information
+* After receiving payment order information, the payment service sends a payment registration request to the PSP.
+* The PSP receives payment info such as currency, amount, expiration, etc, as well as a UUID for idempotency purposes. Typically the UUID of the payment order.
+* The PSP returns a token back which uniquely identifies the payment registration. The token is stored in the payment service database.
+* Once token is stored, the user is served with a PSP-hosted payment page. It is initialized using the token as well as a redirect URL for success/failure. 
+* User fills in payment details on the PSP page, PSP processes payment and returns the payment status
+* User is now redirected back to the redirectURL. Example redirect url - `https://your-company.com/?tokenID=JIOUIQ123NSF&amp;payResult=X324FSa`
+* Asynchronously, the PSP calls our payment service via a webhook to inform our backend of the payment result
+* Payment service records the payment result based on the webhook received
+</code></pre>
+<h3 id="reconciliation"><strong>Reconciliation</strong></h3>
+<p>The previous section explains the happy path of a payment. Unhappy paths are detected and reconciled using a background reconciliation process.</p>
+<p>Every night, the PSP sends a settlement file which our system uses to compare the external system's state against our internal system's state.</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/26. Payment System/images/settlement-report.webp" alt="settlement-report" width="500" />
+</div>
+
+<p>This process can also be used to detect internal inconsistencies between eg the ledger and the wallet services.</p>
+<p>Mismatches are handled manually by the finance team. Mismatches are handled as:</p>
+<pre><code>* classifiable, hence, it is a known mismatch which can be adjusted using a standard procedure
+* classifiable, but can't be automated. Manually adjusted by the finance team
+* unclassifiable. Manually investigated and adjusted by the finance team
+</code></pre>
+<h3 id="handling-payment-processing-delays"><strong>Handling payment processing delays</strong></h3>
+<p>There are cases, where a payment can take hours to complete, although it typically takes seconds.</p>
+<p>This can happen due to:</p>
+<pre><code>* a payment being flagged as high-risk and someone has to manually review it
+* credit card requires extra protection, eg 3D Secure Authentication, which requires extra details from card holder to complete
+</code></pre>
+<p>These situations are handled by:</p>
+<pre><code>* waiting for the PSP to send us a webhook when a payment is complete or polling its API if the PSP doesn't provide webhooks
+* showing a "pending" status to the user and giving them a page, where they can check-in for payment updates. We could also send them an email once their payment is complete
+</code></pre>
+<h3 id="communication-among-internal-services"><strong>Communication among internal services</strong></h3>
+<p>There are two types of communication patterns services use to communicate with one another - synchronous and asynchronous.</p>
+<p>Synchronous communication (ie HTTP) works well for small-scale systems, but suffers as scale increases:</p>
+<pre><code>* low performance - request-response cycle is long as more services get involved in the call chain
+* poor failure isolation - if PSPs or any other service fails, user will not receive a response
+* tight coupling - sender needs to know the receiver
+* hard to scale - not easy to support sudden increase in traffic due to not having a buffer
+</code></pre>
+<p>Asynchronous communication can be divided into two categories.</p>
+<p>Single receiver - multiple receivers subscribe to the same topic and messages are processed only once:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/26. Payment System/images/single-receiver.webp" alt="single-receiver" width="500" />
+</div>
+
+<p>Multiple receivers - multiple receivers subscribe to the same topic, but messages are forwarded to all of them:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/26. Payment System/images/multiple-receiver.webp" alt="multiple-receiver" width="500" />
+</div>
+
+<p>Latter model works well for our payment system as a payment can trigger multiple side effects, handled by different services.</p>
+<p>In a nutshell, synchronous communication is simpler but doesn't allow services to be autonomous. 
+Async communication trades simplicity and consistency for scalability and resilience.</p>
+<h3 id="handling-failed-payments"><strong>Handling failed payments</strong></h3>
+<p>Every payment system needs to address failed payments. Here are some of the mechanism we'll use to achieve that:</p>
+<pre><code>* Tracking payment state - whenever a payment fails, we can determine whether to retry/refund based on the payment state.
+* Retry queue - payments which we'll retry are published to a retry queue
+* Dead-letter queue - payments which have terminally failed are pushed to a dead-letter queue, where the failed payment can be debugged and inspected.
+</code></pre>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/26. Payment System/images/failed-payments.webp" alt="failed-payments" width="500" />
+</div>
+
+<h3 id="exactly-once-delivery"><strong>Exactly-once delivery</strong></h3>
+<p>We need to ensure a payment gets processed exactly-once to avoid double-charging a customer.</p>
+<p>An operation is executed exactly-once if it is executed at-least-once and at-most-once at the same time.</p>
+<p>To achieve the at-least-once guarantee, we'll use a retry mechanism:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/26. Payment System/images/retry-mechanism.webp" alt="retry-mechanism" width="500" />
+</div>
+
+<p>Here are some common strategies on deciding the retry intervals:</p>
+<pre><code>* immediate retry - client immediately sends another request after failure
+* fixed intervals - wait a fixed amount of time before retrying a payment
+* incremental intervals - incrementally increase retry interval between each retry
+* exponential back-off - double retry interval between subsequent retries
+* cancel - client cancels the request. This happens when the error is terminal or retry threshold is reached
+</code></pre>
+<p>As a rule of thumb, default to an exponential back-off retry strategy. A good practice is for the server to specify a retry interval using a <code>Retry-After</code> header.</p>
+<p>An issue with retries is that the server can potentially process a payment twice:</p>
+<pre><code>* client clicks the "pay button" twice, hence, they are charged twice
+* payment is successfully processed by PSP, but not by downstream services (ledger, wallet). Retry causes the payment to be processed by the PSP again
+</code></pre>
+<p>To address the double payment problem, we need to use an idempotency mechanism - a property that an operation applied multiple times is processed only once.</p>
+<p>From an API perspective, clients can make multiple calls which produce the same result. 
+Idempotency is managed by a special header in the request (eg <code>idempotency-key</code>), which is typically a UUID.</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/26. Payment System/images/idempotency-example.webp" alt="idempotency-example" width="500" />
+</div>
+
+<p>Idempotency can be achieved using the database's mechanism of adding unique key constraints:</p>
+<pre><code>* server attempts to insert a new row in the database
+* the insertion fails due to a unique key constraint violation
+* server detects that error and instead returns the existing object back to the client
+</code></pre>
+<p>Idempotency is also applied at the PSP side, using the nonce, which was previously discussed. PSPs will take care to not process payments with the same nonce twice.</p>
+<h3 id="consistency"><strong>Consistency</strong></h3>
+<p>There are several stateful services called throughout a payment's lifecycle - PSP, ledger, wallet, payment service.</p>
+<p>Communication between any two services can fail. 
+We can ensure eventual data consistency between all services by implementing exactly-once processing and reconciliation.</p>
+<p>If we use replication, we'll have to deal with replication lag, which can lead to users observing inconsistent data between primary and replica databases.</p>
+<p>To mitigate that, we can serve all reads and writes from the primary database and only utilize replicas for redundancy and fail-over.
+Alternatively, we can ensure replicas are always in-sync by utilizing a consensus algorithm such as Paxos or Raft.
+We could also use a consensus-based distributed database such as YugabyteDB or CockroachDB.</p>
+<h3 id="payment-security"><strong>Payment security</strong></h3>
+<p>Here are some mechanisms we can use to ensure payment security:</p>
+<pre><code>* Request/response eavesdropping - we can use HTTPS to secure all communication
+* Data tampering - enforce encryption and integrity monitoring
+* Man-in-the-middle attacks - use SSL \w certificate pinning
+* Data loss - replicate data across multiple regions and take data snapshots
+* DDoS attack - implement rate limiting and firewall
+* Card theft - use tokens instead of storing real card information in our system
+* PCI compliance - a security standard for organizations which handle branded credit cards
+* Fraud - address verification, card verification value (CVV), user behavior analysis, etc
+</code></pre>
+<hr>
+<h2 id="step-4-wrap-up">Step 4: Wrap Up</h2>
+<p>Other talking points:</p>
+<pre><code>* Monitoring and alerting
+* Debugging tools - we need tools which make it easy to understand why a payment has failed
+* Currency exchange - important when designing a payment system for international use
+* Geography - different regions might have different payment methods
+* Cash payment - very common in places like India and Brazil
+* Google/Apple Pay integration
+</code></pre></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="notes/26/index.html">Mark as read</button></div>
+<nav class="band pn"><a href="../25/index.html"><span>Previous</span>25. Real-time Gaming Leaderboard</a><a href="../27/index.html"><span>Next</span>27. Digital Wallet</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

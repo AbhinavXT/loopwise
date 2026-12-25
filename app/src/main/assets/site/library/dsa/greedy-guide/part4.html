@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Greedy Algorithms — Part 4: Medium Problems (The Interview Core)</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Greedy</p><h1>Greedy Algorithms — Part 4: Medium Problems (The Interview Core)</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/greedy-guide/part-04"</p>
+<hr>
+<h1 id="greedy-algorithms-part-4-medium-problems-the-interview-core">Greedy Algorithms — Part 4: Medium Problems (The Interview Core)</h1>
+<blockquote>
+<p>Twelve problems — the interval and scheduling heart of greedy. Chapters: <strong>intervals by end</strong> (1–2), <strong>intervals by start</strong> (3–4), <strong>classic single-pass greedies</strong> (5–7), <strong>arrangement greedies</strong> (8–9), <strong>sweep &amp; coverage</strong> (10–12). Same format, and <strong>every problem leads with the sort key and why the greedy is safe</strong> — that's the skill being drilled.</p>
+</blockquote>
+<hr>
+<h2 id="chapter-a-intervals-sorted-by-end">Chapter A — Intervals Sorted by End</h2>
+<h3 id="a1-non-overlapping-intervals">A1. Non-overlapping Intervals ★</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/non-overlapping-intervals/">LC 435 — Non-overlapping Intervals</a></p>
+<p><em>Min intervals to remove so the rest don't overlap. <code>[[1,2],[2,3],[3,4],[1,3]] -&gt; 1</code>.</em></p>
+<p><strong>Core Insight.</strong> Sort by <strong>end time</strong>; greedily keep an interval whenever it starts at/after the last kept end. Removals = total − kept. <strong>Safe (exchange):</strong> keeping the earliest-ending compatible interval leaves the most room for the rest (Part 2 §2.2 proof).</p>
+<pre><code class="language-cpp">int eraseOverlapIntervals(vector&lt;vector&lt;int&gt;&gt;&amp; iv) {
+    sort(iv.begin(), iv.end(), [](auto&amp; a, auto&amp; b){ return a[1] &lt; b[1]; });  // by END
+    int kept = 0, lastEnd = INT_MIN;
+    for (auto&amp; x : iv) {
+        if (x[0] &gt;= lastEnd) { ++kept; lastEnd = x[1]; }   // non-overlapping -&gt; keep
+    }
+    return iv.size() - kept;
+}
+</code></pre>
+<p><strong>Trace</strong> sorted by end <code>[1,2],[2,3],[1,3],[3,4]</code>: keep [1,2]; keep [2,3]; [1,3] starts 1&lt;3 skip; keep [3,4] → kept 3, remove 1.</p>
+<p><strong>Complexity.</strong> O(n log n) time, O(1) space. <em>The archetypal "sort by end" greedy. <code>&gt;=</code> here means touching endpoints don't overlap — confirm that semantic per problem.</em></p>
+<hr>
+<h3 id="a2-minimum-number-of-arrows-to-burst-balloons">A2. Minimum Number of Arrows to Burst Balloons</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/minimum-number-of-arrows-to-burst-balloons/">LC 452 — Minimum Number of Arrows to Burst Balloons</a></p>
+<p><em>Balloons as intervals; one arrow at position x bursts all intervals covering x. Min arrows. <code>[[10,16],[2,8],[1,6],[7,12]] -&gt; 2</code>.</em></p>
+<p><strong>Core Insight.</strong> Identical to A1's structure: sort by <strong>end</strong>, shoot an arrow at the current end, and that arrow bursts every interval starting before it. <strong>Safe because</strong> placing the arrow at the earliest end bursts the most that must be hit anyway.</p>
+<pre><code class="language-cpp">int findMinArrowShots(vector&lt;vector&lt;int&gt;&gt;&amp; pts) {
+    sort(pts.begin(), pts.end(), [](auto&amp; a, auto&amp; b){ return a[1] &lt; b[1]; });
+    int arrows = 1, lastShot = pts[0][1];
+    for (int i = 1; i &lt; (int)pts.size(); ++i) {
+        if (pts[i][0] &gt; lastShot) { ++arrows; lastShot = pts[i][1]; }  // need a new arrow
+    }
+    return arrows;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n log n) time, O(1) space. <em>"Min arrows to stab all" is "max non-overlapping" wearing a hat — same end-sort greedy. Note <code>&gt;</code> (touching balloons share an arrow).</em></p>
+<hr>
+<h2 id="chapter-b-intervals-sorted-by-start">Chapter B — Intervals Sorted by Start</h2>
+<h3 id="b1-merge-intervals">B1. Merge Intervals ★</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/merge-intervals/">LC 56 — Merge Intervals</a></p>
+<p><em>Merge all overlapping intervals. <code>[[1,3],[2,6],[8,10],[15,18]] -&gt; [[1,6],[8,10],[15,18]]</code>.</em></p>
+<p><strong>Core Insight.</strong> Sort by <strong>start</strong>; extend the current block while the next interval begins within it, else start a new block. <strong>Safe because</strong> in start order, anything that overlaps the current block touches its running end — a single boundary suffices.</p>
+<pre><code class="language-cpp">vector&lt;vector&lt;int&gt;&gt; merge(vector&lt;vector&lt;int&gt;&gt;&amp; iv) {
+    sort(iv.begin(), iv.end());                       // by start (default pair order)
+    vector&lt;vector&lt;int&gt;&gt; res;
+    for (auto&amp; x : iv) {
+        if (!res.empty() &amp;&amp; x[0] &lt;= res.back()[1])
+            res.back()[1] = max(res.back()[1], x[1]);  // overlaps -&gt; extend end
+        else res.push_back(x);                         // disjoint -&gt; new block
+    }
+    return res;
+}
+</code></pre>
+<p><strong>Trace</strong> <code>[1,3],[2,6]</code> merge to <code>[1,6]</code>; <code>[8,10]</code> disjoint; <code>[15,18]</code> disjoint.</p>
+<p><strong>Complexity.</strong> O(n log n) time, O(n) space. <em>Sort by start, keep one running end, <code>max</code> to extend (intervals can be nested). The <code>&lt;=</code> includes touching as overlap — a per-problem call.</em></p>
+<hr>
+<h3 id="b2-insert-interval">B2. Insert Interval</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/insert-interval/">LC 57 — Insert Interval</a></p>
+<p><em>Insert a new interval into a sorted, non-overlapping list, merging as needed.</em></p>
+<p><strong>Core Insight.</strong> Three phases in one pass: copy intervals entirely <strong>before</strong> the new one; <strong>merge</strong> everything overlapping it (expand the new interval's bounds); copy intervals entirely <strong>after</strong>. No re-sort needed since input is sorted.</p>
+<pre><code class="language-cpp">vector&lt;vector&lt;int&gt;&gt; insert(vector&lt;vector&lt;int&gt;&gt;&amp; iv, vector&lt;int&gt;&amp; nw) {
+    vector&lt;vector&lt;int&gt;&gt; res; int i = 0, n = iv.size();
+    while (i &lt; n &amp;&amp; iv[i][1] &lt; nw[0]) res.push_back(iv[i++]);       // before
+    while (i &lt; n &amp;&amp; iv[i][0] &lt;= nw[1]) {                            // overlapping -&gt; absorb
+        nw[0] = min(nw[0], iv[i][0]); nw[1] = max(nw[1], iv[i][1]); ++i;
+    }
+    res.push_back(nw);
+    while (i &lt; n) res.push_back(iv[i++]);                           // after
+    return res;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n) time, O(n) space. <em>Exploiting pre-sorted input to skip the sort. The three-phase scan is a clean template for "modify a sorted interval set."</em></p>
+<hr>
+<h2 id="chapter-c-classic-single-pass-greedies">Chapter C — Classic Single-Pass Greedies</h2>
+<h3 id="c1-gas-station">C1. Gas Station ★</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/gas-station/">LC 134 — Gas Station</a></p>
+<p><em>Circular route; <code>gas[i]</code> at station i, <code>cost[i]</code> to reach the next. Find the start index to complete the loop, else −1.</em></p>
+<p><strong>Core Insight.</strong> If total gas ≥ total cost, a solution exists and is <strong>unique-startable greedily</strong>: track a running tank; whenever it goes negative, <strong>no station up to here can be the start</strong>, so reset the candidate to the next station. <strong>Safe because</strong> if you run dry going from <code>s</code> to <code>i</code>, every station between also fails as a start (they'd have even less fuel).</p>
+<pre><code class="language-cpp">int canCompleteCircuit(vector&lt;int&gt;&amp; gas, vector&lt;int&gt;&amp; cost) {
+    int total = 0, tank = 0, start = 0;
+    for (int i = 0; i &lt; (int)gas.size(); ++i) {
+        int diff = gas[i] - cost[i];
+        total += diff; tank += diff;
+        if (tank &lt; 0) { start = i + 1; tank = 0; }   // i and all before can't be start
+    }
+    return total &gt;= 0 ? start : -1;
+}
+</code></pre>
+<p><strong>Trace</strong> run forward; each time the tank dips below 0, jump <code>start</code> past the failure → the surviving <code>start</code> works iff totals allow.</p>
+<p><strong>Complexity.</strong> O(n) time, O(1) space. <em>The "if a prefix fails, skip the whole prefix" insight is the gem — it makes one pass suffice. The total-check guarantees feasibility.</em></p>
+<hr>
+<h3 id="c2-partition-labels">C2. Partition Labels</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/partition-labels/">LC 763 — Partition Labels</a></p>
+<p><em>Partition a string so each letter appears in at most one part; maximize parts. <code>"ababcbacadefegdehijhklij" -&gt; [9,7,8]</code>.</em></p>
+<p><strong>Core Insight.</strong> A part must extend to the <strong>last occurrence of every letter it contains.</strong> Precompute each letter's last index; scan, expanding the current part's end to <code>max(end, last[c])</code>; cut when the scan index reaches that end. <strong>Safe because</strong> the part can't close before covering all of its letters, and closing exactly there is minimal.</p>
+<pre><code class="language-cpp">vector&lt;int&gt; partitionLabels(string s) {
+    int last[26];
+    for (int i = 0; i &lt; (int)s.size(); ++i) last[s[i]-'a'] = i;   // last occurrence
+    vector&lt;int&gt; res; int start = 0, end = 0;
+    for (int i = 0; i &lt; (int)s.size(); ++i) {
+        end = max(end, last[s[i]-'a']);          // part must reach this letter's last spot
+        if (i == end) { res.push_back(end - start + 1); start = i + 1; }  // safe to cut
+    }
+    return res;
+}
+</code></pre>
+<p><strong>Trace</strong> first part stretches until index 8 (last 'a'/'c'/'b'), cut → size 9; then 7; then 8.</p>
+<p><strong>Complexity.</strong> O(n) time, O(1) space. <em>This is an interval problem in disguise — each letter is an interval [first,last], and you're merging. "Expand to the farthest last-occurrence, cut when reached" is the move.</em></p>
+<hr>
+<h3 id="c3-task-scheduler">C3. Task Scheduler</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/task-scheduler/">LC 621 — Task Scheduler</a></p>
+<p><em>CPU tasks with cooldown <code>n</code> between identical tasks; min time (incl. idles). <code>["A","A","A","B","B","B"], n=2 -&gt; 8</code>.</em></p>
+<p><strong>Core Insight.</strong> The <strong>most frequent task dictates the skeleton.</strong> With <code>maxFreq</code> copies of the top task, you need <code>(maxFreq−1)</code> full cooldown frames of size <code>(n+1)</code>, plus the final batch of tasks tied for max. Answer = <code>max(totalTasks, (maxFreq−1)*(n+1) + #maxFreqTasks)</code>.</p>
+<pre><code class="language-cpp">int leastInterval(vector&lt;char&gt;&amp; tasks, int n) {
+    int freq[26] = {0};
+    for (char t : tasks) freq[t-'A']++;
+    int maxFreq = *max_element(freq, freq+26);
+    int maxCount = count(freq, freq+26, maxFreq);     // tasks tied for most frequent
+    int frame = (maxFreq - 1) * (n + 1) + maxCount;
+    return max((int)tasks.size(), frame);             // can't be less than #tasks
+}
+</code></pre>
+<p><strong>Trace</strong> <code>AAABBB, n=2</code>: maxFreq 3, maxCount 2 → <code>(3-1)*3 + 2 = 8</code>.</p>
+<p><strong>Complexity.</strong> O(n) time, O(1) space. <em>A </em>formula<em> greedy: reason about the rigid frame the most-frequent task imposes, then fill gaps. The <code>max(totalTasks, frame)</code> guards the no-idle-needed case.</em></p>
+<hr>
+<h2 id="chapter-d-arrangement-greedies">Chapter D — Arrangement Greedies</h2>
+<h3 id="d1-queue-reconstruction-by-height">D1. Queue Reconstruction by Height</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/queue-reconstruction-by-height/">LC 406 — Queue Reconstruction by Height</a></p>
+<p><em>People <code>(h, k)</code> = height and "# of taller-or-equal people in front." Rebuild the queue. <code>[[7,0],[4,4],[7,1],[5,0],[6,1],[5,2]]</code>.</em></p>
+<p><strong>Core Insight.</strong> Sort by <strong>height descending, then k ascending</strong>; insert each person at index <code>k</code>. <strong>Safe because</strong> once the taller people are placed, inserting a shorter person at position <code>k</code> doesn't disturb anyone's count (shorter people are invisible to the taller already-placed ones).</p>
+<pre><code class="language-cpp">vector&lt;vector&lt;int&gt;&gt; reconstructQueue(vector&lt;vector&lt;int&gt;&gt;&amp; people) {
+    sort(people.begin(), people.end(), [](auto&amp; a, auto&amp; b){
+        return a[0] != b[0] ? a[0] &gt; b[0] : a[1] &lt; b[1];   // taller first; smaller k first
+    });
+    vector&lt;vector&lt;int&gt;&gt; q;
+    for (auto&amp; p : people) q.insert(q.begin() + p[1], p);  // place at index k
+    return q;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n²) time (vector inserts), O(n) space. <em>The two-key sort is the whole trick: process tallest-first so each insertion's <code>k</code> is exactly its final index. "Place the dominant dimension first, then the constrained one" recurs in arrangement problems.</em></p>
+<hr>
+<h3 id="d2-hand-of-straights">D2. Hand of Straights</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/hand-of-straights/">LC 846 — Hand of Straights</a></p>
+<p><em>Can the hand be split into groups of <code>groupSize</code> consecutive cards? Greedy from smallest.</em></p>
+<p><strong>Core Insight.</strong> Count cards. Repeatedly <strong>start a group at the smallest remaining card</strong> and consume the next <code>groupSize−1</code> consecutive values; fail if any are missing. <strong>Safe because</strong> the smallest card must begin <em>some</em> group (nothing smaller can include it), so committing it greedily is forced.</p>
+<pre><code class="language-cpp">bool isNStraightHand(vector&lt;int&gt;&amp; hand, int groupSize) {
+    if (hand.size() % groupSize != 0) return false;
+    map&lt;int,int&gt; cnt;                              // ordered -&gt; smallest available first
+    for (int c : hand) cnt[c]++;
+    for (auto&amp; [card, _] : cnt) {
+        int need = cnt[card];
+        if (need &gt; 0)
+            for (int x = card; x &lt; card + groupSize; ++x) {
+                if (cnt[x] &lt; need) return false;   // not enough to extend the run
+                cnt[x] -= need;                    // consume `need` groups at once
+            }
+    }
+    return true;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n log n) time, O(n) space. <em>"The smallest element must anchor a group" is a forced-move greedy. The ordered <code>map</code> gives the smallest-first iteration for free.</em></p>
+<hr>
+<h2 id="chapter-e-sweep-coverage">Chapter E — Sweep &amp; Coverage</h2>
+<h3 id="e1-jump-game-ii">E1. Jump Game II</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/jump-game-ii/">LC 45 — Jump Game II</a></p>
+<p><em>Min jumps to reach the last index. <code>[2,3,1,1,4] -&gt; 2</code>.</em></p>
+<p><strong>Core Insight.</strong> BFS-by-levels without a queue: track the current jump's reach (<code>curEnd</code>) and the farthest reachable (<code>farthest</code>). When the scan hits <code>curEnd</code>, you must jump — increment, and set <code>curEnd = farthest</code>. <strong>Safe because</strong> within a "level," any landing is equivalent; you only care how far the level can launch.</p>
+<pre><code class="language-cpp">int jump(vector&lt;int&gt;&amp; nums) {
+    int jumps = 0, curEnd = 0, farthest = 0;
+    for (int i = 0; i + 1 &lt; (int)nums.size(); ++i) {   // no jump needed at the last index
+        farthest = max(farthest, i + nums[i]);
+        if (i == curEnd) { ++jumps; curEnd = farthest; }  // exhausted this jump's range
+    }
+    return jumps;
+}
+</code></pre>
+<p><strong>Trace</strong> <code>[2,3,1,1,4]</code>: level 1 reaches index 2; from there reaches 4 → 2 jumps.</p>
+<p><strong>Complexity.</strong> O(n) time, O(1) space. <em>The "expand farthest, jump when you hit the current boundary" is implicit BFS — greedy and graph-BFS meeting.</em></p>
+<hr>
+<h3 id="e2-car-pooling-sweep-line">E2. Car Pooling (sweep line)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/car-pooling/">LC 1094 — Car Pooling</a></p>
+<p><em>Trips <code>(passengers, from, to)</code>; capacity <code>cap</code>; can you complete all without exceeding cap? Sweep.</em></p>
+<p><strong>Core Insight.</strong> Convert each trip to events: <code>+passengers</code> at <code>from</code>, <code>−passengers</code> at <code>to</code>. Sort by location, sweep accumulating a running load; if it ever exceeds <code>cap</code>, fail. <strong>Safe because</strong> the running load at each point is exactly the occupancy there.</p>
+<pre><code class="language-cpp">bool carPooling(vector&lt;vector&lt;int&gt;&gt;&amp; trips, int cap) {
+    map&lt;int,int&gt; delta;                            // location -&gt; net change
+    for (auto&amp; t : trips) { delta[t[1]] += t[0]; delta[t[2]] -= t[0]; }
+    int load = 0;
+    for (auto&amp; [loc, d] : delta) { load += d; if (load &gt; cap) return false; }
+    return true;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n log n) time, O(n) space. <em>The </em><em>sweep line</em><em> (events + running sum) is the workhorse for "max simultaneous overlap" problems — Meeting Rooms II is the same pattern (min rooms = peak load). Process <code>−</code> before <code>+</code> at the same point if a trip's drop-off frees a seat for a pickup.</em></p>
+<hr>
+<h2 id="pattern-recap">Pattern recap</h2>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Sort / structure</th>
+<th>Greedy choice</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Non-overlapping Intervals</td>
+<td>by <strong>end</strong></td>
+<td>keep earliest-ending compatible</td>
+</tr>
+<tr>
+<td>Min Arrows</td>
+<td>by <strong>end</strong></td>
+<td>shoot at earliest end</td>
+</tr>
+<tr>
+<td>Merge Intervals</td>
+<td>by <strong>start</strong></td>
+<td>extend running end</td>
+</tr>
+<tr>
+<td>Insert Interval</td>
+<td>pre-sorted, 3-phase scan</td>
+<td>absorb overlappers</td>
+</tr>
+<tr>
+<td>Gas Station</td>
+<td>single pass</td>
+<td>reset start when tank &lt; 0</td>
+</tr>
+<tr>
+<td>Partition Labels</td>
+<td>last-occurrence map</td>
+<td>cut when i reaches part's end</td>
+</tr>
+<tr>
+<td>Task Scheduler</td>
+<td>frequency count</td>
+<td>frame from most-frequent task</td>
+</tr>
+<tr>
+<td>Queue Reconstruction</td>
+<td>height desc, k asc</td>
+<td>insert at index k</td>
+</tr>
+<tr>
+<td>Hand of Straights</td>
+<td>ordered map</td>
+<td>anchor a group at the smallest</td>
+</tr>
+<tr>
+<td>Jump Game II</td>
+<td>reach frontier</td>
+<td>jump at current boundary</td>
+</tr>
+<tr>
+<td>Car Pooling / Meeting Rooms</td>
+<td>sweep line</td>
+<td>running load vs capacity</td>
+</tr>
+</tbody>
+</table>
+<h2 id="whats-next">What's Next</h2>
+<p><strong>Part 5 — Hard &amp; Advanced</strong> brings the <strong>greedy + heap "regret"</strong> pattern (Minimum Refueling Stops, IPO, Course Schedule III), the <strong>two-pass greedy</strong> (Candy), ratio-sort + heap (Min Cost to Hire K Workers), the mono-stack greedy (cross-ref the Stacks guide), and <strong>Huffman coding</strong> — plus a note on the matroid theory explaining <em>why</em> greedy works when it works.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/greedy-guide/part4.html">Mark as read</button></div>
+<nav class="band pn"><a href="part3.html"><span>Previous</span>Greedy Algorithms — Part 3: Easy Problems</a><a href="part5.html"><span>Next</span>Greedy Algorithms — Part 5: Hard Problems &amp; Advanced Techniques</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

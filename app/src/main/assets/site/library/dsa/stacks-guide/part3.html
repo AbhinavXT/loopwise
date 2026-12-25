@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stacks &amp; Monotonic Stacks — Part 3: Easy Problems</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Stacks</p><h1>Stacks &amp; Monotonic Stacks — Part 3: Easy Problems</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/stacks-guide/part-03"</p>
+<hr>
+<h1 id="stacks-monotonic-stacks-part-3-easy-problems">Stacks &amp; Monotonic Stacks — Part 3: Easy Problems</h1>
+<blockquote>
+<p>Nine warmups to make the mechanics automatic. Each problem follows the series format: <strong>Core Insight</strong>, then commented C++, a hand trace, and complexity. These are the patterns you must be able to write without thinking before Part 4's medium problems, where the same moves combine.</p>
+</blockquote>
+<p>The chapters group by pattern: <strong>matching</strong> (1–2), <strong>two-stack design</strong> (3–5), <strong>collapse/cancel</strong> (6–8), and a first <strong>monotonic</strong> taste (9).</p>
+<hr>
+<h2 id="chapter-a-matching-validity">Chapter A — Matching &amp; Validity</h2>
+<h3 id="a1-valid-parentheses">A1. Valid Parentheses</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/valid-parentheses/">LC 20 — Valid Parentheses</a></p>
+<p><em>Given a string of <code>()[]{}</code>, decide if every bracket is properly closed and nested.</em></p>
+<p><strong>Core Insight.</strong> A closing bracket must match the <strong>most recent unmatched opening bracket</strong> — that's literally the LIFO rule. Push openers; on a closer, the top must be its partner. Empty-at-end means balanced.</p>
+<pre><code class="language-cpp">bool isValid(string s) {
+    stack&lt;char&gt; st;
+    for (char c : s) {
+        if (c == '(' || c == '[' || c == '{') {
+            st.push(c);                       // defer the opener
+        } else {
+            // a closer with nothing to match, or a mismatch -&gt; invalid
+            if (st.empty()) return false;
+            char open = st.top(); st.pop();
+            if ((c == ')' &amp;&amp; open != '(') ||
+                (c == ']' &amp;&amp; open != '[') ||
+                (c == '}' &amp;&amp; open != '{')) return false;
+        }
+    }
+    return st.empty();                         // leftover openers -&gt; unbalanced
+}
+</code></pre>
+<p><strong>Trace</strong> on <code>"([])"</code>:</p>
+<pre><code>'(' push      -&gt; [ (
+'[' push      -&gt; [ ( [
+']' top='[' ok, pop -&gt; [ (
+')' top='(' ok, pop -&gt; [ ]
+end: empty -&gt; true
+</code></pre>
+<p><strong>Complexity.</strong> O(n) time, O(n) space. <em>This is the "hello world" of stacks — if a problem mentions brackets or nesting, your hand should reach for a stack reflexively.</em></p>
+<hr>
+<h2 id="chapter-b-designing-with-stacks-two-stack-patterns">Chapter B — Designing with Stacks (two-stack patterns)</h2>
+<h3 id="b1-min-stack">B1. Min Stack</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/min-stack/">LC 155 — Min Stack</a></p>
+<p><em>Design a stack with <code>push</code>, <code>pop</code>, <code>top</code>, and <code>getMin</code> — all O(1).</em> (Built in Part 2 §2.5; restated here as a drill.)</p>
+<p><strong>Core Insight.</strong> The running minimum is itself stack-shaped: when you pop, the min reverts to what it was. Carry a parallel stack of "min at this depth."</p>
+<pre><code class="language-cpp">class MinStack {
+    stack&lt;int&gt; s, mins;
+public:
+    void push(int x) {
+        s.push(x);
+        mins.push(mins.empty() ? x : min(x, mins.top()));
+    }
+    void pop()   { s.pop(); mins.pop(); }      // lockstep
+    int top()    { return s.top(); }
+    int getMin() { return mins.top(); }
+};
+</code></pre>
+<p><strong>Complexity.</strong> O(1) every operation, O(n) extra space. <em>The takeaway pattern — "keep an auxiliary stack of a running aggregate" — generalizes (Max Frequency Stack, Part 5).</em></p>
+<hr>
+<h3 id="b2-implement-queue-using-stacks">B2. Implement Queue using Stacks</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/implement-queue-using-stacks/">LC 232 — Implement Queue using Stacks</a></p>
+<p><em>Build a FIFO queue from two LIFO stacks.</em> (Part 2 §2.6.)</p>
+<p><strong>Core Insight.</strong> One stack reverses order; a second stack reverses again → FIFO. Transfer lazily, only when the output stack empties → amortized O(1).</p>
+<pre><code class="language-cpp">class MyQueue {
+    stack&lt;int&gt; in, out;
+    void shift() { if (out.empty()) while(!in.empty()){ out.push(in.top()); in.pop(); } }
+public:
+    void push(int x){ in.push(x); }
+    int  pop() { shift(); int v=out.top(); out.pop(); return v; }
+    int  peek(){ shift(); return out.top(); }
+    bool empty(){ return in.empty() &amp;&amp; out.empty(); }
+};
+</code></pre>
+<p><strong>Complexity.</strong> Amortized O(1) per op (each element transfers once), O(n) space. <em>Be ready to defend "amortized" — a single pop can be O(n), but n pops total are O(n).</em></p>
+<hr>
+<h3 id="b3-implement-stack-using-queues">B3. Implement Stack using Queues</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/implement-stack-using-queues/">LC 225 — Implement Stack using Queues</a></p>
+<p><em>The reverse: a LIFO stack from FIFO queues.</em> The instructive single-queue version makes <strong>push</strong> the expensive op.</p>
+<p><strong>Core Insight.</strong> After enqueuing the new element, <strong>rotate the queue</strong> so the newcomer sits at the front — then front-of-queue (FIFO) behaves like top-of-stack (LIFO).</p>
+<pre><code class="language-cpp">#include &lt;queue&gt;
+class MyStack {
+    queue&lt;int&gt; q;
+public:
+    void push(int x) {
+        q.push(x);
+        for (int i = 0; i &lt; (int)q.size() - 1; ++i) {   // rotate old elements behind x
+            q.push(q.front()); q.pop();
+        }
+    }
+    int  pop() { int v = q.front(); q.pop(); return v; }
+    int  top() { return q.front(); }
+    bool empty(){ return q.empty(); }
+};
+</code></pre>
+<p><strong>Trace</strong> push 1, push 2, push 3:</p>
+<pre><code>push 1: q=[1]
+push 2: q=[2], then rotate 1 -&gt; q=[2,1]
+push 3: q=[3,1,2]... rotate twice -&gt; q=[3,2,1]   front=3 = top  ✓
+</code></pre>
+<p><strong>Complexity.</strong> push O(n), pop/top O(1). <em>Mirror of B2 — pick which operation you want cheap and put the cost on the other.</em></p>
+<hr>
+<h2 id="chapter-c-collapse-cancel-simulate">Chapter C — Collapse, Cancel, Simulate</h2>
+<h3 id="c1-baseball-game">C1. Baseball Game</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/baseball-game/">LC 682 — Baseball Game</a></p>
+<p><em>Process operations: an integer (record it), <code>"+"</code> (sum of last two), <code>"D"</code> (double last), <code>"C"</code> (cancel last). Return the total.</em></p>
+<p><strong>Core Insight.</strong> Every operation references <strong>recent records</strong> — a stack of scores, where <code>C</code> pops, <code>D</code>/<code>+</code> peek the top one or two and push a new value.</p>
+<pre><code class="language-cpp">int calPoints(vector&lt;string&gt;&amp; ops) {
+    vector&lt;int&gt; st;                            // vector: need to peek top two
+    for (auto&amp; op : ops) {
+        if (op == &quot;C&quot;)      st.pop_back();
+        else if (op == &quot;D&quot;) st.push_back(2 * st.back());
+        else if (op == &quot;+&quot;) st.push_back(st[st.size()-1] + st[st.size()-2]);
+        else                st.push_back(stoi(op));
+    }
+    int sum = 0; for (int x : st) sum += x;    // iterate the stack as the answer
+    return sum;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n) time, O(n) space. <em>Note the <code>vector</code>-as-stack choice — <code>+</code> needs the top </em><em>two</em><em>, which <code>std::stack</code> can't peek. This is exactly why Part 1 §1.4 prefers <code>vector</code> when you look below the top.</em></p>
+<hr>
+<h3 id="c2-remove-all-adjacent-duplicates-in-string">C2. Remove All Adjacent Duplicates In String</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/remove-all-adjacent-duplicates-in-string/">LC 1047 — Remove All Adjacent Duplicates In String</a></p>
+<p><em>Repeatedly remove adjacent equal pairs until none remain. <code>"abbaca" -&gt; "ca"</code>.</em></p>
+<p><strong>Core Insight.</strong> A new char cancels with the <strong>top</strong> if they're equal — the most-recent-wins/undo pattern. The stack <em>is</em> the surviving string.</p>
+<pre><code class="language-cpp">string removeDuplicates(string s) {
+    string st;                                 // a string used as a char stack
+    for (char c : s) {
+        if (!st.empty() &amp;&amp; st.back() == c) st.pop_back();   // cancel the pair
+        else st.push_back(c);                               // otherwise keep
+    }
+    return st;                                 // stack already in correct order
+}
+</code></pre>
+<p><strong>Trace</strong> <code>"abbaca"</code>: <code>a</code>→<code>a</code>; <code>b</code>→<code>ab</code>; <code>b</code>==top→pop→<code>a</code>; <code>a</code>==top→pop→<code>`;</code>c<code>→</code>c<code>;</code>a<code>→</code>ca<code>. Result</code>"ca"`.</p>
+<p><strong>Complexity.</strong> O(n) time, O(n) space. <em>Using a <code>string</code> as the stack means the answer needs no reversal — it's already bottom-to-top = left-to-right.</em></p>
+<hr>
+<h3 id="c3-backspace-string-compare">C3. Backspace String Compare</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/backspace-string-compare/">LC 844 — Backspace String Compare</a></p>
+<p><em>Two strings where <code>#</code> means backspace. Are they equal after processing? <code>"ab#c"</code> vs <code>"ad#c"</code> → both <code>"ac"</code> → true.</em></p>
+<p><strong>Core Insight.</strong> <code>#</code> is a backspace = <strong>pop</strong>. Build each string with a stack, then compare. (An O(1)-space two-pointer-from-the-right version exists; the stack version is clearer and the expected first answer.)</p>
+<pre><code class="language-cpp">string build(const string&amp; s) {
+    string st;
+    for (char c : s) {
+        if (c != '#') st.push_back(c);
+        else if (!st.empty()) st.pop_back();   // backspace, guard empty
+    }
+    return st;
+}
+bool backspaceCompare(string s, string t) { return build(s) == build(t); }
+</code></pre>
+<p><strong>Complexity.</strong> O(n+m) time, O(n+m) space. <em>The empty-guard on pop is the subtle bug — backspacing an empty string is a no-op, not a crash.</em></p>
+<hr>
+<h2 id="chapter-d-first-monotonic-taste">Chapter D — First Monotonic Taste</h2>
+<h3 id="d1-next-greater-element-i">D1. Next Greater Element I</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/next-greater-element-i/">LC 496 — Next Greater Element I</a></p>
+<p><em>For each value in <code>nums1</code> (a subset of <code>nums2</code>), find its next greater element to the right </em><em>in <code>nums2</code></em><em>, else <code>-1</code>.</em></p>
+<p><strong>Core Insight.</strong> Precompute every value's next-greater in <code>nums2</code> with one <strong>monotonic-stack pass</strong> (Template 1, storing values into a map), then answer each query in O(1). Here the stack stores values (no distances asked), and a hash map records each value's answer.</p>
+<pre><code class="language-cpp">vector&lt;int&gt; nextGreaterElement(vector&lt;int&gt;&amp; nums1, vector&lt;int&gt;&amp; nums2) {
+    unordered_map&lt;int,int&gt; nge;               // value -&gt; its next greater
+    stack&lt;int&gt; st;                            // decreasing stack of values
+    for (int x : nums2) {
+        while (!st.empty() &amp;&amp; st.top() &lt; x) { // x is the next-greater for these
+            nge[st.top()] = x;
+            st.pop();
+        }
+        st.push(x);
+    }
+    // anything left on the stack has no next greater -&gt; defaults to -1 below
+    vector&lt;int&gt; res;
+    for (int q : nums1) res.push_back(nge.count(q) ? nge[q] : -1);
+    return res;
+}
+</code></pre>
+<p><strong>Trace</strong> <code>nums2 = [1,3,4,2]</code>:</p>
+<pre><code>1 push           -&gt; [1]
+3 &gt;1 -&gt; nge[1]=3, pop; push 3      -&gt; [3]
+4 &gt;3 -&gt; nge[3]=4, pop; push 4      -&gt; [4]
+2 &lt;4 -&gt; push 2                     -&gt; [4,2]
+end: 4 and 2 have no next greater (stay -1)
+map: {1:3, 3:4}
+</code></pre>
+<p><strong>Complexity.</strong> O(n + m) time, O(n) space. <em>Your first real monotonic stack. It stores values (the problem asks "what value," not "how far"). The moment a problem asks </em><em>distance</em><em>, switch to storing indices — that's Daily Temperatures, the first medium.</em></p>
+<hr>
+<h2 id="pattern-recap">Pattern recap</h2>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Pattern</th>
+<th>Stack holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Valid Parentheses</td>
+<td>matching/nesting</td>
+<td>chars (openers)</td>
+</tr>
+<tr>
+<td>Min Stack</td>
+<td>aux running-min</td>
+<td>ints + mins</td>
+</tr>
+<tr>
+<td>Queue from Stacks</td>
+<td>double-reverse</td>
+<td>ints (two stacks)</td>
+</tr>
+<tr>
+<td>Stack from Queues</td>
+<td>rotate-on-push</td>
+<td>ints (queue)</td>
+</tr>
+<tr>
+<td>Baseball Game</td>
+<td>simulate recent</td>
+<td>ints (vector)</td>
+</tr>
+<tr>
+<td>Remove Adjacent Duplicates</td>
+<td>cancel/undo</td>
+<td>chars</td>
+</tr>
+<tr>
+<td>Backspace Compare</td>
+<td>cancel/undo</td>
+<td>chars</td>
+</tr>
+<tr>
+<td>Next Greater Element I</td>
+<td>monotonic (values)</td>
+<td>values + map</td>
+</tr>
+</tbody>
+</table>
+<p>If you can write all eight from a blank editor in under five minutes each, you're ready.</p>
+<h2 id="whats-next">What's Next</h2>
+<p><strong>Part 4 — Medium</strong> is the interview core. Daily Temperatures makes the monotonic stack store <strong>indices</strong> (because the question is <em>how far</em>); Asteroid Collision and Remove K Digits add the "pop-while-condition then push" decision under pressure; Decode String and Reverse Polish Notation scale up the §2.7 parsing skeleton. This is the band most coding interviews actually live in.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/stacks-guide/part3.html">Mark as read</button></div>
+<nav class="band pn"><a href="part2.html"><span>Previous</span>Stacks &amp; Monotonic Stacks — Part 2: Core Techniques</a><a href="part4.html"><span>Next</span>Stacks &amp; Monotonic Stacks — Part 4: Medium Problems (The Interview Core)</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

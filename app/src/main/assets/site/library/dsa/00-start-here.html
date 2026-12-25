@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The DSA Pattern Mastery Series — Start Here</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../../practice/">Practice</a><a href="../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / DSA guides / Start here</p><h1>The DSA Pattern Mastery Series — Start Here</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []</p>
+<hr>
+<h1 id="the-dsa-pattern-mastery-series-start-here">The DSA Pattern Mastery Series — Start Here</h1>
+<blockquote>
+<p>14 topics × 7 parts. C++ throughout. The goal is not "know 14 data structures" — it's <strong>walk into an interview or contest, read a problem you've never seen, and know within two minutes which pattern it is and which template to reach for.</strong></p>
+</blockquote>
+<hr>
+<h2 id="how-the-series-is-structured">How the series is structured</h2>
+<p>Every topic follows the same arc:</p>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>What it does</th>
+<th>Level</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Part 1 — Foundations</td>
+<td>Mental models, why it exists, the core invariant</td>
+<td>Beginner</td>
+</tr>
+<tr>
+<td>Part 2 — Core Techniques</td>
+<td>The 3–6 reusable templates. <strong>The engine room.</strong></td>
+<td>Beginner → Intermediate</td>
+</tr>
+<tr>
+<td>Part 3 — Easy Problems</td>
+<td>Templates applied where the pattern is obvious</td>
+<td>Intermediate</td>
+</tr>
+<tr>
+<td>Part 4 — Medium Problems</td>
+<td>Pattern + one twist</td>
+<td>Intermediate</td>
+</tr>
+<tr>
+<td>Part 5 — Hard Problems</td>
+<td>Pattern + composition with other patterns</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td>Part 6 — Interview Strategy</td>
+<td>Decision frameworks, bug lists, communication scripts</td>
+<td>All</td>
+</tr>
+<tr>
+<td><strong>Part 7 — Recognition Training + CSES/CF Ladder</strong></td>
+<td><strong>Disguised problems, anti-signals, and a rated Codeforces/CSES ladder</strong></td>
+<td>Intermediate → Expert</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The intended loop:</strong> read 1–2, work 3–5 with pen and IDE, keep 6 open during practice, then use <strong>Part 7 to break the association between "pattern" and "obvious wording"</strong> — because interviews and Codeforces never say "use a monotonic stack."</p>
+<hr>
+<h2 id="learning-order-dependency-aware">Learning order (dependency-aware)</h2>
+<pre><code>FOUNDATION TIER                CORE TIER                      COMPOSITION TIER
+(do in order)                  (any order after foundation)   (needs 2+ core topics)
+
+1. Arrays &amp; Strings     ──┐    5. Hashing                     11. Dynamic Programming
+2. Binary Search          ├──&gt; 6. Stacks &amp; Monotonic Stacks   12. Backtracking
+3. Linked Lists           │    7. Heaps / Priority Queues     13. Graphs
+4. Binary Trees         ──┘    8. Intervals                   14. Adjacency List / Trees-as-Graphs
+                               9. Greedy                          (binary lifting, LCA)
+                              10. Tries
+</code></pre>
+<ul>
+<li><strong>Beginner (0–3 months):</strong> Foundation tier, Parts 1–4 of each. Solve every Part 3 problem unaided before reading its solution.</li>
+<li><strong>Intermediate (3–6 months):</strong> Core tier + Parts 5–6 of foundation topics. Start each topic's Part 7 Tier-1 ladder.</li>
+<li><strong>Expert / contest-ready:</strong> Composition tier + all Part 7 Tier-2/3 ladders. At this stage, practice = <em>unlabeled</em> problems (Codeforces Div. 2 virtual contests) where recognizing the topic <strong>is</strong> the problem.</li>
+</ul>
+<hr>
+<h2 id="the-master-decision-tree-which-pattern-is-this">The Master Decision Tree — "Which pattern is this?"</h2>
+<p>This is the skill everything else serves. Read the problem statement, then walk this tree. Signals are in the order you should check them.</p>
+<h3 id="step-1-what-is-being-asked">Step 1: What is being asked?</h3>
+<pre><code>&quot;Find/count something in a CONTIGUOUS range (subarray/substring)&quot;
+    ├─ range length fixed or elastic with a validity condition → SLIDING WINDOW (arrays)
+    ├─ &quot;sum of subarray equals/divisible-by k&quot;                → PREFIX SUM + HASH MAP
+    └─ &quot;for each element, nearest greater/smaller&quot;            → MONOTONIC STACK
+
+&quot;Minimize the maximum / maximize the minimum / smallest X such that feasible&quot;
+    └─ can you write canDo(x) that flips false→true once?     → BINARY SEARCH ON ANSWER
+       (the single most disguised pattern in existence)
+
+&quot;Count the ways / min cost / max value, with CHOICES at each step&quot;
+    ├─ choices overlap &amp; subproblems repeat                   → DP
+    ├─ a provable local rule always safe (exchange argument)  → GREEDY
+    └─ must ENUMERATE the actual configurations, n small      → BACKTRACKING
+
+&quot;Top k / k-th largest / repeatedly take the best / merge k streams&quot;
+    └─                                                        → HEAP
+       (k-th on a static array + value range → also consider binary search on answer)
+
+&quot;Scheduling, meetings, ranges on a line, merging/overlap&quot;
+    └─                                                        → INTERVALS (sort by start/end + sweep)
+
+&quot;Relationships, dependencies, grids, states with transitions&quot;
+    ├─ 'prerequisite', 'depends on'                           → TOPOLOGICAL SORT
+    ├─ shortest # of steps, unweighted / grid                 → BFS
+    ├─ connectivity, components, 'islands'                    → DFS / UNION-FIND
+    ├─ weighted shortest path                                 → DIJKSTRA
+    └─ tree + 'k-th ancestor' / 'path between u,v'            → BINARY LIFTING / LCA
+
+&quot;Prefix matching, autocomplete, XOR maximization over a set&quot;
+    └─                                                        → TRIE (bitwise trie for XOR)
+
+&quot;O(1) operations / design a structure&quot;
+    └─ hash map fused with array or doubly linked list        → HASHING (LRU/LFU family)
+
+&quot;Reorder/rewire a sequence in place with O(1) space&quot;
+    └─                                                        → LINKED LIST pointer surgery
+       (cycle? → Floyd. middle? → fast/slow.)
+</code></pre>
+<h3 id="step-2-check-the-constraints-they-vote-on-the-pattern">Step 2: Check the constraints — they vote on the pattern</h3>
+<table>
+<thead>
+<tr>
+<th>n (input size)</th>
+<th>Intended complexity</th>
+<th>Patterns it points to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>n ≤ 20</td>
+<td>O(2ⁿ)</td>
+<td>Backtracking, bitmask DP</td>
+</tr>
+<tr>
+<td>n ≤ 40</td>
+<td>O(2^(n/2))</td>
+<td>Meet in the middle</td>
+</tr>
+<tr>
+<td>n ≤ 500</td>
+<td>O(n³)</td>
+<td>Interval DP, Floyd–Warshall</td>
+</tr>
+<tr>
+<td>n ≤ 5·10³</td>
+<td>O(n²)</td>
+<td>2D DP, quadratic scans</td>
+</tr>
+<tr>
+<td>n ≤ 2·10⁵</td>
+<td>O(n log n)</td>
+<td>Sorting, heaps, binary search, sweep line</td>
+</tr>
+<tr>
+<td>n ≤ 10⁷</td>
+<td>O(n)</td>
+<td>Sliding window, prefix sums, hashing, monotonic stack</td>
+</tr>
+<tr>
+<td>answer range 10⁹–10¹⁸, "min/max feasible"</td>
+<td>O(n log A)</td>
+<td><strong>Binary search on the answer</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Constraints are not decoration — on Codeforces they are the strongest single hint. If n ≤ 20 appears, the setter is <em>telling you</em> exponential is fine.</p>
+<h3 id="step-3-check-the-anti-signals-looks-like-x-is-actually-y">Step 3: Check the anti-signals (looks like X, is actually Y)</h3>
+<ul>
+<li>"Sorted array" ≠ automatically binary search — if you must examine <em>pairs</em>, it's often <strong>two pointers</strong>.</li>
+<li>"Subarray max/min" with a <em>window</em> → monotonic <strong>deque</strong>, not heap (heap gives log, deque gives O(1) amortized).</li>
+<li>"Count subsequences" (non-contiguous) → <strong>DP</strong>, never sliding window.</li>
+<li>"Optimal choice at each step" where a counterexample to greedy exists → <strong>DP</strong>. (Coin change with coins {1,3,4}: greedy fails 6.)</li>
+<li>"Grid + shortest path with weights 0/1" → <strong>0-1 BFS (deque)</strong>, not Dijkstra.</li>
+<li>"k-th smallest in sorted matrix" → binary search on <strong>value</strong>, not a k-sized heap (both work; BS is the expert answer).</li>
+<li>"Parentheses/brackets" is a stack signal — but "longest valid parentheses" is stack <strong>or</strong> DP, and "minimum removals" is greedy counting.</li>
+</ul>
+<p>Every topic's Part 7 has a full gallery of these disguises with reveals.</p>
+<hr>
+<h2 id="how-to-train-recognition-the-part-7-method">How to train recognition (the Part 7 method)</h2>
+<ol>
+<li><strong>Read only the statement + constraints</strong> of a ladder problem. Set a 3-minute timer.</li>
+<li>Write down: suspected pattern, why (which signal), expected complexity.</li>
+<li><strong>Then</strong> open the hint in the ladder table. If you were wrong, add the disguise to your personal "burn list."</li>
+<li>Only then solve it fully.</li>
+</ol>
+<p>Wrong-pattern guesses are the curriculum. A problem that fooled you teaches more than five that didn't.</p>
+<h2 id="cses-vs-codeforces-what-each-trains">CSES vs Codeforces — what each trains</h2>
+<ul>
+<li><strong>CSES</strong> (cses.fi/problemset): the <em>cleanest</em> statements in existence. One pattern per problem, no disguise. Use it to make templates automatic. If you can't do the CSES version, you're not ready for the disguised version.</li>
+<li><strong>Codeforces</strong>: statements actively hide the pattern behind stories. Div. 2 A/B ≈ recognition warm-ups (rating 800–1200), C/D ≈ single pattern + twist (1300–1800), E ≈ composition (1900+). Ratings in the ladders refer to CF's official difficulty.</li>
+</ul>
+<hr>
+<h2 id="series-contents">Series contents</h2>
+<ol>
+<li><code>arrays_and_strings/</code> — two pointers, sliding window, prefix sums</li>
+<li><code>binary_search/</code> — boundary template, binary search on answer</li>
+<li><code>linked_list/</code> — pointer surgery, fast/slow, in-place reversal</li>
+<li><code>binary_tree/</code> — traversals, recursion contracts, path problems</li>
+<li><code>hashing-guide/</code> — the five map patterns, prefix-sum+map, LRU/LFU</li>
+<li><code>stacks-guide/</code> — monotonic stacks, spans, histogram family</li>
+<li><code>heaps_priority_queues/</code> — top-k, k-way merge, two-heap median</li>
+<li><code>intervals-guide/</code> — merge, sweep line, min-heap scheduling</li>
+<li><code>greedy-guide/</code> — exchange arguments, when greedy is provable</li>
+<li><code>tries-guide/</code> — prefix trees, bitwise tries, XOR problems</li>
+<li><code>dynamic_programming/</code> — 1D/2D, knapsack, LIS, interval, bitmask</li>
+<li><code>backtracking/</code> — choose/explore/unchoose, pruning</li>
+<li><code>graphs/</code> — BFS/DFS, topo sort, union-find, Dijkstra</li>
+<li><code>adjacency_list/</code> — trees as graphs, subtree DP, binary lifting, LCA</li>
+</ol>
+<p>Each folder: Parts 1–6 (learning) + <strong>Part 7 (recognition + CSES/CF ladder)</strong>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/00-start-here.html">Mark as read</button></div>
+<nav class="band pn"><a href="problems-index.html"><span>Next</span>Problem Index</a></nav>
+<script src="../lib.js"></script>
+</body></html>

@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>27. Digital Wallet</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design notes / Volume 2</p><h1>27. Digital Wallet</h1></header>
+<main class="band doc"><h2 id="introduction">Introduction</h2>
+<p><strong>Payment platforms</strong> usually have a <strong>wallet service</strong>, where they allow clients to store funds within the application, which they can withdraw later.</p>
+<p>You can also use it to pay for goods &amp; services or transfer money to other users, who use the <strong>digital wallet</strong> service. That can be faster and cheaper than doing it via normal payment rails.</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/27.  Digital Wallet/images/digital-wallet.webp" alt="digital-wallet" width="500" />
+</div>
+
+<hr>
+<h2 id="step-1-understand-the-problem-and-establish-design-scope">Step 1: Understand the Problem and Establish Design Scope</h2>
+<pre><code>* C: Should we only focus on transfers between digital wallets? Should we support any other operations?
+* I: Let's focus on transfers between digital wallets for now.
+* C: How many transactions per second does the system need to support?
+* I: Let's assume 1mil TPS
+* C: A digital wallet has strict correctness requirements. Can we assume transactional guarantees are sufficient?
+* I: Sounds good
+* C: Do we need to prove correctness?
+* I: We can do that via reconciliation, but that only detects discrepancies vs. showing us the root cause for them. Instead, we want to be able to replay data from the beginning to reconstruct the history.
+* C: Can we assume availability requirement is 99.99%?
+* I: Yes
+* C: Do we need to take foreign exchange into consideration?
+* I: No, it's out of scope
+</code></pre>
+<p>Here's what we have to support in summary:</p>
+<pre><code>* Support balance transfers between two accounts
+* Support 1mil TPS
+* Reliability is 99.99%
+* Support transactions
+* Support reproducibility
+</code></pre>
+<h3 id="back-of-the-envelope-estimation"><strong>Back-of-the-envelope estimation</strong></h3>
+<p>A traditional relational database, provisioned in the cloud can support ~1000 TPS.</p>
+<p>In order to reach 1mil TPS, we'd need 1000 database nodes. But if each transfer has two legs, then we actually need to support 2mil TPS.</p>
+<p>One of our design goals would be to increase the TPS a single node can handle so that we can have less database nodes.</p>
+<table>
+<thead>
+<tr>
+<th>Per-node TPS</th>
+<th>Node Number</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>100</td>
+<td>20,000</td>
+</tr>
+<tr>
+<td>1,000</td>
+<td>2,000</td>
+</tr>
+<tr>
+<td>10,000</td>
+<td>200</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="step-2-propose-high-level-design-and-get-buy-in">Step 2: Propose High-Level Design and Get Buy-In</h2>
+<h3 id="api-design"><strong>API Design</strong></h3>
+<p>We only need to support one endpoint for this interview:</p>
+<pre><code>POST /v1/wallet/balance_transfer - transfers balance from one wallet to another
+</code></pre>
+<p>Request parameters - from_account, to_account, amount (string to not lose precision), currency, transaction_id (idempotency key).</p>
+<p>Sample response:</p>
+<pre><code>{
+    &quot;status&quot;: &quot;success&quot;
+    &quot;transaction_id&quot;: &quot;01589980-2664-11ec-9621-0242ac130002&quot;
+}
+</code></pre>
+<h3 id="in-memory-sharding-solution"><strong>In-memory sharding solution</strong></h3>
+<p>Our wallet application maintains account balances for every user account.</p>
+<p>One good data structure to represent this is a <code>map&lt;user_id, balance&gt;</code>, which can be implemented using an in-memory Redis store.</p>
+<p>Since one redis node cannot withstand 1mil TPS, we need to partition our redis cluster into multiple nodes.</p>
+<p>Example partitioning algorithm:</p>
+<pre><code>String accountID = &quot;A&quot;;
+Int partitionNumber = 7;
+Int myPartition = accountID.hashCode() % partitionNumber;
+</code></pre>
+<p>Zookeeper can be used to store the number of partitions and addresses of redis nodes as it's a highly-available configuration storage. </p>
+<p>Finally, a wallet service is a stateless service responsible for carrying out transfer operations. It can easily scale horizontally:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/27.  Digital Wallet/images/wallet-service.webp" alt="wallet-service" width="500" />
+</div>
+
+<p>Although this solution addresses scalability concerns, it doesn't allow us to execute balance transfers atomically.</p>
+<h3 id="distributed-transactions"><strong>Distributed transactions</strong></h3>
+<p>One approach for handling transactions is to use the two-phase commit protocol on top of standard, sharded relational databases:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/27.  Digital Wallet/images/distributed-transactions-relational-dbs.webp" alt="distributed-transactions-relational-dbs" width="500" />
+</div>
+
+<p>Here's how the two-phase commit (2PC) protocol works:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/27.  Digital Wallet/images/2pc-protocol.webp" alt="2pc-protocol" width="500" />
+</div>
+
+<pre><code>* Coordinator (wallet service) performs read and write operations on multiple databases as normal
+* When application is ready to commit the transaction, coordinator asks all databases to prepare it
+* If all databases replied with a "yes", then the coordinator asks the databases to commit the transaction.
+* Otherwise, all databases are asked to abort the transaction
+</code></pre>
+<p>Downsides to the 2PC approach:</p>
+<pre><code>* Not performant due to lock contention
+* The coordinator is a single point of failure
+</code></pre>
+<h3 id="distributed-transaction-using-try-confirmcancel-tcc"><strong>Distributed transaction using Try-Confirm/Cancel (TC/C)</strong></h3>
+<p>TC/C is a variation of the 2PC protocol, which works with compensating transactions:</p>
+<pre><code>* Coordinator asks all databases to reserve resources for the transaction
+* Coordinator collects replies from DBs - if yes, DBs are asked to try-confirm. If no, DBs are asked to try-cancel.
+</code></pre>
+<p>One important difference between TC/C and 2PC is that 2PC performs a single transaction, whereas in TC/C, there are two independent transactions.</p>
+<p>Here's how TC/C works in phases:</p>
+<table>
+<thead>
+<tr>
+<th>Phase</th>
+<th>Operation</th>
+<th>A</th>
+<th>C</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Try</td>
+<td>Balance change: -$1</td>
+<td>Do nothing</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Confirm</td>
+<td>Do nothing</td>
+<td>Balance change: +$1</td>
+</tr>
+<tr>
+<td></td>
+<td>Cancel</td>
+<td>Balance change: +$1</td>
+<td>Do Nothing</td>
+</tr>
+</tbody>
+</table>
+<p>Phase 1 - try:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/27.  Digital Wallet/images/try-phase.webp" alt="try-phase" width="500" />
+</div>
+
+<pre><code>* coordinator starts local transaction in A's DB to reduce A's balance by 1$
+* C's DB is given a NOP instruction, which does nothing
+</code></pre>
+<p>Phase 2a - confirm:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/27.  Digital Wallet/images/confirm-phase.webp" alt="confirm-phase" width="500" />
+</div>
+
+<pre><code>* if both DBs replied with "yes", confirm phase starts.
+* A's DB receives NOP, whereas C's DB is instructed to increase C's balance by 1$ (local transaction)
+</code></pre>
+<p>Phase 2b - cancel:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/27.  Digital Wallet/images/cancel-phase.webp" alt="cancel-phase" width="500" />
+</div>
+
+<pre><code>* If any of the operations in phase 1 fails, the cancel phase starts.
+* A's DB is instructed to increase A's balance by 1$, C's DB receives NOP
+</code></pre>
+<p>Here's a comparison between 2PC and TC/C:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>First Phase</th>
+<th>Second Phase: success</th>
+<th>Second Phase: fail</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2PC</td>
+<td>transactions are not done yet</td>
+<td>Commit/Cancel all transactions</td>
+<td>Cancel all transactions</td>
+</tr>
+<tr>
+<td>TC/C</td>
+<td>All transactions are completed - committed or canceled</td>
+<td>Execute new transactions if needed</td>
+<td>Reverse the already committed transaction</td>
+</tr>
+</tbody>
+</table>
+<p>TC/C is also referred to as a distributed transaction by compensation. High-level operation is handled in the business logic.</p>
+<p>Other properties of TC/C:</p>
+<pre><code>* database agnostic, as long as database supports transactions
+* Details and complexity of distributed transactions need to be handled in the business logic
+</code></pre>
+<h3 id="tcc-failure-modes"><strong>TC/C Failure modes</strong></h3>
+<p>If the coordinator dies mid-flight, it needs to recover its intermediary state. 
+That can be done by maintaining phase status tables, atomically updated within the database shards:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/27.  Digital Wallet/images/phase-status-tables.webp" alt="phase-status-tables" width="500" />
+</div>
+
+<p>What does that table contain:</p>
+<pre><code>* ID and content of distributed transaction
+* status of try phase - not sent, has been sent, response received
+* second phase name - confirm or cancel
+* status of second phase
+* out-of-order flag (explained later)
+</code></pre>
+<p>One caveat when using TC/C is that there is a brief moment where the account states are inconsistent with each other while a distributed transaction is in-flight:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/27.  Digital Wallet/images/unbalanced-state.webp" alt="unbalanced-state" width="500" />
+</div>
+
+<p>This is fine as long as we always recover from this state and that users cannot use the intermediary state to eg spend it. 
+This is guaranteed by always executing deductions prior to additions.</p>
+<table>
+<thead>
+<tr>
+<th>Try phase choices</th>
+<th>Account A</th>
+<th>Account C</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Choice 1</td>
+<td>-$1</td>
+<td>NOP</td>
+</tr>
+<tr>
+<td>Choice 2 (invalid)</td>
+<td>NOP</td>
+<td>+$1</td>
+</tr>
+<tr>
+<td>Choice 3 (invalid)</td>
+<td>-$1</td>
+<td>+$1</td>
+</tr>
+</tbody>
+</table>
+<p>Note that choice 3 from table above is invalid because we cannot guarantee atomic execution of transactions across different databases without relying on 2PC.</p>
+<p>One edge-case to address is out of order execution:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/27.  Digital Wallet/images/out-of-order-execution.webp" alt="out-of-order-execution" width="500" />
+</div>
+
+<p>It is possible that a database receives a cancel operation, before receiving a try. This edge case can be handled by adding an out of order flag in our phase status table.
+When we receive a try operation, we first check if the out of order flag is set and if so, a failure is returned.</p>
+<h3 id="distributed-transaction-using-saga"><strong>Distributed transaction using Saga</strong></h3>
+<p>Another popular approach is using Sagas - a standard for implementing distributed transactions with microservice architectures.</p>
+<p>Here's how it works:</p>
+<pre><code>* all operations are ordered in a sequence. All operations are independent in their own databases.
+* operations are executed from first to last
+* when an operation fails, the entire process starts to roll back until the beginning with compensating operations
+</code></pre>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/27.  Digital Wallet/images/saga.webp" alt="saga" width="500" />
+</div>
+
+<p>How do we coordinate the workflow? There are two approaches we can take:</p>
+<pre><code>* Choreography - all services involved in a saga subscribe to the related events and do their part in the saga
+* Orchestration - a single coordinator instructs all services to do their jobs in the correct order
+</code></pre>
+<p>The challenge of using choreography is that business logic is split across multiple service, which communicate asynchronously.
+The orchestration approach handles complexity well, so it is typically the preferred approach in a digital wallet system.</p>
+<p>Here's a comparison between TC/C and Saga:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>TC/C</th>
+<th>Saga</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Compensating action</td>
+<td>In Cancel phase</td>
+<td>In rollback phase</td>
+</tr>
+<tr>
+<td>Central coordination</td>
+<td>Yes</td>
+<td>Yes (orchestration mode)</td>
+</tr>
+<tr>
+<td>Operation execution order</td>
+<td>any</td>
+<td>linear</td>
+</tr>
+<tr>
+<td>Parallel execution possibility</td>
+<td>Yes</td>
+<td>No (linear execution)</td>
+</tr>
+<tr>
+<td>Could see the partial inconsistent status</td>
+<td>Yes</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Application or database logic</td>
+<td>Application</td>
+<td>Application</td>
+</tr>
+</tbody>
+</table>
+<p>The main difference is that TC/C is parallelizable, so our decision is based on the latency requirement - if we need to achieve low latency, we should go for the TC/C approach.</p>
+<p>Regardless of the approach we take, we still need to support auditing and replaying history to recover from failed states.</p>
+<h3 id="event-sourcing"><strong>Event sourcing</strong></h3>
+<p>In real-life, a digital wallet application might be audited and we have to answer certain questions:</p>
+<pre><code>* Do we know the account balance at any given time?
+* How do we know the historical and current balances are correct?
+* How do we prove the system logic is correct after a code change?
+</code></pre>
+<p>Event sourcing is a technique which helps us answer these questions.</p>
+<p>It consists of four concepts:</p>
+<pre><code>* command - intended action from the real world, eg transfer 1$ from account A to B. Need to have a global order, due to which they're put into a FIFO queue.
+        * commands, unlike events, can fail and have some randomness due to eg IO or invalid state.
+        * commands can produce zero or more events
+        * event generation can contain randomness such as external IO. This will be revisited later
+* event - historical facts about events which occured in the system, eg "transferred 1$ from A to B".
+        * unlike commands, events are facts that have happened within our system
+        * similar to commands, they need to be ordered, hence, they're enqueued in a FIFO queue
+* state - what has changed as a result of an event. Eg a key-value store between account and their balances.
+* state machine - drives the event sourcing process. It mainly validates commands and applies events to update the system state.
+        * the state machine should be deterministic, hence, it shouldn't read external IO or rely on randomness.
+</code></pre>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/27.  Digital Wallet/images/event-sourcing.webp" alt="event-sourcing" width="500" />
+</div>
+
+<p>Here's a dynamic view of event sourcing:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/27.  Digital Wallet/images/dynamic-event-sourcing.webp" alt="dynamic-event-sourcing" width="500" />
+</div>
+
+<p>For our wallet service, the commands are balance transfer requests. We can put them in a FIFO queue, such as Kafka:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/27.  Digital Wallet/images/command-queue.webp" alt="command-queue" width="500" />
+</div>
+
+<p>Here's the full picture:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/27.  Digital Wallet/images/wallet-service-state-macghine.webp" alt="wallet-service-state-machine" width="500" />
+</div>
+
+<pre><code>* state machine reads commands from the command queue
+* balance state is read from the database
+* command is validated. If valid, two events for each of the accounts is generated
+* next event is read and applied by updating the balance (state) in the database
+</code></pre>
+<p>The main advantage of using event sourcing is its reproducibility. In this design, all state update operations are saved as immutable history of all balance changes.</p>
+<p>Historical balances can always be reconstructed by replaying events from the beginning. 
+Because the event list is immutable and the state machine is deterministic, we are guaranteed to succeed in replaying any of the intermediary states.</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/27.  Digital Wallet/images/historical-states.webp" alt="historical-states" width="500" />
+</div>
+
+<p>All audit-related questions asked in the beginning of the section can be addressed by relying on event sourcing:</p>
+<pre><code>* Do we know the account balance at any given time? - events can be replayed from the start until the point which we are interested in
+* How do we know the historical and current balances are correct? - correctness can be verified by recalculating all events from the start
+* How do we prove the system logic is correct after a code change? - we can run different versions of the code against the events and verify their results are identical
+</code></pre>
+<p>Answering client queries about their balance can be addressed using the CQRS architecture - there can be multiple read-only state machines which are responsible for querying the historical state, based on the immutable events list:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/27.  Digital Wallet/images/cqrs-architecture.webp" alt="cqrs-architecture" width="500" />
+</div>
+
+<hr>
+<h2 id="step-3-design-deep-dive">Step 3: Design Deep Dive</h2>
+<p>In this section we'll explore some performance optimizations as we're still required to scale to 1mil TPS.</p>
+<h3 id="high-performance-event-sourcing"><strong>High-performance event sourcing</strong></h3>
+<p>The first optimization we'll explore is to save commands and events into local disk store instead of an external store such as Kafka.</p>
+<p>This avoids the network latency and also, since we're only doing appends, that operation is generally fast for HDDs.</p>
+<p>The next optimization is to cache recent commands and events in-memory in order to save the time of loading them back from disk.</p>
+<p>At a low-level, we can achieve the aforementioned optimizations by leveraging a command called mmap, which stores data in local disk as well as cache it in-memory:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/27.  Digital Wallet/images/mmap-optimization.webp" alt="mmap-optimization" width="500" />
+</div>
+
+<p>The next optimization we can do is also store state in the local file system using SQLite - a file-based local relational database. RocksDB is also another good option.</p>
+<p>For our purposes, we'll choose RocksDB because it uses a log-structured merge-tree (LSM), which is optimized for write operations.
+Read performance is optimized via caching.</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/27.  Digital Wallet/images/rocks-db-approach.webp" alt="rocks-db-approach" width="500" />
+</div>
+
+<p>To optimize the reproducibility, we can periodically save snapshots to disk so that we don't have to reproduce a given state from the very beginning every time. We could store snapshots as large binary files in distributed file storage, eg HDFS:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/27.  Digital Wallet/images/snapshot-approach.webp" alt="snapshot-approach" width="500" />
+</div>
+
+<h3 id="reliable-high-performance-event-sourcing"><strong>Reliable high-performance event sourcing</strong></h3>
+<p>All the optimizations done so far are great, but they make our service stateful. We need to introduce some form of replication for reliability purposes.</p>
+<p>Before we do that, we should analyze what kind of data needs high reliability in our system:</p>
+<pre><code>* state and snapshot can always be regenerated by reproducing them from the events list. Hence, we only need to guarantee the event list reliability.
+* one might think we can always regenerate the events list from the command list, but that is not true, since commands are non-deterministic.
+* conclusion is that we need to ensure high reliability for the events list only
+</code></pre>
+<p>In order to achieve high reliability for events, we need to replicate the list across multiple nodes. We need to guarantee:</p>
+<pre><code>* that there is no data loss
+* the relative order of data within a log file remains the same across replicas
+</code></pre>
+<p>To achieve this, we can employ a consensus algorithm, such as Raft.</p>
+<p>With Raft, there is a leader who is active and there are followers who are passive. If a leader dies, one of the followers picks up. 
+As long as more than half of the nodes are up, the system continues running.</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/27.  Digital Wallet/images/raft-replication.webp" alt="raft-replication" width="500" />
+</div>
+
+<p>With this approach, all nodes update the state, based on the events list. Raft ensures leader and followers have the same events list.</p>
+<h3 id="distributed-event-sourcing"><strong>Distributed event sourcing</strong></h3>
+<p>So far, we've managed to design a system which has high single-node performance and is reliable.</p>
+<p>Some limitations we have to tackle:</p>
+<pre><code>* The capacity of a single raft group is limited. At some point, we need to shard the data and implement distributed transactions
+* In the CQRS architecture, the request/response flow is slow. A client would need to periodically poll the system to learn when their wallet has been updated
+</code></pre>
+<p>Polling is not real-time, hence, it can take a while for a user to learn about an update in their balance. Also, it can overload the query services if the polling frequency is too high:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/27.  Digital Wallet/images/polling-approach.webp" alt="polling-approach" width="500" />
+</div>
+
+<p>To mitigate the system load, we can introduce a reverse proxy, which sends commands on behalf of the user and polls for response on their behalf:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/27.  Digital Wallet/images/reverse-proxy.webp" alt="reverse-proxy" width="500" />
+</div>
+
+<p>This alleviates the system load as we could fetch data for multiple users using a single request, but it still doesn't solve the real-time receipt requirement.</p>
+<p>One final change we could do is make the read-only state machines push responses back to the reverse proxy once it's available. This can give the user the sense that updates happen real-time:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/27.  Digital Wallet/images/push-state-machines.webp" alt="push-state-machines" width="500" />
+</div>
+
+<p>Finally, to scale the system even further, we can shard the system into multiple raft groups, where we implement distributed transactions on top of them using an orchestrator either via TC/C or Sagas:</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/27.  Digital Wallet/images/sharded-raft-groups.webp" alt="sharded-raft-groups" width="500" />
+</div>
+
+<p>Here's an example lifecycle of a balance transfer request in our final system:</p>
+<pre><code>* User A sends a distributed transaction to the Saga coordinator with two operations - `A-1` and `C+1`.
+* Saga coordinator creates a record in the phase status table to trace the status of the transaction
+* Coordinator determines which partitions it needs to send commands to.
+* Partition 1's raft leader receives the `A-1` command, validates it, converts it to an event and replicates it across other nodes in the raft group
+* Event result is synchronized to the read state machine, which pushes a response back to the coordinator
+* Coordinator creates a record indicating that the operation was successful and proceeds with the next operation - `C+1`
+* Next operation is executed similarly to the first one - partition is determined, command is sent, executed, read state machine pushes back a response
+* Coordinator creates a record indicating operation 2 was also successful and finally informs the client of the result
+</code></pre>
+<hr>
+<h2 id="step-4-wrap-up">Step 4: Wrap Up</h2>
+<p>Here's the evolution of our design:</p>
+<pre><code>* We started from a solution using an in-memory Redis. The problem with this approach is that it is not durable storage.
+* We moved on to using relational databases, on top of which we execute distributed transactions using 2PC, TC/C or distributed saga.
+* Next, we introduced event sourcing in order to make all the operations auditable
+* We started by storing the data into external storage using external database and queue, but that's not performant
+* We proceeded to store data in local file storage, leveraging the performance of append-only operations. We also used caching to optimize the read path
+* The previous approach, although performant, wasn't durable. Hence, we introduced Raft consensus with replication to avoid single points of failure
+* We also adopted CQRS with a reverse proxy to manage a transaction's lifecycle on behalf of our users
+* Finally, we partitioned our data across multiple raft groups, which are orchestrated using a distributed transaction mechanism - TC/C or distributed saga
+</code></pre></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="notes/27/index.html">Mark as read</button></div>
+<nav class="band pn"><a href="../26/index.html"><span>Previous</span>26. Payment System</a><a href="../28/index.html"><span>Next</span>28. Stock Exchange</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

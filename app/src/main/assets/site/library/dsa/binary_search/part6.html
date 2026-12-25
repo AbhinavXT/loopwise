@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binary Search Mastery Guide — Part 6: Interview Strategy &amp; Quick Reference</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Binary search</p><h1>Binary Search Mastery Guide — Part 6: Interview Strategy &amp; Quick Reference</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/binary_search/part-06"</p>
+<hr>
+<h1 id="binary-search-mastery-guide-part-6-interview-strategy-quick-reference">Binary Search Mastery Guide — Part 6: Interview Strategy &amp; Quick Reference</h1>
+<h2 id="introduction-turning-knowledge-into-performance">Introduction: Turning Knowledge Into Performance</h2>
+<p>Knowing binary search and <em>deploying</em> it correctly under pressure are different skills — more so here than anywhere else, because binary search is the topic where a single off-by-one or wrong rounding turns a right idea into a wrong answer or an infinite loop. This part is the bridge: a repeatable attack for any unseen problem, a flowchart from phrasing to template, the templates to reproduce from memory, the bugs that sink most candidates, and what to actually say out loud. Read it the week before an interview, then again the night before.</p>
+<hr>
+<h2 id="chapter-1-the-5-minute-analysis-framework">Chapter 1: The 5-Minute Analysis Framework</h2>
+<h3 id="step-1-is-there-a-monotone-boundary-1-minute-the-unlock">Step 1: Is There a Monotone Boundary? (1 minute — the unlock)</h3>
+<p>Binary search needs something that flips <strong>false→true exactly once</strong> (or values that only increase/decrease) over the search space. Ask: <em>is the input sorted? Or can I phrase the answer as "the smallest/largest X such that some monotone condition holds"?</em> If neither, binary search probably doesn't apply. If the second, you're doing <strong>binary search on the answer</strong>.</p>
+<h3 id="step-2-identify-the-search-space-1-minute">Step 2: Identify the Search Space (1 minute)</h3>
+<ul>
+<li>A sorted (or rotated-sorted) array → search <strong>indices</strong>.</li>
+<li>"k-th smallest value" → search the <strong>value range</strong> <code>[min, max]</code>.</li>
+<li>"minimize/maximize a threshold" → search the <strong>answer range</strong> (find <code>lo</code> and <code>hi</code>, the smallest and largest plausible answers).</li>
+<li>A real-valued answer → search a <strong>floating range</strong> with fixed iterations.</li>
+</ul>
+<h3 id="step-3-write-the-predicate-12-minutes-the-real-work">Step 3: Write the Predicate (1–2 minutes — the real work)</h3>
+<p>For boundary/answer search, write <code>pred(x)</code> or <code>feasible(x)</code> and <strong>confirm it's monotone</strong>. For answer-search problems, this is usually a greedy O(n) check ("can we do it with capacity/speed/distance x?"). Getting <code>feasible</code> right <em>is</em> the problem; the binary search around it is boilerplate.</p>
+<h3 id="step-4-pick-the-template-and-the-rounding-30-seconds">Step 4: Pick the Template and the Rounding (30 seconds)</h3>
+<ul>
+<li>exact element → classic closed-interval (<code>lo &lt;= hi</code>, move past mid)</li>
+<li>first/last/insertion/count → boundary template (<code>lo &lt; hi</code>, <code>hi = mid</code>)</li>
+<li><strong>minimize</strong> feasible → round down, <code>hi = mid</code></li>
+<li><strong>maximize</strong> feasible → round up, <code>lo = mid</code></li>
+<li>real-valued → fixed iteration count (60–100)</li>
+</ul>
+<h3 id="step-5-state-approach-and-complexity-30-seconds">Step 5: State Approach and Complexity (30 seconds)</h3>
+<p>One sentence: <em>"Binary search the capacity in <code>[max(w), sum(w)]</code>; <code>feasible(cap)</code> counts days greedily and is monotone; find the smallest feasible cap. O(n log(sum)) time, O(1) space."</em> If you can say it, you're ready to code.</p>
+<hr>
+<h2 id="chapter-2-pattern-recognition-flowchart">Chapter 2: Pattern Recognition Flowchart</h2>
+<pre><code>Is the data sorted / rotated-sorted, OR can the answer be phrased as a monotone threshold?
+│
+├─ NO -&gt; binary search probably doesn't apply (consider other techniques)
+│
+└─ YES
+   │
+   ├─ &quot;find target / its index&quot; in a sorted array
+   │     └─ CLASSIC EXACT-MATCH (closed interval)
+   │
+   ├─ &quot;first/last/leftmost/rightmost&quot;, &quot;insertion point&quot;, &quot;count of X&quot;
+   │     └─ BOUNDARY TEMPLATE (lower_bound / upper_bound)
+   │
+   ├─ sorted array but ROTATED
+   │     ├─ find minimum ........ compare a[mid] to a[hi]
+   │     ├─ find target ......... identify the sorted half, test range
+   │     └─ with duplicates ..... shrink both ends when a[lo]==a[mid]==a[hi]
+   │
+   ├─ &quot;find a peak&quot; (unsorted but unimodal)
+   │     └─ SLOPE SEARCH (compare a[mid] to a[mid+1])
+   │
+   ├─ &quot;smallest/largest value such that [monotone condition]&quot;
+   │     └─ BINARY SEARCH ON THE ANSWER
+   │        minimize -&gt; round down, hi = mid
+   │        maximize -&gt; round up,  lo = mid
+   │        real      -&gt; fixed iteration count
+   │
+   ├─ &quot;k-th smallest value&quot; in a (possibly virtual) space
+   │     └─ SEARCH THE VALUE + COUNTING PREDICATE (count &lt;= v)
+   │
+   ├─ &quot;median / k-th across two sorted arrays&quot;
+   │     └─ PARTITION SEARCH (cut the smaller array)
+   │
+   └─ &quot;maximize a rise-then-fall function&quot;
+         └─ TERNARY SEARCH
+</code></pre>
+<hr>
+<h2 id="chapter-3-the-template-library">Chapter 3: The Template Library</h2>
+<p>Reproduce these from memory. They cover essentially every problem.</p>
+<h3 id="template-1-classic-exact-match-closed-interval">Template 1: Classic Exact Match (closed interval)</h3>
+<pre><code class="language-cpp">int lo = 0, hi = n - 1;
+while (lo &lt;= hi) {
+    int mid = lo + (hi - lo) / 2;
+    if (a[mid] == target) return mid;
+    else if (a[mid] &lt; target) lo = mid + 1;
+    else hi = mid - 1;
+}
+return -1;
+</code></pre>
+<h3 id="template-2-boundary-first-true-the-master-key">Template 2: Boundary — First True (the master key)</h3>
+<pre><code class="language-cpp">int lo = 0, hi = n;                 // half-open [0, n]
+while (lo &lt; hi) {
+    int mid = lo + (hi - lo) / 2;
+    if (pred(mid)) hi = mid;        // pred: a[mid] &gt;= target (lower) or &gt; target (upper)
+    else lo = mid + 1;
+}
+return lo;                          // first index where pred is true
+</code></pre>
+<h3 id="template-3-minimize-feasible-answer-search">Template 3: Minimize Feasible (answer search)</h3>
+<pre><code class="language-cpp">while (lo &lt; hi) {
+    int mid = lo + (hi - lo) / 2;   // round DOWN
+    if (feasible(mid)) hi = mid;    // works -&gt; smaller
+    else lo = mid + 1;
+}
+return lo;
+</code></pre>
+<h3 id="template-4-maximize-feasible-answer-search">Template 4: Maximize Feasible (answer search)</h3>
+<pre><code class="language-cpp">while (lo &lt; hi) {
+    int mid = lo + (hi - lo + 1) / 2;   // round UP (prevents infinite loop)
+    if (feasible(mid)) lo = mid;        // works -&gt; larger
+    else hi = mid - 1;
+}
+return lo;
+</code></pre>
+<h3 id="template-5-real-valued-answer-search">Template 5: Real-Valued Answer Search</h3>
+<pre><code class="language-cpp">for (int iter = 0; iter &lt; 100; iter++) {
+    double mid = (lo + hi) / 2;
+    if (feasible(mid)) hi = mid;
+    else lo = mid;
+}
+return hi;                          // (or lo; they're within epsilon)
+</code></pre>
+<h3 id="template-6-search-value-counting-predicate-k-th-smallest">Template 6: Search Value + Counting Predicate (k-th smallest)</h3>
+<pre><code class="language-cpp">int lo = minVal, hi = maxVal;
+while (lo &lt; hi) {
+    int mid = lo + (hi - lo) / 2;
+    if (countLE(mid) &gt;= k) hi = mid;   // at least k values are &lt;= mid
+    else lo = mid + 1;
+}
+return lo;                          // the k-th smallest value
+</code></pre>
+<hr>
+<h2 id="chapter-4-complexity-cheat-sheet">Chapter 4: Complexity Cheat Sheet</h2>
+<table>
+<thead>
+<tr>
+<th>Pattern</th>
+<th>Time</th>
+<th>Space</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Classic / boundary search</td>
+<td>O(log n)</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>lower_bound / upper_bound / count</td>
+<td>O(log n)</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>Rotated array (distinct)</td>
+<td>O(log n)</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>Rotated array (duplicates)</td>
+<td>O(log n) avg, O(n) worst</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>Slope / peak search</td>
+<td>O(log n)</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>Binary search on the answer</td>
+<td>O(n log(range))</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>Real-valued answer search</td>
+<td>O(n · iterations)</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>Search value + count predicate</td>
+<td>O(count_cost · log(range))</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>Partition search (median of 2)</td>
+<td>O(log(min(m,n)))</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>Ternary search</td>
+<td>O(f_cost · log(range))</td>
+<td>O(1)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="quick-rules-of-thumb">Quick Rules of Thumb</h3>
+<ul>
+<li>The per-search cost is <strong>O(log)</strong> of the search space size — whether that space is indices, a value range, or an answer range.</li>
+<li>For answer search, total cost is <strong>(cost of one <code>feasible</code> check) × log(range)</strong> — usually O(n log(range)).</li>
+<li>A "k-th smallest in a huge/virtual space" with a cheap counting function is the tell for <strong>search-the-value</strong>; you never build the space.</li>
+<li>If <code>n ≤ 10⁵</code> but the value range is up to 10⁹ and brute force is O(range), <code>log(range) ≈ 30</code> makes answer search trivially fast.</li>
+</ul>
+<hr>
+<h2 id="chapter-5-common-mistakes-and-how-to-avoid-them">Chapter 5: Common Mistakes and How to Avoid Them</h2>
+<h3 id="mistake-1-integer-overflow-in-mid">Mistake 1: Integer Overflow in <code>mid</code></h3>
+<p>Always <code>mid = lo + (hi - lo) / 2</code>, never <code>(lo + hi) / 2</code>. And use <code>long long</code> whenever you compute <code>mid * mid</code> or sums of a large array.</p>
+<h3 id="mistake-2-infinite-loop-from-wrong-rounding">Mistake 2: Infinite Loop from Wrong Rounding</h3>
+<p><strong>Minimize</strong> (<code>hi = mid</code>) needs <code>mid</code> rounded <strong>down</strong>; <strong>maximize</strong> (<code>lo = mid</code>) needs <code>mid</code> rounded <strong>up</strong> (<code>+1</code> before dividing). Mismatch these and the interval stops shrinking when <code>hi = lo + 1</code>, looping forever. This is the #1 answer-search bug.</p>
+<h3 id="mistake-3-mixing-interval-conventions">Mistake 3: Mixing Interval Conventions</h3>
+<p>Don't pair <code>lo &lt; hi</code> with <code>hi = mid - 1</code>, or <code>lo &lt;= hi</code> with <code>hi = mid</code>. Pick <strong>closed</strong> (<code>lo &lt;= hi</code>, move past mid) <em>or</em> <strong>half-open</strong> (<code>lo &lt; hi</code>, <code>hi = mid</code>) and keep all the pieces consistent. Mixing is the #1 source of off-by-ones and missed answers.</p>
+<h3 id="mistake-4-wrong-predicate-direction-lower-vs-upper">Mistake 4: Wrong Predicate Direction (lower vs upper)</h3>
+<p><code>lower_bound</code> uses <code>a[mid] &gt;= target</code>; <code>upper_bound</code> uses <code>a[mid] &gt; target</code>. The <code>&gt;=</code> vs <code>&gt;</code> is the <em>only</em> difference and the easiest to flip. Re-derive from "first index where the predicate is true" if unsure.</p>
+<h3 id="mistake-5-non-monotone-predicate">Mistake 5: Non-Monotone Predicate</h3>
+<p>Binary search silently returns garbage if <code>feasible</code> isn't actually monotone. Before coding, verify: <em>does the predicate, once true, stay true as <code>x</code> moves in one direction?</em> If not, binary search doesn't apply.</p>
+<h3 id="mistake-6-wrong-search-bounds">Mistake 6: Wrong Search Bounds</h3>
+<p>For answer search, a too-small <code>lo</code> (e.g. <code>1</code> when capacity must be <code>≥ max(weights)</code>) wastes range or returns a wrong answer if the predicate isn't defined below the true floor; a too-small <code>hi</code> excludes the answer. Set <code>lo</code>/<code>hi</code> to the genuine extremes of the answer.</p>
+<h3 id="mistake-7-forgetting-to-verify-the-found-index">Mistake 7: Forgetting to Verify the Found Index</h3>
+<p>After a boundary search, <code>lo</code> is an <em>insertion point</em>, not proof of presence. For exact search, check <code>a[lo] == target</code> (and <code>lo &lt; n</code>) before claiming a match.</p>
+<hr>
+<h2 id="chapter-6-communication-during-interviews">Chapter 6: Communication During Interviews</h2>
+<h3 id="how-to-explain-your-approach">How to Explain Your Approach</h3>
+<p>Lead with the monotone insight, not the loop: <em>"The answer is the smallest capacity that ships within D days, and 'can we ship with capacity c?' only gets easier as c grows — so it's monotone. I'll binary-search c in <code>[max(weights), sum(weights)]</code> with a greedy day-counting feasibility check. O(n log(sum)) time, O(1) space."</em> Naming the monotone predicate and the search space before coding is the strongest signal you can send.</p>
+<h3 id="justify-the-search-space-and-monotonicity">Justify the Search Space and Monotonicity</h3>
+<p>Say it explicitly: <em>"<code>lo</code> is <code>max(weights)</code> because no smaller capacity can hold the heaviest package; <code>hi</code> is the total sum because one day always suffices then. <code>feasible</code> is monotone because more capacity never increases the days needed."</em> Demonstrating <em>why</em> the bounds and the predicate are correct is what separates a solid answer from a lucky one.</p>
+<h3 id="when-youre-stuck">When You're Stuck</h3>
+<ul>
+<li>"Is there something here that flips from no to yes exactly once? That's what I binary-search."</li>
+<li>"Can I phrase this as 'the smallest/largest value such that...'? Then I search the answer, not the data."</li>
+<li>"What's a cheap way to check feasibility for a fixed guess? If that's O(n) and monotone, I'm done."</li>
+</ul>
+<h3 id="recovering-from-a-bug">Recovering From a Bug</h3>
+<p>Trace a tiny example (3–4 elements) by hand, watching <code>lo</code>, <code>hi</code>, and <code>mid</code>. <em>"With <code>lo=3, hi=4</code>, my <code>mid</code> rounds down to 3 and <code>lo = mid</code> never moves — I need to round up in the maximize version."</em> Catching an infinite loop or off-by-one by tracing is a positive signal; calm correction beats silent panic.</p>
+<hr>
+<h2 id="chapter-7-the-phased-study-plan">Chapter 7: The Phased Study Plan</h2>
+<h3 id="phase-1-the-templates-days-14">Phase 1: The Templates (Days 1–4)</h3>
+<ul>
+<li>Binary Search (704), Search Insert Position (35)</li>
+<li>First Bad Version (278), Sqrt(x) (69)</li>
+<li>Find First and Last Position (34)</li>
+<li>Guess Number Higher or Lower (374)</li>
+</ul>
+<h3 id="phase-2-boundaries-slopes-days-59">Phase 2: Boundaries &amp; Slopes (Days 5–9)</h3>
+<ul>
+<li>Valid Perfect Square (367), Arranging Coins (441)</li>
+<li>Kth Missing Positive Number (1539)</li>
+<li>Peak Index in a Mountain Array (852), Find Peak Element (162)</li>
+<li>Smallest Letter Greater Than Target (744)</li>
+</ul>
+<h3 id="phase-3-rotated-matrix-days-1014">Phase 3: Rotated &amp; Matrix (Days 10–14)</h3>
+<ul>
+<li>Find Minimum in Rotated Sorted Array (153)</li>
+<li>Search in Rotated Sorted Array (33)</li>
+<li>Search a 2D Matrix (74), Search a 2D Matrix II (240)</li>
+<li>Single Element in a Sorted Array (540)</li>
+</ul>
+<h3 id="phase-4-binary-search-on-the-answer-days-1521">Phase 4: Binary Search on the Answer (Days 15–21)</h3>
+<ul>
+<li>Koko Eating Bananas (875)</li>
+<li>Capacity To Ship Packages Within D Days (1011)</li>
+<li>Minimum Number of Days to Make m Bouquets (1482)</li>
+<li>Find the Smallest Divisor Given a Threshold (1283)</li>
+<li>Split Array Largest Sum (410), Magnetic Force Between Two Balls (1552)</li>
+</ul>
+<h3 id="phase-5-advanced-days-22">Phase 5: Advanced (Days 22+)</h3>
+<ul>
+<li>Median of Two Sorted Arrays (4)</li>
+<li>Kth Smallest in a Sorted Matrix (378)</li>
+<li>Find K-th Smallest Pair Distance (719)</li>
+<li>Search in Rotated Sorted Array II (81)</li>
+<li>Find in Mountain Array (1095)</li>
+<li>Minimize Max Distance to Gas Station (774), ternary search practice</li>
+</ul>
+<hr>
+<h2 id="chapter-8-final-checklist-before-your-interview">Chapter 8: Final Checklist Before Your Interview</h2>
+<h3 id="the-night-before">The Night Before</h3>
+<ul>
+<li>Reproduce all six templates (Ch. 3) from a blank page, no reference.</li>
+<li>Re-derive the minimize/maximize rounding rule from <em>why</em> (round up to keep <code>mid &gt; lo</code> when <code>lo = mid</code>).</li>
+<li>Re-solve one problem from each family: exact, boundary, rotated, answer-search, value-count.</li>
+</ul>
+<h3 id="30-minutes-before">30 Minutes Before</h3>
+<ul>
+<li>Recite the unlock: <strong>find the monotone boundary — sorted data, or "smallest/largest X such that..."</strong></li>
+<li>Recite the rounding pairing: <strong>minimize → round down + <code>hi = mid</code>; maximize → round up + <code>lo = mid</code>.</strong></li>
+<li>Recite the overflow guard: <strong><code>mid = lo + (hi - lo) / 2</code>, <code>long long</code> for <code>mid·mid</code> and big sums.</strong></li>
+</ul>
+<h3 id="during-the-problem">During the Problem</h3>
+<ul>
+<li>Confirm monotonicity first; if it's answer-search, write <code>feasible(x)</code> and check it's monotone.</li>
+<li>Pin the search space's <code>lo</code> and <code>hi</code> to genuine extremes.</li>
+<li>Pick one interval convention and keep every piece consistent.</li>
+<li>After a boundary search, verify presence (<code>a[lo] == target</code>) before claiming a match.</li>
+<li>Trace a 3–4 element example, watching <code>lo</code>, <code>hi</code>, <code>mid</code>.</li>
+</ul>
+<h3 id="if-you-get-stuck">If You Get Stuck</h3>
+<ul>
+<li>Reframe as "the smallest/largest value such that something monotone holds."</li>
+<li>Find a cheap feasibility or counting check; that's the predicate.</li>
+<li>Default to the <strong>boundary template</strong> (<code>lo &lt; hi</code>, <code>hi = mid</code>) — it can't loop forever and won't skip the answer.</li>
+</ul>
+<hr>
+<h2 id="conclusion-youre-ready">Conclusion: You're Ready</h2>
+<p>Binary search rewards one habit above all: <strong>finding the monotone boundary, then keeping your interval honest.</strong> Almost every problem in this guide is the same handful of moves — search a sorted index, find a lower/upper boundary, or binary-search a feasibility predicate over an invented range. The space changes (indices, values, partitions, answers), but the templates never do, and the goal is always the same: replace linear or quadratic search with O(log) by halving a monotone space.</p>
+<p>The candidates who do well aren't the ones with the most memorized solutions. They're the ones who, faced with something unfamiliar, calmly ask "what flips from no to yes here? what's the smallest value that works? what's a cheap way to check?" — and then reach for the matching template with the rounding and overflow discipline that binary search demands.</p>
+<p>Now close the guide, open a blank file, and rebuild the six templates from memory. When you can write each one — and explain <em>why</em> you round up to maximize, <em>why</em> <code>mid = lo + (hi - lo)/2</code>, and <em>why</em> the predicate must be monotone — you're ready.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/binary_search/part6.html">Mark as read</button></div>
+<nav class="band pn"><a href="part5.html"><span>Previous</span>Binary Search Mastery Guide — Part 5: Hard Problems &amp; Advanced Techniques</a><a href="part7.html"><span>Next</span>Binary Search — Part 7: Recognition Training + CSES/CF Ladder</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

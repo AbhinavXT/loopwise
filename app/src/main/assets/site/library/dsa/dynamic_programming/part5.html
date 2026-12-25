@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dynamic Programming Mastery Guide — Part 5: Hard Problems &amp; Advanced Techniques</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Dynamic programming</p><h1>Dynamic Programming Mastery Guide — Part 5: Hard Problems &amp; Advanced Techniques</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/dynamic_programming/part-05"</p>
+<hr>
+<h1 id="dynamic-programming-mastery-guide-part-5-hard-problems-advanced-techniques">Dynamic Programming Mastery Guide — Part 5: Hard Problems &amp; Advanced Techniques</h1>
+<h2 id="introduction-the-expert-level">Introduction: The Expert Level</h2>
+<p>Up here, the state often has a non-obvious shape — an <em>interval</em> <code>(i, j)</code>, a <em>subset</em> encoded as a bitmask, a <em>digit position with tightness</em>, or a node-rooted subtree. The five-step framework still applies unchanged; the work is seeing what the state <em>is</em> and getting the iteration order to respect dependencies. If Parts 2–4 are reflexes, these are tractable. If they're not, go back — struggling here almost always means a base pattern isn't automatic yet.</p>
+<p>We close with two techniques that aren't "more DP" but transform it: <strong>matrix exponentiation</strong> (linear recurrences in O(log n)) and the <strong>string-matching DP family</strong> (regex, wildcard, distinct subsequences) that interviewers love precisely because the recurrence is subtle.</p>
+<hr>
+<h2 id="chapter-1-interval-dp">Chapter 1: Interval DP</h2>
+<p>The signature: the state is a <strong>range</strong> <code>[i, j]</code>, and you pick a split point or a "last operation" inside it. Iteration goes by <strong>increasing interval length</strong>, so all shorter intervals are ready.</p>
+<h3 id="problem-1-matrix-chain-multiplication-the-template">Problem 1: Matrix Chain Multiplication (the template)</h3>
+<p><strong>Problem</strong>: Given matrix dimensions <code>p[0..n]</code> (matrix <code>i</code> is <code>p[i-1] × p[i]</code>), parenthesize the product <code>A1·A2·...·An</code> to minimize scalar multiplications.</p>
+<p><strong>State</strong>: <code>dp[i][j]</code> = min cost to multiply matrices <code>i..j</code>.</p>
+<p><strong>Recurrence</strong>: try every split <code>k</code> where the product breaks into <code>(i..k)(k+1..j)</code>:
+<code>dp[i][j] = min over k of dp[i][k] + dp[k+1][j] + p[i-1]·p[k]·p[j]</code>.</p>
+<p><strong>Base</strong>: <code>dp[i][i] = 0</code> (a single matrix costs nothing).</p>
+<pre><code class="language-cpp">int matrixChain(vector&lt;int&gt;&amp; p) {
+    int n = p.size() - 1;                          // number of matrices
+    vector&lt;vector&lt;int&gt;&gt; dp(n + 1, vector&lt;int&gt;(n + 1, 0));
+    for (int len = 2; len &lt;= n; len++)             // interval length, increasing
+        for (int i = 1; i + len - 1 &lt;= n; i++) {
+            int j = i + len - 1;
+            dp[i][j] = INT_MAX;
+            for (int k = i; k &lt; j; k++)            // split point
+                dp[i][j] = min(dp[i][j],
+                               dp[i][k] + dp[k+1][j] + p[i-1]*p[k]*p[j]);
+        }
+    return dp[1][n];
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n³), <strong>Space</strong> O(n²). This is <em>the</em> interval-DP skeleton: loop length, loop start, loop split. Every problem below is a variation.</li>
+</ul>
+<h3 id="problem-2-burst-balloons-leetcode-312">Problem 2: Burst Balloons (LeetCode 312)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/burst-balloons/">LC 312 — Burst Balloons</a></p>
+<p><strong>Problem</strong>: Bursting balloon <code>i</code> earns <code>nums[left] · nums[i] · nums[right]</code> (its current neighbors). Maximize coins over all burst orders.</p>
+<p><strong>The Core Insight (the famous trick)</strong>: think about which balloon is burst <strong>last</strong> in an interval. If balloon <code>k</code> is last in <code>(i, j)</code>, then when it pops, its neighbors are exactly <code>i</code> and <code>j</code> (everything between is already gone). That makes the subproblems independent. Pad the array with <code>1</code> at both ends.</p>
+<p><strong>State</strong>: <code>dp[i][j]</code> = max coins from bursting all balloons strictly between <code>i</code> and <code>j</code> (open interval).</p>
+<pre><code class="language-cpp">int maxCoins(vector&lt;int&gt;&amp; nums) {
+    int n = nums.size();
+    vector&lt;int&gt; a(n + 2, 1);                       // pad both ends with 1
+    for (int i = 0; i &lt; n; i++) a[i + 1] = nums[i];
+
+    vector&lt;vector&lt;int&gt;&gt; dp(n + 2, vector&lt;int&gt;(n + 2, 0));
+    for (int len = 2; len &lt;= n + 1; len++)         // distance between i and j
+        for (int i = 0; i + len &lt;= n + 1; i++) {
+            int j = i + len;
+            for (int k = i + 1; k &lt; j; k++)         // k = last balloon burst in (i,j)
+                dp[i][j] = max(dp[i][j],
+                               dp[i][k] + dp[k][j] + a[i]*a[k]*a[j]);
+        }
+    return dp[0][n + 1];
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n³), <strong>Space</strong> O(n²). The "think about the <em>last</em> operation, not the first" reframing is the whole problem — burst order forwards is intractable, backwards is clean.</li>
+</ul>
+<h3 id="problem-3-palindrome-partitioning-ii-leetcode-132">Problem 3: Palindrome Partitioning II (LeetCode 132)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/palindrome-partitioning-ii/">LC 132 — Palindrome Partitioning II</a></p>
+<p><strong>Problem</strong>: Minimum cuts to partition <code>s</code> so every piece is a palindrome.</p>
+<p><strong>The Core Insight</strong>: Two DPs. First, <code>isPal[i][j]</code> = is <code>s[i..j]</code> a palindrome (interval DP). Then <code>cuts[i]</code> = min cuts for prefix <code>s[0..i]</code>: if <code>s[0..i]</code> is itself a palindrome, 0 cuts; else <code>min over j of cuts[j-1] + 1</code> where <code>s[j..i]</code> is a palindrome.</p>
+<pre><code class="language-cpp">int minCut(string s) {
+    int n = s.size();
+    vector&lt;vector&lt;bool&gt;&gt; isPal(n, vector&lt;bool&gt;(n, false));
+    for (int i = n - 1; i &gt;= 0; i--)
+        for (int j = i; j &lt; n; j++)
+            if (s[i] == s[j] &amp;&amp; (j - i &lt; 2 || isPal[i+1][j-1]))
+                isPal[i][j] = true;
+
+    vector&lt;int&gt; cuts(n, 0);
+    for (int i = 0; i &lt; n; i++) {
+        if (isPal[0][i]) { cuts[i] = 0; continue; } // whole prefix is a palindrome
+        cuts[i] = i;                                // worst case: cut before every char
+        for (int j = 1; j &lt;= i; j++)
+            if (isPal[j][i]) cuts[i] = min(cuts[i], cuts[j-1] + 1);
+    }
+    return cuts[n - 1];
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n²), <strong>Space</strong> O(n²).</li>
+</ul>
+<hr>
+<h2 id="chapter-2-tree-dp">Chapter 2: Tree DP</h2>
+<p>The signature: the state is "the answer for the subtree rooted at this node," computed from children's answers (a post-order traversal). Often each node returns <em>more than one</em> value.</p>
+<h3 id="problem-4-house-robber-iii-leetcode-337">Problem 4: House Robber III (LeetCode 337)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/house-robber-iii/">LC 337 — House Robber III</a></p>
+<p><strong>Problem</strong>: Houses form a binary tree; you can't rob a node and its direct child. Maximize the loot.</p>
+<p><strong>The Core Insight</strong>: Each node returns a pair: <code>{rob, skip}</code> — the best if we rob this node vs. skip it. If we rob a node, we must skip both children. If we skip it, each child is free to be robbed or not (take their max).</p>
+<pre><code class="language-cpp">pair&lt;int,int&gt; robSub(TreeNode* node) {   // {robThis, skipThis}
+    if (!node) return {0, 0};
+    auto L = robSub(node-&gt;left);
+    auto R = robSub(node-&gt;right);
+    int rob  = node-&gt;val + L.second + R.second;          // rob node -&gt; skip children
+    int skip = max(L.first, L.second) + max(R.first, R.second);  // children free
+    return {rob, skip};
+}
+int rob(TreeNode* root) {
+    auto r = robSub(root);
+    return max(r.first, r.second);
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n), <strong>Space</strong> O(h) recursion. Returning a tuple of states is <em>the</em> tree-DP idiom — it lets a parent combine children without recomputation.</li>
+</ul>
+<h3 id="problem-5-binary-tree-maximum-path-sum-leetcode-124">Problem 5: Binary Tree Maximum Path Sum (LeetCode 124)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/binary-tree-maximum-path-sum/">LC 124 — Binary Tree Maximum Path Sum</a></p>
+<p><strong>Problem</strong>: A path goes through any sequence of connected nodes (no node twice); find the maximum node-sum path.</p>
+<p><strong>The Core Insight</strong>: Two distinct quantities per node. The function <em>returns</em> the best <strong>downward</strong> path from this node (it can only extend through one child to its parent). It <em>updates a global</em> with the best path that <strong>bends</strong> at this node (uses both children). Clamp negative contributions to 0 — never extend a path that hurts.</p>
+<pre><code class="language-cpp">int best;   // global maximum, init to INT_MIN
+int gain(TreeNode* node) {
+    if (!node) return 0;
+    int leftGain  = max(0, gain(node-&gt;left));    // ignore negative branches
+    int rightGain = max(0, gain(node-&gt;right));
+    best = max(best, node-&gt;val + leftGain + rightGain);  // path bending here
+    return node-&gt;val + max(leftGain, rightGain);          // extend through one side
+}
+int maxPathSum(TreeNode* root) {
+    best = INT_MIN;
+    gain(root);
+    return best;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n), <strong>Space</strong> O(h). The "return one value, update a global with another" split is the key — a path that turns at a node can't be passed up to the parent, so it's recorded globally instead.</li>
+</ul>
+<hr>
+<h2 id="chapter-3-bitmask-dp">Chapter 3: Bitmask DP</h2>
+<p>The signature: a set of up to ~20 elements, encoded as the bits of an integer. State includes "which subset is done." Constraints like <code>n ≤ 20</code> are the tell.</p>
+<h3 id="problem-6-partition-to-k-equal-sum-subsets-leetcode-698">Problem 6: Partition to K Equal Sum Subsets (LeetCode 698)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/partition-to-k-equal-sum-subsets/">LC 698 — Partition to K Equal Sum Subsets</a></p>
+<p><strong>Problem</strong>: Can the array be partitioned into <code>k</code> subsets of equal sum?</p>
+<p><strong>The Core Insight</strong>: <code>dp[mask]</code> = if <code>mask</code> is the set of used elements, the running sum <em>within the current bucket</em> (<code>sum_of_mask mod target</code>). We extend <code>mask</code> one element at a time, only when adding it doesn't overflow the current bucket. Reaching the full mask means success.</p>
+<pre><code class="language-cpp">bool canPartitionKSubsets(vector&lt;int&gt;&amp; nums, int k) {
+    int total = 0;
+    for (int x : nums) total += x;
+    if (total % k) return false;
+    int target = total / k, n = nums.size();
+    sort(nums.rbegin(), nums.rend());              // larger first prunes faster
+    if (nums[0] &gt; target) return false;
+
+    vector&lt;int&gt; dp(1 &lt;&lt; n, -1);                    // dp[mask] = bucket fill, -1 = unreachable
+    dp[0] = 0;
+    for (int mask = 0; mask &lt; (1 &lt;&lt; n); mask++) {
+        if (dp[mask] == -1) continue;
+        for (int i = 0; i &lt; n; i++) {
+            if (mask &amp; (1 &lt;&lt; i)) continue;          // i already used
+            if (dp[mask] + nums[i] &lt;= target) {
+                int next = mask | (1 &lt;&lt; i);
+                dp[next] = (dp[mask] + nums[i]) % target;   // wrap to start a new bucket
+            }
+        }
+    }
+    return dp[(1 &lt;&lt; n) - 1] == 0;                   // all used, last bucket exactly full
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(2ⁿ · n), <strong>Space</strong> O(2ⁿ). Encoding "which elements are used" as a mask and the bucket progress modulo <code>target</code> is the clever compression.</li>
+</ul>
+<h3 id="problem-7-traveling-salesman-heldkarp">Problem 7: Traveling Salesman (Held–Karp)</h3>
+<p><strong>Problem</strong>: Visit all <code>n</code> cities exactly once starting and ending at city 0, minimizing total distance. (<code>dist[i][j]</code> given.)</p>
+<p><strong>State</strong>: <code>dp[mask][i]</code> = min cost of a path that has visited exactly the cities in <code>mask</code>, currently at city <code>i</code>.</p>
+<p><strong>Recurrence</strong>: extend to an unvisited city <code>j</code>: <code>dp[mask | (1&lt;&lt;j)][j] = min(..., dp[mask][i] + dist[i][j])</code>.</p>
+<pre><code class="language-cpp">int tsp(vector&lt;vector&lt;int&gt;&gt;&amp; dist) {
+    int n = dist.size();
+    const int INF = 1e9;
+    vector&lt;vector&lt;int&gt;&gt; dp(1 &lt;&lt; n, vector&lt;int&gt;(n, INF));
+    dp[1][0] = 0;                                  // start at city 0, only it visited
+    for (int mask = 1; mask &lt; (1 &lt;&lt; n); mask++)
+        for (int i = 0; i &lt; n; i++) {
+            if (dp[mask][i] == INF || !(mask &amp; (1 &lt;&lt; i))) continue;
+            for (int j = 0; j &lt; n; j++) {
+                if (mask &amp; (1 &lt;&lt; j)) continue;      // j already visited
+                int next = mask | (1 &lt;&lt; j);
+                dp[next][j] = min(dp[next][j], dp[mask][i] + dist[i][j]);
+            }
+        }
+    int best = INF;
+    for (int i = 1; i &lt; n; i++)
+        best = min(best, dp[(1 &lt;&lt; n) - 1][i] + dist[i][0]);   // return to 0
+    return best;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(2ⁿ · n²), <strong>Space</strong> O(2ⁿ · n). Held–Karp turns the factorial brute force into "merely" exponential — feasible up to <code>n ≈ 18–20</code>.</li>
+</ul>
+<hr>
+<h2 id="chapter-4-digit-dp">Chapter 4: Digit DP</h2>
+<p>The signature: "count numbers in <code>[0, N]</code> (or a range) satisfying some digit property." You build the number digit by digit, carrying a <strong>tight</strong> flag (are we still bounded by <code>N</code>'s prefix?) plus whatever the property needs.</p>
+<h3 id="problem-8-digit-dp-template-counting-numbers-with-a-property">Problem 8: Digit DP Template — Counting Numbers With a Property</h3>
+<p><strong>Problem (general)</strong>: Count integers in <code>[0, N]</code> whose digits satisfy some condition (here: digit sum equals <code>S</code>, as a concrete example).</p>
+<p><strong>The Core Insight</strong>: Process digits left to right. State = <code>(position, accumulated_property, tight)</code>. When <code>tight</code>, the current digit can't exceed <code>N</code>'s digit at this position; once you place a smaller digit, <code>tight</code> becomes false and all lower positions range freely <code>0..9</code>.</p>
+<pre><code class="language-cpp">string num;       // N as a string
+int S;            // target digit sum (example property)
+int memo[20][200][2];
+
+int solve(int pos, int acc, int tight) {
+    if (pos == (int)num.size()) return acc == S ? 1 : 0;
+    if (memo[pos][acc][tight] != -1) return memo[pos][acc][tight];
+    int limit = tight ? (num[pos] - '0') : 9;      // bounded by N's digit if tight
+    int total = 0;
+    for (int d = 0; d &lt;= limit; d++)
+        total += solve(pos + 1, acc + d, tight &amp;&amp; (d == limit));
+    return memo[pos][acc][tight] = total;
+}
+int countWithDigitSum(string N, int targetSum) {
+    num = N; S = targetSum;
+    memset(memo, -1, sizeof(memo));
+    return solve(0, 0, 1);
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(digits · propertyRange · 10), <strong>Space</strong> the memo size. The <code>tight</code> flag is the whole technique: it's what lets you count up to an arbitrary bound <code>N</code> rather than a power of ten. Swap the property (digit sum, no-repeated-digit via a mask, divisibility via a remainder state) and the skeleton is unchanged. <a href="https://leetcode.com/problems/number-of-digit-one/">LeetCode 233</a>, 357, 600, 902, 2376 are all this template.</li>
+</ul>
+<hr>
+<h2 id="chapter-5-dp-on-a-dag">Chapter 5: DP on a DAG</h2>
+<p>When subproblems form a directed acyclic graph (no cycles), memoized DFS <em>is</em> DP — each node computed once.</p>
+<h3 id="problem-9-longest-increasing-path-in-a-matrix-leetcode-329">Problem 9: Longest Increasing Path in a Matrix (LeetCode 329)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/longest-increasing-path-in-a-matrix/">LC 329 — Longest Increasing Path in a Matrix</a></p>
+<p><strong>Problem</strong>: Longest strictly increasing path in a grid (move up/down/left/right).</p>
+<p><strong>The Core Insight</strong>: Edges go only from smaller to larger cells, so the "graph" is a DAG — no cycles, so plain memoized DFS works without a visited set. <code>dp[r][c]</code> = longest increasing path starting at <code>(r,c)</code>.</p>
+<pre><code class="language-cpp">int rows, cols;
+vector&lt;vector&lt;int&gt;&gt; memo;
+int dfs(vector&lt;vector&lt;int&gt;&gt;&amp; g, int r, int c) {
+    if (memo[r][c]) return memo[r][c];
+    int best = 1;
+    int dr[] = {-1,1,0,0}, dc[] = {0,0,-1,1};
+    for (int d = 0; d &lt; 4; d++) {
+        int nr = r + dr[d], nc = c + dc[d];
+        if (nr &gt;= 0 &amp;&amp; nr &lt; rows &amp;&amp; nc &gt;= 0 &amp;&amp; nc &lt; cols &amp;&amp; g[nr][nc] &gt; g[r][c])
+            best = max(best, 1 + dfs(g, nr, nc));
+    }
+    return memo[r][c] = best;
+}
+int longestIncreasingPath(vector&lt;vector&lt;int&gt;&gt;&amp; g) {
+    rows = g.size(); cols = g[0].size();
+    memo.assign(rows, vector&lt;int&gt;(cols, 0));
+    int ans = 0;
+    for (int r = 0; r &lt; rows; r++)
+        for (int c = 0; c &lt; cols; c++)
+            ans = max(ans, dfs(g, r, c));
+    return ans;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(rows · cols), <strong>Space</strong> O(rows · cols). Because the strictly-increasing constraint forbids revisiting, no cycle can form — that's <em>why</em> memoization alone is correct here.</li>
+</ul>
+<hr>
+<h2 id="chapter-6-matrix-exponentiation-linear-recurrences-in-olog-n">Chapter 6: Matrix Exponentiation — Linear Recurrences in O(log n)</h2>
+<p>When a linear recurrence must be evaluated for astronomically large <code>n</code> (say <code>n = 10¹⁸</code>), O(n) DP is too slow. Express the recurrence as a matrix and use fast exponentiation.</p>
+<p>For Fibonacci, <code>[[1,1],[1,0]]ⁿ = [[F(n+1), F(n)], [F(n), F(n-1)]]</code>:</p>
+<pre><code class="language-cpp">typedef vector&lt;vector&lt;long long&gt;&gt; Matrix;
+const long long MOD = 1e9 + 7;
+
+Matrix multiply(const Matrix&amp; A, const Matrix&amp; B) {
+    int n = A.size();
+    Matrix C(n, vector&lt;long long&gt;(n, 0));
+    for (int i = 0; i &lt; n; i++)
+        for (int k = 0; k &lt; n; k++)
+            for (int j = 0; j &lt; n; j++)
+                C[i][j] = (C[i][j] + A[i][k] * B[k][j]) % MOD;
+    return C;
+}
+Matrix matPow(Matrix base, long long p) {
+    int n = base.size();
+    Matrix result(n, vector&lt;long long&gt;(n, 0));
+    for (int i = 0; i &lt; n; i++) result[i][i] = 1;   // identity
+    while (p) {
+        if (p &amp; 1) result = multiply(result, base);
+        base = multiply(base, base);
+        p &gt;&gt;= 1;
+    }
+    return result;
+}
+long long fib(long long n) {
+    if (n == 0) return 0;
+    Matrix m = matPow({{1, 1}, {1, 0}}, n);
+    return m[0][1];                                  // = F(n)
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(k³ log n) for a k×k transition matrix, <strong>Space</strong> O(k²). Any fixed-depth linear recurrence (Tribonacci, counting tilings, path counts in a fixed graph) succumbs to this. It's a frequent "scale it up" interview follow-up.</li>
+</ul>
+<hr>
+<h2 id="chapter-7-the-string-matching-dp-family">Chapter 7: The String-Matching DP Family</h2>
+<p>These look small but the recurrences are subtle — interviewers use them to separate fluent from memorized.</p>
+<h3 id="problem-10-regular-expression-matching-leetcode-10">Problem 10: Regular Expression Matching (LeetCode 10)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/regular-expression-matching/">LC 10 — Regular Expression Matching</a></p>
+<p><strong>Problem</strong>: Match <code>s</code> against pattern <code>p</code> where <code>.</code> matches any char and <code>*</code> matches zero or more of the <strong>preceding</strong> element.</p>
+<p><strong>State</strong>: <code>dp[i][j]</code> = does <code>s[0..i-1]</code> match <code>p[0..j-1]</code>?</p>
+<p><strong>Recurrence</strong>: if <code>p[j-1]</code> is <code>*</code>, either use <strong>zero</strong> of the preceding element (<code>dp[i][j-2]</code>) or, if the preceding element matches <code>s[i-1]</code>, <strong>one more</strong> (<code>dp[i-1][j]</code>). Otherwise it's a single-character match feeding <code>dp[i-1][j-1]</code>.</p>
+<pre><code class="language-cpp">bool isMatch(string s, string p) {
+    int m = s.size(), n = p.size();
+    vector&lt;vector&lt;bool&gt;&gt; dp(m + 1, vector&lt;bool&gt;(n + 1, false));
+    dp[0][0] = true;
+    // patterns like a*, a*b*, .* can match the empty string
+    for (int j = 1; j &lt;= n; j++)
+        if (p[j-1] == '*') dp[0][j] = dp[0][j-2];
+    for (int i = 1; i &lt;= m; i++)
+        for (int j = 1; j &lt;= n; j++) {
+            if (p[j-1] == '*') {
+                dp[i][j] = dp[i][j-2];                          // zero of preceding
+                if (p[j-2] == '.' || p[j-2] == s[i-1])
+                    dp[i][j] = dp[i][j] || dp[i-1][j];          // one more of preceding
+            } else if (p[j-1] == '.' || p[j-1] == s[i-1]) {
+                dp[i][j] = dp[i-1][j-1];                        // single match
+            }
+        }
+    return dp[m][n];
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(mn), <strong>Space</strong> O(mn).</li>
+</ul>
+<h3 id="problem-11-wildcard-matching-leetcode-44">Problem 11: Wildcard Matching (LeetCode 44)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/wildcard-matching/">LC 44 — Wildcard Matching</a></p>
+<p><strong>Problem</strong>: <code>?</code> matches any single char; <code>*</code> matches any <strong>sequence</strong> (including empty). (Simpler than regex — <code>*</code> stands alone.)</p>
+<pre><code class="language-cpp">bool isMatch(string s, string p) {
+    int m = s.size(), n = p.size();
+    vector&lt;vector&lt;bool&gt;&gt; dp(m + 1, vector&lt;bool&gt;(n + 1, false));
+    dp[0][0] = true;
+    for (int j = 1; j &lt;= n; j++)
+        if (p[j-1] == '*') dp[0][j] = dp[0][j-1];   // * can match empty prefix
+    for (int i = 1; i &lt;= m; i++)
+        for (int j = 1; j &lt;= n; j++) {
+            if (p[j-1] == '*')
+                dp[i][j] = dp[i-1][j] || dp[i][j-1]; // * absorbs s[i-1], or matches empty
+            else if (p[j-1] == '?' || p[j-1] == s[i-1])
+                dp[i][j] = dp[i-1][j-1];
+        }
+    return dp[m][n];
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(mn), <strong>Space</strong> O(mn). The <code>*</code> transition — <code>dp[i-1][j]</code> (star eats one more char) OR <code>dp[i][j-1]</code> (star matches empty) — is the crux.</li>
+</ul>
+<h3 id="problem-12-distinct-subsequences-leetcode-115">Problem 12: Distinct Subsequences (LeetCode 115)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/distinct-subsequences/">LC 115 — Distinct Subsequences</a></p>
+<p><strong>Problem</strong>: Count the distinct subsequences of <code>s</code> that equal <code>t</code>.</p>
+<p><strong>State / Recurrence</strong>: <code>dp[i][j]</code> = number of ways <code>t[0..j-1]</code> appears as a subsequence of <code>s[0..i-1]</code>. If <code>s[i-1] == t[j-1]</code>, you may use this char (<code>dp[i-1][j-1]</code>) or skip it (<code>dp[i-1][j]</code>); otherwise you must skip it (<code>dp[i-1][j]</code>).</p>
+<pre><code class="language-cpp">int numDistinct(string s, string t) {
+    int m = s.size(), n = t.size();
+    vector&lt;vector&lt;unsigned long long&gt;&gt; dp(m + 1, vector&lt;unsigned long long&gt;(n + 1, 0));
+    for (int i = 0; i &lt;= m; i++) dp[i][0] = 1;      // empty t matches once (delete all)
+    for (int i = 1; i &lt;= m; i++)
+        for (int j = 1; j &lt;= n; j++) {
+            dp[i][j] = dp[i-1][j];                  // skip s[i-1]
+            if (s[i-1] == t[j-1]) dp[i][j] += dp[i-1][j-1];   // also use it
+        }
+    return (int)dp[m][n];
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(mn), <strong>Space</strong> O(mn) (reducible to O(n)).</li>
+</ul>
+<hr>
+<h2 id="chapter-8-practice-problems-summary">Chapter 8: Practice Problems Summary</h2>
+<h3 id="hard-advanced-problems">Hard / Advanced Problems</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>LeetCode / source</th>
+<th>Technique</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Burst Balloons</td>
+<td>312</td>
+<td>interval DP (last-to-burst)</td>
+</tr>
+<tr>
+<td>Palindrome Partitioning II</td>
+<td>132</td>
+<td>interval + linear DP</td>
+</tr>
+<tr>
+<td>Minimum Cost to Cut a Stick</td>
+<td>1547</td>
+<td>interval DP</td>
+</tr>
+<tr>
+<td>House Robber III</td>
+<td>337</td>
+<td>tree DP (tuple return)</td>
+</tr>
+<tr>
+<td>Binary Tree Maximum Path Sum</td>
+<td>124</td>
+<td>tree DP (return vs global)</td>
+</tr>
+<tr>
+<td>Partition to K Equal Sum Subsets</td>
+<td>698</td>
+<td>bitmask DP</td>
+</tr>
+<tr>
+<td>Traveling Salesman</td>
+<td>Held–Karp / CSES</td>
+<td>bitmask DP</td>
+</tr>
+<tr>
+<td>Count digit-property numbers ≤ N</td>
+<td>233 / 357 / 902</td>
+<td>digit DP</td>
+</tr>
+<tr>
+<td>Longest Increasing Path in Matrix</td>
+<td>329</td>
+<td>DP on a DAG</td>
+</tr>
+<tr>
+<td>Fibonacci for huge n</td>
+<td>—</td>
+<td>matrix exponentiation</td>
+</tr>
+<tr>
+<td>Regular Expression Matching</td>
+<td>10</td>
+<td>string DP</td>
+</tr>
+<tr>
+<td>Wildcard Matching</td>
+<td>44</td>
+<td>string DP</td>
+</tr>
+<tr>
+<td>Distinct Subsequences</td>
+<td>115</td>
+<td>string DP</td>
+</tr>
+</tbody>
+</table>
+<h3 id="stretch-goals">Stretch Goals</h3>
+<ul>
+<li>Cherry Pickup (741) — two paths through a grid simultaneously (4D → 3D state)</li>
+<li>Minimum Cost to Merge Stones (1000) — interval DP with a step constraint</li>
+<li>Number of Ways to Wear Different Hats (1434) — bitmask over people</li>
+<li>Student Attendance Record II (552) — DP with a small state machine + counting</li>
+</ul>
+<hr>
+<h2 id="summary-advanced-technique-selection-guide">Summary: Advanced Technique Selection Guide</h2>
+<table>
+<thead>
+<tr>
+<th>When you see…</th>
+<th>Reach for…</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"range <code>[i,j]</code>, choose a split / last operation"</td>
+<td>interval DP — loop by increasing length (Ch. 1)</td>
+</tr>
+<tr>
+<td>"burst/remove in some order, neighbors change"</td>
+<td>interval DP, think about the <strong>last</strong> removal (Burst Balloons)</td>
+</tr>
+<tr>
+<td>"best value over a subtree, can't pick parent+child"</td>
+<td>tree DP — return a tuple of states per node (Ch. 2)</td>
+</tr>
+<tr>
+<td>"path that bends at a node"</td>
+<td>tree DP — return one value, update a global with another</td>
+</tr>
+<tr>
+<td>"n ≤ ~20, choose a subset / order"</td>
+<td>bitmask DP — encode the set in an int (Ch. 3)</td>
+</tr>
+<tr>
+<td>"count numbers ≤ N with a digit property"</td>
+<td>digit DP — <code>(pos, property, tight)</code> (Ch. 4)</td>
+</tr>
+<tr>
+<td>"longest path, edges go one direction"</td>
+<td>memoized DFS on the DAG (Ch. 5)</td>
+</tr>
+<tr>
+<td>"linear recurrence, n up to 10¹⁸"</td>
+<td>matrix exponentiation, O(log n) (Ch. 6)</td>
+</tr>
+<tr>
+<td>"match string against a pattern"</td>
+<td>2D string DP — care with <code>*</code> transitions (Ch. 7)</td>
+</tr>
+</tbody>
+</table>
+<p>The meta-lesson of Part 5: there's no new <em>method</em> up here — it's the five-step framework with state shapes you have to recognize (interval, subset, digit-with-tightness, subtree). Fluency with Parts 2–4 is exactly what makes that recognition fast.</p>
+<hr>
+<h2 id="whats-next-in-part-6">What's Next in Part 6</h2>
+<p>Part 6 turns all of this into interview performance: a 5-minute problem-analysis framework specialized for DP, a pattern-recognition flowchart from problem phrasing to technique, a template library you can reproduce from memory, the states-×-transitions complexity cheat sheet, the seven DP bugs that sink most candidates, scripts for thinking out loud, and a phased study plan. Read it the week before any interview.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/dynamic_programming/part5.html">Mark as read</button></div>
+<nav class="band pn"><a href="part4.html"><span>Previous</span>Dynamic Programming Mastery Guide — Part 4: Medium Problems</a><a href="part6.html"><span>Next</span>Dynamic Programming Mastery Guide — Part 6: Interview Strategy &amp; Quick Reference</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

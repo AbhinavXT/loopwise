@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>12. Chat System</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design notes / Volume 1</p><h1>12. Chat System</h1></header>
+<main class="band doc"><h2 id="introduction">Introduction</h2>
+<p>A <strong>chat system</strong> supports real-time messaging between users. This chapter focuses on designing a chat app that includes:</p>
+<ul>
+<li><strong>One-on-One Chat</strong></li>
+<li><strong>Group Chat (max 100 users)</strong></li>
+<li><strong>Online Presence Indicators</strong></li>
+<li><strong>Multiple Device Support</strong></li>
+<li><strong>Push Notifications</strong></li>
+</ul>
+<p>The system targets <strong>50 million daily active users (DAU)</strong> and stores chat history permanently.</p>
+<hr>
+<h2 id="step-1-understanding-the-problem">Step 1: Understanding the Problem</h2>
+<h3 id="requirements">Requirements</h3>
+<ol>
+<li><strong>Features:</strong><ul>
+<li>One-on-one and group chat (max 100 members).</li>
+<li>Text-based messages (up to 100,000 characters).</li>
+<li>Online/offline indicators.</li>
+<li>Support for multiple devices.</li>
+<li>Push notifications.</li>
+</ul>
+</li>
+<li><strong>Scale:</strong> Design for 50 million DAU.</li>
+<li><strong>Storage:</strong> Permanent chat history.</li>
+</ol>
+<hr>
+<h2 id="step-2-high-level-design">Step 2: High-Level Design</h2>
+<h3 id="communication-protocols">Communication Protocols</h3>
+<ol>
+<li><strong>Sender Side:</strong> HTTP for sending messages, leveraging persistent connections for efficiency.</li>
+</ol>
+<div style="margin-left:2rem">
+<img loading="lazy" src="../../img/system-design-notes/12. Chat System/images/basic-design.webp" alt="Basic Design" width="500">    
+<div>
+
+2. **Receiver Side:**
+    - **Polling:**
+        - Client periodically asks the server if there are messages available.
+        - Inefficient due to frequent, redundant requests.
+
+<img loading="lazy" src="../../img/system-design-notes/12. Chat System/images/polling.webp" alt="Polling" width="400">    
+
+    - **Long Polling:** 
+        - Keeps the connection open until messages arrive. 
+        - Inefficient for inactive users.
+
+<img loading="lazy" src="../../img/system-design-notes/12. Chat System/images/long-polling.webp" alt="Long Polling" width="400">
+
+    - **WebSocket:** 
+        - A bi-directional, persistent connection for real-time communication, chosen for both sending and receiving messages.
+        - Uses WebSockets (ws) protocol for sending and recieving messages.
+
+<img loading="lazy" src="../../img/system-design-notes/12. Chat System/images/websocket.webp" alt="Websocket"  width="400" >    
+
+---
+
+### Components
+
+<div style="margin-left:5rem">
+   <img loading="lazy" src="../../img/system-design-notes/12. Chat System/images/high-level-stateless-arch.webp" alt="High Level Architecture" height="350">    
+   <img loading="lazy" src="../../img/system-design-notes/12. Chat System/images/high-level-statefull-arch.webp" alt="High Level Architecture" height="350" width="550">
+</div>
+
+1. **Stateless Services:**
+    - Handle signup, login, and user profile management.
+    - Integrated with service discovery to recommend the best chat server.
+2. **Stateful Services:**
+    - Chat servers maintain persistent WebSocket connections.
+    - Responsible for message delivery and synchronization.
+3. **Third-Party Integration:**
+    - Push notification services notify users about new messages.
+    - Refer Notification System chapter for notifications implementation.
+
+
+---
+### Design
+
+The client maintains a persistent WebSocket connection to a chat server for real-time messaging.
+
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/12. Chat System/images/high-level-design.webp" alt="High Level Design" width="450"> 
+</div>
+
+- Chat servers facilitate message sending/receiving.
+- Presence servers manage online/offline status.
+- API servers handle everything including user login, signup, change profile, etc.
+- Notification servers send push notifications.
+- Finally, the key-value store is used to store chat history.Key-value stores for the database of the chat history data for following reasons:
+    - It allows easy horizontal scaling.
+    - KV stores provide very low latency to access data.
+    - Relational databases do not handle long tail of data well. When the indexes grow
+   large, random access is expensive.
+    - KV stores are adopted by other proven reliable chat applications. For example,
+   both Facebook messenger and Discord.
+
+
+Following are the data models for one-to-one chat and group chat.
+
+    - The primary key is message id, which helps to decide message sequence.
+    - For the group chat the composite primary key is (channel_id, message_id). 
+        - IDs can be generated using a global 64-bit sequence number generator like Snowflake.
+        - A better approach is to use local sequence number generator. Local means IDs are only unique within a group.
+        - The reason why local IDs work is that maintaining message sequence within one-on-one channel or a group channel is sufficient. 
+
+<img loading="lazy" src="../../img/system-design-notes/12. Chat System/images/one-to-one-chat.webp" alt="One to one chat design" width="300">   
+<img loading="lazy" src="../../img/system-design-notes/12. Chat System/images/group-chat.webp" alt="Group chat design" width="300">   
+
+
+## Step 3: Design Deep Dive
+
+### Service Discovery
+
+<div style="margin-left:3rem">
+   <img loading="lazy" src="../../img/system-design-notes/12. Chat System/images/zookeeper.webp" alt="Zookeeper" width="400">   
+</div>
+
+- The primary role of service discovery is to recommend the best chat server for a client based
+on the criteria like geographical location, server capacity. 
+
+- Uses **Apache Zookeeper** to allocate chat servers based on criteria like geographic location and server capacity.
+- Ensures efficient load distribution and minimizes latency.
+
+
+### Messaging Flows
+#### One-on-One Chat
+
+
+1. User A sends a message to Chat Server 1.
+2. Chat Server 1 assigns a unique message ID and stores the message in a key-value store.
+3. If User B is online, the message is forwarded to Chat Server 2, maintaining a persistent WebSocket connection.
+4. If User B is offline, a push notification is sent.
+
+
+
+#### Group Chat
+
+<div style="margin-left:3rem">
+   <img loading="lazy" src="../../img/system-design-notes/12. Chat System/images/group-chat-flow.webp" alt="Group Chat Flow" width="400">  
+</div>
+
+- Messages are copied to individual inboxes for each recipient in the group.
+- Simplifies synchronization but becomes expensive for larger groups.
+- On the recipient side, a recipient can receive messages from multiple users. Each recipient
+has an inbox (message sync queue) which contains messages from different senders.
+
+---
+
+#### Message Synchronization
+
+Many users have multiple devices. We need to synchronize the message across the devices.
+Each device maintains a variable called cur_max_message_id, which keeps track of the latest
+message ID on the device. Messages that satisfy the following two conditions are considered
+as news messages:
+
+<div style="margin-left:3rem">
+   <img loading="lazy" src="../../img/system-design-notes/12. Chat System/images/message-synchronization.webp" alt="Message Synchronization"  width="400">  
+</div>
+
+- The recipient ID is equal to the currently logged-in user ID.
+- Message ID in the key-value store is larger than cur_max_message_id
+
+---
+
+### Online Presence
+
+1. **Heartbeat Mechanism:** 
+   <div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/12. Chat System/images/heartbeat-mechanism.webp" alt="Heartbeat Mechanism" width="400"> 
+   </div>
+
+    - Clients send periodic heartbeats to presence servers to indicate they are online. 
+    - If no heartbeat is received within a threshold (for eg x = 30), the user is marked offline.
+
+
+
+2. **Fanout Model:** 
+
+   <div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/12. Chat System/images/fanout-presence.webp" alt="Fanout Presence" width="400"> 
+   </div>
+
+    - Presence updates are pushed to friends using a publish-subscribe model in which each friend pair maintains a channel.
+    - When User A’s online status changes, it publishes the event to three channels, channel A-B, A-C, and A-D. 
+    - Those three channels are subscribed by User B, C, and D, respectively which get the online status updates.
+    - The above design is effective for a small user groups.
+
+
+---
+
+## Additional Considerations
+### Scalability
+
+- **Horizontal Scaling:** Add servers as user count increases.
+- **Load Balancing:** Distribute traffic evenly across servers.
+- **Caching:** Reduce database load and improve latency.
+
+### Error Handling
+
+- **Retry Mechanisms:** Handle message delivery failures with retries and queuing.
+- **Server Failures:** Use service discovery to allocate new servers in case of failures.
+
+### Future Extensions
+
+1. **Media Support:** Add handling for photos and videos, including compression and cloud storage.
+2. **End-to-End Encryption:** Ensure message privacy.
+3. **Client-Side Caching:** Reduce data transfer for better performance.
+4. **Improved Load Times:** Use geographically distributed caching networks.</main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="notes/12/index.html">Mark as read</button></div>
+<nav class="band pn"><a href="../11/index.html"><span>Previous</span>11. News Feed System</a><a href="../13/index.html"><span>Next</span>13. Search Autocomplete</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

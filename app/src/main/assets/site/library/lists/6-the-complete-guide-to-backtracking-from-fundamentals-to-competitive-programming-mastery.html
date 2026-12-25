@@ -1,0 +1,1577 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>In combination sum: if smallest remaining element exceeds remaining target</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../../practice/">Practice</a><a href="../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / Pattern guides and checklists / Guides</p><h1>In combination sum: if smallest remaining element exceeds remaining target</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: list
+tags: []</p>
+<hr>
+<p><strong>Backtracking is the algorithmic art of organized trial-and-error</strong>—a systematic way to explore all possible solutions by building candidates incrementally and abandoning paths the moment they violate constraints. This guide transforms you from recognizing backtracking problems to solving them efficiently in interviews and competitions, covering <strong>100+ curated problems</strong> with direct links across LeetCode, CSES, and Codeforces.</p>
+<hr>
+<h2 id="part-i-foundationsthe-mental-model-that-unlocks-everything">Part I: Foundations—The mental model that unlocks everything</h2>
+<h3 id="what-backtracking-really-is">What backtracking really is</h3>
+<p>Backtracking explores a <strong>decision tree</strong> where each node represents a partial solution. At every node, you make a choice, recurse deeper, then <strong>undo that choice</strong> (backtrack) to try alternatives. Unlike brute force, backtracking <strong>prunes invalid branches early</strong>, avoiding exponential waste.</p>
+<p>The critical insight: every backtracking problem is really asking "enumerate all valid configurations in this search space." The configuration might be a subset, permutation, path, or game state—but the traversal pattern remains identical.</p>
+<p><strong>Key distinction from other paradigms:</strong></p>
+<ul>
+<li><strong>Brute force</strong>: Generates all possibilities, then filters valid ones (wasteful)</li>
+<li><strong>Backtracking</strong>: Abandons invalid paths mid-construction (pruning)</li>
+<li><strong>Dynamic programming</strong>: Optimal substructure with overlapping subproblems (backtracking has no overlapping subproblems, or uses memoization when it does)</li>
+<li><strong>Greedy</strong>: Makes locally optimal choices without reconsidering (backtracking explores all choices)</li>
+</ul>
+<h3 id="the-universal-template">The universal template</h3>
+<p>Every backtracking solution follows this skeleton:</p>
+<pre><code class="language-python">def backtrack(state, choices, result):
+    # BASE CASE: Is current state a complete solution?
+    if is_complete(state):
+        result.append(state.copy())  # Record solution
+        return
+
+    # RECURSIVE CASE: Try each valid choice
+    for choice in choices:
+        if is_valid(choice, state):      # PRUNE: Skip invalid choices
+            state.add(choice)            # CHOOSE: Make the choice
+            backtrack(state, choices, result)  # EXPLORE: Recurse
+            state.remove(choice)         # UNCHOOSE: Backtrack
+</code></pre>
+<p>The three pillars: <strong>Choose → Explore → Unchoose</strong>. Master this pattern and 90% of backtracking problems become mechanical.</p>
+<h3 id="visualizing-the-state-space-tree">Visualizing the state space tree</h3>
+<p>Consider generating all subsets of <code>[1, 2, 3]</code>. The decision tree has binary branches at each element: include or exclude.</p>
+<pre><code>                    []
+                 /      \
+              [1]        []
+             /   \      /   \
+          [1,2]  [1]  [2]   []
+          / \    / \   / \   / \
+       [1,2,3]...        ...    []
+</code></pre>
+<p><strong>8 leaf nodes = 2³ subsets</strong>. Backtracking visits each node once, building the path as it descends, recording complete paths at leaves.</p>
+<h3 id="when-to-use-backtracking-vs-dp-vs-greedy">When to use backtracking vs DP vs greedy</h3>
+<table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>Approach</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"Find <strong>all</strong> solutions"</td>
+<td>Backtracking</td>
+<td>All permutations, all paths</td>
+</tr>
+<tr>
+<td>"<strong>Count</strong> solutions efficiently"</td>
+<td>DP (often)</td>
+<td>Number of ways to reach target</td>
+</tr>
+<tr>
+<td>"Find <strong>optimal</strong> solution with overlapping subproblems"</td>
+<td>DP</td>
+<td>Minimum coins, longest subsequence</td>
+</tr>
+<tr>
+<td>"Find <strong>optimal</strong> solution with greedy choice property"</td>
+<td>Greedy</td>
+<td>Activity selection, Huffman</td>
+</tr>
+<tr>
+<td>"Constraint satisfaction with <strong>few variables</strong>"</td>
+<td>Backtracking</td>
+<td>N-Queens, Sudoku</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-ii-core-combinatorial-patterns">Part II: Core combinatorial patterns</h2>
+<h3 id="pattern-1-subsets-power-set-generation">Pattern 1: Subsets (power set generation)</h3>
+<p><strong>When to recognize:</strong> "Find all subsets," "all possible combinations," "power set," or any problem asking for all 2^n configurations.</p>
+<p><strong>Mental model:</strong> At each index, make a binary decision—include or exclude.</p>
+<pre><code class="language-python">def subsets(nums):
+    result = []
+
+    def backtrack(start, path):
+        result.append(path[:])  # Record every partial solution
+        for i in range(start, len(nums)):
+            path.append(nums[i])      # Choose
+            backtrack(i + 1, path)    # Explore (start from i+1 to avoid duplicates)
+            path.pop()                # Unchoose
+
+    backtrack(0, [])
+    return result
+</code></pre>
+<p><strong>Handling duplicates (Subsets II pattern):</strong></p>
+<pre><code class="language-python">def subsetsWithDup(nums):
+    nums.sort()  # Critical: sort first
+    result = []
+
+    def backtrack(start, path):
+        result.append(path[:])
+        for i in range(start, len(nums)):
+            # Skip duplicates at same recursion level
+            if i &gt; start and nums[i] == nums[i-1]:
+                continue
+            path.append(nums[i])
+            backtrack(i + 1, path)
+            path.pop()
+
+    backtrack(0, [])
+    return result
+</code></pre>
+<p><strong>Time complexity:</strong> O(n × 2^n)—2^n subsets, O(n) to copy each.
+<strong>Space complexity:</strong> O(n) recursion depth.</p>
+<p><strong>Subset problems progression:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Difficulty</th>
+<th>Link</th>
+<th>Key Twist</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>78. Subsets</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/subsets/</td>
+<td>Base pattern</td>
+</tr>
+<tr>
+<td>90. Subsets II</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/subsets-ii/</td>
+<td>Sort + skip duplicates</td>
+</tr>
+<tr>
+<td>1239. Maximum Length of Concatenated String</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/maximum-length-of-a-concatenated-string-with-unique-characters/</td>
+<td>Include/exclude with validity check</td>
+</tr>
+<tr>
+<td>CSES Apple Division</td>
+<td>—</td>
+<td>https://cses.fi/problemset/task/1623</td>
+<td>Subset enumeration for partition</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h3 id="pattern-2-permutations">Pattern 2: Permutations</h3>
+<p><strong>When to recognize:</strong> "All arrangements," "all orderings," "different sequences," or problems involving n! configurations.</p>
+<p><strong>Mental model:</strong> Build positions left-to-right, tracking which elements remain available.</p>
+<pre><code class="language-python">def permute(nums):
+    result = []
+    used = [False] * len(nums)
+
+    def backtrack(path):
+        if len(path) == len(nums):
+            result.append(path[:])
+            return
+
+        for i in range(len(nums)):
+            if used[i]:
+                continue
+            used[i] = True           # Choose
+            path.append(nums[i])
+            backtrack(path)          # Explore
+            path.pop()               # Unchoose
+            used[i] = False
+
+    backtrack([])
+    return result
+</code></pre>
+<p><strong>Swap-based alternative (more memory efficient):</strong></p>
+<pre><code class="language-python">def permute_swap(nums):
+    result = []
+
+    def backtrack(start):
+        if start == len(nums):
+            result.append(nums[:])
+            return
+        for i in range(start, len(nums)):
+            nums[start], nums[i] = nums[i], nums[start]  # Choose
+            backtrack(start + 1)                          # Explore
+            nums[start], nums[i] = nums[i], nums[start]  # Unchoose
+
+    backtrack(0)
+    return result
+</code></pre>
+<p><strong>Handling duplicates (Permutations II):</strong></p>
+<pre><code class="language-python">def permuteUnique(nums):
+    nums.sort()
+    result = []
+    used = [False] * len(nums)
+
+    def backtrack(path):
+        if len(path) == len(nums):
+            result.append(path[:])
+            return
+
+        for i in range(len(nums)):
+            if used[i]:
+                continue
+            # Skip duplicate values at same position level
+            if i &gt; 0 and nums[i] == nums[i-1] and not used[i-1]:
+                continue
+            used[i] = True
+            path.append(nums[i])
+            backtrack(path)
+            path.pop()
+            used[i] = False
+
+    backtrack([])
+    return result
+</code></pre>
+<p><strong>Time complexity:</strong> O(n × n!)—n! permutations, O(n) to copy each.</p>
+<p><strong>Permutation problems progression:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Difficulty</th>
+<th>Link</th>
+<th>Key Twist</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>46. Permutations</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/permutations/</td>
+<td>Base pattern</td>
+</tr>
+<tr>
+<td>47. Permutations II</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/permutations-ii/</td>
+<td>Skip duplicates at same level</td>
+</tr>
+<tr>
+<td>31. Next Permutation</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/next-permutation/</td>
+<td>Mathematical, not backtracking</td>
+</tr>
+<tr>
+<td>60. Permutation Sequence</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/permutation-sequence/</td>
+<td>Factorial counting</td>
+</tr>
+<tr>
+<td>526. Beautiful Arrangement</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/beautiful-arrangement/</td>
+<td>Divisibility constraint per position</td>
+</tr>
+<tr>
+<td>CSES Creating Strings</td>
+<td>—</td>
+<td>https://cses.fi/problemset/task/1622/</td>
+<td>String permutation with duplicates</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h3 id="pattern-3-combinations">Pattern 3: Combinations</h3>
+<p><strong>When to recognize:</strong> "Choose k elements," "find combinations that sum to target," or problems where order doesn't matter.</p>
+<p><strong>Mental model:</strong> Like subsets, but with additional size or sum constraints triggering early termination.</p>
+<pre><code class="language-python">def combine(n, k):
+    result = []
+
+    def backtrack(start, path):
+        if len(path) == k:          # Size constraint met
+            result.append(path[:])
+            return
+
+        # Pruning: need (k - len(path)) more elements
+        # Can only pick from [start, n], which has (n - start + 1) elements
+        for i in range(start, n - (k - len(path)) + 2):
+            path.append(i)
+            backtrack(i + 1, path)
+            path.pop()
+
+    backtrack(1, [])
+    return result
+</code></pre>
+<p><strong>Combination Sum template (reuse allowed):</strong></p>
+<pre><code class="language-python">def combinationSum(candidates, target):
+    result = []
+
+    def backtrack(start, path, remaining):
+        if remaining == 0:
+            result.append(path[:])
+            return
+        if remaining &lt; 0:           # Prune: overshot target
+            return
+
+        for i in range(start, len(candidates)):
+            path.append(candidates[i])
+            # Same index allowed (reuse)
+            backtrack(i, path, remaining - candidates[i])
+            path.pop()
+
+    backtrack(0, [], target)
+    return result
+</code></pre>
+<p><strong>Combination Sum II (each element once, with duplicates):</strong></p>
+<pre><code class="language-python">def combinationSum2(candidates, target):
+    candidates.sort()  # Required for duplicate handling
+    result = []
+
+    def backtrack(start, path, remaining):
+        if remaining == 0:
+            result.append(path[:])
+            return
+
+        for i in range(start, len(candidates)):
+            if candidates[i] &gt; remaining:  # Prune: element too large
+                break
+            if i &gt; start and candidates[i] == candidates[i-1]:  # Skip duplicates
+                continue
+            path.append(candidates[i])
+            backtrack(i + 1, path, remaining - candidates[i])  # i+1: no reuse
+            path.pop()
+
+    backtrack(0, [], target)
+    return result
+</code></pre>
+<p><strong>Combination problems progression:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Difficulty</th>
+<th>Link</th>
+<th>Key Twist</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>77. Combinations</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/combinations/</td>
+<td>Choose k from n</td>
+</tr>
+<tr>
+<td>39. Combination Sum</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/combination-sum/</td>
+<td>Unlimited reuse, sum target</td>
+</tr>
+<tr>
+<td>40. Combination Sum II</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/combination-sum-ii/</td>
+<td>Each once, has duplicates</td>
+</tr>
+<tr>
+<td>216. Combination Sum III</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/combination-sum-iii/</td>
+<td>K numbers from 1-9</td>
+</tr>
+<tr>
+<td>377. Combination Sum IV</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/combination-sum-iv/</td>
+<td>Count only (use DP)</td>
+</tr>
+<tr>
+<td>494. Target Sum</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/target-sum/</td>
+<td>Assign +/- to reach target</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-iii-string-backtracking-patterns">Part III: String backtracking patterns</h2>
+<h3 id="pattern-4-string-partitioning-and-generation">Pattern 4: String partitioning and generation</h3>
+<p><strong>Generate Parentheses—the canonical constrained generation problem:</strong></p>
+<pre><code class="language-python">def generateParenthesis(n):
+    result = []
+
+    def backtrack(path, open_count, close_count):
+        if len(path) == 2 * n:
+            result.append(''.join(path))
+            return
+
+        if open_count &lt; n:              # Can add '(' if haven't used n
+            path.append('(')
+            backtrack(path, open_count + 1, close_count)
+            path.pop()
+
+        if close_count &lt; open_count:    # Can add ')' only if open &gt; close
+            path.append(')')
+            backtrack(path, open_count, close_count + 1)
+            path.pop()
+
+    backtrack([], 0, 0)
+    return result
+</code></pre>
+<p><strong>Palindrome Partitioning—partition string into valid segments:</strong></p>
+<pre><code class="language-python">def partition(s):
+    result = []
+
+    def is_palindrome(sub):
+        return sub == sub[::-1]
+
+    def backtrack(start, path):
+        if start == len(s):
+            result.append(path[:])
+            return
+
+        for end in range(start + 1, len(s) + 1):
+            substring = s[start:end]
+            if is_palindrome(substring):
+                path.append(substring)
+                backtrack(end, path)
+                path.pop()
+
+    backtrack(0, [])
+    return result
+</code></pre>
+<p><strong>String backtracking problems:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Difficulty</th>
+<th>Link</th>
+<th>Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>22. Generate Parentheses</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/generate-parentheses/</td>
+<td>Constraint counting</td>
+</tr>
+<tr>
+<td>17. Letter Combinations of Phone</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/letter-combinations-of-a-phone-number/</td>
+<td>Multiple choice per position</td>
+</tr>
+<tr>
+<td>131. Palindrome Partitioning</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/palindrome-partitioning/</td>
+<td>Partition with validity check</td>
+</tr>
+<tr>
+<td>93. Restore IP Addresses</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/restore-ip-addresses/</td>
+<td>Partition into 4 valid segments</td>
+</tr>
+<tr>
+<td>140. Word Break II</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/word-break-ii/</td>
+<td>Dictionary-guided partitioning</td>
+</tr>
+<tr>
+<td>91. Decode Ways</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/decode-ways/</td>
+<td>1-2 digit decoding choices</td>
+</tr>
+<tr>
+<td>1849. Splitting String Descending</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/splitting-a-string-into-descending-consecutive-values/</td>
+<td>Numeric constraint</td>
+</tr>
+<tr>
+<td>306. Additive Number</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/additive-number/</td>
+<td>Fibonacci-like validation</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h3 id="pattern-5-expression-building">Pattern 5: Expression building</h3>
+<p><strong>Expression Add Operators—insert operators between digits:</strong></p>
+<pre><code class="language-python">def addOperators(num, target):
+    result = []
+
+    def backtrack(index, path, value, prev_operand):
+        if index == len(num):
+            if value == target:
+                result.append(path)
+            return
+
+        for i in range(index, len(num)):
+            if i &gt; index and num[index] == '0':  # No leading zeros
+                break
+
+            curr_str = num[index:i+1]
+            curr = int(curr_str)
+
+            if index == 0:
+                backtrack(i + 1, curr_str, curr, curr)
+            else:
+                # Try +
+                backtrack(i + 1, path + '+' + curr_str, value + curr, curr)
+                # Try -
+                backtrack(i + 1, path + '-' + curr_str, value - curr, -curr)
+                # Try * (need to undo previous operand, apply *)
+                backtrack(i + 1, path + '*' + curr_str,
+                         value - prev_operand + prev_operand * curr,
+                         prev_operand * curr)
+
+    if num:
+        backtrack(0, '', 0, 0)
+    return result
+</code></pre>
+<p><strong>Expression problems:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Difficulty</th>
+<th>Link</th>
+<th>Key Challenge</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>282. Expression Add Operators</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/expression-add-operators/</td>
+<td>Handle * precedence</td>
+</tr>
+<tr>
+<td>241. Different Ways to Add Parentheses</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/different-ways-to-add-parentheses/</td>
+<td>Divide-and-conquer</td>
+</tr>
+<tr>
+<td>301. Remove Invalid Parentheses</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/remove-invalid-parentheses/</td>
+<td>Minimum removals BFS/DFS</td>
+</tr>
+<tr>
+<td>679. 24 Game</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/24-game/</td>
+<td>All operations + floating point</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-iv-constraint-satisfaction-problems">Part IV: Constraint satisfaction problems</h2>
+<h3 id="pattern-6-n-queens-and-placement-problems">Pattern 6: N-Queens and placement problems</h3>
+<p><strong>N-Queens—the quintessential constraint satisfaction problem:</strong></p>
+<pre><code class="language-python">def solveNQueens(n):
+    result = []
+    # Track occupied columns and diagonals
+    cols = set()
+    diag1 = set()  # row - col
+    diag2 = set()  # row + col
+
+    def backtrack(row, board):
+        if row == n:
+            result.append([''.join(r) for r in board])
+            return
+
+        for col in range(n):
+            if col in cols or (row - col) in diag1 or (row + col) in diag2:
+                continue  # Prune: conflict detected
+
+            # Place queen
+            cols.add(col)
+            diag1.add(row - col)
+            diag2.add(row + col)
+            board[row][col] = 'Q'
+
+            backtrack(row + 1, board)
+
+            # Remove queen (backtrack)
+            cols.remove(col)
+            diag1.remove(row - col)
+            diag2.remove(row + col)
+            board[row][col] = '.'
+
+    board = [['.' for _ in range(n)] for _ in range(n)]
+    backtrack(0, board)
+    return result
+</code></pre>
+<p><strong>Key insight:</strong> Encode constraints efficiently. Using sets for columns and diagonals gives O(1) conflict checking.</p>
+<h3 id="pattern-7-sudoku-solver">Pattern 7: Sudoku solver</h3>
+<pre><code class="language-python">def solveSudoku(board):
+    def is_valid(row, col, num):
+        # Check row
+        if num in board[row]:
+            return False
+        # Check column
+        if any(board[r][col] == num for r in range(9)):
+            return False
+        # Check 3x3 box
+        box_r, box_c = 3 * (row // 3), 3 * (col // 3)
+        for r in range(box_r, box_r + 3):
+            for c in range(box_c, box_c + 3):
+                if board[r][c] == num:
+                    return False
+        return True
+
+    def backtrack():
+        for row in range(9):
+            for col in range(9):
+                if board[row][col] == '.':
+                    for num in '123456789':
+                        if is_valid(row, col, num):
+                            board[row][col] = num
+                            if backtrack():
+                                return True
+                            board[row][col] = '.'
+                    return False  # No valid number found
+        return True  # All cells filled
+
+    backtrack()
+</code></pre>
+<p><strong>Constraint satisfaction problems:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Difficulty</th>
+<th>Link</th>
+<th>Constraint Type</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>51. N-Queens</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/n-queens/</td>
+<td>Row, col, diagonal</td>
+</tr>
+<tr>
+<td>52. N-Queens II</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/n-queens-ii/</td>
+<td>Count only</td>
+</tr>
+<tr>
+<td>37. Sudoku Solver</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/sudoku-solver/</td>
+<td>Row, col, box</td>
+</tr>
+<tr>
+<td>36. Valid Sudoku</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/valid-sudoku/</td>
+<td>Validation helper</td>
+</tr>
+<tr>
+<td>CSES Chessboard and Queens</td>
+<td>—</td>
+<td>https://cses.fi/problemset/task/1624</td>
+<td>N-Queens with blocked cells</td>
+</tr>
+<tr>
+<td>351. Android Unlock Patterns</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/android-unlock-patterns/</td>
+<td>Skip-over rules</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-v-grid-and-path-problems">Part V: Grid and path problems</h2>
+<h3 id="pattern-8-grid-exploration-with-backtracking">Pattern 8: Grid exploration with backtracking</h3>
+<p><strong>Word Search—2D grid DFS with backtracking:</strong></p>
+<pre><code class="language-python">def exist(board, word):
+    rows, cols = len(board), len(board[0])
+
+    def backtrack(r, c, index):
+        if index == len(word):
+            return True
+
+        if (r &lt; 0 or r &gt;= rows or c &lt; 0 or c &gt;= cols or
+            board[r][c] != word[index]):
+            return False
+
+        # Mark as visited
+        temp = board[r][c]
+        board[r][c] = '#'
+
+        # Explore 4 directions
+        found = (backtrack(r + 1, c, index + 1) or
+                 backtrack(r - 1, c, index + 1) or
+                 backtrack(r, c + 1, index + 1) or
+                 backtrack(r, c - 1, index + 1))
+
+        # Restore (backtrack)
+        board[r][c] = temp
+        return found
+
+    for r in range(rows):
+        for c in range(cols):
+            if backtrack(r, c, 0):
+                return True
+    return False
+</code></pre>
+<p><strong>Word Search II—Trie optimization for multiple words:</strong></p>
+<p>When searching for many words, build a Trie first. As you DFS, traverse the Trie simultaneously. This prunes branches where no word has the current prefix.</p>
+<p><strong>Grid/path problems progression:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Difficulty</th>
+<th>Link</th>
+<th>Key Feature</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>79. Word Search</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/word-search/</td>
+<td>Single word, mark visited</td>
+</tr>
+<tr>
+<td>212. Word Search II</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/word-search-ii/</td>
+<td>Trie + DFS</td>
+</tr>
+<tr>
+<td>980. Unique Paths III</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/unique-paths-iii/</td>
+<td>Visit all non-obstacle cells</td>
+</tr>
+<tr>
+<td>1219. Path with Maximum Gold</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/path-with-maximum-gold/</td>
+<td>Maximize collection</td>
+</tr>
+<tr>
+<td>797. All Paths Source to Target</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/all-paths-from-source-to-target/</td>
+<td>DAG path enumeration</td>
+</tr>
+<tr>
+<td>489. Robot Room Cleaner</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/robot-room-cleaner/</td>
+<td>Unknown grid, API-based</td>
+</tr>
+<tr>
+<td>CSES Grid Paths</td>
+<td>—</td>
+<td>https://cses.fi/problemset/task/1625</td>
+<td>7×7 corner-to-corner</td>
+</tr>
+<tr>
+<td>CSES Knight's Tour</td>
+<td>—</td>
+<td>https://cses.fi/problemset/task/1689/</td>
+<td>Warnsdorff's heuristic</td>
+</tr>
+<tr>
+<td>CSES Hamiltonian Flights</td>
+<td>—</td>
+<td>https://cses.fi/problemset/task/1690</td>
+<td>Bitmask DP</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-vi-partition-problems">Part VI: Partition problems</h2>
+<h3 id="pattern-9-k-way-partitioning">Pattern 9: K-way partitioning</h3>
+<p><strong>Partition to K Equal Sum Subsets—distribute elements into k buckets:</strong></p>
+<pre><code class="language-python">def canPartitionKSubsets(nums, k):
+    total = sum(nums)
+    if total % k != 0:
+        return False
+
+    target = total // k
+    nums.sort(reverse=True)  # Optimization: try large elements first
+
+    if nums[0] &gt; target:
+        return False
+
+    buckets = [0] * k
+
+    def backtrack(index):
+        if index == len(nums):
+            return all(b == target for b in buckets)
+
+        seen = set()  # Avoid trying identical bucket states
+        for i in range(k):
+            if buckets[i] + nums[index] &gt; target:
+                continue
+            if buckets[i] in seen:  # Prune symmetric states
+                continue
+            seen.add(buckets[i])
+
+            buckets[i] += nums[index]
+            if backtrack(index + 1):
+                return True
+            buckets[i] -= nums[index]
+
+        return False
+
+    return backtrack(0)
+</code></pre>
+<p><strong>Key optimizations:</strong></p>
+<ol>
+<li>Sort descending—larger elements prune faster</li>
+<li>Skip identical bucket states—avoids redundant exploration</li>
+<li>Early termination when element exceeds target</li>
+</ol>
+<p><strong>Partition problems:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Difficulty</th>
+<th>Link</th>
+<th>Partitions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>698. Partition to K Equal Sum Subsets</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/partition-to-k-equal-sum-subsets/</td>
+<td>K buckets</td>
+</tr>
+<tr>
+<td>473. Matchsticks to Square</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/matchsticks-to-square/</td>
+<td>4 sides</td>
+</tr>
+<tr>
+<td>416. Partition Equal Subset Sum</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/partition-equal-subset-sum/</td>
+<td>2 subsets (DP better)</td>
+</tr>
+<tr>
+<td>2305. Fair Distribution of Cookies</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/fair-distribution-of-cookies/</td>
+<td>Minimize unfairness</td>
+</tr>
+<tr>
+<td>2035. Partition Array Minimize Diff</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/partition-array-into-two-arrays-to-minimize-sum-difference/</td>
+<td>Meet-in-middle</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-vii-game-theory-backtracking">Part VII: Game theory backtracking</h2>
+<h3 id="pattern-10-minimax-with-backtracking">Pattern 10: Minimax with backtracking</h3>
+<p><strong>Can I Win—game theory with memoization:</strong></p>
+<pre><code class="language-python">def canIWin(maxChoosableInteger, desiredTotal):
+    if desiredTotal &lt;= 0:
+        return True
+    if maxChoosableInteger * (maxChoosableInteger + 1) // 2 &lt; desiredTotal:
+        return False
+
+    memo = {}
+
+    def backtrack(used_mask, remaining):
+        if used_mask in memo:
+            return memo[used_mask]
+
+        for i in range(1, maxChoosableInteger + 1):
+            bit = 1 &lt;&lt; i
+            if used_mask &amp; bit:  # Already used
+                continue
+
+            # If this choice wins, or leaves opponent in losing state
+            if i &gt;= remaining or not backtrack(used_mask | bit, remaining - i):
+                memo[used_mask] = True
+                return True
+
+        memo[used_mask] = False
+        return False
+
+    return backtrack(0, desiredTotal)
+</code></pre>
+<p><strong>Game theory problems:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Difficulty</th>
+<th>Link</th>
+<th>Game Type</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>464. Can I Win</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/can-i-win/</td>
+<td>Choose numbers</td>
+</tr>
+<tr>
+<td>486. Predict the Winner</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/predict-the-winner/</td>
+<td>Pick from ends</td>
+</tr>
+<tr>
+<td>877. Stone Game</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/stone-game/</td>
+<td>Stone piles</td>
+</tr>
+<tr>
+<td>1140. Stone Game II</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/stone-game-ii/</td>
+<td>Variable M</td>
+</tr>
+<tr>
+<td>1406. Stone Game III</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/stone-game-iii/</td>
+<td>Take 1-3</td>
+</tr>
+<tr>
+<td>294. Flip Game II</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/flip-game-ii/</td>
+<td>Flip ++ to --</td>
+</tr>
+<tr>
+<td>679. 24 Game</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/24-game/</td>
+<td>Arithmetic puzzle</td>
+</tr>
+<tr>
+<td>691. Stickers to Spell Word</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/stickers-to-spell-word/</td>
+<td>BFS with pruning</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-viii-advanced-techniques">Part VIII: Advanced techniques</h2>
+<h3 id="pruning-strategies-that-prevent-tle">Pruning strategies that prevent TLE</h3>
+<p><strong>1. Sort and process largest first</strong>: For partition problems, larger elements cause earlier pruning.</p>
+<p><strong>2. Skip duplicate states</strong>: When multiple branches lead to equivalent configurations, skip all but one.</p>
+<pre><code class="language-python">if i &gt; start and nums[i] == nums[i-1]:
+    continue
+</code></pre>
+<p><strong>3. Constraint propagation</strong>: In Sudoku, if a cell has only one possibility, fill it immediately without branching.</p>
+<p><strong>4. Fail fast with feasibility checks</strong>: Before recursing, verify the remaining search space can possibly contain a solution.</p>
+<pre><code class="language-python"># In combination sum: if smallest remaining element exceeds remaining target
+if candidates[i] &gt; remaining:
+    break  # Sorted array, so all later elements also too large
+</code></pre>
+<p><strong>5. Symmetry breaking</strong>: In N-Queens, first queen can be placed in only half the columns (symmetric solutions).</p>
+<p><strong>6. Memoization for overlapping states</strong>: When the same partial state can be reached via different paths, cache results.</p>
+<pre><code class="language-python">memo = {}
+def backtrack(state):
+    key = tuple(state)  # Hashable representation
+    if key in memo:
+        return memo[key]
+    # ... compute result ...
+    memo[key] = result
+    return result
+</code></pre>
+<h3 id="iterative-backtracking-with-explicit-stack">Iterative backtracking with explicit stack</h3>
+<p>When recursion depth is a concern:</p>
+<pre><code class="language-python">def subsets_iterative(nums):
+    result = [[]]
+    for num in nums:
+        result += [curr + [num] for curr in result]
+    return result
+</code></pre>
+<p>For more complex cases, maintain an explicit stack of (state, choice_index) pairs.</p>
+<h3 id="bit-manipulation-for-subset-generation">Bit manipulation for subset generation</h3>
+<pre><code class="language-python">def subsets_bitmask(nums):
+    n = len(nums)
+    result = []
+    for mask in range(1 &lt;&lt; n):  # 0 to 2^n - 1
+        subset = [nums[i] for i in range(n) if mask &amp; (1 &lt;&lt; i)]
+        result.append(subset)
+    return result
+</code></pre>
+<h3 id="complexity-analysis-framework">Complexity analysis framework</h3>
+<p><strong>Formula:</strong> O(b^d × w)</p>
+<ul>
+<li><strong>b</strong> = branching factor (choices per node)</li>
+<li><strong>d</strong> = maximum depth (solution length)</li>
+<li><strong>w</strong> = work per node (copying, validation)</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Problem Type</th>
+<th>Complexity</th>
+<th>Branching</th>
+<th>Depth</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Subsets</td>
+<td>O(n × 2^n)</td>
+<td>2</td>
+<td>n</td>
+</tr>
+<tr>
+<td>Permutations</td>
+<td>O(n × n!)</td>
+<td>n, n-1, ...</td>
+<td>n</td>
+</tr>
+<tr>
+<td>Combinations C(n,k)</td>
+<td>O(k × C(n,k))</td>
+<td>varies</td>
+<td>k</td>
+</tr>
+<tr>
+<td>N-Queens</td>
+<td>O(n!) worst</td>
+<td>n</td>
+<td>n</td>
+</tr>
+<tr>
+<td>Sudoku</td>
+<td>O(9^empty) worst</td>
+<td>9</td>
+<td>empty cells</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-ix-complete-problem-index-by-source">Part IX: Complete problem index by source</h2>
+<h3 id="leetcode-problems-sorted-by-difficulty-within-category">LeetCode problems (sorted by difficulty within category)</h3>
+<p><strong>Subsets &amp; Combinations:</strong></p>
+<ul>
+<li>
+<ol start="78">
+<li>Subsets — https://leetcode.com/problems/subsets/</li>
+</ol>
+</li>
+<li>
+<ol start="90">
+<li>Subsets II — https://leetcode.com/problems/subsets-ii/</li>
+</ol>
+</li>
+<li>
+<ol start="77">
+<li>Combinations — https://leetcode.com/problems/combinations/</li>
+</ol>
+</li>
+<li>
+<ol start="39">
+<li>Combination Sum — https://leetcode.com/problems/combination-sum/</li>
+</ol>
+</li>
+<li>
+<ol start="40">
+<li>Combination Sum II — https://leetcode.com/problems/combination-sum-ii/</li>
+</ol>
+</li>
+<li>
+<ol start="216">
+<li>Combination Sum III — https://leetcode.com/problems/combination-sum-iii/</li>
+</ol>
+</li>
+<li>
+<ol start="377">
+<li>Combination Sum IV — https://leetcode.com/problems/combination-sum-iv/</li>
+</ol>
+</li>
+</ul>
+<p><strong>Permutations:</strong></p>
+<ul>
+<li>
+<ol start="46">
+<li>Permutations — https://leetcode.com/problems/permutations/</li>
+</ol>
+</li>
+<li>
+<ol start="47">
+<li>Permutations II — https://leetcode.com/problems/permutations-ii/</li>
+</ol>
+</li>
+<li>
+<ol start="31">
+<li>Next Permutation — https://leetcode.com/problems/next-permutation/</li>
+</ol>
+</li>
+<li>
+<ol start="60">
+<li>Permutation Sequence — https://leetcode.com/problems/permutation-sequence/</li>
+</ol>
+</li>
+<li>
+<ol start="526">
+<li>Beautiful Arrangement — https://leetcode.com/problems/beautiful-arrangement/</li>
+</ol>
+</li>
+</ul>
+<p><strong>String Generation &amp; Partitioning:</strong></p>
+<ul>
+<li>
+<ol start="17">
+<li>Letter Combinations of Phone — https://leetcode.com/problems/letter-combinations-of-a-phone-number/</li>
+</ol>
+</li>
+<li>
+<ol start="22">
+<li>Generate Parentheses — https://leetcode.com/problems/generate-parentheses/</li>
+</ol>
+</li>
+<li>
+<ol start="93">
+<li>Restore IP Addresses — https://leetcode.com/problems/restore-ip-addresses/</li>
+</ol>
+</li>
+<li>
+<ol start="131">
+<li>Palindrome Partitioning — https://leetcode.com/problems/palindrome-partitioning/</li>
+</ol>
+</li>
+<li>
+<ol start="132">
+<li>Palindrome Partitioning II — https://leetcode.com/problems/palindrome-partitioning-ii/</li>
+</ol>
+</li>
+<li>
+<ol start="140">
+<li>Word Break II — https://leetcode.com/problems/word-break-ii/</li>
+</ol>
+</li>
+<li>
+<ol start="91">
+<li>Decode Ways — https://leetcode.com/problems/decode-ways/</li>
+</ol>
+</li>
+<li>
+<ol start="639">
+<li>Decode Ways II — https://leetcode.com/problems/decode-ways-ii/</li>
+</ol>
+</li>
+<li>
+<ol start="306">
+<li>Additive Number — https://leetcode.com/problems/additive-number/</li>
+</ol>
+</li>
+<li>
+<ol start="1849">
+<li>Splitting String Descending — https://leetcode.com/problems/splitting-a-string-into-descending-consecutive-values/</li>
+</ol>
+</li>
+</ul>
+<p><strong>Expression Problems:</strong></p>
+<ul>
+<li>
+<ol start="241">
+<li>Different Ways to Add Parentheses — https://leetcode.com/problems/different-ways-to-add-parentheses/</li>
+</ol>
+</li>
+<li>
+<ol start="282">
+<li>Expression Add Operators — https://leetcode.com/problems/expression-add-operators/</li>
+</ol>
+</li>
+<li>
+<ol start="301">
+<li>Remove Invalid Parentheses — https://leetcode.com/problems/remove-invalid-parentheses/</li>
+</ol>
+</li>
+<li>
+<ol start="1249">
+<li>Minimum Remove Valid Parentheses — https://leetcode.com/problems/minimum-remove-to-make-valid-parentheses/</li>
+</ol>
+</li>
+<li>
+<ol start="224">
+<li>Basic Calculator — https://leetcode.com/problems/basic-calculator/</li>
+</ol>
+</li>
+<li>
+<ol start="227">
+<li>Basic Calculator II — https://leetcode.com/problems/basic-calculator-ii/</li>
+</ol>
+</li>
+</ul>
+<p><strong>Constraint Satisfaction:</strong></p>
+<ul>
+<li>
+<ol start="36">
+<li>Valid Sudoku — https://leetcode.com/problems/valid-sudoku/</li>
+</ol>
+</li>
+<li>
+<ol start="37">
+<li>Sudoku Solver — https://leetcode.com/problems/sudoku-solver/</li>
+</ol>
+</li>
+<li>
+<ol start="51">
+<li>N-Queens — https://leetcode.com/problems/n-queens/</li>
+</ol>
+</li>
+<li>
+<ol start="52">
+<li>N-Queens II — https://leetcode.com/problems/n-queens-ii/</li>
+</ol>
+</li>
+<li>
+<ol start="351">
+<li>Android Unlock Patterns — https://leetcode.com/problems/android-unlock-patterns/</li>
+</ol>
+</li>
+</ul>
+<p><strong>Grid &amp; Path Problems:</strong></p>
+<ul>
+<li>
+<ol start="79">
+<li>Word Search — https://leetcode.com/problems/word-search/</li>
+</ol>
+</li>
+<li>
+<ol start="212">
+<li>Word Search II — https://leetcode.com/problems/word-search-ii/</li>
+</ol>
+</li>
+<li>
+<ol start="797">
+<li>All Paths Source to Target — https://leetcode.com/problems/all-paths-from-source-to-target/</li>
+</ol>
+</li>
+<li>
+<ol start="980">
+<li>Unique Paths III — https://leetcode.com/problems/unique-paths-iii/</li>
+</ol>
+</li>
+<li>
+<ol start="1219">
+<li>Path with Maximum Gold — https://leetcode.com/problems/path-with-maximum-gold/</li>
+</ol>
+</li>
+<li>
+<ol start="329">
+<li>Longest Increasing Path — https://leetcode.com/problems/longest-increasing-path-in-a-matrix/</li>
+</ol>
+</li>
+<li>
+<ol start="576">
+<li>Out of Boundary Paths — https://leetcode.com/problems/out-of-boundary-paths/</li>
+</ol>
+</li>
+<li>
+<ol start="489">
+<li>Robot Room Cleaner — https://leetcode.com/problems/robot-room-cleaner/</li>
+</ol>
+</li>
+<li>
+<ol start="126">
+<li>Word Ladder II — https://leetcode.com/problems/word-ladder-ii/</li>
+</ol>
+</li>
+</ul>
+<p><strong>Partition Problems:</strong></p>
+<ul>
+<li>
+<ol start="416">
+<li>Partition Equal Subset Sum — https://leetcode.com/problems/partition-equal-subset-sum/</li>
+</ol>
+</li>
+<li>
+<ol start="473">
+<li>Matchsticks to Square — https://leetcode.com/problems/matchsticks-to-square/</li>
+</ol>
+</li>
+<li>
+<ol start="698">
+<li>Partition to K Equal Sum Subsets — https://leetcode.com/problems/partition-to-k-equal-sum-subsets/</li>
+</ol>
+</li>
+<li>
+<ol start="2305">
+<li>Fair Distribution of Cookies — https://leetcode.com/problems/fair-distribution-of-cookies/</li>
+</ol>
+</li>
+<li>
+<ol start="2035">
+<li>Partition Array Minimize Diff — https://leetcode.com/problems/partition-array-into-two-arrays-to-minimize-sum-difference/</li>
+</ol>
+</li>
+<li>
+<ol start="494">
+<li>Target Sum — https://leetcode.com/problems/target-sum/</li>
+</ol>
+</li>
+</ul>
+<p><strong>Game Theory:</strong></p>
+<ul>
+<li>
+<ol start="292">
+<li>Nim Game — https://leetcode.com/problems/nim-game/</li>
+</ol>
+</li>
+<li>
+<ol start="464">
+<li>Can I Win — https://leetcode.com/problems/can-i-win/</li>
+</ol>
+</li>
+<li>
+<ol start="486">
+<li>Predict the Winner — https://leetcode.com/problems/predict-the-winner/</li>
+</ol>
+</li>
+<li>
+<ol start="877">
+<li>Stone Game — https://leetcode.com/problems/stone-game/</li>
+</ol>
+</li>
+<li>
+<ol start="1140">
+<li>Stone Game II — https://leetcode.com/problems/stone-game-ii/</li>
+</ol>
+</li>
+<li>
+<ol start="1406">
+<li>Stone Game III — https://leetcode.com/problems/stone-game-iii/</li>
+</ol>
+</li>
+<li>
+<ol start="1690">
+<li>Stone Game VII — https://leetcode.com/problems/stone-game-vii/</li>
+</ol>
+</li>
+<li>
+<ol start="294">
+<li>Flip Game II — https://leetcode.com/problems/flip-game-ii/</li>
+</ol>
+</li>
+</ul>
+<p><strong>Puzzles &amp; Miscellaneous:</strong></p>
+<ul>
+<li>
+<ol start="679">
+<li>24 Game — https://leetcode.com/problems/24-game/</li>
+</ol>
+</li>
+<li>
+<ol start="691">
+<li>Stickers to Spell Word — https://leetcode.com/problems/stickers-to-spell-word/</li>
+</ol>
+</li>
+<li>
+<ol start="491">
+<li>Non-decreasing Subsequences — https://leetcode.com/problems/non-decreasing-subsequences/</li>
+</ol>
+</li>
+<li>
+<ol start="638">
+<li>Shopping Offers — https://leetcode.com/problems/shopping-offers/</li>
+</ol>
+</li>
+<li>
+<ol start="1239">
+<li>Max Length Concatenated String — https://leetcode.com/problems/maximum-length-of-a-concatenated-string-with-unique-characters/</li>
+</ol>
+</li>
+<li>
+<ol start="935">
+<li>Knight Dialer — https://leetcode.com/problems/knight-dialer/</li>
+</ol>
+</li>
+<li>
+<ol start="688">
+<li>Knight Probability in Chessboard — https://leetcode.com/problems/knight-probability-in-chessboard/</li>
+</ol>
+</li>
+</ul>
+<h3 id="cses-problems">CSES problems</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Link</th>
+<th>Technique</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Creating Strings</td>
+<td>https://cses.fi/problemset/task/1622/</td>
+<td>Permutation with duplicates</td>
+</tr>
+<tr>
+<td>Apple Division</td>
+<td>https://cses.fi/problemset/task/1623</td>
+<td>Subset enumeration</td>
+</tr>
+<tr>
+<td>Chessboard and Queens</td>
+<td>https://cses.fi/problemset/task/1624</td>
+<td>N-Queens variant</td>
+</tr>
+<tr>
+<td>Grid Paths</td>
+<td>https://cses.fi/problemset/task/1625</td>
+<td>Path enumeration with pruning</td>
+</tr>
+<tr>
+<td>Tower of Hanoi</td>
+<td>https://cses.fi/problemset/task/2165</td>
+<td>Recursive construction</td>
+</tr>
+<tr>
+<td>Gray Code</td>
+<td>https://cses.fi/problemset/task/2205</td>
+<td>Binary string generation</td>
+</tr>
+<tr>
+<td>Knight's Tour</td>
+<td>https://cses.fi/problemset/task/1689/</td>
+<td>Warnsdorff's heuristic</td>
+</tr>
+<tr>
+<td>Hamiltonian Flights</td>
+<td>https://cses.fi/problemset/task/1690</td>
+<td>Bitmask DP</td>
+</tr>
+<tr>
+<td>Two Sets</td>
+<td>https://cses.fi/problemset/task/1092</td>
+<td>Partition into equal sums</td>
+</tr>
+</tbody>
+</table>
+<h3 id="codeforces-problems">Codeforces problems</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Link</th>
+<th>Rating</th>
+<th>Technique</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Lucky Division</td>
+<td>https://codeforces.com/problemset/problem/122/A</td>
+<td>1000</td>
+<td>Generate lucky numbers</td>
+</tr>
+<tr>
+<td>Transformation A to B</td>
+<td>https://codeforces.com/problemset/problem/727/A</td>
+<td>1000</td>
+<td>Reverse backtracking</td>
+</tr>
+<tr>
+<td>Dreamoon and WiFi</td>
+<td>https://codeforces.com/problemset/problem/476/B</td>
+<td>1300</td>
+<td>Exhaustive '?' enumeration</td>
+</tr>
+<tr>
+<td>Lucky Numbers (easy)</td>
+<td>https://codeforces.com/problemset/problem/96/B</td>
+<td>1300</td>
+<td>Generate + binary search</td>
+</tr>
+<tr>
+<td>Ice Skating</td>
+<td>https://codeforces.com/problemset/problem/217/A</td>
+<td>1200</td>
+<td>DFS connectivity</td>
+</tr>
+<tr>
+<td>DZY Loves Chessboard</td>
+<td>https://codeforces.com/problemset/problem/445/A</td>
+<td>1200</td>
+<td>Grid pattern fill</td>
+</tr>
+<tr>
+<td>Kefa and Park</td>
+<td>https://codeforces.com/problemset/problem/580/C</td>
+<td>1500</td>
+<td>Tree DFS with constraints</td>
+</tr>
+<tr>
+<td>Cyclic Components</td>
+<td>https://codeforces.com/problemset/problem/977/E</td>
+<td>1500</td>
+<td>Cycle detection DFS</td>
+</tr>
+<tr>
+<td>Maze</td>
+<td>https://codeforces.com/problemset/problem/377/A</td>
+<td>1600</td>
+<td>DFS to maintain connectivity</td>
+</tr>
+<tr>
+<td>Two Buttons</td>
+<td>https://codeforces.com/problemset/problem/520/B</td>
+<td>1400</td>
+<td>BFS/reverse approach</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="conclusion-the-pattern-recognition-checklist">Conclusion: The pattern recognition checklist</h2>
+<p>Backtracking mastery comes from rapid pattern recognition. When facing a new problem:</p>
+<p><strong>1. Identify the search space</strong></p>
+<ul>
+<li>All subsets? → Subset template (include/exclude decisions)</li>
+<li>All orderings? → Permutation template (swap or visited array)</li>
+<li>Valid configurations? → Constraint satisfaction template</li>
+</ul>
+<p><strong>2. Define your state</strong></p>
+<ul>
+<li>What does a partial solution look like?</li>
+<li>When is a solution complete?</li>
+<li>How do you extend a partial solution?</li>
+</ul>
+<p><strong>3. Implement pruning</strong></p>
+<ul>
+<li>What makes a partial solution invalid? Check early.</li>
+<li>Can sorting help? Often yes.</li>
+<li>Are there symmetric states to skip?</li>
+</ul>
+<p><strong>4. Verify complexity</strong></p>
+<ul>
+<li>Is the search space small enough? (n ≤ 15-20 for exponential, n ≤ 10 for factorial)</li>
+<li>If not, consider DP, greedy, or meet-in-middle approaches</li>
+</ul>
+<p>The <strong>Choose → Explore → Unchoose</strong> framework, combined with aggressive pruning, transforms what seems like exponential chaos into systematic exploration. Every problem in this guide reduces to filling in the blanks of the universal template—the only question is which constraints define your validity checks and termination conditions.</p>
+<p>Practice the problems in order within each category. By the time you've solved 30-40 problems across these patterns, backtracking will feel as natural as iteration.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="lists/6-the-complete-guide-to-backtracking-from-fundamentals-to-competitive-programming-mastery.html">Mark as read</button></div>
+<nav class="band pn"><a href="5-the-complete-binary-search-masterclass.html"><span>Previous</span>5. The Complete Binary Search Masterclass</a><a href="7-the-complete-guide-to-heap-and-priority-queue-problems.html"><span>Next</span>MIN-HEAP OPERATIONS</a></nav>
+<script src="../lib.js"></script>
+</body></html>

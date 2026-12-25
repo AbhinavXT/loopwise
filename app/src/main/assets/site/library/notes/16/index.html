@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>16. Proximity Service</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design notes / Volume 2</p><h1>16. Proximity Service</h1></header>
+<main class="band doc"><h2 id="introduction">Introduction</h2>
+<p>A <strong>proximity service</strong> is designed to find nearby locations, such as restaurants, hotels, gas stations, and other businesses. This functionality is used in applications like <strong>Google Maps</strong> and <strong>Yelp</strong> to help users discover places within a defined radius.</p>
+<h2 id="step-1-understanding-the-problem-and-establishing-scope">Step 1: Understanding the Problem and Establishing Scope</h2>
+<h3 id="functional-requirements"><strong>Functional Requirements</strong></h3>
+<ol>
+<li><strong>Search for businesses</strong> based on user location (latitude, longitude) and search radius.</li>
+<li><strong>Allow business owners</strong> to add, update, or delete businesses (not real-time).</li>
+<li><strong>Provide detailed business information</strong> when requested.</li>
+</ol>
+<h3 id="non-functional-requirements"><strong>Non-Functional Requirements</strong></h3>
+<ul>
+<li><strong>Low latency</strong>: Users should get quick responses.</li>
+<li><strong>Data privacy</strong>: Compliance with GDPR and CCPA regulations.</li>
+<li><strong>High availability</strong>: Handle peak-hour spikes in busy locations.</li>
+</ul>
+<h3 id="back-of-the-envelope-estimation"><strong>Back-of-the-Envelope Estimation</strong></h3>
+<ul>
+<li><strong>100 million daily active users</strong>.</li>
+<li><strong>200 million businesses</strong> in the system.</li>
+<li><strong>Search QPS Calculation</strong>:
+        - Users make <strong>5 searches per day</strong>.
+        - <strong>Search QPS</strong> = (100M × 5) / 86,400 ≈ <strong>5,000 QPS</strong>.</li>
+</ul>
+<hr>
+<h2 id="step-2-high-level-design">Step 2: High-Level Design</h2>
+<h3 id="api-design"><strong>API Design</strong></h3>
+<h4 id="search-nearby-businesses"><strong>Search Nearby Businesses</strong></h4>
+<p>GET /v1/search/nearby</p>
+<ul>
+<li><strong>Request Parameters</strong>:
+        - <code>latitude</code>: User’s location latitude.
+        - <code>longitude</code>: User’s location longitude.
+        - <code>radius</code>: Search radius (default: 5000m).</li>
+</ul>
+<h4 id="business-apis"><strong>Business APIs</strong></h4>
+<table>
+<thead>
+<tr>
+<th>API Endpoint</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /v1/businesses/{id}</code></td>
+<td>Fetch detailed business info</td>
+</tr>
+<tr>
+<td><code>POST /v1/businesses</code></td>
+<td>Add a new business</td>
+</tr>
+<tr>
+<td><code>PUT /v1/businesses/{id}</code></td>
+<td>Update business details</td>
+</tr>
+<tr>
+<td><code>DELETE /v1/businesses/{id}</code></td>
+<td>Remove a business from the system</td>
+</tr>
+</tbody>
+</table>
+<h3 id="data-model"><strong>Data Model</strong></h3>
+<ul>
+<li>Since the read volume is high because two features are very commonly used, a realtional database such as MySQL is a good fit.
+        - Search for nearby businesses
+        - View the detailed information of a business</li>
+</ul>
+<h3 id="data-schema"><strong>Data Schema</strong></h3>
+<ul>
+<li>Key Database tables are the business table and the geospatial index table</li>
+<li>The business table consists the detailed information about a business.</li>
+</ul>
+<h3 id="high-level-system-architecture"><strong>High-Level System Architecture</strong></h3>
+<p>The system comprises of two parts: Location based service (LBS) and business related service.</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/16. Proximity Service/images/high-level-design.webp" alt="HLD" width="400" />
+</div>
+
+<ul>
+<li><strong>Location-Based Service (LBS)</strong>: 
+        - Processes location-based search queries.
+        - Read-heavy service with no write requests.
+        - QPS is high especially during peak hours in dense areas and the system is stateless.</li>
+<li><strong>Business Service</strong>: Deals with two types of requests.
+        - Business owners create, update or delete businesses.
+        - Customers view detailed information about a business.</li>
+<li><strong>Load Balancer</strong>: Routes traffic to LBS and Business service.</li>
+<li><strong>Database Cluster</strong>: 
+        - Uses <strong>primary-replica architecture</strong> for read-heavy workloads.
+        - There might be some discrepancy between data read b/w data read by LBS and data written by by primary database.
+        - This incosistency is not an issue beacuase the business information is not updated in real-time.</li>
+</ul>
+<hr>
+<h2 id="step-3-algorithms-for-fetching-nearby-businesses">Step 3: Algorithms for Fetching Nearby Businesses</h2>
+<h3 id="option-1-two-dimensional-search-naive-approach"><strong>Option 1: Two-Dimensional Search (Naive Approach)</strong></h3>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/16. Proximity Service/images/2d-search.webp" alt="2D" width="250" />
+</div>
+
+<p>The most intuitive way is to draw a circle with pre-defined radius and find all the businesses within the circle.</p>
+<p><strong>SQL Query:</strong></p>
+<pre><code>SELECT business_id, latitude, longitude
+FROM business
+WHERE (latitude BETWEEN :lat - radius AND :lat + radius)
+AND (longitude BETWEEN :long - radius AND :long + radius);
+</code></pre>
+<p><strong>Problems:</strong></p>
+<ul>
+<li><strong>Inefficient</strong>: Requires scanning the entire database.</li>
+<li><strong>Limited by one-dimensional indexes</strong> (latitude/longitude).</li>
+</ul>
+<p>A potiential improvement is to build index on logitude and latitude columns, alhtough this is slighlty better but still vry slow.</p>
+<h3 id="better-approach">Better Approach</h3>
+<ul>
+<li>The problem with last approach is that the database index can only increase search speed in one dimension.</li>
+<li>An optimal apporach is to reprsent the two-dimensional data into one dimension using geospatial indexing.
+        - Hash: Even grid, Geo Hash
+        - Tree: Quadtree, Google S2, RTree</li>
+</ul>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/16. Proximity Service/images/geospatial-index-types.webp" alt="2D" width="500" />
+  </div>
+
+<h3 id="option-2-evenly-divided-grid"><strong>Option 2: Evenly Divided Grid</strong></h3>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/16. Proximity Service/images/even-grid.webp" alt="Even Grid" width="400" />
+  </div>
+
+<ul>
+<li><strong>Divides the world into fixed-size grids</strong>.</li>
+<li><strong>Issue</strong>: Uneven business distribution (high density in cities, sparse in rural areas).</li>
+</ul>
+<h3 id="option-3-geohash"><strong>Option 3: Geohash</strong></h3>
+<ul>
+<li>Divide the planet into four quadrants along with the prime meridian and equator. And then divide each grid into four smaller grids. </li>
+<li>Each grids can be represented by altering b/w longitude and latitude bit.</li>
+<li>Repeat this subdivision</li>
+</ul>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/16. Proximity Service/images/geohash.webp" alt="Geohash" width="300" />
+<img loading="lazy" src="../../img/system-design-notes/16. Proximity Service/images/geohash-1.webp" alt="Geohash" width="285" />
+  </div>
+
+<ul>
+<li><strong>Encodes latitude and longitude into a single alphanumeric string</strong>. It has 12 precisions (levels)</li>
+<li><strong>Hierarchical grid structure</strong> allows for efficient searching.</li>
+<li>
+<p>The right precision is chosen by using the minimal geohash length according to the table.
+<br>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/16. Proximity Service/images/geohash-radius-mapping.webp" alt="Geohash Radius" width="400" />
+  </div>
+</p>
+</li>
+<li>
+<p>Geohash guarantees that the longer a shared prefix is between two geohashes, the closer they are.</p>
+</li>
+<li>
+<p><strong>Challenges</strong>:
+<br>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/16. Proximity Service/images/boundary-issue.webp" alt="Boundary Issue" width="300" />
+  </div>
+</p>
+<pre><code>- **Boundary issues** (businesses close to grid edges may get excluded).
+        - Two locations can be very close but have no shared prefix at all (can be on other side of equator)
+        - Two locations can have a long shared prefix but belong to different geohashes.
+- Solution: Need to search neighboring grids.
+</code></pre>
+</li>
+</ul>
+<h3 id="option-4-quadtree"><strong>Option 4: Quadtree</strong></h3>
+<p>A quadtree is a tree data structure that recursively divides a two-dimensional space into four quadrants, with each internal node having exactly four children, representing the four sub-regions of the space.</p>
+<pre><code>    - The quadtree is an in-memory data structure and it runs on each LBS server and built on server startup time.
+</code></pre>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/16. Proximity Service/images/quadtree.webp" alt="Quadtree" width="500" />
+  </div>
+
+<pre><code>    - The root node is recursively broken down into 4 quadrants until no nodes are left with more than x number of businesses (100 in this case).
+</code></pre>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/16. Proximity Service/images/building-quadtree.webp" alt="Building Quadtree" width="500" />
+  </div>
+
+<ul>
+<li>The quadtree index doen't take too much memory (typically in GBs) and can easily fit in one server.</li>
+<li>Since tge time complexity to build the tree is nlogn, it might take a few minutes to build the tree.</li>
+<li><strong>Efficient for k-nearest search queries</strong> (e.g., find the closest gas station).</li>
+</ul>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/16. Proximity Service/images/realworld-quadtree.webp" alt="Real World Quadtree" width="400" />
+  </div>
+
+<h4 id="operational-considerations">Operational considerations</h4>
+<pre><code>- For around 200 million businesses, it might take few minutes to build a quadtree at the server start time.
+- While the quadtree is built it cannot serve traffic, therefore a new release should be rolled out incrementally to a subset of servers.
+- When updating a business or adding a new the easiest approach is to incrementally rebuild the quadtree. (Leading to a lot of cache invalidation)
+- Also possible to update the quadtree on the fly but more complex to implement. (Needs locking mechanism)
+</code></pre>
+<h3 id="option-5-google-s2"><strong>Option 5: Google S2</strong></h3>
+<p>It maps a sphere to a !D index based on Hilbert curve.Two points that are close to each other on the Hilbert curve are close in 1D space.</p>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/16. Proximity Service/images/hilbert-curve.webp" alt="Hilbert curve" width="300" />
+<img loading="lazy" src="../../img/system-design-notes/16. Proximity Service/images/geofence.webp" alt="Geofence" width="355" />
+  </div>
+
+<ul>
+<li><strong>Divides the earth into small cells using a Hilbert curve</strong>.</li>
+<li>Great for geofencing becuase it can cover arbitrary areas with varying levels.</li>
+<li>Geofencing also allows to define parameters that surround the area of interest.</li>
+<li>Aother advantage if instead of having a fixed level of precision, we can specify min,max level and max cells in S2.</li>
+</ul>
+<h2 id="tradeoff-comparison">Tradeoff Comparison</h2>
+<h4 id="geohash">Geohash</h4>
+<ul>
+<li>Easy to use and implement- No need to build/rebuild a tree</li>
+<li>Supports fixed radius results</li>
+<li>Updating the index is easy.</li>
+<li>Cannot dynamically adjust the grid size based on population density.</li>
+</ul>
+<h4 id="quadtree">Quadtree</h4>
+<ul>
+<li>Slightly harder to implement.</li>
+<li>Supports fetching k-nearest businesses.</li>
+<li>Can dynamically adjust the grid size based on population desnsity.</li>
+<li>Updating the index is more complicated as might need to rebuild the whole tree.</li>
+</ul>
+<hr>
+<h2 id="step-4-scaling-the-database-and-caching-strategy">Step 4: Scaling the Database and Caching Strategy</h2>
+<h3 id="scaling-the-business-table"><strong>Scaling the Business Table</strong></h3>
+<ul>
+<li><strong>Sharding by business ID</strong> ensures even data distribution.</li>
+<li>We have separate rows for each business in the table.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Geohash</th>
+<th>Business ID</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>9q9hvu</td>
+<td>343</td>
+</tr>
+<tr>
+<td>9q9hvu</td>
+<td>347</td>
+</tr>
+<tr>
+<td>9q9hvu</td>
+<td>112</td>
+</tr>
+</tbody>
+</table>
+<h3 id="scaling-the-geospatial-index"><strong>Scaling the Geospatial Index</strong></h3>
+<ul>
+<li>Might not be a good fit for the geohash table. In this case everything can fit in a single server so there's no tehcnical reason for sharding.</li>
+<li>A better approach is to have read-replicas to help with read loads.</li>
+</ul>
+<hr>
+<h3 id="cache-strategy"><strong>Cache Strategy</strong></h3>
+<p>The most obvious cache key choice is the location coordinate, however it has a few issues:</p>
+<pre><code>- Location coordinates from gps are not accurate.
+- A user can move casuing the location coordinate to change.
+- A better key is the geohash.
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Cache Key</th>
+<th>Cache Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>geohash</code></td>
+<td>List of business IDs in that grid</td>
+</tr>
+<tr>
+<td><code>business_id</code></td>
+<td>Business details (name, address, reviews, etc.)</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="step-5-deployment-strategy-and-final-architecture">Step 5: Deployment Strategy and Final Architecture</h2>
+<h3 id="region-and-availability-zones"><strong>Region and Availability Zones</strong></h3>
+<ul>
+<li>Deploy LBS and Business Service <strong>across multiple regions</strong>.</li>
+</ul>
+<h3 id="handling-real-time-updates"><strong>Handling Real-Time Updates</strong></h3>
+<ul>
+<li><strong>Business updates are batch processed daily</strong>.</li>
+</ul>
+<h3 id="final-system-architecture"><strong>Final System Architecture</strong></h3>
+<div style="margin-left:3rem">
+<img loading="lazy" src="../../img/system-design-notes/16. Proximity Service/images/final-design.webp" alt="Final Design" width="500" />
+  </div>
+
+<p>This final algorithm looks like this:</p>
+<h2 id="steps-to-retrieve-nearby-businesses">Steps to Retrieve Nearby Businesses</h2>
+<ol>
+<li>
+<p><strong>User Request:</strong><br>
+            - A user searches for restaurants within <strong>500 meters</strong>.<br>
+            - The client sends <strong>latitude (37.776720), longitude (-122.416730), and radius (500m)</strong> to the <strong>load balancer</strong>.</p>
+</li>
+<li>
+<p><strong>Request Forwarding:</strong><br>
+            - The <strong>load balancer (LB)</strong> forwards the request to the <strong>Location-Based Service (LBS)</strong>.</p>
+</li>
+<li>
+<p><strong>Geohash Calculation:</strong><br>
+            - LBS determines the <strong>geohash length</strong> matching the radius.<br>
+            - Using a reference table, <strong>500m corresponds to geohash length = 6</strong>.</p>
+</li>
+<li>
+<p><strong>Fetching Neighboring Geohashes:</strong><br>
+            - LBS calculates <strong>neighboring geohashes</strong> to include nearby areas.<br>
+            - The result is a list:<br>
+<code>[my_geohash, neighbor1_geohash, neighbor2_geohash, ..., neighbor8_geohash]</code></p>
+</li>
+<li>
+<p><strong>Fetching Business IDs from Redis:</strong><br>
+            - For each geohash in the list, LBS queries the <strong>Geohash Redis server</strong> to fetch <strong>business IDs</strong>.<br>
+            - Parallel queries are used to minimize latency.</p>
+</li>
+<li>
+<p><strong>Retrieving &amp; Ranking Businesses:</strong><br>
+            - LBS fetches <strong>full business details</strong> from the <strong>Business Info Redis server</strong>.<br>
+            - Businesses are <strong>sorted by distance</strong> from the user’s location.<br>
+            - The <strong>ranked results</strong> are sent back to the client.</p>
+</li>
+</ol>
+<h2 id="key-optimizations">Key Optimizations</h2>
+<ul>
+<li><strong>Parallel Redis Calls</strong>: Reduces response time.  </li>
+<li><strong>Geohash Indexing</strong>: Ensures efficient spatial queries.  </li>
+<li><strong>Caching</strong>: Speeds up lookup and retrieval of business data.  </li>
+</ul>
+<p>This method ensures <strong>low-latency, scalable</strong> retrieval of businesses near a user’s location.</p>
+<hr>
+<h3 id="choosing-the-best-indexing-method"><strong>Choosing the Best Indexing Method</strong></h3>
+<table>
+<thead>
+<tr>
+<th>Indexing Method</th>
+<th>Pros</th>
+<th>Cons</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Geohash</strong></td>
+<td>Easy to implement, efficient for proximity search</td>
+<td>Boundary issues, fixed grid size</td>
+</tr>
+<tr>
+<td><strong>Quadtree</strong></td>
+<td>Dynamically adjusts to density, supports k-nearest queries</td>
+<td>More complex, requires tree rebalancing</td>
+</tr>
+<tr>
+<td><strong>Google S2</strong></td>
+<td>Advanced geofencing, used in Google Maps</td>
+<td>Harder to implement</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="references">References</h2>
+<ol>
+<li><a href="https://www.movable-type.co.uk/scripts/geohash.html">Geohash Algorithm</a></li>
+<li><a href="https://en.wikipedia.org/wiki/Quadtree">Quadtree Indexing</a></li>
+<li><a href="https://s2geometry.io/">Google S2 Geometry</a></li>
+</ol></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="notes/16/index.html">Mark as read</button></div>
+<nav class="band pn"><a href="../15/index.html"><span>Previous</span>15. Google Drive</a><a href="../17/index.html"><span>Next</span>17. Nearby Friends</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

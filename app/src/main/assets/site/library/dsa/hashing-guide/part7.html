@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hashing — Part 7: Recognition Training + CSES/CF Ladder</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Hashing</p><h1>Hashing — Part 7: Recognition Training + CSES/CF Ladder</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/hashing-guide/part-07"</p>
+<hr>
+<h1 id="hashing-part-7-recognition-training-csescf-ladder">Hashing — Part 7: Recognition Training + CSES/CF Ladder</h1>
+<blockquote>
+<p>Hashing rarely <em>is</em> the problem; it's the accelerator that turns an O(n²) idea into O(n). The recognition skill: spotting the inner loop that asks "have I seen…?" and replacing it with a map — plus knowing the two contest-specific twists (prefix-mod tricks and anti-hash attacks).</p>
+</blockquote>
+<hr>
+<h2 id="71-recognition-signals">7.1 Recognition signals</h2>
+<p><strong>Reach for a hash map/set when the naive solution contains:</strong></p>
+<ul>
+<li>"…for each element, scan back to check if X exists" → store-then-query (complement pattern).</li>
+<li>"…group items that are equivalent under a transformation" → canonical key → bucket.</li>
+<li>"…count subarrays with sum/property k" → <strong>prefix + map</strong> (the single most disguised pattern; contiguous + counting + negatives allowed = this).</li>
+</ul>
+<p><strong>Contest-specific signals:</strong></p>
+<ul>
+<li>"Subarray sum divisible by k" / "equal number of X and Y in a subarray" → prefix <strong>mod</strong> or ±1 transform, then "count equal prefix values" with a map.</li>
+<li>Big values, need frequency → coordinate compress or just <code>unordered_map</code>.</li>
+<li>String matching without KMP knowledge → rolling hash (double hash on CF — single 64-bit hash is hackable; the anti-hash test cases are real, see Part 5).</li>
+</ul>
+<p><strong>Anti-signals:</strong></p>
+<ul>
+<li>Need order/nearest/range → <code>std::map</code>/<code>set</code> (ordered), not unordered.</li>
+<li>Small dense keys (letters, ≤10⁶ ints) → plain array beats any map, and in tight CF time limits this matters.</li>
+<li>"Sliding window max/min" → deque, not map.</li>
+</ul>
+<hr>
+<h2 id="72-disguise-gallery">7.2 Disguise gallery</h2>
+<p><strong>D1.</strong> <em>"A river gauge logs daily rise(+1)/fall(−1). Longest period where rises equal falls?"</em>
+→ ±1 transform → longest subarray with sum 0 → first-occurrence prefix map. (<a href="https://leetcode.com/problems/contiguous-array/">LC 525</a> in a raincoat.)</p>
+<p><strong>D2.</strong> <em>"Count pairs of gift boxes whose weights sum to a lucky number, for each of 10 lucky numbers."</em>
+→ Complement lookup run once per target, or one pass with a frequency map. Pairs-to-target = map, unsorted, no window.</p>
+<p><strong>D3.</strong> <em>"Two words are 'twins' if one is a rearrangement of the other; count twin groups."</em>
+→ Canonical key = sorted string (or 26-count signature) → bucket map. Group Anagrams in costume.</p>
+<p><strong>D4.</strong> <em>"n students each name a friend; find any pair naming each other."</em>
+→ Store pair (min,max) in a set; check on insert. Encoding a pair as a key (x*BASE+y or a hashed pair).</p>
+<p><strong>D5.</strong> <em>"Given m queries 'did any contiguous stretch of road works cost exactly c?'"</em>
+→ Precompute all prefix sums into a set? No — n² subarrays. Per query c: single pass with map asking <code>seen(prefix−c)</code>. Recognize the per-query re-run vs. offline trade-off.</p>
+<p><strong>D6.</strong> <em>"Find if the array has a subarray whose sum is a multiple of k, length ≥ 2."</em>
+→ Prefix mod k, store <strong>earliest index</strong> per residue (map<residue,index>), require gap ≥ 2. (<a href="https://leetcode.com/problems/continuous-subarray-sum/">LC 523</a>; the index-not-count variant.)</p>
+<hr>
+<h2 id="73-the-ladder">7.3 The ladder</h2>
+<h3 id="tier-1-cses-clean">Tier 1 — CSES / clean</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1640">CSES — Sum of Two Values</a></td>
+<td>complement map (vs two-pointer alternative)</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1661">CSES — Subarray Sums II</a></td>
+<td>prefix + map with negatives</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1662">CSES — Subarray Divisibility</a></td>
+<td>prefix mod, negative-mod normalization <code>((x%k)+k)%k</code></td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1734">CSES — Distinct Values Queries</a> (later)</td>
+<td>when hashing ISN'T enough → offline/BIT</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/two-sum/">LC 1</a> / 217 / 242 / 49</td>
+<td>the four basic patterns, cold</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tier-2-disguise-layer">Tier 2 — disguise layer</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Rating</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/1520/D">CF 1520D</a> — Same Differences</td>
+<td>1200</td>
+<td>transform aᵢ−i, count equal values — the <em>transform then count</em> reflex</td>
+</tr>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/4/C">CF 4C</a> — Registration System</td>
+<td>1300</td>
+<td>map<string,int> counters</td>
+</tr>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/977/F">CF 977F</a> — Consecutive Subsequence</td>
+<td>1700</td>
+<td>DP stored in a map (dp[x]=dp[x−1]+1)</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/contiguous-array/">LC 525</a> / 560 / 523</td>
+<td>—</td>
+<td>the prefix-map family (D1, D6)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tier-3-expert">Tier 3 — expert</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://leetcode.com/problems/minimum-window-substring/">LC 76</a> — Minimum Window Substring</td>
+<td>need-map + formed counter</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/subarrays-with-k-different-integers/">LC 992</a> — Subarrays with K Distinct</td>
+<td>atMost(k) − atMost(k−1)</td>
+</tr>
+<tr>
+<td>CF — any string problem you solve with single hashing</td>
+<td>get hacked once, learn double hashing (Part 5 anti-hash section)</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/lru-cache/">LC 146</a> / 460 — LRU/LFU</td>
+<td>map fused with DLL</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1753">CSES — String Matching</a> (via rolling hash, then via KMP)</td>
+<td>compare both; know hashing's failure mode</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="74-self-test">7.4 Self-test</h2>
+<ul>
+<li>[ ] The phrase "count subarrays with…" triggers "prefix + map, seed cnt[0]=1" before you finish reading.</li>
+<li>[ ] You normalize negative mods without thinking.</li>
+<li>[ ] You can name the transform for: equal 0s/1s, sum divisible by k, aᵢ−i equal, rises=falls.</li>
+<li>[ ] You know why <code>map[key]</code> inside an if-condition is a bug (inserts a default!) and use <code>count</code>/<code>find</code>.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/hashing-guide/part7.html">Mark as read</button></div>
+<nav class="band pn"><a href="part6.html"><span>Previous</span>Hashing &amp; Hash Maps — Part 6: Interview Strategy &amp; Quick Reference</a><a href="readme.html"><span>Next</span>Hashing &amp; Hash Maps — Complete Interview Guide</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

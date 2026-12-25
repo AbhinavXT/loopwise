@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hashing &amp; Hash Maps — Part 2: Core Techniques</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Hashing</p><h1>Hashing &amp; Hash Maps — Part 2: Core Techniques</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/hashing-guide/part-02"</p>
+<hr>
+<h1 id="hashing-hash-maps-part-2-core-techniques">Hashing &amp; Hash Maps — Part 2: Core Techniques</h1>
+<blockquote>
+<p>The engine room. Five patterns cover almost every hashing problem you'll meet: <strong>(1) existence</strong>, <strong>(2) frequency</strong>, <strong>(3) complement-lookup</strong>, <strong>(4) grouping by canonical key</strong>, <strong>(5) prefix-sum + map</strong>. Plus the two C++ skills that make them work: <strong>choosing/encoding keys</strong> and <strong>hashing custom types</strong>. Learn these and Parts 3–5 are applications.</p>
+</blockquote>
+<hr>
+<h2 id="21-the-five-patterns-at-a-glance">2.1 The five patterns at a glance</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Pattern</th>
+<th>Signal phrase</th>
+<th>Tool</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><strong>Existence</strong></td>
+<td>"have I seen…", "contains duplicate", "is in…"</td>
+<td><code>unordered_set</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td><strong>Frequency</strong></td>
+<td>"how many times", "most common", "anagram"</td>
+<td><code>unordered_map&lt;K,int&gt;</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td><strong>Complement lookup</strong></td>
+<td>"two things that sum/combine to a target"</td>
+<td><code>unordered_map&lt;val,idx&gt;</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td><strong>Grouping</strong></td>
+<td>"group / collect items that are the same after…"</td>
+<td><code>unordered_map&lt;key,vector&gt;</code></td>
+</tr>
+<tr>
+<td>5</td>
+<td><strong>Prefix-sum + map</strong></td>
+<td>"subarray with sum / count equal to…"</td>
+<td><code>unordered_map&lt;prefix,…&gt;</code></td>
+</tr>
+</tbody>
+</table>
+<p>The recognition skill is mapping a problem's phrasing to one of these five. Part 6's flowchart does this formally; for now, internalize the signal phrases.</p>
+<hr>
+<h2 id="22-pattern-1-existence-the-set">2.2 Pattern 1 — Existence (the set)</h2>
+<p>The simplest. Walk the data; ask the set "seen this?"; act; insert. The <em>order</em> of check-then-insert matters: usually <strong>check first, then insert</strong>, so an element doesn't match itself.</p>
+<pre><code class="language-cpp">// Contains Duplicate: is any value repeated?
+bool containsDuplicate(vector&lt;int&gt;&amp; nums) {
+    unordered_set&lt;int&gt; seen;
+    for (int x : nums) {
+        if (seen.count(x)) return true;   // check BEFORE insert
+        seen.insert(x);
+    }
+    return false;
+}
+</code></pre>
+<p><strong>Core idea.</strong> The set is a memory of "what I've already passed." Membership is O(1), so the whole scan is O(n) instead of the O(n²) "compare every pair." Existence also powers <strong>cycle detection on a sequence</strong> (Happy Number: keep a set of seen states; a repeat means a loop) and <strong>set intersection/difference</strong>.</p>
+<hr>
+<h2 id="23-pattern-2-frequency-the-count-map">2.3 Pattern 2 — Frequency (the count map)</h2>
+<p>Count occurrences, then answer questions about the counts. The <code>m[x]++</code> idiom is the workhorse.</p>
+<pre><code class="language-cpp">unordered_map&lt;int,int&gt; freq;
+for (int x : nums) freq[x]++;             // build counts in one pass
+
+// Valid Anagram: same multiset of characters?
+bool isAnagram(string s, string t) {
+    if (s.size() != t.size()) return false;
+    int cnt[26] = {0};                    // for fixed small alphabets, an ARRAY beats a map
+    for (char c : s) cnt[c - 'a']++;
+    for (char c : t) if (--cnt[c - 'a'] &lt; 0) return false;
+    return true;
+}
+</code></pre>
+<p><strong>Core idea.</strong> Two things matter here. First, <strong>frequency is itself a fingerprint</strong>: two strings are anagrams iff their char-count vectors match. Second — a performance reflex — <strong>when keys come from a small fixed alphabet (a–z, 0–9, ASCII), use a plain array <code>int cnt[26]</code> instead of a hash map.</strong> It's faster (no hashing, perfect cache) and just as clear. Reserve the actual hash map for large or unbounded key spaces.</p>
+<hr>
+<h2 id="24-pattern-3-complement-lookup-two-sum-family">2.4 Pattern 3 — Complement lookup (Two Sum family)</h2>
+<p>The canonical hashing trick. You want two elements satisfying a relation (sum to target, differ by k). Instead of trying all pairs, <strong>for each element compute the partner it needs, and check if you've already seen that partner.</strong></p>
+<pre><code class="language-cpp">// Two Sum: indices of the two numbers adding to target
+vector&lt;int&gt; twoSum(vector&lt;int&gt;&amp; nums, int target) {
+    unordered_map&lt;int,int&gt; seen;          // value -&gt; its index
+    for (int i = 0; i &lt; (int)nums.size(); ++i) {
+        int need = target - nums[i];      // the complement I'm looking for
+        if (seen.count(need)) return {seen[need], i};   // partner already passed
+        seen[nums[i]] = i;                // remember myself for future elements
+    }
+    return {};
+}
+</code></pre>
+<p><strong>Core idea.</strong> This is the <strong>store-and-lookup mindset</strong> of §1.1 made concrete. The key insight that makes it one pass: you don't need to find the pair simultaneously — when you reach the <em>second</em> element of a valid pair, the <em>first</em> is already in the map. Checking before inserting guarantees you never pair an element with itself. This generalizes to 3Sum/4Sum (fix some, hash the rest) and to "difference equals k" (look up <code>x − k</code> and <code>x + k</code>).</p>
+<hr>
+<h2 id="25-pattern-4-grouping-by-canonical-key">2.5 Pattern 4 — Grouping by canonical key</h2>
+<p>"Collect together the items that are the same after some transformation." Define the transformation as a <strong>key</strong>; push each item into <code>map[key]</code>.</p>
+<pre><code class="language-cpp">// Group Anagrams: words sharing the same letters
+vector&lt;vector&lt;string&gt;&gt; groupAnagrams(vector&lt;string&gt;&amp; strs) {
+    unordered_map&lt;string, vector&lt;string&gt;&gt; groups;
+    for (auto&amp; w : strs) {
+        string key = signature(w);        // canonical form: same for all anagrams
+        groups[key].push_back(w);
+    }
+    vector&lt;vector&lt;string&gt;&gt; res;
+    for (auto&amp; [k, v] : groups) res.push_back(move(v));
+    return res;
+}
+// Option A: sorted string (O(L log L) per word)
+string signature(string w) { sort(w.begin(), w.end()); return w; }
+// Option B: char-count signature (O(L) per word) -- usually preferred
+string countKey(const string&amp; w) {
+    int c[26] = {0}; for (char ch : w) c[ch - 'a']++;
+    string k; for (int x : c) { k += '#'; k += to_string(x); }  // '#' separates fields
+    return k;
+}
+</code></pre>
+<p><strong>Core idea.</strong> The entire problem reduces to <strong>picking a key that collides exactly the items that should group.</strong> The <code>'#'</code> (or any delimiter) in the count-key prevents ambiguity — without it, counts <code>[1,12]</code> and <code>[11,2]</code> could both stringify to <code>"112"</code>. Delimit multi-field keys. This pattern also covers grouping points by slope, strings by length, numbers by remainder, etc.</p>
+<hr>
+<h2 id="26-pattern-5-prefix-sum-hash-map-the-on2on-jewel">2.6 Pattern 5 — Prefix-sum + hash map (the O(n²)→O(n) jewel)</h2>
+<p>The highest-value medium/hard pattern. Any question about <strong>a contiguous subarray's sum (or count) equalling a target</strong> can be answered in one pass with a prefix-sum map.</p>
+<p>The identity: <code>sum(i..j) = prefix[j] − prefix[i−1]</code>. So <code>sum(i..j) == k</code> ⟺ <code>prefix[i−1] == prefix[j] − k</code>. As you sweep <code>j</code>, the count of valid starts is <strong>how many earlier prefixes equal <code>prefix[j] − k</code></strong> — an O(1) map lookup.</p>
+<pre><code class="language-cpp">// Subarray Sum Equals K: number of subarrays summing to k
+int subarraySum(vector&lt;int&gt;&amp; nums, int k) {
+    unordered_map&lt;long long,int&gt; cnt;     // prefix sum -&gt; how many times it occurred
+    cnt[0] = 1;                           // empty prefix: enables subarrays starting at index 0
+    long long prefix = 0; int res = 0;
+    for (int x : nums) {
+        prefix += x;
+        if (cnt.count(prefix - k)) res += cnt[prefix - k];  // earlier starts that work
+        cnt[prefix]++;                    // record this prefix for future j's
+    }
+    return res;
+}
+</code></pre>
+<p><strong>Core idea — three things to lock in:</strong></p>
+<ol>
+<li><strong>Seed <code>cnt[0] = 1</code>.</strong> This represents the empty prefix and is what lets a subarray <em>starting at index 0</em> be counted. Forgetting it is the #1 bug in this pattern.</li>
+<li><strong>Look up before you insert</strong> the current prefix, so a zero-length subarray isn't miscounted.</li>
+<li><strong>Variations swap the key:</strong> for "subarray sum divisible by k," the key is <code>prefix mod k</code> (Continuous Subarray Sum); for "longest subarray with sum k," store the <em>first index</em> each prefix appeared and compute <code>j − firstIndex</code>; for "equal count of two symbols," map them to +1/−1 and look for <code>prefix == prefix</code> (a repeated prefix means a balanced stretch).</li>
+</ol>
+<p>This one pattern, with its key variations, solves a startling number of medium problems. Master it cold.</p>
+<hr>
+<h2 id="27-hashing-custom-types-in-c-the-part-that-wont-compile">2.7 Hashing custom types in C++ (the part that won't compile)</h2>
+<p><code>unordered_map</code>/<code>unordered_set</code> need a hash for the key type. Built-in for <code>int</code>, <code>string</code>, etc. <strong>Not</strong> built-in for <code>pair</code>, <code>tuple</code>, or your structs. Three ways out:</p>
+<p><strong>Option A — encode into a single hashable value</strong> (cleanest when the range is bounded):</p>
+<pre><code class="language-cpp">// grid cell (r,c) with c &lt; COLS  -&gt;  a single long long
+auto encode = [&amp;](int r, int c){ return (long long)r * COLS + c; };
+unordered_set&lt;long long&gt; visited;
+visited.insert(encode(r, c));
+</code></pre>
+<p><strong>Option B — a custom hash functor</strong> (general):</p>
+<pre><code class="language-cpp">struct PairHash {
+    size_t operator()(const pair&lt;int,int&gt;&amp; p) const {
+        // combine the two hashes; the shift+xor avoids (a,b)/(b,a) colliding
+        return hash&lt;long long&gt;()(( (long long)p.first &lt;&lt; 20 ) ^ p.second);
+    }
+};
+unordered_map&lt;pair&lt;int,int&gt;, int, PairHash&gt; m;
+</code></pre>
+<p><strong>Option C — just use <code>map</code>/<code>set</code></strong> (ordered). They only need <code>operator&lt;</code>, which <code>pair</code> and <code>tuple</code> already have. Costs O(log n) but compiles instantly with zero boilerplate — a fine choice when n is small or you forget the hash recipe.</p>
+<pre><code class="language-cpp">map&lt;pair&lt;int,int&gt;, int&gt; m;        // works out of the box, O(log n)
+</code></pre>
+<blockquote>
+<p><strong>Interview reflex:</strong> if you need a <code>pair</code>/<code>tuple</code> key and don't want to write a hash, reach for <code>map</code> — correct and immediate. Optimize to <code>unordered_map</code> + custom hash only if O(log n) is actually too slow.</p>
+</blockquote>
+<hr>
+<h2 id="28-set-vs-map-and-the-index-map-idiom">2.8 Set-vs-map and the index-map idiom</h2>
+<ul>
+<li><strong>Set</strong> when you only need <em>presence</em>: "seen it?", duplicates, intersection.</li>
+<li><strong>Map</strong> when you need <em>associated data</em>: a count, an index, a list, a cached result.</li>
+<li>The <strong>index map</strong> (<code>value → index</code>) is its own micro-pattern: Two Sum returns indices; "longest subarray with sum k" needs the first index of each prefix; isomorphic-strings needs "where did I last see this char." Whenever the <em>position</em> matters, store it as the value.</li>
+</ul>
+<p>A subtlety for the index map: decide whether you want the <strong>first</strong> or <strong>last</strong> occurrence and write your insert accordingly (<code>if (!m.count(x)) m[x] = i;</code> keeps the first; <code>m[x] = i;</code> keeps the latest).</p>
+<hr>
+<h2 id="29-habits-that-prevent-the-common-hashing-bugs">2.9 Habits that prevent the common hashing bugs</h2>
+<ul>
+<li><strong>Query with <code>count</code>/<code>find</code>, mutate with <code>[]</code>.</strong> Never test membership with <code>m[k]</code> (it inserts).</li>
+<li><strong>Seed and order your prefix-sum map correctly</strong> (<code>cnt[0]=1</code>, look-up-before-insert).</li>
+<li><strong>Delimit multi-field string keys</strong> (<code>"3#1#0"</code>, not <code>"310"</code>).</li>
+<li><strong>Use <code>long long</code> for prefix sums and rolling hashes</strong> — overflow is silent and ruins correctness.</li>
+<li><strong>Use a fixed array for small alphabets</strong> instead of a map (faster, simpler).</li>
+<li><strong>For mod-based keys, normalize negatives:</strong> <code>((x % k) + k) % k</code> so <code>−1 mod 3</code> is <code>2</code>, not <code>−1</code>.</li>
+</ul>
+<hr>
+<h2 id="whats-next">What's Next</h2>
+<p><strong>Part 3 — Easy</strong> drills the first four patterns until automatic (Two Sum, Contains Duplicate, Valid Anagram, Happy Number, Intersection, First Unique Char). <strong>Part 4 — Medium</strong> is the interview core where Pattern 5 shines (Subarray Sum Equals K, Longest Consecutive Sequence, Group Anagrams, Top-K Frequent, sliding-window + map). <strong>Part 5 — Hard</strong> combines hashing with other structures (LRU/LFU Cache, Minimum Window Substring, Subarrays with K Distinct) and covers rolling hashes and the competitive anti-hash defense.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/hashing-guide/part2.html">Mark as read</button></div>
+<nav class="band pn"><a href="part1.html"><span>Previous</span>Hashing &amp; Hash Maps — Part 1: Foundations</a><a href="part3.html"><span>Next</span>Hashing &amp; Hash Maps — Part 3: Easy Problems</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tries (Prefix Trees) — Part 3: Easy Problems</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Tries</p><h1>Tries (Prefix Trees) — Part 3: Easy Problems</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/tries-guide/part-03"</p>
+<hr>
+<h1 id="tries-prefix-trees-part-3-easy-problems">Tries (Prefix Trees) — Part 3: Easy Problems</h1>
+<blockquote>
+<p>Seven warmups to make the templates automatic. Series format: <strong>Core Insight</strong>, commented C++, a trace, complexity. Chapters: <strong>the core trie</strong> (1–2), <strong>prefix utilities</strong> (3–4), <strong>dictionary roots</strong> (5–7). Build the node, walk the path, store a payload — until it's muscle memory.</p>
+</blockquote>
+<hr>
+<h2 id="chapter-a-building-the-core-trie">Chapter A — Building the Core Trie</h2>
+<h3 id="a1-implement-trie-insert-search-startswith">A1. Implement Trie (Insert / Search / StartsWith) ★</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/implement-trie-prefix-tree/">LC 208 — Implement Trie (Prefix Tree)</a></p>
+<p><em>Build a trie supporting <code>insert</code>, <code>search</code> (exact word), and <code>startsWith</code> (prefix exists).</em></p>
+<p><strong>Core Insight.</strong> Three walks down a tree of <code>[26]</code>-children nodes. Insert creates missing nodes and marks <code>isEnd</code>; search demands <code>isEnd</code> at the end; startsWith just demands arrival.</p>
+<pre><code class="language-cpp">class Trie {
+    struct Node { Node* next[26] = {nullptr}; bool isEnd = false; };
+    Node* root = new Node();
+    Node* walk(const string&amp; s) {
+        Node* cur = root;
+        for (char c : s) {
+            if (!cur-&gt;next[c - 'a']) return nullptr;
+            cur = cur-&gt;next[c - 'a'];
+        }
+        return cur;
+    }
+public:
+    void insert(string word) {
+        Node* cur = root;
+        for (char c : word) {
+            if (!cur-&gt;next[c - 'a']) cur-&gt;next[c - 'a'] = new Node();
+            cur = cur-&gt;next[c - 'a'];
+        }
+        cur-&gt;isEnd = true;
+    }
+    bool search(string word)      { Node* n = walk(word);   return n &amp;&amp; n-&gt;isEnd; }
+    bool startsWith(string prefix){ return walk(prefix) != nullptr; }
+};
+</code></pre>
+<p><strong>Trace</strong> insert "app","apple"; <code>search("app")</code>→ path exists, <code>isEnd</code> true → true; <code>search("ap")</code>→ exists but <code>isEnd</code> false → false; <code>startsWith("ap")</code>→ exists → true.</p>
+<p><strong>Complexity.</strong> O(L) per op, O(N·L) space. <em>The foundational template. The <code>walk</code> helper shared by search/startsWith is the clean structure to internalize.</em></p>
+<hr>
+<h3 id="a2-implement-trie-ii-with-counts">A2. Implement Trie II (with counts)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/implement-trie-ii-prefix-tree/">LC 1804 — Implement Trie II (Prefix Tree)</a></p>
+<p><em>Also support <code>countWordsEqualTo(word)</code> and <code>countWordsStartingWith(prefix)</code>, plus <code>erase</code>.</em></p>
+<p><strong>Core Insight.</strong> Replace the boolean <code>isEnd</code> with two integers: <code>wordCount</code> (exact multiplicity, bumped at the final node) and <code>prefixCount</code> (passers-by, bumped at every node on insert). Both queries become a single walk; <code>erase</code> decrements along the path.</p>
+<pre><code class="language-cpp">class Trie {
+    struct Node { Node* next[26] = {nullptr}; int word = 0, pref = 0; };
+    Node* root = new Node();
+    Node* walk(const string&amp; s){ Node* c=root; for(char ch:s){ if(!c-&gt;next[ch-'a']) return nullptr; c=c-&gt;next[ch-'a']; } return c; }
+public:
+    void insert(string w){
+        Node* c = root;
+        for (char ch : w){ if(!c-&gt;next[ch-'a']) c-&gt;next[ch-'a']=new Node(); c=c-&gt;next[ch-'a']; c-&gt;pref++; }
+        c-&gt;word++;
+    }
+    int countWordsEqualTo(string w){ Node* n=walk(w); return n? n-&gt;word:0; }
+    int countWordsStartingWith(string p){ Node* n=walk(p); return n? n-&gt;pref:0; }
+    void erase(string w){
+        Node* c = root;
+        for (char ch : w){ c=c-&gt;next[ch-'a']; c-&gt;pref--; }   // assumes w was inserted
+        c-&gt;word--;
+    }
+};
+</code></pre>
+<p><strong>Complexity.</strong> O(L) every op, O(N·L) space. <em>Counts at nodes turn the trie into a multiset/map. <code>prefixCount</code> is the O(L) answer to "how many start with P" that a hash set can't give without scanning.</em></p>
+<hr>
+<h2 id="chapter-b-prefix-utilities">Chapter B — Prefix Utilities</h2>
+<h3 id="b1-longest-common-prefix">B1. Longest Common Prefix</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/longest-common-prefix/">LC 14 — Longest Common Prefix</a></p>
+<p><em>Longest common prefix of an array of strings. <code>["flower","flow","flight"] -&gt; "fl"</code>.</em></p>
+<p><strong>Core Insight.</strong> Insert all words; walk from the root <strong>while there's exactly one child and the node isn't a word end</strong> — that single chain is the shared prefix. (A trie is overkill versus vertical scanning here, but it's a clean illustration and the right tool if you'll query many prefixes.)</p>
+<pre><code class="language-cpp">string longestCommonPrefix(vector&lt;string&gt;&amp; strs) {
+    if (strs.empty()) return &quot;&quot;;
+    Trie t; for (auto&amp; s : strs) t.insert(s);
+    string pref; Node* cur = t.root();
+    while (true) {
+        int childCount = 0, only = -1;
+        for (int i = 0; i &lt; 26; ++i) if (cur-&gt;next[i]) { childCount++; only = i; }
+        if (childCount != 1 || cur-&gt;isEnd) break;   // branch point or a word ends -&gt; stop
+        pref += ('a' + only);
+        cur = cur-&gt;next[only];
+    }
+    return pref;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(total chars) build, O(L) walk. <em>Stop at the first branch (≥2 children) or word-end — that's where strings diverge. Note: for a one-shot LCP, vertical char-by-char scan is simpler and O(1) space; mention you'd use the trie only for repeated queries.</em></p>
+<hr>
+<h3 id="b2-map-sum-pairs">B2. Map Sum Pairs</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/map-sum-pairs/">LC 677 — Map Sum Pairs</a></p>
+<p><em><code>insert(key, val)</code> (overwrite on repeat); <code>sum(prefix)</code> = total of values of all keys with that prefix.</em></p>
+<p><strong>Core Insight.</strong> Trie-as-map. Store each key's <code>val</code> at its end node; to answer <code>sum(prefix)</code>, walk to the prefix node and <strong>DFS the subtree summing all stored vals.</strong> (Or maintain a delta-propagated running sum per node for O(L) queries.)</p>
+<pre><code class="language-cpp">class MapSum {
+    struct Node { Node* next[26]={nullptr}; int val=0; bool isEnd=false; };
+    Node* root = new Node();
+    int dfs(Node* n){ if(!n) return 0; int s = n-&gt;isEnd ? n-&gt;val : 0;
+                      for(int i=0;i&lt;26;++i) s += dfs(n-&gt;next[i]); return s; }
+public:
+    void insert(string key, int val){
+        Node* c=root; for(char ch:key){ if(!c-&gt;next[ch-'a']) c-&gt;next[ch-'a']=new Node(); c=c-&gt;next[ch-'a']; }
+        c-&gt;val = val; c-&gt;isEnd = true;          // overwrite semantics
+    }
+    int sum(string prefix){
+        Node* c=root; for(char ch:prefix){ if(!c-&gt;next[ch-'a']) return 0; c=c-&gt;next[ch-'a']; }
+        return dfs(c);                          // sum the whole subtree
+    }
+};
+</code></pre>
+<p><strong>Complexity.</strong> insert O(L); sum O(L + subtree). <em>The subtree-DFS-sum is the "aggregate over a prefix" move. The O(L) alternative (propagate <code>val − oldVal</code> to every node on insert) is worth mentioning as the optimization.</em></p>
+<hr>
+<h2 id="chapter-c-dictionary-roots-building-words">Chapter C — Dictionary Roots &amp; Building Words</h2>
+<h3 id="c1-replace-words">C1. Replace Words</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/replace-words/">LC 648 — Replace Words</a></p>
+<p><em>Given a dictionary of roots, replace each word in a sentence by the </em><em>shortest root</em><em> that is its prefix. <code>roots=["cat","bat","rat"], "the cattle was rattled" -&gt; "the cat was rat"</code>.</em></p>
+<p><strong>Core Insight.</strong> Build a trie of roots. For each word, walk it and <strong>stop at the first node marked <code>isEnd</code></strong> — that's the shortest matching root. If you reach a missing node first, no root applies; keep the word.</p>
+<pre><code class="language-cpp">string replaceWords(vector&lt;string&gt;&amp; dict, string sentence) {
+    Trie t; for (auto&amp; r : dict) t.insert(r);
+    stringstream ss(sentence); string w, out;
+    while (ss &gt;&gt; w) {
+        string root; Node* cur = t.root();
+        for (char c : w) {
+            if (!cur-&gt;next[c-'a'] || cur-&gt;isEnd) break;   // missing path, or a root ended
+            root += c; cur = cur-&gt;next[c-'a'];
+        }
+        if (cur &amp;&amp; cur-&gt;isEnd) out += (out.empty()? &quot;&quot;:&quot; &quot;) + root;  // shortest root found
+        else                   out += (out.empty()? &quot;&quot;:&quot; &quot;) + w;     // no root -&gt; original
+    }
+    return out;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(total chars) time, O(dict chars) space. <em>"Stop at the first <code>isEnd</code>" gives the </em><em>shortest</em><em> prefix root — exactly the longest-prefix-match capability hash sets lack.</em></p>
+<hr>
+<h3 id="c2-longest-word-in-dictionary">C2. Longest Word in Dictionary</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/longest-word-in-dictionary/">LC 720 — Longest Word in Dictionary</a></p>
+<p><em>Longest word buildable one character at a time, where every prefix is also a word. Ties → lexicographically smallest. <code>["a","banana","app","appl","ap","apply","apple"] -&gt; "apple"</code>.</em></p>
+<p><strong>Core Insight.</strong> Insert all words. <strong>DFS only through nodes that are themselves word-ends</strong> — that enforces "every prefix is a word." Track the longest (lex-smallest on ties); iterating children <code>0→25</code> gives lexicographic order for free.</p>
+<pre><code class="language-cpp">string longestWord(vector&lt;string&gt;&amp; words) {
+    Trie t; for (auto&amp; w : words) t.insert(w);
+    string best, path;
+    function&lt;void(Node*)&gt; dfs = [&amp;](Node* node){
+        for (int i = 0; i &lt; 26; ++i) {
+            Node* ch = node-&gt;next[i];
+            if (ch &amp;&amp; ch-&gt;isEnd) {                 // can only extend through real words
+                path.push_back('a' + i);
+                if (path.size() &gt; best.size()) best = path;   // longer wins; ties keep earliest (lex)
+                dfs(ch);
+                path.pop_back();
+            }
+        }
+    };
+    dfs(t.root());
+    return best;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(total chars) time/space. <em>The "only descend through <code>isEnd</code> nodes" constraint is the elegant encoding of "every prefix must be a word." Sorted child iteration handles the lexicographic tie-break automatically.</em></p>
+<hr>
+<h2 id="pattern-recap">Pattern recap</h2>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Pattern</th>
+<th>Key idea</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Implement Trie I</td>
+<td>core insert/search/startsWith</td>
+<td><code>isEnd</code> distinguishes word/prefix</td>
+</tr>
+<tr>
+<td>Implement Trie II</td>
+<td>counts at nodes</td>
+<td><code>wordCount</code> + <code>prefixCount</code></td>
+</tr>
+<tr>
+<td>Longest Common Prefix</td>
+<td>walk to first branch</td>
+<td>single-child chain</td>
+</tr>
+<tr>
+<td>Map Sum Pairs</td>
+<td>trie-as-map + subtree DFS</td>
+<td>aggregate over a prefix</td>
+</tr>
+<tr>
+<td>Replace Words</td>
+<td>longest-prefix match</td>
+<td>stop at first <code>isEnd</code></td>
+</tr>
+<tr>
+<td>Longest Word in Dictionary</td>
+<td>DFS through <code>isEnd</code> only</td>
+<td>sorted children = lex order</td>
+</tr>
+</tbody>
+</table>
+<p>Write the core trie (A1) blind in under three minutes before moving on — everything in Parts 4–5 builds on it.</p>
+<h2 id="whats-next">What's Next</h2>
+<p><strong>Part 4 — Medium</strong> is the interview core: <strong>Add and Search Words</strong> (the <code>.</code> wildcard → branching DFS), <strong>Word Search II</strong> (trie + grid backtracking, the crown jewel), <strong>Search Suggestions System</strong> (autocomplete, top-3 lexicographic), and <strong>Maximum XOR of Two Numbers</strong> (the binary trie). The templates from Parts 2–3 now combine with backtracking and bit manipulation.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/tries-guide/part3.html">Mark as read</button></div>
+<nav class="band pn"><a href="part2.html"><span>Previous</span>Tries (Prefix Trees) — Part 2: Core Techniques</a><a href="part4.html"><span>Next</span>Tries (Prefix Trees) — Part 4: Medium Problems (The Interview Core)</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

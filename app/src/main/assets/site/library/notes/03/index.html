@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3. System Design Framework</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design notes / Volume 1</p><h1>3. System Design Framework</h1></header>
+<main class="band doc"><h2 id="introduction">Introduction</h2>
+<p>System design interviews are a key part of the hiring process, simulating real-life problem-solving scenarios. These interviews evaluate not just technical skills but also collaboration, communication, and the ability to handle ambiguous requirements.</p>
+<p>This chapter introduces a <strong>4-step framework</strong> for navigating system design interviews effectively.</p>
+<hr>
+<h2 id="step-1-understand-the-problem-and-establish-design-scope">Step 1: Understand the Problem and Establish Design Scope</h2>
+<h3 id="key-objectives">Key Objectives</h3>
+<ul>
+<li>Clarify requirements and assumptions.</li>
+<li>Avoid jumping into solutions prematurely.</li>
+<li>Showcase critical thinking by asking good questions.</li>
+</ul>
+<h3 id="approach">Approach</h3>
+<ul>
+<li>
+<p><strong>Ask Clarifying Questions:</strong></p>
+<ul>
+<li>What are the most important features?</li>
+<li>What scale does the system need to handle?</li>
+<li>Are we building for web, mobile, or both?</li>
+<li>Are there existing technologies or constraints?</li>
+</ul>
+</li>
+<li>
+<p><strong>Document Assumptions:</strong> Write assumptions on a whiteboard or paper for reference.</p>
+</li>
+</ul>
+<h3 id="example">Example</h3>
+<p><strong>Problem:</strong> Design a news feed system.<br>
+<strong>Questions:</strong></p>
+<ul>
+<li>Is it a mobile app, web app, or both?</li>
+<li>How many friends can a user have?</li>
+<li>Should the feed include images and videos?</li>
+<li>Is the feed sorted by reverse chronological order?</li>
+</ul>
+<hr>
+<h2 id="step-2-propose-high-level-design-and-get-buy-in">Step 2: Propose High-Level Design and Get Buy-In</h2>
+<h3 id="key-objectives_1">Key Objectives</h3>
+<ul>
+<li>Develop a high-level architecture.</li>
+<li>Collaborate with the interviewer to refine the design.</li>
+</ul>
+<h3 id="approach_1">Approach</h3>
+<ul>
+<li>
+<p><strong>Draft a Blueprint:</strong></p>
+<ul>
+<li>Use box diagrams for key components (e.g., clients, APIs, databases, caches, CDNs).</li>
+<li>Treat the interviewer as a teammate to refine the design.</li>
+</ul>
+</li>
+<li>
+<p><strong>Perform Back-of-the-Envelope Calculations:</strong></p>
+<ul>
+<li>Ensure the design can handle the scale constraints.</li>
+</ul>
+</li>
+<li>
+<p><strong>Walk Through Use Cases:</strong> Identify edge cases and validate design assumptions.</p>
+</li>
+</ul>
+<h3 id="example_1">Example</h3>
+<p>For a news feed system, divide the design into:</p>
+<ol>
+<li><strong>Feed Publishing Flow:</strong> Writing posts into databases and populating friends' feeds.</li>
+<li><strong>Feed Retrieval Flow:</strong> Aggregating and displaying friends' posts in reverse chronological order.</li>
+</ol>
+<hr>
+<h2 id="step-3-design-deep-dive">Step 3: Design Deep Dive</h2>
+<h3 id="key-objectives_2">Key Objectives</h3>
+<ul>
+<li>Dive into critical components.</li>
+<li>Showcase depth of understanding and adaptability.</li>
+</ul>
+<h3 id="approach_2">Approach</h3>
+<ul>
+<li><strong>Prioritize Key Components:</strong> Focus on areas most relevant to the problem.</li>
+<li><strong>Discuss Bottlenecks:</strong> Identify potential performance issues and propose solutions.</li>
+<li><strong>Balance Detail:</strong> Avoid over-engineering or unnecessary deep dives.</li>
+</ul>
+<h3 id="example-topics">Example Topics</h3>
+<ul>
+<li><strong>URL Shortener:</strong> Focus on hash function design.</li>
+<li><strong>Chat System:</strong> Explore latency reduction and online/offline status handling.</li>
+<li><strong>News Feed System:</strong> Examine feed publishing and retrieval processes.</li>
+</ul>
+<hr>
+<h2 id="step-4-wrap-up">Step 4: Wrap-Up</h2>
+<h3 id="key-objectives_3">Key Objectives</h3>
+<ul>
+<li>Highlight areas for improvement.</li>
+<li>Recap the design and discuss follow-ups.</li>
+</ul>
+<h3 id="approach_3">Approach</h3>
+<ul>
+<li><strong>Identify Bottlenecks:</strong> Discuss potential limitations and scaling strategies.</li>
+<li><strong>Summarize Design:</strong> Recap major design decisions and trade-offs.</li>
+<li><strong>Propose Enhancements:</strong><ul>
+<li>How to scale from 1 million to 10 million users.</li>
+<li>Error handling for server failures or network issues.</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="best-practices">Best Practices</h2>
+<h3 id="dos">Dos</h3>
+<ul>
+<li><strong>Ask Questions:</strong> Clarify ambiguities before diving into solutions.</li>
+<li><strong>Communicate:</strong> Share your thought process with the interviewer.</li>
+<li><strong>Iterate with the Interviewer:</strong> Treat them as a collaborator.</li>
+<li><strong>Show Flexibility:</strong> Suggest alternative approaches and refine your design.</li>
+<li><strong>Focus on Critical Components:</strong> Prioritize key parts of the system.</li>
+</ul>
+<h3 id="donts">Don’ts</h3>
+<ul>
+<li><strong>Avoid Premature Solutions:</strong> Don’t design before understanding the requirements.</li>
+<li><strong>Don’t Go Silent:</strong> Communicate regularly during the process.</li>
+<li><strong>Avoid Over-Engineering:</strong> Focus on practical, scalable solutions.</li>
+</ul>
+<hr>
+<h2 id="time-management">Time Management</h2>
+<h3 id="suggested-time-allocation-for-45-minute-interviews">Suggested Time Allocation (for 45-Minute Interviews):</h3>
+<ol>
+<li><strong>Understand Problem and Scope:</strong> 3–10 minutes</li>
+<li><strong>High-Level Design and Buy-In:</strong> 10–15 minutes</li>
+<li><strong>Deep Dive:</strong> 10–25 minutes</li>
+<li><strong>Wrap-Up:</strong> 3–5 minutes</li>
+</ol></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="notes/03/index.html">Mark as read</button></div>
+<nav class="band pn"><a href="../02/index.html"><span>Previous</span>2. Back Of the Envelope Estimation</a><a href="../04/index.html"><span>Next</span>4. Rate Limiter</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

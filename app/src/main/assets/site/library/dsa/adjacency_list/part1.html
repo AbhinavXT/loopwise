@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tree Mastery Guide (Adjacency List) — Part 1: Foundations</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Adjacency list</p><h1>Tree Mastery Guide (Adjacency List) — Part 1: Foundations</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/adjacency_list/part-01"</p>
+<hr>
+<h1 id="tree-mastery-guide-adjacency-list-part-1-foundations">Tree Mastery Guide (Adjacency List) — Part 1: Foundations</h1>
+<h2 id="welcome-what-this-guide-will-transform-you-into">Welcome: What This Guide Will Transform You Into</h2>
+<p>By the end of this six-part guide, you will:</p>
+<ul>
+<li><strong>Understand</strong> why competitive programming uses adjacency lists instead of pointer-based trees</li>
+<li><strong>Visualize</strong> trees as connected components where information flows up (from children) and down (from parent)</li>
+<li><strong>Parse</strong> any tree input format from stdin in under 2 minutes</li>
+<li><strong>Recognize</strong> which technique applies to new problems instantly</li>
+<li><strong>Solve</strong> 80+ carefully curated problems from CSES, Codeforces, and LeetCode</li>
+</ul>
+<p>This is not a guide you skim — it's a guide you work through with pen, paper, and IDE open.</p>
+<hr>
+<h2 id="chapter-1-why-adjacency-lists-the-fundamental-shift">Chapter 1: Why Adjacency Lists? The Fundamental Shift</h2>
+<h3 id="the-problem-with-pointer-based-trees">The Problem with Pointer-Based Trees</h3>
+<p>In LeetCode-style problems, trees are given as <code>TreeNode*</code> with explicit <code>left</code> and <code>right</code> pointers:</p>
+<pre><code class="language-cpp">struct TreeNode {
+    int val;
+    TreeNode* left;
+    TreeNode* right;
+};
+</code></pre>
+<p>This works fine for <strong>binary trees</strong> where each node has at most 2 children. But what about:</p>
+<ul>
+<li><strong>General trees</strong> where a node can have 5, 10, or 1000 children?</li>
+<li><strong>Trees with N = 200,000 nodes</strong> where you can't manually construct the structure?</li>
+<li><strong>Problems where edges have weights</strong> (distances, costs)?</li>
+<li><strong>Problems where you need to traverse from any node</strong>, not just from a fixed root?</li>
+</ul>
+<p>In competitive programming, trees are almost always given as a <strong>list of edges</strong>, and you store them in an <strong>adjacency list</strong>.</p>
+<h3 id="the-adjacency-list-your-new-best-friend">The Adjacency List: Your New Best Friend</h3>
+<p>An adjacency list is simply an array of vectors. For each node <code>u</code>, <code>adj[u]</code> contains all nodes directly connected to <code>u</code>.</p>
+<pre><code class="language-cpp">vector&lt;vector&lt;int&gt;&gt; adj(n + 1);  // adj[i] = list of neighbors of node i
+</code></pre>
+<p><strong>Visual representation:</strong></p>
+<pre><code>Tree:                    Adjacency List:
+       1                 adj[1] = {2, 3}
+      / \                adj[2] = {1, 4, 5}
+     2   3               adj[3] = {1}
+    / \                  adj[4] = {2}
+   4   5                 adj[5] = {2}
+</code></pre>
+<p>Notice that edges are <strong>bidirectional</strong> — if 1 is connected to 2, then both <code>adj[1]</code> contains 2 AND <code>adj[2]</code> contains 1.</p>
+<h3 id="why-this-representation-is-powerful">Why This Representation Is Powerful</h3>
+<ol>
+<li><strong>Works for any number of children</strong> — a node can have 0, 1, 100, or 10,000 neighbors</li>
+<li><strong>O(1) access to neighbors</strong> — iterating over <code>adj[u]</code> gives you all neighbors instantly</li>
+<li><strong>Easy to add edge weights</strong> — just use <code>vector&lt;pair&lt;int,int&gt;&gt;</code> or <code>vector&lt;tuple&lt;int,int,int&gt;&gt;</code></li>
+<li><strong>Natural for DFS/BFS</strong> — the standard traversal algorithms work directly on adjacency lists</li>
+<li><strong>Memory efficient</strong> — uses O(n + m) space where m is the number of edges (for trees, m = n-1)</li>
+</ol>
+<hr>
+<h2 id="chapter-2-reading-tree-input-from-stdin">Chapter 2: Reading Tree Input from stdin</h2>
+<h3 id="the-three-common-input-formats">The Three Common Input Formats</h3>
+<p>Almost every competitive programming tree problem uses one of these three formats. <strong>Memorize these parsing patterns</strong> — they'll save you time in every contest.</p>
+<h3 id="format-1-n-1-edges-most-common">Format 1: N-1 Edges (Most Common)</h3>
+<p>The input gives you <code>n</code> (number of nodes), followed by <code>n-1</code> lines, each containing two integers representing an edge.</p>
+<p><strong>Example Input:</strong></p>
+<pre><code>5
+1 2
+1 3
+2 4
+2 5
+</code></pre>
+<p><strong>The tree this represents:</strong></p>
+<pre><code>       1
+      / \
+     2   3
+    / \
+   4   5
+</code></pre>
+<p><strong>Parsing Code (Memorize This!):</strong></p>
+<pre><code class="language-cpp">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    int n;
+    cin &gt;&gt; n;
+
+    // IMPORTANT: Use n+1 size for 1-indexed nodes (most problems use 1-indexing)
+    vector&lt;vector&lt;int&gt;&gt; adj(n + 1);
+
+    // Read n-1 edges
+    for (int i = 0; i &lt; n - 1; i++) {
+        int u, v;
+        cin &gt;&gt; u &gt;&gt; v;
+
+        // Add edge in BOTH directions (undirected tree)
+        adj[u].push_back(v);
+        adj[v].push_back(u);
+    }
+
+    // Now adj[i] contains all neighbors of node i
+    // Ready to solve the problem!
+
+    return 0;
+}
+</code></pre>
+<p><strong>Critical Detail</strong>: Always add the edge in <strong>both directions</strong>. Trees are undirected — if there's a path from 1 to 2, there's also a path from 2 to 1.</p>
+<h3 id="format-2-parent-array-rooted-trees">Format 2: Parent Array (Rooted Trees)</h3>
+<p>The input gives you <code>n</code>, then <code>n-1</code> integers where the i-th integer is the parent of node <code>i+1</code>. Node 1 is always the root.</p>
+<p><strong>Example Input:</strong></p>
+<pre><code>5
+1 1 2 2
+</code></pre>
+<p>This means:</p>
+<ul>
+<li>Parent of node 2 is 1</li>
+<li>Parent of node 3 is 1</li>
+<li>Parent of node 4 is 2</li>
+<li>Parent of node 5 is 2</li>
+</ul>
+<p><strong>The tree this represents:</strong></p>
+<pre><code>       1
+      / \
+     2   3
+    / \
+   4   5
+</code></pre>
+<p><strong>Parsing Code:</strong></p>
+<pre><code class="language-cpp">int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    int n;
+    cin &gt;&gt; n;
+
+    vector&lt;vector&lt;int&gt;&gt; adj(n + 1);
+
+    // Read parents for nodes 2, 3, ..., n
+    for (int i = 2; i &lt;= n; i++) {
+        int parent;
+        cin &gt;&gt; parent;
+
+        // Add edge in both directions
+        adj[parent].push_back(i);
+        adj[i].push_back(parent);
+    }
+
+    return 0;
+}
+</code></pre>
+<p><strong>CSES uses this format frequently</strong> — problems like "Subordinates" and "Company Queries" give parent arrays.</p>
+<h3 id="format-3-weighted-edges">Format 3: Weighted Edges</h3>
+<p>Each edge has a weight (distance, cost, etc.). Input is similar to Format 1 but with three integers per line.</p>
+<p><strong>Example Input:</strong></p>
+<pre><code>5
+1 2 10
+1 3 5
+2 4 3
+2 5 7
+</code></pre>
+<p><strong>Parsing Code:</strong></p>
+<pre><code class="language-cpp">int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    int n;
+    cin &gt;&gt; n;
+
+    // Store pairs: {neighbor, weight}
+    vector&lt;vector&lt;pair&lt;int, int&gt;&gt;&gt; adj(n + 1);
+
+    for (int i = 0; i &lt; n - 1; i++) {
+        int u, v, w;
+        cin &gt;&gt; u &gt;&gt; v &gt;&gt; w;
+
+        adj[u].push_back({v, w});
+        adj[v].push_back({u, w});
+    }
+
+    // To access neighbors of node u:
+    for (auto [neighbor, weight] : adj[u]) {
+        // neighbor is the connected node
+        // weight is the edge weight
+    }
+
+    return 0;
+}
+</code></pre>
+<h3 id="quick-reference-the-three-patterns">Quick Reference: The Three Patterns</h3>
+<pre><code class="language-cpp">// Pattern 1: Unweighted edges (n-1 lines of &quot;u v&quot;)
+for (int i = 0; i &lt; n - 1; i++) {
+    int u, v; cin &gt;&gt; u &gt;&gt; v;
+    adj[u].push_back(v);
+    adj[v].push_back(u);
+}
+
+// Pattern 2: Parent array (n-1 integers)
+for (int i = 2; i &lt;= n; i++) {
+    int p; cin &gt;&gt; p;
+    adj[p].push_back(i);
+    adj[i].push_back(p);
+}
+
+// Pattern 3: Weighted edges (n-1 lines of &quot;u v w&quot;)
+for (int i = 0; i &lt; n - 1; i++) {
+    int u, v, w; cin &gt;&gt; u &gt;&gt; v &gt;&gt; w;
+    adj[u].push_back({v, w});
+    adj[v].push_back({u, w});
+}
+</code></pre>
+<hr>
+<h2 id="chapter-3-the-fundamental-dfs-template">Chapter 3: The Fundamental DFS Template</h2>
+<h3 id="why-dfs-is-the-foundation-of-everything">Why DFS Is the Foundation of Everything</h3>
+<p>Almost every tree algorithm is built on DFS (Depth-First Search). Understanding DFS deeply is the single most important skill for tree problems.</p>
+<p><strong>The key insight</strong>: In a tree, there's exactly one simple path between any two nodes. This means:</p>
+<ul>
+<li>We don't need a <code>visited</code> array</li>
+<li>We just need to avoid going back to the parent</li>
+<li>This is cleaner and faster than graph DFS</li>
+</ul>
+<h3 id="the-basic-dfs-template">The Basic DFS Template</h3>
+<pre><code class="language-cpp">vector&lt;vector&lt;int&gt;&gt; adj;
+
+void dfs(int node, int parent) {
+    // Process current node here (if needed)
+
+    for (int child : adj[node]) {
+        if (child != parent) {  // Don't go back to parent!
+            dfs(child, node);
+        }
+    }
+}
+
+// Call from main:
+dfs(1, -1);  // Start at node 1, no parent (use -1 or 0)
+</code></pre>
+<p><strong>Why <code>child != parent</code> instead of a visited array?</strong></p>
+<p>In a tree, each node has exactly one parent. By passing the parent and skipping it, we naturally:</p>
+<ol>
+<li>Never revisit the parent (no going backwards)</li>
+<li>Visit each other neighbor exactly once (they're all children)</li>
+<li>Avoid the overhead of a visited array</li>
+</ol>
+<p><strong>Visual trace for our example tree:</strong></p>
+<pre><code>       1
+      / \
+     2   3
+    / \
+   4   5
+
+dfs(1, -1):                          // Start at root
+    adj[1] = {2, 3}
+
+    child = 2: (2 != -1) ✓
+        dfs(2, 1):                   // Go to node 2
+            adj[2] = {1, 4, 5}
+
+            child = 1: (1 == 1) ✗    // Skip! This is the parent
+
+            child = 4: (4 != 1) ✓
+                dfs(4, 2):           // Go to node 4
+                    adj[4] = {2}
+                    child = 2: (2 == 2) ✗  // Skip parent
+                    // No more children, return
+
+            child = 5: (5 != 1) ✓
+                dfs(5, 2):           // Go to node 5
+                    adj[5] = {2}
+                    child = 2: (2 == 2) ✗  // Skip parent
+                    // No more children, return
+
+    child = 3: (3 != -1) ✓
+        dfs(3, 1):                   // Go to node 3
+            adj[3] = {1}
+            child = 1: (1 == 1) ✗    // Skip parent
+            // No more children, return
+</code></pre>
+<h3 id="the-call-stack-whats-really-happening">The Call Stack: What's Really Happening</h3>
+<p>Let's visualize the call stack as DFS runs:</p>
+<pre><code>Step 1: dfs(1, -1) called
++------------------+
+| dfs(1, -1)       |  ← Current
+| node=1, parent=-1|
++------------------+
+
+Step 2: dfs(2, 1) called
++------------------+
+| dfs(2, 1)        |  ← Current
+| node=2, parent=1 |
++------------------+
+| dfs(1, -1)       |  ← Waiting
++------------------+
+
+Step 3: dfs(4, 2) called
++------------------+
+| dfs(4, 2)        |  ← Current
+| node=4, parent=2 |
++------------------+
+| dfs(2, 1)        |
++------------------+
+| dfs(1, -1)       |
++------------------+
+
+Step 4: dfs(4, 2) returns (no children)
++------------------+
+| dfs(2, 1)        |  ← Back here
++------------------+
+| dfs(1, -1)       |
++------------------+
+
+Step 5: dfs(5, 2) called
++------------------+
+| dfs(5, 2)        |  ← Current
+| node=5, parent=2 |
++------------------+
+| dfs(2, 1)        |
++------------------+
+| dfs(1, -1)       |
++------------------+
+
+... and so on
+</code></pre>
+<p><strong>Key observation</strong>: The maximum stack depth equals the height of the tree. For a balanced tree this is O(log n), for a skewed tree it's O(n).</p>
+<hr>
+<h2 id="chapter-4-computing-subtree-sizes-your-first-real-algorithm">Chapter 4: Computing Subtree Sizes — Your First Real Algorithm</h2>
+<h3 id="the-problem">The Problem</h3>
+<p>Given a tree with n nodes, compute the size of the subtree rooted at each node.</p>
+<p><strong>Example:</strong></p>
+<pre><code>       1
+      / \
+     2   3
+    / \
+   4   5
+
+Subtree sizes:
+- subtree_size[1] = 5 (contains 1, 2, 3, 4, 5)
+- subtree_size[2] = 3 (contains 2, 4, 5)
+- subtree_size[3] = 1 (contains only 3)
+- subtree_size[4] = 1 (contains only 4)
+- subtree_size[5] = 1 (contains only 5)
+</code></pre>
+<h3 id="the-key-insight-bottom-up-computation">The Key Insight: Bottom-Up Computation</h3>
+<p>A node's subtree size = 1 (itself) + sum of all children's subtree sizes.</p>
+<p>This is <strong>postorder</strong> computation — we need children's values before we can compute the parent's value.</p>
+<h3 id="the-solution">The Solution</h3>
+<pre><code class="language-cpp">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+vector&lt;vector&lt;int&gt;&gt; adj;
+vector&lt;int&gt; subtree_size;
+
+void dfs(int node, int parent) {
+    subtree_size[node] = 1;  // Count this node itself
+
+    for (int child : adj[node]) {
+        if (child != parent) {
+            dfs(child, node);  // Compute child's subtree first
+            subtree_size[node] += subtree_size[child];  // Add child's subtree
+        }
+    }
+}
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    int n;
+    cin &gt;&gt; n;
+
+    adj.resize(n + 1);
+    subtree_size.resize(n + 1);
+
+    for (int i = 0; i &lt; n - 1; i++) {
+        int u, v;
+        cin &gt;&gt; u &gt;&gt; v;
+        adj[u].push_back(v);
+        adj[v].push_back(u);
+    }
+
+    dfs(1, -1);  // Root the tree at node 1
+
+    for (int i = 1; i &lt;= n; i++) {
+        cout &lt;&lt; &quot;subtree_size[&quot; &lt;&lt; i &lt;&lt; &quot;] = &quot; &lt;&lt; subtree_size[i] &lt;&lt; &quot;\n&quot;;
+    }
+
+    return 0;
+}
+</code></pre>
+<h3 id="detailed-trace">Detailed Trace</h3>
+<pre><code>       1
+      / \
+     2   3
+    / \
+   4   5
+
+dfs(1, -1):
+    subtree_size[1] = 1
+
+    Process child 2:
+        dfs(2, 1):
+            subtree_size[2] = 1
+
+            Process child 4:
+                dfs(4, 2):
+                    subtree_size[4] = 1
+                    No children (1 is parent)
+                    Return
+                subtree_size[2] += subtree_size[4] → 1 + 1 = 2
+
+            Process child 5:
+                dfs(5, 2):
+                    subtree_size[5] = 1
+                    No children (2 is parent)
+                    Return
+                subtree_size[2] += subtree_size[5] → 2 + 1 = 3
+
+            Return
+        subtree_size[1] += subtree_size[2] → 1 + 3 = 4
+
+    Process child 3:
+        dfs(3, 1):
+            subtree_size[3] = 1
+            No children (1 is parent)
+            Return
+        subtree_size[1] += subtree_size[3] → 4 + 1 = 5
+
+    Return
+
+Final: subtree_size = [_, 5, 3, 1, 1, 1]  (index 0 unused)
+</code></pre>
+<h3 id="cses-problem-subordinates">CSES Problem: Subordinates</h3>
+<p>This is exactly the "Subordinates" problem on CSES (Task 1674). The problem says:</p>
+<ul>
+<li>You have a company with n employees numbered 1 to n</li>
+<li>Employee 1 is the boss (root)</li>
+<li>Each employee except 1 has a direct boss (parent)</li>
+<li>For each employee, count how many subordinates they have</li>
+</ul>
+<p><strong>The answer</strong>: <code>subordinates[i] = subtree_size[i] - 1</code> (don't count themselves)</p>
+<pre><code class="language-cpp">// Solution for CSES Subordinates
+#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+vector&lt;vector&lt;int&gt;&gt; adj;
+vector&lt;int&gt; sub;  // subordinates count
+
+void dfs(int u, int parent) {
+    sub[u] = 0;  // Start with 0 subordinates
+
+    for (int v : adj[u]) {
+        if (v != parent) {
+            dfs(v, u);
+            sub[u] += sub[v] + 1;  // v and all v's subordinates
+        }
+    }
+}
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    int n;
+    cin &gt;&gt; n;
+
+    adj.resize(n + 1);
+    sub.resize(n + 1);
+
+    // Input is parent array: boss of employee 2, 3, ..., n
+    for (int i = 2; i &lt;= n; i++) {
+        int boss;
+        cin &gt;&gt; boss;
+        adj[boss].push_back(i);
+        adj[i].push_back(boss);
+    }
+
+    dfs(1, -1);
+
+    for (int i = 1; i &lt;= n; i++) {
+        cout &lt;&lt; sub[i] &lt;&lt; &quot; \n&quot;[i == n];
+    }
+
+    return 0;
+}
+</code></pre>
+<hr>
+<h2 id="chapter-5-computing-depths-top-down-information-flow">Chapter 5: Computing Depths — Top-Down Information Flow</h2>
+<h3 id="the-problem_1">The Problem</h3>
+<p>Compute the depth of each node (distance from root).</p>
+<p><strong>Example:</strong></p>
+<pre><code>       1        depth 0
+      / \
+     2   3      depth 1
+    / \
+   4   5        depth 2
+</code></pre>
+<h3 id="the-key-insight-top-down-computation">The Key Insight: Top-Down Computation</h3>
+<p>Unlike subtree size (which flows bottom-up), depth flows <strong>top-down</strong> — a node's depth = parent's depth + 1.</p>
+<h3 id="the-solution_1">The Solution</h3>
+<pre><code class="language-cpp">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+vector&lt;vector&lt;int&gt;&gt; adj;
+vector&lt;int&gt; depth;
+
+void dfs(int node, int parent, int d) {
+    depth[node] = d;  // Store current depth
+
+    for (int child : adj[node]) {
+        if (child != parent) {
+            dfs(child, node, d + 1);  // Children are one level deeper
+        }
+    }
+}
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    int n;
+    cin &gt;&gt; n;
+
+    adj.resize(n + 1);
+    depth.resize(n + 1);
+
+    for (int i = 0; i &lt; n - 1; i++) {
+        int u, v;
+        cin &gt;&gt; u &gt;&gt; v;
+        adj[u].push_back(v);
+        adj[v].push_back(u);
+    }
+
+    dfs(1, -1, 0);  // Root has depth 0
+
+    for (int i = 1; i &lt;= n; i++) {
+        cout &lt;&lt; &quot;depth[&quot; &lt;&lt; i &lt;&lt; &quot;] = &quot; &lt;&lt; depth[i] &lt;&lt; &quot;\n&quot;;
+    }
+
+    return 0;
+}
+</code></pre>
+<h3 id="detailed-trace_1">Detailed Trace</h3>
+<pre><code>       1
+      / \
+     2   3
+    / \
+   4   5
+
+dfs(1, -1, 0):
+    depth[1] = 0
+
+    Process child 2:
+        dfs(2, 1, 1):
+            depth[2] = 1
+
+            Process child 4:
+                dfs(4, 2, 2):
+                    depth[4] = 2
+                    Return
+
+            Process child 5:
+                dfs(5, 2, 2):
+                    depth[5] = 2
+                    Return
+            Return
+
+    Process child 3:
+        dfs(3, 1, 1):
+            depth[3] = 1
+            Return
+
+    Return
+
+Final: depth = [_, 0, 1, 1, 2, 2]
+</code></pre>
+<h3 id="the-two-information-flow-patterns">The Two Information Flow Patterns</h3>
+<table>
+<thead>
+<tr>
+<th>Pattern</th>
+<th>Direction</th>
+<th>When to Use</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Bottom-Up</strong></td>
+<td>Children → Parent</td>
+<td>Need info from descendants first</td>
+<td>Subtree size, subtree sum, height</td>
+</tr>
+<tr>
+<td><strong>Top-Down</strong></td>
+<td>Parent → Children</td>
+<td>Need info from ancestors first</td>
+<td>Depth, path from root, ancestor values</td>
+</tr>
+</tbody>
+</table>
+<p>Many problems combine both! You might compute something bottom-up, then use it in a top-down pass.</p>
+<hr>
+<h2 id="chapter-6-tree-height-and-diameter">Chapter 6: Tree Height and Diameter</h2>
+<h3 id="computing-height">Computing Height</h3>
+<p>The <strong>height</strong> of a node is the longest path from that node to any leaf in its subtree.</p>
+<pre><code class="language-cpp">vector&lt;vector&lt;int&gt;&gt; adj;
+vector&lt;int&gt; height;  // height[i] = longest path from i to a leaf below
+
+void dfs(int node, int parent) {
+    height[node] = 0;  // Leaves have height 0
+
+    for (int child : adj[node]) {
+        if (child != parent) {
+            dfs(child, node);
+            height[node] = max(height[node], height[child] + 1);
+        }
+    }
+}
+</code></pre>
+<p><strong>Trace:</strong></p>
+<pre><code>       1
+      / \
+     2   3
+    / \
+   4   5
+
+dfs(4, 2): height[4] = 0 (leaf)
+dfs(5, 2): height[5] = 0 (leaf)
+dfs(2, 1): height[2] = max(0, 0+1, 0+1) = 1
+dfs(3, 1): height[3] = 0 (leaf)
+dfs(1, -1): height[1] = max(0, 1+1, 0+1) = 2
+</code></pre>
+<h3 id="tree-diameter-the-longest-path">Tree Diameter: The Longest Path</h3>
+<p>The <strong>diameter</strong> of a tree is the longest path between any two nodes.</p>
+<p><strong>Key insight</strong>: The longest path either:</p>
+<ol>
+<li>Passes through the current node (uses paths in both subtrees), OR</li>
+<li>Is entirely contained in one subtree</li>
+</ol>
+<pre><code class="language-cpp">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+vector&lt;vector&lt;int&gt;&gt; adj;
+int diameter = 0;
+
+// Returns the height of the subtree rooted at node
+int dfs(int node, int parent) {
+    int maxHeight = 0;      // Longest path going down
+    int secondMax = 0;       // Second longest path going down
+
+    for (int child : adj[node]) {
+        if (child != parent) {
+            int childHeight = dfs(child, node) + 1;
+
+            if (childHeight &gt; maxHeight) {
+                secondMax = maxHeight;
+                maxHeight = childHeight;
+            } else if (childHeight &gt; secondMax) {
+                secondMax = childHeight;
+            }
+        }
+    }
+
+    // Path through this node uses both longest paths
+    diameter = max(diameter, maxHeight + secondMax);
+
+    return maxHeight;  // Return just the longest for parent's use
+}
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    int n;
+    cin &gt;&gt; n;
+
+    adj.resize(n + 1);
+
+    for (int i = 0; i &lt; n - 1; i++) {
+        int u, v;
+        cin &gt;&gt; u &gt;&gt; v;
+        adj[u].push_back(v);
+        adj[v].push_back(u);
+    }
+
+    dfs(1, -1);
+
+    cout &lt;&lt; diameter &lt;&lt; &quot;\n&quot;;
+
+    return 0;
+}
+</code></pre>
+<h3 id="visual-understanding-of-diameter">Visual Understanding of Diameter</h3>
+<pre><code>          1
+         /|\
+        2 3 4
+       /|   |
+      5 6   7
+      |
+      8
+
+For node 2:
+- Path down through 5: length 2 (2→5→8)
+- Path down through 6: length 1 (2→6)
+- Path through node 2: 2 + 1 = 3 (8→5→2→6)
+
+But the actual diameter might be elsewhere!
+For node 1:
+- Path down through 2: length 3 (1→2→5→8)
+- Path down through 4: length 2 (1→4→7)
+- Path through node 1: 3 + 2 = 5 (8→5→2→1→4→7)
+
+Diameter = 5
+</code></pre>
+<p>This is CSES problem "Tree Diameter" (Task 1131).</p>
+<hr>
+<h2 id="chapter-7-practice-problems-for-part-1">Chapter 7: Practice Problems for Part 1</h2>
+<h3 id="conceptual-exercises">Conceptual Exercises</h3>
+<p>Before coding, make sure you can answer these:</p>
+<ol>
+<li>Why do we use <code>child != parent</code> instead of a visited array for trees?</li>
+<li>What's the maximum recursion depth for a tree with n nodes? When does this happen?</li>
+<li>For the tree below, trace subtree_size computation by hand:
+   <code>1
+        / | \
+       2  3  4
+      /|     |
+     5 6     7</code></li>
+<li>Explain why subtree_size is "bottom-up" and depth is "top-down"</li>
+<li>For the tree above, what is the diameter? Trace the computation.</li>
+</ol>
+<h3 id="coding-exercises-complete-these-before-part-2">Coding Exercises (Complete These Before Part 2)</h3>
+<p><strong>Exercise 1: Sum of All Depths</strong>
+Given a tree, compute the sum of depths of all nodes.</p>
+<pre><code class="language-cpp">// Your solution here
+// Test on the tree: 1-2, 1-3, 2-4, 2-5
+// Expected output: 0 + 1 + 1 + 2 + 2 = 6
+</code></pre>
+<p><strong>Exercise 2: Farthest Node from Root</strong>
+Find the node that is farthest from the root (node 1).</p>
+<pre><code class="language-cpp">// Your solution here
+// This is useful for finding diameter using &quot;two BFS&quot; method
+</code></pre>
+<p><strong>Exercise 3: Count Leaves</strong>
+Count how many leaf nodes (nodes with only one connection to parent) are in the tree.</p>
+<pre><code class="language-cpp">// Your solution here
+// Hint: A leaf has adj[node].size() == 1 (only connected to parent)
+// Special case: root with no children
+</code></pre>
+<h3 id="cses-problems-to-solve">CSES Problems to Solve</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Link</th>
+<th>Key Technique</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Subordinates</strong></td>
+<td>https://cses.fi/problemset/task/1674</td>
+<td>Subtree size</td>
+</tr>
+<tr>
+<td><strong>Tree Diameter</strong></td>
+<td>https://cses.fi/problemset/task/1131</td>
+<td>Height tracking</td>
+</tr>
+</tbody>
+</table>
+<p>Solve these before proceeding to Part 2!</p>
+<hr>
+<h2 id="summary-key-takeaways-from-part-1">Summary: Key Takeaways from Part 1</h2>
+<ol>
+<li><strong>Adjacency lists</strong> are the standard tree representation in competitive programming</li>
+<li><strong>Three input formats</strong> to memorize: edge list, parent array, weighted edges</li>
+<li><strong>DFS on trees</strong> uses <code>child != parent</code> instead of a visited array</li>
+<li><strong>Subtree computations</strong> flow bottom-up (postorder): compute children first</li>
+<li><strong>Ancestor computations</strong> flow top-down (preorder): pass info from parent</li>
+<li><strong>Tree diameter</strong> requires tracking two longest paths through each node</li>
+</ol>
+<hr>
+<h2 id="whats-next-in-part-2">What's Next in Part 2</h2>
+<p>Part 2 covers <strong>Core DFS Patterns and Tree DP Basics</strong>:</p>
+<ul>
+<li>Multiple values per node (returning pairs/tuples)</li>
+<li>The "global variable" pattern for tracking best answers</li>
+<li>Introduction to Tree DP with states</li>
+<li>Computing parent arrays</li>
+<li>CSES problems: Tree Matching, Tree Distances I</li>
+</ul>
+<p><strong>Proceed to Part 2 when you can solve Subordinates and Tree Diameter from CSES.</strong></p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/adjacency_list/part1.html">Mark as read</button></div>
+<nav class="band pn"><a href="../problems-index.html"><span>Previous</span>Problem Index</a><a href="part2.html"><span>Next</span>Tree Mastery Guide (Adjacency List) — Part 2: Core DFS Patterns &amp; Tree DP</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

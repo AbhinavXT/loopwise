@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1. The Complete Two Pointer Mastery Guide - 75+ Problems</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../../practice/">Practice</a><a href="../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / Pattern guides and checklists / Guides</p><h1>1. The Complete Two Pointer Mastery Guide - 75+ Problems</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: list
+tags: []</p>
+<hr>
+<p><strong>Master the two-pointer technique through this carefully curated progression of 75+ problems from LeetCode, CSES, and Codeforces.</strong> Two pointers is among the most versatile algorithmic patterns, appearing in roughly <strong>15-20% of technical interview coding problems</strong>. This guide organizes problems from foundational concepts to advanced applications, ensuring complete pattern recognition and problem-solving intuition.</p>
+<p>The technique divides into three core patterns: same-direction pointers (fast-slow), opposite-direction pointers (converging), and sliding window. Each pattern has distinct use cases and recognition signals that become automatic with practice.</p>
+<hr>
+<h2 id="part-1-same-direction-two-pointers-fast-slow-pattern">Part 1: Same direction two pointers (fast-slow pattern)</h2>
+<p>This technique uses two pointers moving in the same direction at different speeds. The classic "tortoise and hare" approach solves cycle detection, while the "read-write" variant handles in-place array modifications. <strong>Recognition signal</strong>: problems asking for cycle detection, finding middle elements, or in-place modifications preserving relative order.</p>
+<h3 id="linked-list-cycle-detection-and-traversal">Linked list cycle detection and traversal</h3>
+<p>These problems establish the foundational Floyd's algorithm and dual-pointer traversal patterns.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Concept</th>
+<th>status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><a href="https://leetcode.com/problems/middle-of-the-linked-list/">Middle of the Linked List</a></td>
+<td>LeetCode 876</td>
+<td>Easy</td>
+<td>Fast moves 2x, slow finds middle in one pass</td>
+<td>Done</td>
+</tr>
+<tr>
+<td>2</td>
+<td><a href="https://leetcode.com/problems/linked-list-cycle/">Linked List Cycle</a></td>
+<td>LeetCode 141</td>
+<td>Easy</td>
+<td>Floyd's cycle detection—determine if cycle exists</td>
+<td>Done</td>
+</tr>
+<tr>
+<td>3</td>
+<td><a href="https://leetcode.com/problems/intersection-of-two-linked-lists/">Intersection of Two Linked Lists</a></td>
+<td>LeetCode 160</td>
+<td>Easy</td>
+<td>Two pointers traverse both lists to find meeting point</td>
+<td>Done</td>
+</tr>
+<tr>
+<td>4</td>
+<td><a href="https://leetcode.com/problems/merge-two-sorted-lists/">Merge Two Sorted Lists</a></td>
+<td>LeetCode 21</td>
+<td>Easy</td>
+<td>Two pointers on sorted lists, merge in order</td>
+<td>Done</td>
+</tr>
+<tr>
+<td>5</td>
+<td><a href="https://leetcode.com/problems/palindrome-linked-list/">Palindrome Linked List</a></td>
+<td>LeetCode 234</td>
+<td>Easy</td>
+<td>Find middle, reverse second half, compare</td>
+<td>Done</td>
+</tr>
+<tr>
+<td>6</td>
+<td><a href="https://leetcode.com/problems/remove-nth-node-from-end-of-list/">Remove Nth Node From End</a></td>
+<td>LeetCode 19</td>
+<td>Medium</td>
+<td>Fast pointer leads by n nodes</td>
+<td>Done</td>
+</tr>
+<tr>
+<td>7</td>
+<td><a href="https://leetcode.com/problems/linked-list-cycle-ii/">Linked List Cycle II</a></td>
+<td>LeetCode 142</td>
+<td>Medium</td>
+<td>Find cycle start node using Floyd's algorithm</td>
+<td>Done</td>
+</tr>
+<tr>
+<td>8</td>
+<td><a href="https://leetcode.com/problems/find-the-duplicate-number/">Find the Duplicate Number</a></td>
+<td>LeetCode 287</td>
+<td>Medium</td>
+<td>Floyd's cycle detection on array indices</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Prerequisite concepts</strong>: Linked list basics, pointer manipulation, understanding that fast=2×slow creates meeting point in cycles.</p>
+<h3 id="in-place-array-modification">In-place array modification</h3>
+<p>The "read-write" pointer pattern where a slow pointer tracks the write position while a fast pointer scans ahead.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Concept</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>9</td>
+<td><a href="https://leetcode.com/problems/remove-element/">Remove Element</a></td>
+<td>LeetCode 27</td>
+<td>Easy</td>
+<td>Remove specific value, maintaining order</td>
+<td>done</td>
+</tr>
+<tr>
+<td>10</td>
+<td><a href="https://leetcode.com/problems/remove-duplicates-from-sorted-array/">Remove Duplicates from Sorted Array</a></td>
+<td>LeetCode 26</td>
+<td>Easy</td>
+<td>Slow tracks unique position, fast scans</td>
+<td></td>
+</tr>
+<tr>
+<td>11</td>
+<td><a href="https://leetcode.com/problems/move-zeroes/">Move Zeroes</a></td>
+<td>LeetCode 283</td>
+<td>Easy</td>
+<td>Move non-zeros to front preserving order</td>
+<td></td>
+</tr>
+<tr>
+<td>12</td>
+<td><a href="https://leetcode.com/problems/remove-duplicates-from-sorted-list/">Remove Duplicates from Sorted List</a></td>
+<td>LeetCode 83</td>
+<td>Easy</td>
+<td>Skip duplicate nodes in linked list</td>
+<td></td>
+</tr>
+<tr>
+<td>13</td>
+<td><a href="https://leetcode.com/problems/duplicate-zeros/">Duplicate Zeros</a></td>
+<td>LeetCode 1089</td>
+<td>Easy</td>
+<td>Shift elements to duplicate zeros in-place</td>
+<td></td>
+</tr>
+<tr>
+<td>14</td>
+<td><a href="https://leetcode.com/problems/merge-sorted-array/">Merge Sorted Array</a></td>
+<td>LeetCode 88</td>
+<td>Easy</td>
+<td>Merge two sorted arrays in-place from end</td>
+<td></td>
+</tr>
+<tr>
+<td>15</td>
+<td><a href="https://leetcode.com/problems/remove-duplicates-from-sorted-array-ii/">Remove Duplicates from Sorted Array II</a></td>
+<td>LeetCode 80</td>
+<td>Medium</td>
+<td>Allow at most 2 duplicates</td>
+<td></td>
+</tr>
+<tr>
+<td>16</td>
+<td><a href="https://leetcode.com/problems/remove-duplicates-from-sorted-list-ii/">Remove Duplicates from Sorted List II</a></td>
+<td>LeetCode 82</td>
+<td>Medium</td>
+<td>Remove all nodes with duplicate values</td>
+<td></td>
+</tr>
+<tr>
+<td>17</td>
+<td><a href="https://cses.fi/problemset/task/1084">Apartments</a></td>
+<td>CSES 1084</td>
+<td>Medium</td>
+<td>Match sorted applicants to sorted apartments</td>
+<td>Done</td>
+</tr>
+<tr>
+<td>18</td>
+<td><a href="https://codeforces.com/problemset/problem/1133/C">Balanced Team</a></td>
+<td>CF 1133C</td>
+<td>1200</td>
+<td>Maximum team where max-min skill ≤ 5</td>
+<td></td>
+</tr>
+<tr>
+<td>19</td>
+<td><a href="https://codeforces.com/problemset/problem/279/B">Books</a></td>
+<td>CF 279B</td>
+<td>1400</td>
+<td>Max consecutive books within time limit</td>
+<td>Done</td>
+</tr>
+<tr>
+<td>20</td>
+<td><a href="https://codeforces.com/problemset/problem/580/B">Kefa and Company</a></td>
+<td>CF 580B</td>
+<td>1500</td>
+<td>Subsegment where max-min &lt; d, maximize sum</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Key insight</strong>: The write pointer only advances when we find a valid element, while the read pointer examines every element.</p>
+<hr>
+<h2 id="part-2-opposite-direction-two-pointers-converging-pattern">Part 2: Opposite direction two pointers (converging pattern)</h2>
+<p>Two pointers start at opposite ends and move toward each other based on comparison logic. <strong>Recognition signal</strong>: sorted arrays, palindrome checks, finding pairs with target sum, or optimization problems where moving one boundary can only improve or maintain the solution.</p>
+<h3 id="two-sum-variants-on-sorted-data">Two sum variants on sorted data</h3>
+<p>The foundational pattern for finding pairs in sorted arrays.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Concept</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>21</td>
+<td><a href="https://leetcode.com/problems/two-sum-ii-input-array-is-sorted/">Two Sum II - Input Array Is Sorted</a></td>
+<td>LeetCode 167</td>
+<td>Medium</td>
+<td>Classic converging pointers—move left up if sum too small, right down if too large</td>
+<td>Done</td>
+</tr>
+<tr>
+<td>22</td>
+<td><a href="https://leetcode.com/problems/two-sum-iv-input-is-a-bst/">Two Sum IV - Input is a BST</a></td>
+<td>LeetCode 653</td>
+<td>Easy</td>
+<td>Two pointers on BST inorder traversal</td>
+<td></td>
+</tr>
+<tr>
+<td>23</td>
+<td><a href="https://leetcode.com/problems/sum-of-square-numbers/">Sum of Square Numbers</a></td>
+<td>LeetCode 633</td>
+<td>Medium</td>
+<td>Check if c = a² + b² exists</td>
+<td></td>
+</tr>
+<tr>
+<td>24</td>
+<td><a href="https://cses.fi/problemset/task/1640">Sum of Two Values</a></td>
+<td>CSES 1640</td>
+<td>Easy</td>
+<td>Classic two-pointer on sorted array</td>
+<td></td>
+</tr>
+<tr>
+<td>25</td>
+<td><a href="https://codeforces.com/problemset/problem/1324/D">Pair of Topics</a></td>
+<td>CF 1324D</td>
+<td>1400</td>
+<td>Transform and count pairs with positive sum</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="three-sum-and-four-sum-extensions">Three sum and four sum extensions</h3>
+<p>Building on two-sum by fixing outer elements and applying the converging pattern.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Concept</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>26</td>
+<td><a href="https://leetcode.com/problems/3sum/">3Sum</a></td>
+<td>LeetCode 15</td>
+<td>Medium</td>
+<td>Fix one element, two-pointer for remaining pair</td>
+<td>Done</td>
+</tr>
+<tr>
+<td>27</td>
+<td><a href="https://leetcode.com/problems/3sum-closest/">3Sum Closest</a></td>
+<td>LeetCode 16</td>
+<td>Medium</td>
+<td>Track closest sum while converging</td>
+<td>Done</td>
+</tr>
+<tr>
+<td>28</td>
+<td><a href="https://leetcode.com/problems/3sum-smaller/">3Sum Smaller</a></td>
+<td>LeetCode 259</td>
+<td>Medium</td>
+<td>Count triplets with sum &lt; target</td>
+<td></td>
+</tr>
+<tr>
+<td>29</td>
+<td><a href="https://leetcode.com/problems/4sum/">4Sum</a></td>
+<td>LeetCode 18</td>
+<td>Medium</td>
+<td>Two outer loops + two-pointer inner</td>
+<td>Done</td>
+</tr>
+<tr>
+<td>30</td>
+<td><a href="https://cses.fi/problemset/task/1641">Sum of Three Values</a></td>
+<td>CSES 1641</td>
+<td>Medium</td>
+<td>Fix one, two-pointer for remaining—O(n²)</td>
+<td></td>
+</tr>
+<tr>
+<td>31</td>
+<td><a href="https://cses.fi/problemset/task/1642">Sum of Four Values</a></td>
+<td>CSES 1642</td>
+<td>Hard</td>
+<td>Fix two, two-pointer for pair—O(n³)</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Pattern mastery</strong>: For k-sum problems, use (k-2) nested loops and finish with two pointers, giving O(n^(k-1)) complexity.</p>
+<h3 id="palindrome-and-string-manipulation">Palindrome and string manipulation</h3>
+<p>Converging pointers comparing or modifying characters from both ends.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Concept</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>32</td>
+<td><a href="https://leetcode.com/problems/valid-palindrome/">Valid Palindrome</a></td>
+<td>LeetCode 125</td>
+<td>Easy</td>
+<td>Skip non-alphanumeric, compare ends</td>
+<td>Done</td>
+</tr>
+<tr>
+<td>33</td>
+<td><a href="https://leetcode.com/problems/reverse-string/">Reverse String</a></td>
+<td>LeetCode 344</td>
+<td>Easy</td>
+<td>Swap characters moving inward</td>
+<td>Done</td>
+</tr>
+<tr>
+<td>34</td>
+<td><a href="https://leetcode.com/problems/reverse-vowels-of-a-string/">Reverse Vowels of a String</a></td>
+<td>LeetCode 345</td>
+<td>Easy</td>
+<td>Only reverse vowels using two pointers</td>
+<td></td>
+</tr>
+<tr>
+<td>35</td>
+<td><a href="https://leetcode.com/problems/reverse-only-letters/">Reverse Only Letters</a></td>
+<td>LeetCode 917</td>
+<td>Easy</td>
+<td>Skip non-letters, reverse letters only</td>
+<td></td>
+</tr>
+<tr>
+<td>36</td>
+<td><a href="https://leetcode.com/problems/valid-palindrome-ii/">Valid Palindrome II</a></td>
+<td>LeetCode 680</td>
+<td>Easy</td>
+<td>Allow removing at most one character</td>
+<td></td>
+</tr>
+<tr>
+<td>37</td>
+<td><a href="https://codeforces.com/problemset/problem/1610/B">Kalindrome Array</a></td>
+<td>CF 1610B</td>
+<td>1100</td>
+<td>Check if palindrome possible by removing one value type</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="container-and-area-optimization">Container and area optimization</h3>
+<p>Moving the shorter boundary inward can only potentially improve the solution.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Concept</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>38</td>
+<td><a href="https://leetcode.com/problems/container-with-most-water/">Container With Most Water</a></td>
+<td>LeetCode 11</td>
+<td>Medium</td>
+<td>Move pointer with shorter height inward</td>
+<td>Done</td>
+</tr>
+<tr>
+<td>39</td>
+<td><a href="https://leetcode.com/problems/trapping-rain-water/">Trapping Rain Water</a></td>
+<td>LeetCode 42</td>
+<td>Hard</td>
+<td>Track max heights from both sides simultaneously</td>
+<td>Done</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Critical insight for Container</strong>: Width decreases by 1 each step, so the only way to increase area is finding a taller boundary—hence we move the shorter side.</p>
+<h3 id="partitioning-and-sorting">Partitioning and sorting</h3>
+<p>Using opposing pointers to partition elements by criteria.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Concept</th>
+<th>Status'</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>40</td>
+<td><a href="https://leetcode.com/problems/sort-array-by-parity/">Sort Array By Parity</a></td>
+<td>LeetCode 905</td>
+<td>Easy</td>
+<td>Evens before odds</td>
+<td></td>
+</tr>
+<tr>
+<td>41</td>
+<td><a href="https://leetcode.com/problems/squares-of-a-sorted-array/">Squares of a Sorted Array</a></td>
+<td>LeetCode 977</td>
+<td>Easy</td>
+<td>Largest absolute values at both ends</td>
+<td>Done</td>
+</tr>
+<tr>
+<td>42</td>
+<td><a href="https://leetcode.com/problems/sort-colors/">Sort Colors</a></td>
+<td>LeetCode 75</td>
+<td>Medium</td>
+<td>Dutch National Flag—3-way partition</td>
+<td>Done</td>
+</tr>
+<tr>
+<td>43</td>
+<td><a href="https://leetcode.com/problems/boats-to-save-people/">Boats to Save People</a></td>
+<td>LeetCode 881</td>
+<td>Medium</td>
+<td>Greedy pairing: heaviest with lightest</td>
+<td></td>
+</tr>
+<tr>
+<td>44</td>
+<td><a href="https://cses.fi/problemset/task/1090">Ferris Wheel</a></td>
+<td>CSES 1090</td>
+<td>Easy</td>
+<td>Minimize gondolas by greedy pairing</td>
+<td></td>
+</tr>
+<tr>
+<td>45</td>
+<td><a href="https://codeforces.com/problemset/problem/1251/C">Minimize the Integer</a></td>
+<td>CF 1251C</td>
+<td>1600</td>
+<td>Two-pointer merge of odd/even digits</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-3-sliding-window-two-pointers">Part 3: Sliding window two pointers</h2>
+<p>Maintain a contiguous subarray/substring satisfying some condition by expanding the right boundary and contracting the left. <strong>Recognition signal</strong>: "longest/shortest subarray with property X", "count subarrays satisfying Y", or fixed-size window queries.</p>
+<h3 id="fixed-size-window-fundamentals">Fixed-size window fundamentals</h3>
+<p>Window size remains constant; add new element, remove old element.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Concept</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>46</td>
+<td><a href="https://leetcode.com/problems/maximum-average-subarray-i/">Maximum Average Subarray I</a></td>
+<td>LeetCode 643</td>
+<td>Easy</td>
+<td>Max sum of exactly k elements</td>
+<td></td>
+</tr>
+<tr>
+<td>47</td>
+<td><a href="https://leetcode.com/problems/substrings-of-size-three-with-distinct-characters/">Substrings of Size Three with Distinct Characters</a></td>
+<td>LeetCode 1876</td>
+<td>Easy</td>
+<td>Count windows with all distinct</td>
+<td></td>
+</tr>
+<tr>
+<td>48</td>
+<td><a href="https://leetcode.com/problems/permutation-in-string/">Permutation in String</a></td>
+<td>LeetCode 567</td>
+<td>Medium</td>
+<td>Check if s1's permutation exists in s2</td>
+<td>Done</td>
+</tr>
+<tr>
+<td>49</td>
+<td><a href="https://leetcode.com/problems/find-all-anagrams-in-a-string/">Find All Anagrams in a String</a></td>
+<td>LeetCode 438</td>
+<td>Medium</td>
+<td>Find all starting indices of anagrams</td>
+<td>Done</td>
+</tr>
+<tr>
+<td>50</td>
+<td><a href="https://leetcode.com/problems/maximum-points-you-can-obtain-from-cards/">Maximum Points You Can Obtain from Cards</a></td>
+<td>LeetCode 1423</td>
+<td>Medium</td>
+<td>Pick k cards from ends (minimize middle window)</td>
+<td></td>
+</tr>
+<tr>
+<td>51</td>
+<td><a href="https://leetcode.com/problems/number-of-sub-arrays-of-size-k-and-average-greater-than-or-equal-to-threshold/">Number of Sub-arrays of Size K and Average ≥ Threshold</a></td>
+<td>LeetCode 1343</td>
+<td>Medium</td>
+<td>Count fixed windows meeting condition</td>
+<td></td>
+</tr>
+<tr>
+<td>52</td>
+<td><a href="https://leetcode.com/problems/check-if-a-string-contains-all-binary-codes-of-size-k/">Check If a String Contains All Binary Codes of Size K</a></td>
+<td>LeetCode 1461</td>
+<td>Medium</td>
+<td>Verify all 2^k patterns present</td>
+<td></td>
+</tr>
+<tr>
+<td>53</td>
+<td><a href="https://cses.fi/problemset/task/1076">Sliding Window Median</a></td>
+<td>CSES 1076</td>
+<td>Hard</td>
+<td>Median in each window using two multisets</td>
+<td></td>
+</tr>
+<tr>
+<td>54</td>
+<td><a href="https://cses.fi/problemset/task/1077">Sliding Window Cost</a></td>
+<td>CSES 1077</td>
+<td>Hard</td>
+<td>Cost to equalize window elements</td>
+<td></td>
+</tr>
+<tr>
+<td>55</td>
+<td><a href="https://leetcode.com/problems/sliding-window-maximum/">Sliding Window Maximum</a></td>
+<td>LeetCode 239</td>
+<td>Hard</td>
+<td>Max in each window using monotonic deque</td>
+<td></td>
+</tr>
+<tr>
+<td>56</td>
+<td><a href="https://leetcode.com/problems/sliding-window-median/">Sliding Window Median</a></td>
+<td>LeetCode 480</td>
+<td>Hard</td>
+<td>Two heaps maintain running median</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="variable-window-finding-longest-valid-substringsubarray">Variable window: finding longest valid substring/subarray</h3>
+<p>Expand right until invalid, shrink left until valid again, track maximum length.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Concept</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>57</td>
+<td><a href="https://leetcode.com/problems/longest-substring-without-repeating-characters/">Longest Substring Without Repeating Characters</a></td>
+<td>LeetCode 3</td>
+<td>Medium</td>
+<td>Shrink when duplicate found</td>
+<td>Done</td>
+</tr>
+<tr>
+<td>58</td>
+<td><a href="https://leetcode.com/problems/longest-repeating-character-replacement/">Longest Repeating Character Replacement</a></td>
+<td>LeetCode 424</td>
+<td>Medium</td>
+<td>Window valid when (length - maxFreq) ≤ k</td>
+<td>Done</td>
+</tr>
+<tr>
+<td>59</td>
+<td><a href="https://leetcode.com/problems/max-consecutive-ones-iii/">Max Consecutive Ones III</a></td>
+<td>LeetCode 1004</td>
+<td>Medium</td>
+<td>Max 1s after flipping at most k zeros</td>
+<td></td>
+</tr>
+<tr>
+<td>60</td>
+<td><a href="https://leetcode.com/problems/fruit-into-baskets/">Fruit Into Baskets</a></td>
+<td>LeetCode 904</td>
+<td>Medium</td>
+<td>Longest subarray with at most 2 distinct types</td>
+<td></td>
+</tr>
+<tr>
+<td>61</td>
+<td><a href="https://leetcode.com/problems/maximum-erasure-value/">Maximum Erasure Value</a></td>
+<td>LeetCode 1695</td>
+<td>Medium</td>
+<td>Max sum subarray with unique elements</td>
+<td></td>
+</tr>
+<tr>
+<td>62</td>
+<td><a href="https://leetcode.com/problems/longest-substring-with-at-most-two-distinct-characters/">Longest Substring with At Most Two Distinct Characters</a></td>
+<td>LeetCode 159</td>
+<td>Medium</td>
+<td>At most 2 distinct (Premium)</td>
+<td></td>
+</tr>
+<tr>
+<td>63</td>
+<td><a href="https://leetcode.com/problems/longest-substring-with-at-most-k-distinct-characters/">Longest Substring with At Most K Distinct Characters</a></td>
+<td>LeetCode 340</td>
+<td>Medium</td>
+<td>Generalized to k distinct (Premium)</td>
+<td></td>
+</tr>
+<tr>
+<td>64</td>
+<td><a href="https://cses.fi/problemset/task/1141">Playlist</a></td>
+<td>CSES 1141</td>
+<td>Medium</td>
+<td>Longest segment with all distinct songs</td>
+<td>Done</td>
+</tr>
+<tr>
+<td>65</td>
+<td><a href="https://cses.fi/problemset/task/2428">Subarray Distinct Values</a></td>
+<td>CSES 2428</td>
+<td>Medium</td>
+<td>Count subarrays with ≤ k distinct values</td>
+<td>Done</td>
+</tr>
+<tr>
+<td>66</td>
+<td><a href="https://codeforces.com/problemset/problem/602/B">Approximating a Constant Range</a></td>
+<td>CF 602B</td>
+<td>1400</td>
+<td>Longest subarray where max-min ≤ 1</td>
+<td></td>
+</tr>
+<tr>
+<td>67</td>
+<td><a href="https://codeforces.com/problemset/problem/701/C">They Are Everywhere</a></td>
+<td>CF 701C</td>
+<td>1500</td>
+<td>Shortest substring containing all distinct chars</td>
+<td></td>
+</tr>
+<tr>
+<td>68</td>
+<td><a href="https://codeforces.com/problemset/problem/1199/C">MP3</a></td>
+<td>CF 1199C</td>
+<td>1600</td>
+<td>Minimize distinct values under memory constraint</td>
+<td></td>
+</tr>
+<tr>
+<td>69</td>
+<td><a href="https://codeforces.com/problemset/problem/1041/D">Glider</a></td>
+<td>CF 1041D</td>
+<td>1700</td>
+<td>Maximize flight distance with updrafts</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="variable-window-finding-shortest-valid-subarray">Variable window: finding shortest valid subarray</h3>
+<p>Expand until condition met, then shrink while maintaining validity.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Concept</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>70</td>
+<td><a href="https://leetcode.com/problems/minimum-size-subarray-sum/">Minimum Size Subarray Sum</a></td>
+<td>LeetCode 209</td>
+<td>Medium</td>
+<td>Smallest subarray with sum ≥ target</td>
+<td></td>
+</tr>
+<tr>
+<td>71</td>
+<td><a href="https://leetcode.com/problems/minimum-window-substring/">Minimum Window Substring</a></td>
+<td>LeetCode 76</td>
+<td>Hard</td>
+<td>Smallest window containing all target chars</td>
+<td>Done</td>
+</tr>
+<tr>
+<td>72</td>
+<td><a href="https://cses.fi/problemset/task/1660">Subarray Sums I</a></td>
+<td>CSES 1660</td>
+<td>Medium</td>
+<td>Count subarrays with exact target sum (positive values)</td>
+<td>Done</td>
+</tr>
+</tbody>
+</table>
+<h3 id="counting-subarrays-with-specific-properties">Counting subarrays with specific properties</h3>
+<p>The powerful "exactly k = atMost(k) - atMost(k-1)" technique.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Concept</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>73</td>
+<td><a href="https://leetcode.com/problems/subarray-product-less-than-k/">Subarray Product Less Than K</a></td>
+<td>LeetCode 713</td>
+<td>Medium</td>
+<td>Count subarrays with product &lt; k</td>
+</tr>
+<tr>
+<td>74</td>
+<td><a href="https://leetcode.com/problems/binary-subarrays-with-sum/">Binary Subarrays With Sum</a></td>
+<td>LeetCode 930</td>
+<td>Medium</td>
+<td>Exactly k ones using atMost technique</td>
+</tr>
+<tr>
+<td>75</td>
+<td><a href="https://leetcode.com/problems/count-number-of-nice-subarrays/">Count Number of Nice Subarrays</a></td>
+<td>LeetCode 1248</td>
+<td>Medium</td>
+<td>Exactly k odd numbers</td>
+</tr>
+<tr>
+<td>76</td>
+<td><a href="https://leetcode.com/problems/longest-substring-with-at-least-k-repeating-characters/">Longest Substring with At Least K Repeating Characters</a></td>
+<td>LeetCode 395</td>
+<td>Medium</td>
+<td>Every char appears ≥ k times (divide and conquer + sliding window)</td>
+</tr>
+<tr>
+<td>77</td>
+<td><a href="https://codeforces.com/problemset/problem/466/C">Number of Ways</a></td>
+<td>CF 466C</td>
+<td>1700</td>
+<td>Count ways to split array into three equal parts</td>
+</tr>
+<tr>
+<td>78</td>
+<td><a href="https://codeforces.com/problemset/problem/1257/C">Dominated Subarray</a></td>
+<td>CF 1257C</td>
+<td>1200</td>
+<td>Shortest subarray with repeated element</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="bonus-related-techniques-for-completeness">Bonus: Related techniques for completeness</h2>
+<p>These problems use prefix sums or binary search but are frequently confused with two pointers and appear alongside them in interviews.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Technique</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>79</td>
+<td><a href="https://cses.fi/problemset/task/1661">Subarray Sums II</a></td>
+<td>CSES 1661</td>
+<td>Medium</td>
+<td>Prefix sum + hash map (handles negatives)</td>
+</tr>
+<tr>
+<td>80</td>
+<td><a href="https://cses.fi/problemset/task/1662">Subarray Divisibility</a></td>
+<td>CSES 1662</td>
+<td>Medium</td>
+<td>Prefix sum mod with counting</td>
+</tr>
+<tr>
+<td>81</td>
+<td><a href="https://cses.fi/problemset/task/1620">Factory Machines</a></td>
+<td>CSES 1620</td>
+<td>Medium</td>
+<td>Binary search on answer</td>
+</tr>
+<tr>
+<td>82</td>
+<td><a href="https://cses.fi/problemset/task/1085">Array Division</a></td>
+<td>CSES 1085</td>
+<td>Medium</td>
+<td>Binary search + greedy check</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="learning-path-for-complete-mastery">Learning path for complete mastery</h2>
+<p>The optimal sequence for building intuition follows a logical progression from simple to compound patterns.</p>
+<p><strong>Phase 1 — Foundation (Problems 1-20)</strong>: Master same-direction pointers through linked list and array modification problems. Focus on understanding why the technique works and recognizing the "read-write" pointer pattern.</p>
+<p><strong>Phase 2 — Convergence (Problems 21-45)</strong>: Build fluency with opposite-direction pointers. Start with Two Sum II, graduate to 3Sum/4Sum, then tackle area optimization. Key insight: sorted data enables elimination of possibilities by moving one pointer.</p>
+<p><strong>Phase 3 — Fixed Windows (Problems 46-56)</strong>: Learn to maintain aggregate statistics across a sliding window. Practice the "add new, remove old" update pattern. Progress to data structure augmentation with deques and heaps.</p>
+<p><strong>Phase 4 — Variable Windows (Problems 57-72)</strong>: This is where interview problems concentrate. Master the expand-shrink rhythm: grow right until invalid, shrink left until valid. Learn to recognize "longest" vs "shortest" subproblem variants.</p>
+<p><strong>Phase 5 — Counting (Problems 73-78)</strong>: The "exactly k" problems require the atMost technique. This transforms counting problems into two maximum-window problems, a crucial interview pattern.</p>
+<hr>
+<h2 id="problem-distribution-summary">Problem distribution summary</h2>
+<table>
+<thead>
+<tr>
+<th>Platform</th>
+<th>Count</th>
+<th>Difficulty Range</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LeetCode</td>
+<td><strong>48</strong></td>
+<td>17 Easy, 26 Medium, 5 Hard</td>
+</tr>
+<tr>
+<td>CSES</td>
+<td><strong>15</strong></td>
+<td>Task numbers 1076-2428</td>
+</tr>
+<tr>
+<td>Codeforces</td>
+<td><strong>19</strong></td>
+<td>Ratings 1100-2200</td>
+</tr>
+<tr>
+<td><strong>Total</strong></td>
+<td><strong>82</strong></td>
+<td>Comprehensive coverage</td>
+</tr>
+</tbody>
+</table>
+<p>After completing this progression, you will recognize two-pointer problems instantly, select the correct variant without hesitation, and implement solutions confidently. The patterns become second nature: cycle detection triggers Floyd's algorithm, sorted pair-finding triggers convergence, and substring constraints trigger sliding window. This systematic coverage ensures no two-pointer variant will surprise you in a technical interview.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="lists/1-the-complete-two-pointer-mastery-guide-75-problems.html">Mark as read</button></div>
+<nav class="band pn"><a href="2-complete-binary-tree-problem-mastery-guide.html"><span>Next</span>2. Complete Binary Tree Problem Mastery Guide</a></nav>
+<script src="../lib.js"></script>
+</body></html>

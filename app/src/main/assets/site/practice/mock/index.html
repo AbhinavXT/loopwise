@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice: mock interview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../common/lw.css">
+<style>
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:2px;background:var(--line);border:2px solid var(--line);margin-top:14px}
+.mode{background:var(--bg);padding:16px;cursor:pointer;display:flex;flex-direction:column;gap:6px;border:0;text-align:left;font:inherit;color:inherit}
+.mode b{font-size:20px;font-weight:500}.mode span{font-size:14px;color:var(--mute)}
+.mode[aria-pressed=true]{background:var(--y);color:#111}.mode[aria-pressed=true] span{color:#333}
+.opts{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px;align-items:end}.opts>div{flex:1 1 200px}
+.run{border:2px solid var(--line);background:var(--bg)}
+.run .head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--plane)}
+.clock{font-size:clamp(44px,8vw,84px);font-weight:500;line-height:1;font-variant-numeric:tabular-nums}
+.clock.over{color:var(--bad)}
+.phases{display:flex;gap:2px;padding:0 16px 14px}
+.phases div{flex:var(--w);background:var(--plane);padding:6px 8px;font-size:12.5px;line-height:1.2;position:relative;overflow:hidden;min-height:44px}
+.phases div i{position:absolute;inset:0 auto 0 0;background:light-dark(#11111126,#ececea2e)}
+.phases div.now{background:var(--y);color:#111}.phases div.past{background:var(--ink);color:var(--bg)}
+.phases div span{position:relative;overflow-wrap:anywhere;hyphens:auto}
+@media (max-width:560px){.phases{padding:0 8px 12px}.phases div{font-size:11px;padding:5px}}
+.prompt{padding:18px 16px;border-top:1px solid var(--plane)}
+.prompt .q{font-size:clamp(20px,2.6vw,28px);line-height:1.3}
+.coach{padding:14px 16px;background:var(--soft);border-top:1px solid var(--plane)}
+.coach b{font-weight:500}
+.rub label{display:flex;gap:10px;align-items:flex-start;padding:7px 0;cursor:pointer}
+.rub input{width:20px;height:20px;margin-top:2px;flex:none;accent-color:light-dark(#111,#ececea)}
+.reveal{margin-top:10px;padding:12px 14px;border-left:4px solid var(--y);background:var(--soft)}
+</style>
+</head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../../library/">Library</a><a href="../" aria-current="page">Practice</a></div>
+
+<header class="band">
+ <div class="wrap">
+  <h1>Mock interview</h1>
+  <p class="mute">Run a timed round with the same phases a real interviewer expects. Talk out loud, use paper or a whiteboard, and record yourself. Score honestly at the end: the history shows whether you're improving.</p>
+  <nav class="subnav" aria-label="Practice tools"><a href="../">Flashcards</a><a href="./" aria-current="page">Mock interview</a><a href="../log/">Problem log</a></nav>
+ </div>
+</header>
+
+<main>
+<section class="band soft" id="setup">
+ <div class="wrap">
+  <h2>Choose a round</h2>
+  <div class="modes" id="modes"></div>
+  <div class="opts">
+   <div><label class="f" for="co">Company</label><select id="co"><option value="">Any company</option></select></div>
+   <div id="lvWrap"><label class="f" for="lv">Design level</label><select id="lv"><option value="">Any level</option></select></div>
+   <div><button class="btn pri" type="button" id="go" style="width:100%">Start round</button></div>
+  </div>
+  <p class="small mute" id="modeNote"></p>
+ </div>
+</section>
+
+<section class="band" id="runSec" hidden>
+ <div class="wrap">
+  <div class="run">
+   <div class="head">
+    <div><div class="small mute" id="rTitle"></div><div class="clock" id="clock">0:00</div></div>
+    <div class="acts" style="margin:0"><button class="btn" type="button" id="pause">Pause</button><button class="btn" type="button" id="next">Next phase</button><button class="btn pri" type="button" id="end">End and score</button></div>
+   </div>
+   <div class="phases" id="phases"></div>
+   <div class="prompt"><div class="small mute" id="qMeta"></div><div class="q" id="qText"></div><div id="qMore"></div></div>
+   <div class="coach" id="coach" aria-live="polite"></div>
+  </div>
+ </div>
+</section>
+
+<section class="band soft" id="scoreSec" hidden>
+ <div class="wrap">
+  <h2>Score this round</h2>
+  <p class="mute small">Tick what you actually did. Listen to the recording if you made one.</p>
+  <div class="rub" id="rub"></div>
+  <div id="answer"></div>
+  <label class="f" for="notes">What to do differently next time</label>
+  <textarea id="notes"></textarea>
+  <div class="acts"><button class="btn pri" type="button" id="saveR">Save to history</button><button class="btn" type="button" id="skipR">Discard</button></div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap">
+  <h2>History</h2>
+  <div class="stats" id="hStats"></div>
+  <div class="scroll" style="margin-top:14px"><table class="stack"><thead><tr><th>Date</th><th>Round</th><th>Question</th><th>Score</th><th>Next time</th></tr></thead><tbody id="hist"></tbody></table></div>
+ </div>
+</section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="../../data/bank.js"></script>
+<script src="../../common/lw.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id),{esc}=LW,B=LW_BANK,KEY='lw-mock-v1';
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const patName=Object.fromEntries(B.dsa.patterns.map(p=>[p.id,p.name]));
+
+const MODES={
+ coding:{name:'Coding',mins:45,note:'A problem described in plain words, like most real interviews: no pattern name given. You find the pattern, code it in C++, test it.',
+  phases:[['Clarify and examples',5,'Restate the problem. Ask about input size, duplicates, negatives, empty input. Work one small example by hand.'],
+   ['Approach and complexity',8,'Say the brute force and its complexity first. Find the bottleneck, name the pattern that removes it, state the new complexity. Get agreement before coding.'],
+   ['Code',22,'Write clean code with good names. Talk as you go. Handle edge cases in code, not later.'],
+   ['Test',7,'Walk through your example line by line. Then empty, single element, duplicates, extremes. Fix bugs calmly.'],
+   ['Wrap-up',3,'State final complexity. Mention one follow-up: what if the input streamed, or did not fit in memory?']],
+  rubric:['Clarified input size and edge cases before coding','Stated a brute force and its complexity','Named the right pattern and explained why it fits','Code compiled in my head first time: no big rewrites','Tested with my own example and at least two edge cases','Finished within 45 minutes','Kept talking: the interviewer always knew what I was doing']},
+ design:{name:'System design',mins:45,note:'A classic design question from the course bank. Draw boxes and arrows on paper; spend most time on the deep dive.',
+  phases:[['Requirements',5,'Functional: the 3 core features. Non-functional: scale, latency, availability, consistency. Write them down.'],
+   ['Estimation',5,'Users → QPS (÷10⁵ per day), peak ×2–3, storage per year. Only the numbers that change the design.'],
+   ['API and data model',7,'The main endpoints with parameters. Tables or key-value schemas; how data is partitioned.'],
+   ['High-level design',10,'Client → load balancer → services → data stores, caches and queues. Walk one request end to end.'],
+   ['Deep dives',15,'Pick the hardest part (hot keys, consistency, fan-out, failure). Give two options and choose with trade-offs.'],
+   ['Wrap-up',3,'Bottlenecks left, monitoring and alerts, what you would build next.']],
+  rubric:['Wrote functional and non-functional requirements','Estimated scale and used the numbers in a decision','Defined the API and data model','Drew a complete high-level design and walked a request through it','Went deep on the hardest part with at least two options and trade-offs','Covered failures: what happens when a node, cache or region dies','Kept to time and reached a wrap-up']},
+ behavioural:{name:'Behavioural',mins:30,note:'Five questions for the company you pick, 3 minutes each plus follow-ups. Use stories from your story bank.',
+  phases:[1,2,3,4,5].map(n=>['Question '+n,6,'Answer in under 3 minutes: one line of stakes, then what you did and why, a number, what you learned. Then answer the follow-ups out loud.']),
+  rubric:['Opened each answer with one sentence of stakes','Spent most of each answer on my own actions, said "I"','Named a decision and the alternative I rejected','Ended with a number or concrete outcome','Reflections were specific, not platitudes','Answers stayed under 3 minutes','Survived follow-ups without contradicting myself']},
+ loop:{name:'Full loop',mins:120,note:'Coding, then system design, then behavioural, back to back like an onsite. Take the 5-minute breaks.',
+  phases:[['Coding',45,'Clarify → approach and complexity → code → test. Say the brute force before optimising.'],['Break',5,'Stand up, drink water, reset.'],['System design',45,'Requirements → estimation → API and data → high-level design → deep dive → wrap-up.'],['Break',5,'Short break. Next is behavioural.'],['Behavioural',20,'Three questions, about 6 minutes each including follow-ups. One line of stakes, your actions, a number, a lesson.']],
+  rubric:['Coding round: reached working, tested code','Design round: went deep on one part with trade-offs','Behavioural round: specific stories with numbers','Kept energy up in the third round','Managed time in every round']}
+};
+let mode='coding';
+$('modes').innerHTML=Object.entries(MODES).map(([k,m])=>`<button type="button" class="mode" data-m="${k}" aria-pressed="${k===mode}"><b>${m.name}</b><span>${m.mins} minutes · ${m.phases.filter(p=>p[0]!=='Break').length} ${k==='loop'?'rounds':'phases'}</span></button>`).join('');
+$('co').innerHTML+=B.behavioural.companies.map(c=>`<option>${c}</option>`).join('');
+$('lv').innerHTML+=[...new Set(B.design.questions.map(q=>q.level))].map(l=>`<option>${esc(l)}</option>`).join('');
+function setMode(m){mode=m;$('modes').querySelectorAll('.mode').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));$('modeNote').textContent=MODES[m].note;$('lvWrap').hidden=!['design','loop'].includes(m)}
+$('modes').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b)setMode(b.dataset.m)});setMode(mode);
+
+// ---- choose questions ----
+function chooseDesign(co,lv){let a=B.design.questions.filter(q=>(!co||q.companies.includes(co))&&(!lv||q.level===lv));if(!a.length)a=B.design.questions;return pick(a)}
+function chooseCoding(){return pick(B.dsa.drills)}
+function chooseBeh(co,n){let a=B.behavioural.questions.filter(q=>!co||q.companies.includes(co));
+ const byComp={};shuffle(a).forEach(q=>{(byComp[q.comp]??=[]).push(q)});   // spread across competencies
+ const out=[];const comps=shuffle(Object.keys(byComp));while(out.length<n&&comps.some(c=>byComp[c].length))for(const c of comps){if(byComp[c].length&&out.length<n)out.push(byComp[c].shift())}return out}
+
+let run=null;
+$('go').onclick=()=>{
+ const co=$('co').value,lv=$('lv').value,M=MODES[mode];
+ run={mode,co,phases:M.phases.map(p=>({name:p[0],mins:p[1],tip:p[2]})),i:0,elapsed:0,phaseStart:0,paused:false,t0:Date.now(),items:{}};
+ if(mode==='coding'||mode==='loop')run.items.coding=chooseCoding();
+ if(mode==='design'||mode==='loop')run.items.design=chooseDesign(co,lv);
+ if(mode==='behavioural'||mode==='loop')run.items.beh=chooseBeh(co,mode==='loop'?3:5);
+ $('setup').hidden=true;$('runSec').hidden=false;$('scoreSec').hidden=true;
+ $('rTitle').textContent=`${M.name}${co?' · '+co:''}`;
+ $('phases').innerHTML=run.phases.map((p,i)=>`<div style="--w:${p.mins}"><i></i><span>${esc(p.name)}<br>${p.mins} min</span></div>`).join('');
+ clearInterval(run.tick);run.tick=setInterval(tick,250);paintPrompt();tick();$('runSec').scrollIntoView({behavior:'smooth'});LW.markActive();
+};
+function now(){return run.paused?run.elapsed:run.elapsed+(Date.now()-run.t0)/1000}
+function tick(){if(!run)return;const t=now(),fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+ const total=run.phases.reduce((a,p)=>a+p.mins*60,0);
+ $('clock').textContent=fmt(t);$('clock').classList.toggle('over',t>total);
+ // auto-advance when a phase's time is used up
+ let acc=0,auto=0;for(let i=0;i<run.phases.length;i++){acc+=run.phases[i].mins*60;if(t>=acc)auto=i+1}
+ if(auto>run.i&&auto<run.phases.length){run.i=auto;beep();paintPrompt()}
+ const st=run.phases.slice(0,run.i).reduce((a,p)=>a+p.mins*60,0);
+ [...$('phases').children].forEach((d,i)=>{d.className=i<run.i?'past':i===run.i?'now':'';d.querySelector('i').style.width=i===run.i?Math.max(0,Math.min(100,(t-st)/(run.phases[i].mins*60)*100))+'%':'0'});
+}
+function paintPrompt(){
+ const p=run.phases[run.i],it=run.items;let meta='',q='',more='';
+ const section=run.mode==='loop'?(p.name.startsWith('Coding')?'coding':p.name.startsWith('System')?'design':p.name.startsWith('Behav')?'beh':'break'):(run.mode==='behavioural'?'beh':run.mode);
+ if(section==='coding'){meta='Coding problem';q=esc(it.coding.prompt)}
+ else if(section==='design'){meta=`Design question · ${esc(it.design.level)} · asked at ${esc(it.design.companies.join(', '))}`;q='Design: '+esc(it.design.name)}
+ else if(section==='beh'){const bi=run.mode==='loop'?0:run.i;const list=it.beh;
+  if(run.mode==='loop'){meta='Behavioural · answer all three, then take follow-ups';q=list.map((x,k)=>`${k+1}. ${esc(x.q)}`).join('<br>')}
+  else{const x=list[bi];meta=`${esc(B.behavioural.competencies[x.comp])} · asked at ${esc(x.companies.length>=10?'most companies':x.companies.join(', '))}`;q=esc(x.q);
+   more=`<p class="small mute">Follow-ups to answer after: What exactly did you do? Why that and not another option? What would you do differently?</p>`}}
+ else{meta='Break';q='Take five minutes.'}
+ $('qMeta').innerHTML=meta;$('qText').innerHTML=q;$('qMore').innerHTML=more;
+ const tip=p.tip||(section==='coding'?MODES.coding.phases.map(x=>x[0]).join(' → '):section==='design'?MODES.design.phases.map(x=>x[0]).join(' → '):'');
+ $('coach').innerHTML=`<b>${esc(p.name)}:</b> ${esc(tip)}`;
+}
+function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.value=.08;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.18)}catch(e){}}
+$('pause').onclick=()=>{if(!run)return;if(run.paused){run.paused=false;run.t0=Date.now();$('pause').textContent='Pause'}else{run.elapsed=now();run.paused=true;$('pause').textContent='Resume'}};
+// Moving on early keeps the real clock running; the phase bar just starts sooner.
+$('next').onclick=()=>{if(!run||run.i>=run.phases.length-1)return;run.i++;paintPrompt();tick()};
+$('end').onclick=()=>{if(!run)return;clearInterval(run.tick);run.elapsed=now();run.paused=true;
+ const M=MODES[run.mode];$('rub').innerHTML=M.rubric.map((r,i)=>`<label><input type="checkbox" data-r="${i}"> ${esc(r)}</label>`).join('');
+ const it=run.items;let ans='';
+ if(it.coding)ans+=`<div class="reveal"><b>Coding problem:</b> the intended pattern was <b>${esc(patName[it.coding.pattern]||it.coding.pattern)}</b>. ${esc(it.coding.why)}${it.coding.trap?`<br><span class="trap">Common trap: ${esc(it.coding.trap)}</span>`:''}</div>`;
+ if(it.design)ans+=`<div class="reveal"><b>${esc(it.design.name)}:</b> strong answers cover ${esc(it.design.focus)}.</div>`;
+ $('answer').innerHTML=ans;$('notes').value='';
+ $('runSec').hidden=true;$('scoreSec').hidden=false;$('scoreSec').scrollIntoView({behavior:'smooth'})};
+$('saveR').onclick=()=>{const M=MODES[run.mode],got=[...$('rub').querySelectorAll('input:checked')].length;
+ const it=run.items,q=[it.coding&&('Coding: '+it.coding.prompt.slice(0,70)+'…'),it.design&&('Design: '+it.design.name),it.beh&&(`Behavioural: ${it.beh.length} questions`)].filter(Boolean).join(' · ');
+ const h=LW.read(KEY,[]);h.unshift({date:LW.iso(),mode:run.mode,company:run.co,q,score:got,of:M.rubric.length,mins:Math.round(run.elapsed/60),notes:$('notes').value.trim()});LW.write(KEY,h);LW.markActive();
+ run=null;$('scoreSec').hidden=true;$('setup').hidden=false;drawHist();toast('Saved to history');$('setup').scrollIntoView({behavior:'smooth'})};
+$('skipR').onclick=()=>{run=null;$('scoreSec').hidden=true;$('setup').hidden=false};
+function drawHist(){const h=LW.read(KEY,[]);
+ const by=m=>h.filter(x=>x.mode===m),avg=a=>a.length?Math.round(a.reduce((s,x)=>s+x.score/x.of,0)/a.length*100)+'%':'–';
+ $('hStats').innerHTML=[['Rounds done',h.length],['Coding average',avg(by('coding'))],['Design average',avg(by('design'))],['Behavioural average',avg(by('behavioural'))]].map(([l,v],i)=>`<div class="stat${i?'':' hi'}"><b>${v}</b><span>${l}</span></div>`).join('');
+ $('hist').innerHTML=h.slice(0,30).map(x=>`<tr><td>${x.date}</td><td>${esc(MODES[x.mode]?.name||x.mode)}${x.company?' · '+esc(x.company):''}</td><td class="small">${esc(x.q)}</td><td>${x.score} of ${x.of}</td><td class="small">${esc(x.notes)}</td></tr>`).join('')||'<tr><td colspan="5" class="mute">No rounds yet. Your first mock is the hardest one.</td></tr>'}
+const toast=m=>{const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',1800)};
+drawHist();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binary Search Mastery Guide — Part 1: Foundations</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Binary search</p><h1>Binary Search Mastery Guide — Part 1: Foundations</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/binary_search/part-01"</p>
+<hr>
+<h1 id="binary-search-mastery-guide-part-1-foundations">Binary Search Mastery Guide — Part 1: Foundations</h1>
+<h2 id="welcome-what-this-guide-will-transform-you-into">Welcome: What This Guide Will Transform You Into</h2>
+<p>By the end of this six-part guide, you will:</p>
+<ul>
+<li><strong>Recognize</strong> binary search far beyond "search a sorted array" — you'll see it in <em>any</em> problem with a monotone yes/no boundary</li>
+<li><strong>Write</strong> a correct binary search the first time, every time, by committing to one invariant and never improvising the off-by-ones</li>
+<li><strong>Apply</strong> "binary search on the answer" — the technique that turns "minimize the maximum / maximize the minimum" problems from O(n²) search into O(n log range)</li>
+<li><strong>Solve</strong> 100+ curated problems from LeetCode and CSES spanning exact search, boundary search, rotated arrays, matrices, and parametric search</li>
+</ul>
+<p>This is not a guide you skim — it's one you work through with pen, paper, and IDE open. Binary search is the most deceptively hard easy-looking topic in the canon: the idea takes thirty seconds, but the off-by-one errors have ended interviews for decades. We will fix that by being ruthless about a single invariant.</p>
+<p>The single most important sentence in this guide: <strong>binary search isn't about sorted arrays — it's about finding the boundary of a monotone predicate.</strong> "Is <code>a[i] &gt;= target</code>?" flips from false to true exactly once as <code>i</code> increases; binary search finds that flip. Once you see <em>every</em> binary search as "find where false becomes true," the whole topic unifies.</p>
+<hr>
+<h2 id="chapter-1-what-is-binary-search-building-mental-models">Chapter 1: What Is Binary Search? Building Mental Models</h2>
+<h3 id="the-intuitive-picture">The Intuitive Picture</h3>
+<p>You're guessing a number between 1 and 100. Each guess, you're told "higher" or "lower." The optimal strategy: guess the middle, halving the range each time. 100 → 50 → 25 → ... → 1 in about 7 guesses, because <code>log₂(100) ≈ 6.6</code>.</p>
+<pre><code>Searching for 7 in a sorted array:
+[ 1, 3, 5, 7, 9, 11, 13 ]
+   0  1  2  3  4  5   6
+              ^ mid=3, a[3]=7  -&gt; found in ONE comparison from the middle
+
+Searching for 5:
+mid=3 -&gt; a[3]=7 &gt; 5, search LEFT half [1,3,5]
+mid=1 -&gt; a[1]=3 &lt; 5, search RIGHT half [5]
+mid=2 -&gt; a[2]=5  -&gt; found
+</code></pre>
+<p>Each comparison eliminates <strong>half</strong> the remaining candidates. That's the entire idea, and it's why binary search is O(log n): you can halve <code>n</code> only about <code>log₂ n</code> times before reaching one element.</p>
+<h3 id="the-one-requirement-monotonicity">The One Requirement: Monotonicity</h3>
+<p>Binary search works whenever the search space has a <strong>monotone</strong> structure — a property that, scanned in order, changes from "no" to "yes" exactly once (or values that only increase, or only decrease). In a sorted array, <code>a[i] &gt;= target</code> is false for small <code>i</code> and true once you pass the target:</p>
+<pre><code>array:        [ 2, 4, 4, 6, 9 ]   target = 5
+a[i] &gt;= 5 ?     F  F  F  T  T
+                         ^ the boundary — binary search finds this flip
+</code></pre>
+<p>You do <strong>not</strong> strictly need a sorted array. You need a <strong>predicate that is monotone over your search space</strong>. That realization is what unlocks "binary search on the answer" (Chapter 6 and all of Parts 4–5): if you can write a function <code>canDo(x)</code> that's false for small <code>x</code> and true for large <code>x</code> (or vice versa), you can binary-search for the threshold <code>x</code> — even when there's no array at all.</p>
+<h3 id="why-binary-search-matters">Why Binary Search Matters</h3>
+<ul>
+<li><strong>The fastest way to search ordered data</strong> — O(log n) instead of O(n).</li>
+<li><strong>The foundation of <code>lower_bound</code>/<code>upper_bound</code></strong>, used inside countless other algorithms (LIS, sweep lines, scheduling).</li>
+<li><strong>The "binary search on the answer" pattern</strong> solves a huge class of optimization problems ("smallest capacity," "minimum speed," "largest minimum gap") that look like they need complex search but reduce to a monotone feasibility check.</li>
+<li><strong>In interviews</strong>, it tests precision: can you reason about an invariant, handle boundaries, and avoid infinite loops and overflow? It separates careful coders from approximate ones.</li>
+</ul>
+<hr>
+<h2 id="chapter-2-the-anatomy-of-a-binary-search">Chapter 2: The Anatomy of a Binary Search</h2>
+<p>Every binary search has four moving parts. Naming them prevents bugs.</p>
+<pre><code class="language-cpp">int lo = 0, hi = n - 1;            // the search interval [lo, hi]
+while (lo &lt;= hi) {                 // loop condition (depends on the interval convention)
+    int mid = lo + (hi - lo) / 2;  // midpoint — written to AVOID OVERFLOW
+    if (a[mid] == target) return mid;
+    else if (a[mid] &lt; target) lo = mid + 1;   // discard the left half (incl. mid)
+    else hi = mid - 1;                          // discard the right half (incl. mid)
+}
+return -1;                          // not found
+</code></pre>
+<h3 id="the-overflow-trap">The Overflow Trap</h3>
+<p>Write <code>mid = lo + (hi - lo) / 2</code>, <strong>never</strong> <code>mid = (lo + hi) / 2</code>. For large <code>lo</code> and <code>hi</code>, <code>lo + hi</code> can overflow a 32-bit int; the subtraction form can't. This is a famous bug that lived in the JDK's binary search for nine years. Make it a reflex.</p>
+<h3 id="the-two-conventions-pick-one-and-commit">The Two Conventions (Pick One and Commit)</h3>
+<p>There are two standard interval conventions, and <strong>mixing them is how infinite loops and off-by-ones are born</strong>. Pick one, internalize its rules, and never improvise.</p>
+<p><strong>Closed interval <code>[lo, hi]</code></strong> (both ends inclusive):</p>
+<ul>
+<li>loop while <code>lo &lt;= hi</code></li>
+<li>shrink with <code>lo = mid + 1</code> or <code>hi = mid - 1</code> (always move <em>past</em> mid)</li>
+<li>terminates because the interval strictly shrinks each step</li>
+</ul>
+<p><strong>Half-open <code>[lo, hi)</code></strong> (hi exclusive) — preferred for boundary-finding:</p>
+<ul>
+<li>start <code>hi = n</code> (not <code>n - 1</code>)</li>
+<li>loop while <code>lo &lt; hi</code></li>
+<li>shrink with <code>lo = mid + 1</code> or <code>hi = mid</code> (note: <code>hi = mid</code>, not <code>mid - 1</code>)</li>
+<li>when the loop ends, <code>lo == hi</code> is the answer boundary</li>
+</ul>
+<p>We'll use the <strong>closed interval</strong> for exact-match search and the <strong>half-open boundary template</strong> for "find the first/last position." Part 2 drills both. The cardinal rule: <strong>whatever you choose, make sure the interval strictly shrinks every iteration</strong>, or you loop forever.</p>
+<hr>
+<h2 id="chapter-3-the-boundary-mindset-the-big-unlock">Chapter 3: The Boundary Mindset (The Big Unlock)</h2>
+<p>Most "find this element" problems are better thought of as "find a <strong>boundary</strong>." This reframing eliminates a whole category of bugs and generalizes to problems with duplicates and to binary-search-on-answer.</p>
+<p>Consider a sorted array with duplicates and the monotone predicate <code>a[i] &gt;= target</code>:</p>
+<pre><code>[ 1, 2, 2, 2, 3, 4 ]   target = 2
+ a[i]&gt;=2:  F  T  T  T  T  T
+              ^ FIRST true  (this is lower_bound: first index with a[i] &gt;= target)
+
+[ 1, 2, 2, 2, 3, 4 ]   target = 2
+ a[i]&gt;2:   F  F  F  F  T  T
+                       ^ FIRST true (this is upper_bound: first index with a[i] &gt; target)
+</code></pre>
+<ul>
+<li><strong><code>lower_bound</code></strong> = first index where <code>a[i] &gt;= target</code> = the leftmost position <code>target</code> could be inserted.</li>
+<li><strong><code>upper_bound</code></strong> = first index where <code>a[i] &gt; target</code> = one past the last <code>target</code>.</li>
+<li><strong>Count of <code>target</code></strong> = <code>upper_bound - lower_bound</code>. (A beautiful consequence.)</li>
+</ul>
+<p>Every boundary search is the same shape: <strong>find the first index where a monotone predicate becomes true.</strong> Master that one template (Part 2, Chapter 4) and exact search, leftmost, rightmost, insertion point, and binary-search-on-answer are all the same function with a different predicate.</p>
+<hr>
+<h2 id="chapter-4-when-does-binary-search-apply">Chapter 4: When Does Binary Search Apply?</h2>
+<p>Train yourself on these signals:</p>
+<ul>
+<li><strong>Sorted (or rotated-sorted) array + "find / search / position of"</strong> → classic binary search.</li>
+<li><strong>"First / last / leftmost / rightmost occurrence"</strong> → boundary search (lower/upper bound).</li>
+<li><strong>"Minimum X such that [condition]" or "maximum X such that [condition]"</strong> where the condition is monotone in X → <strong>binary search on the answer</strong>. Tells: "minimize the maximum," "maximize the minimum," "smallest capacity/speed/size that works."</li>
+<li><strong>"Find a peak / valley" in an unsorted but unimodal array</strong> → binary search on the slope.</li>
+<li><strong>A search space you can <em>check<em> faster than you can </em>enumerate</em></strong> → if <code>canDo(x)</code> is cheap and monotone, binary search the threshold.</li>
+</ul>
+<p>Constraints are a strong hint:</p>
+<table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>Likely approach</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>sorted array, find element/position</td>
+<td>classic binary search, O(log n)</td>
+</tr>
+<tr>
+<td>"first/last occurrence," duplicates</td>
+<td>lower_bound / upper_bound</td>
+</tr>
+<tr>
+<td>"min/max value such that feasible"</td>
+<td>binary search on the answer</td>
+</tr>
+<tr>
+<td>answer is a real number / large range, brute force is O(range)</td>
+<td>binary search the range, O(log range) per feasibility check</td>
+</tr>
+<tr>
+<td>n ≤ 10⁵ but the obvious solution is O(n²) over a value range</td>
+<td>likely binary search on the answer</td>
+</tr>
+</tbody>
+</table>
+<p>The "binary search on the answer" smell is worth burning in: <strong>whenever the question asks for the smallest/largest value that makes something work, and "does value <code>x</code> work?" gets <em>easier</em> (stays true) as <code>x</code> grows, you can binary-search <code>x</code>.</strong></p>
+<hr>
+<h2 id="chapter-5-using-the-standard-library">Chapter 5: Using the Standard Library</h2>
+<p>C++ gives you battle-tested boundary searches. Know them — they prevent hand-rolled bugs.</p>
+<pre><code class="language-cpp">#include &lt;algorithm&gt;
+vector&lt;int&gt; a = {1, 2, 2, 2, 3, 4};
+
+auto lb = lower_bound(a.begin(), a.end(), 2);   // first element &gt;= 2  -&gt; index 1
+auto ub = upper_bound(a.begin(), a.end(), 2);   // first element &gt; 2   -&gt; index 4
+int countOf2 = ub - lb;                          // 3
+
+bool present = binary_search(a.begin(), a.end(), 2);   // true/false only
+
+int idx = lb - a.begin();                        // convert iterator to index
+</code></pre>
+<p>In interviews, you can use these for speed, but you must also be able to <strong>write them by hand</strong> — interviewers often ask, and the hand-rolled version is what you adapt for binary-search-on-answer (where there's no container to call <code>lower_bound</code> on). Part 2 builds both.</p>
+<hr>
+<h2 id="chapter-6-a-first-taste-of-binary-search-on-the-answer">Chapter 6: A First Taste of Binary Search on the Answer</h2>
+<p>To cement the "monotone predicate" idea before Part 2, here's the pattern that dominates Parts 4–5.</p>
+<p><strong>Problem</strong>: You must finish all bananas in <code>h</code> hours. <code>piles[i]</code> bananas per pile; at speed <code>k</code>/hour you finish a pile in <code>ceil(piles[i]/k)</code> hours. Find the <strong>minimum <code>k</code></strong> that finishes within <code>h</code> hours. (<a href="https://leetcode.com/problems/koko-eating-bananas/">LeetCode 875</a>, full treatment in Part 4.)</p>
+<p>The key observation: <strong><code>canFinish(k)</code> is monotone</strong> — if speed <code>k</code> works, any faster speed also works. So the set of valid speeds is <code>[answer, ∞)</code>: false, false, ..., false, <strong>true</strong>, true, true. Binary-search for that first <code>true</code>.</p>
+<pre><code class="language-cpp">bool canFinish(vector&lt;int&gt;&amp; piles, int k, int h) {
+    long long hours = 0;
+    for (int p : piles) hours += (p + k - 1) / k;   // ceil(p / k)
+    return hours &lt;= h;
+}
+int minEatingSpeed(vector&lt;int&gt;&amp; piles, int h) {
+    int lo = 1, hi = *max_element(piles.begin(), piles.end());
+    while (lo &lt; hi) {                               // boundary template
+        int mid = lo + (hi - lo) / 2;
+        if (canFinish(piles, mid, h)) hi = mid;     // mid works -&gt; answer is mid or smaller
+        else lo = mid + 1;                          // too slow -&gt; need faster
+    }
+    return lo;                                       // first speed that works
+}
+</code></pre>
+<p>Notice there's no sorted array of speeds — we <em>invented</em> the search space <code>[1, maxPile]</code> and binary-searched a <strong>monotone feasibility predicate</strong> over it. That's the leap that makes binary search one of the most powerful tools in your kit. We'll use it relentlessly.</p>
+<ul>
+<li><strong>Time</strong> O(n log maxPile), <strong>Space</strong> O(1).</li>
+</ul>
+<hr>
+<h2 id="chapter-7-practice-problems-for-part-1">Chapter 7: Practice Problems for Part 1</h2>
+<h3 id="conceptual-exercises-answer-without-coding">Conceptual Exercises (answer without coding)</h3>
+<ol>
+<li>Why is <code>mid = lo + (hi - lo) / 2</code> safe from overflow while <code>mid = (lo + hi) / 2</code> is not? Give concrete <code>lo</code>, <code>hi</code> values that break the second form on 32-bit ints.</li>
+<li>For <code>[1, 2, 2, 2, 3]</code> and target <code>2</code>, what do <code>lower_bound</code> and <code>upper_bound</code> return (as indices)? How do you get the count of <code>2</code>s from them?</li>
+<li>"Find the minimum eating speed that finishes in time." Explain why the feasibility predicate is monotone, and what that lets you do.</li>
+<li>You write a binary search with <code>lo = mid</code> (instead of <code>lo = mid + 1</code>) in a closed-interval loop. Show how this can loop forever.</li>
+</ol>
+<h3 id="coding-exercises-warm-up-before-part-2">Coding Exercises (warm-up before Part 2)</h3>
+<ol start="5">
+<li>Write classic exact-match binary search (<code>[lo, hi]</code> closed) returning the index or -1. Test on <code>[1,3,5,7,9]</code>.</li>
+<li>Write <code>firstTrue(lo, hi, pred)</code> that returns the smallest value in <code>[lo, hi]</code> where a monotone <code>pred</code> is true (or <code>hi+1</code> if never).</li>
+<li>Use your <code>firstTrue</code> to implement <code>lower_bound</code> and <code>upper_bound</code> on a sorted vector.</li>
+<li>Implement <code>isqrt(x)</code> — the integer square root — using binary search (no <code>sqrt</code>). Watch for overflow in <code>mid*mid</code>.</li>
+<li>Given a sorted array, count occurrences of <code>target</code> using only two boundary searches.</li>
+</ol>
+<hr>
+<h2 id="summary-key-takeaways-from-part-1">Summary: Key Takeaways from Part 1</h2>
+<ul>
+<li>Binary search <strong>halves the search space each step</strong> → O(log n). It needs <strong>monotonicity</strong>, not necessarily a sorted array.</li>
+<li>The deepest reframing: <strong>find the boundary where a monotone predicate flips from false to true.</strong> Exact search, lower/upper bound, and binary-search-on-answer are all this one shape.</li>
+<li><strong>Always write <code>mid = lo + (hi - lo) / 2</code></strong> to avoid overflow.</li>
+<li><strong>Pick one interval convention and commit</strong>: closed <code>[lo, hi]</code> (<code>lo &lt;= hi</code>, move past mid) or half-open <code>[lo, hi)</code> (<code>lo &lt; hi</code>, <code>hi = mid</code>). Mixing them causes infinite loops and off-by-ones. The interval must strictly shrink each step.</li>
+<li><strong><code>lower_bound</code> / <code>upper_bound</code></strong> are the boundary searches; their difference counts occurrences. Know the STL versions <em>and</em> how to hand-roll them.</li>
+<li><strong>Binary search on the answer</strong>: invent a search space and binary-search a monotone feasibility predicate. The tell is "smallest/largest value such that something works."</li>
+</ul>
+<hr>
+<h2 id="whats-next-in-part-2">What's Next in Part 2</h2>
+<p>Part 2 is the engine room: the handful of templates every binary search reduces to. We'll nail classic exact-match search, the <strong>first-true boundary template</strong> (and how lower_bound/upper_bound fall out of it), the integer binary-search-on-answer template, and the discipline that kills infinite loops and off-by-ones for good. Once these are automatic — especially the boundary template — Parts 3–5 are just choosing the search space and writing the predicate.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/binary_search/part1.html">Mark as read</button></div>
+<nav class="band pn"><a href="../backtracking/part7.html"><span>Previous</span>Backtracking — Part 7: Recognition Training + CSES/CF Ladder</a><a href="part2.html"><span>Next</span>Binary Search Mastery Guide — Part 2: Core Techniques</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

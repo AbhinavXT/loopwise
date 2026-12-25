@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hash table</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../../">Interview prep</a><a href="../../../../system-design/">System design</a><a href="../../../../dsa/">DSA</a><a href="../../../../behavioural/">Behavioural</a><a href="../../../../practice/">Practice</a><a href="../../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../../">Library</a> / System design primer / Object-oriented design</p><h1>Hash table</h1></header>
+<main class="band doc"><p>This notebook was prepared by <a href="https://github.com/donnemartin">Donne Martin</a>. Source and license info is on <a href="https://github.com/donnemartin/system-design-primer">GitHub</a>.</p>
+<h1 id="design-a-hash-map">Design a hash map</h1>
+<h2 id="constraints-and-assumptions">Constraints and assumptions</h2>
+<ul>
+<li>For simplicity, are the keys integers only?<ul>
+<li>Yes</li>
+</ul>
+</li>
+<li>For collision resolution, can we use chaining?<ul>
+<li>Yes</li>
+</ul>
+</li>
+<li>Do we have to worry about load factors?<ul>
+<li>No</li>
+</ul>
+</li>
+<li>Can we assume inputs are valid or do we have to validate them?<ul>
+<li>Assume they're valid</li>
+</ul>
+</li>
+<li>Can we assume this fits memory?<ul>
+<li>Yes</li>
+</ul>
+</li>
+</ul>
+<h2 id="solution">Solution</h2>
+<pre><code class="language-python">class Item(object):
+
+    def __init__(self, key, value):
+        self.key = key
+        self.value = value
+
+
+class HashTable(object):
+
+    def __init__(self, size):
+        self.size = size
+        self.table = [[] for _ in range(self.size)]
+
+    def _hash_function(self, key):
+        return key % self.size
+
+    def set(self, key, value):
+        hash_index = self._hash_function(key)
+        for item in self.table[hash_index]:
+            if item.key == key:
+                item.value = value
+                return
+        self.table[hash_index].append(Item(key, value))
+
+    def get(self, key):
+        hash_index = self._hash_function(key)
+        for item in self.table[hash_index]:
+            if item.key == key:
+                return item.value
+        raise KeyError(&#x27;Key not found&#x27;)
+
+    def remove(self, key):
+        hash_index = self._hash_function(key)
+        for index, item in enumerate(self.table[hash_index]):
+            if item.key == key:
+                del self.table[hash_index][index]
+                return
+        raise KeyError(&#x27;Key not found&#x27;)</code></pre></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="primer/ood/hash_table/index.html">Mark as read</button></div>
+<nav class="band pn"><a href="../deck_of_cards/index.html"><span>Previous</span>Deck of cards</a><a href="../lru_cache/index.html"><span>Next</span>Lru cache</a></nav>
+<script src="../../../lib.js"></script>
+</body></html>

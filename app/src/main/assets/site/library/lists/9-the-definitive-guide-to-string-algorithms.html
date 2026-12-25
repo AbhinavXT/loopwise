@@ -1,0 +1,1712 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BAD: O(n²) - creates new string each iteration</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../../practice/">Practice</a><a href="../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / Pattern guides and checklists / Guides</p><h1>BAD: O(n²) - creates new string each iteration</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: list
+tags: []</p>
+<hr>
+<p><strong>Master every string pattern from basic manipulation to suffix automata.</strong> This ground-up educational resource covers all major string problem types from LeetCode, CSES, and Codeforces with conceptual explanations, recognition patterns, complete code templates, and <strong>140+ curated problems</strong> organized from easiest to hardest.</p>
+<hr>
+<h2 id="part-i-fundamentals-and-basic-techniques">Part I: Fundamentals and basic techniques</h2>
+<h3 id="string-basics-immutability-and-efficient-operations">String basics: immutability and efficient operations</h3>
+<p>Strings in Python and Java are <strong>immutable</strong>—modifications create new strings rather than changing existing ones. This seemingly simple property has profound algorithmic implications: naive string concatenation in loops runs in O(n²) time because each <code>+=</code> operation copies the entire string.</p>
+<p><strong>Key recognition patterns:</strong></p>
+<ul>
+<li>"Modify string in-place" → Convert to character array first</li>
+<li>"Build string character by character" → Use list/StringBuilder, then join</li>
+<li>"Compare substrings efficiently" → Consider hashing or direct comparison</li>
+</ul>
+<pre><code class="language-python"># BAD: O(n²) - creates new string each iteration
+def bad_concat(words):
+    result = &quot;&quot;
+    for word in words:
+        result += word  # O(n) copy each time!
+    return result
+
+# GOOD: O(n) - list append is O(1) amortized
+def good_concat(words):
+    result = []
+    for word in words:
+        result.append(word)
+    return ''.join(result)
+
+# Character frequency using array (faster than dict for known charset)
+def count_freq(s):
+    freq = [0] * 26  # For lowercase letters only
+    for c in s:
+        freq[ord(c) - ord('a')] += 1
+    return freq
+</code></pre>
+<p><strong>Complexity:</strong> Character access O(1), slicing O(k), frequency counting O(n) time with O(1) space for fixed alphabet.</p>
+<hr>
+<h3 id="two-pointers-on-strings">Two pointers on strings</h3>
+<p>The two-pointer technique solves string problems by maintaining pointers at both ends that move toward each other based on conditions.</p>
+<pre><code class="language-python">def is_palindrome_ignoring_nonalpha(s: str) -&gt; bool:
+    &quot;&quot;&quot;LeetCode 125: Valid Palindrome - O(n) time, O(1) space&quot;&quot;&quot;
+    left, right = 0, len(s) - 1
+
+    while left &lt; right:
+        # Skip non-alphanumeric characters
+        while left &lt; right and not s[left].isalnum():
+            left += 1
+        while left &lt; right and not s[right].isalnum():
+            right -= 1
+
+        if s[left].lower() != s[right].lower():
+            return False
+        left += 1
+        right -= 1
+    return True
+
+def valid_palindrome_with_one_deletion(s: str) -&gt; bool:
+    &quot;&quot;&quot;LeetCode 680: Valid Palindrome II - can delete one character&quot;&quot;&quot;
+    def check_palindrome(left: int, right: int) -&gt; bool:
+        while left &lt; right:
+            if s[left] != s[right]:
+                return False
+            left += 1
+            right -= 1
+        return True
+
+    left, right = 0, len(s) - 1
+    while left &lt; right:
+        if s[left] != s[right]:
+            # Try skipping either character
+            return check_palindrome(left + 1, right) or check_palindrome(left, right - 1)
+        left += 1
+        right -= 1
+    return True
+</code></pre>
+<p><strong>Common pitfalls:</strong> Off-by-one errors with slicing (end index is exclusive), forgetting to handle empty strings, not converting case for case-insensitive comparison.</p>
+<h4 id="fundamental-problems-easiest-to-hardest">Fundamental problems (easiest to hardest)</h4>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Link</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Reverse String</td>
+<td>LeetCode 344</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/reverse-string/</td>
+</tr>
+<tr>
+<td>Valid Palindrome</td>
+<td>LeetCode 125</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/valid-palindrome/</td>
+</tr>
+<tr>
+<td>Valid Anagram</td>
+<td>LeetCode 242</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/valid-anagram/</td>
+</tr>
+<tr>
+<td>Rotate String</td>
+<td>LeetCode 796</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/rotate-string/</td>
+</tr>
+<tr>
+<td>Valid Palindrome II</td>
+<td>LeetCode 680</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/valid-palindrome-ii/</td>
+</tr>
+<tr>
+<td>Reverse Vowels of a String</td>
+<td>LeetCode 345</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/reverse-vowels-of-a-string/</td>
+</tr>
+<tr>
+<td>Backspace String Compare</td>
+<td>LeetCode 844</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/backspace-string-compare/</td>
+</tr>
+<tr>
+<td>Group Anagrams</td>
+<td>LeetCode 49</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/group-anagrams/</td>
+</tr>
+<tr>
+<td>String Compression</td>
+<td>LeetCode 443</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/string-compression/</td>
+</tr>
+<tr>
+<td>Reverse Words in a String</td>
+<td>LeetCode 151</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/reverse-words-in-a-string/</td>
+</tr>
+<tr>
+<td>Palindrome Reorder</td>
+<td>CSES</td>
+<td>Medium</td>
+<td>https://cses.fi/problemset/task/1755</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-ii-sliding-window-on-strings">Part II: Sliding window on strings</h2>
+<h3 id="when-to-recognize-this-pattern">When to recognize this pattern</h3>
+<p>Sliding window applies when you need to find <strong>substrings</strong> (contiguous sequences) satisfying certain conditions. Key phrases: "longest substring with...", "minimum window containing...", "find all anagrams", "at most K distinct characters."</p>
+<h3 id="master-template-for-variable-size-windows">Master template for variable-size windows</h3>
+<pre><code class="language-python">def sliding_window_template(s: str) -&gt; int:
+    &quot;&quot;&quot;
+    General template for variable-size sliding window problems.
+    Time: O(n) - each character visited at most twice
+    Space: O(k) where k is character set size
+    &quot;&quot;&quot;
+    from collections import defaultdict
+
+    left = 0
+    result = 0
+    window = defaultdict(int)  # Track character frequencies
+
+    for right in range(len(s)):
+        # EXPAND: Add current character to window
+        window[s[right]] += 1
+
+        # CONTRACT: Shrink window while invalid
+        while not is_valid(window):  # Define based on problem
+            window[s[left]] -= 1
+            if window[s[left]] == 0:
+                del window[s[left]]
+            left += 1
+
+        # UPDATE: Record result for valid window
+        result = max(result, right - left + 1)
+
+    return result
+</code></pre>
+<h3 id="classic-implementation-minimum-window-substring">Classic implementation: minimum window substring</h3>
+<pre><code class="language-python">def min_window(s: str, t: str) -&gt; str:
+    &quot;&quot;&quot;
+    LeetCode 76: Find minimum window containing all characters of t.
+    Time: O(m + n), Space: O(k) where k = unique characters
+    &quot;&quot;&quot;
+    from collections import Counter, defaultdict
+
+    if not t or not s:
+        return &quot;&quot;
+
+    dict_t = Counter(t)
+    required = len(dict_t)  # Unique chars needed
+
+    left, right = 0, 0
+    formed = 0  # Unique chars with required frequency
+    window_counts = defaultdict(int)
+    ans = (float(&quot;inf&quot;), None, None)  # (length, left, right)
+
+    while right &lt; len(s):
+        char = s[right]
+        window_counts[char] += 1
+
+        # Check if current char frequency matches requirement
+        if char in dict_t and window_counts[char] == dict_t[char]:
+            formed += 1
+
+        # Contract window while valid
+        while left &lt;= right and formed == required:
+            if right - left + 1 &lt; ans[0]:
+                ans = (right - left + 1, left, right)
+
+            # Remove from left
+            window_counts[s[left]] -= 1
+            if s[left] in dict_t and window_counts[s[left]] &lt; dict_t[s[left]]:
+                formed -= 1
+            left += 1
+
+        right += 1
+
+    return &quot;&quot; if ans[0] == float(&quot;inf&quot;) else s[ans[1]:ans[2] + 1]
+</code></pre>
+<h3 id="fixed-size-window-for-anagram-detection">Fixed-size window for anagram detection</h3>
+<pre><code class="language-python">def find_anagrams(s: str, p: str) -&gt; list:
+    &quot;&quot;&quot;
+    LeetCode 438: Find all anagram start indices.
+    Uses fixed-size window with frequency matching.
+    Time: O(n), Space: O(1) for 26-letter alphabet
+    &quot;&quot;&quot;
+    from collections import Counter
+
+    if len(p) &gt; len(s):
+        return []
+
+    p_count = Counter(p)
+    window_count = Counter()
+    result = []
+
+    for i, char in enumerate(s):
+        window_count[char] += 1
+
+        # Remove character leaving window
+        if i &gt;= len(p):
+            left_char = s[i - len(p)]
+            window_count[left_char] -= 1
+            if window_count[left_char] == 0:
+                del window_count[left_char]
+
+        # Check if window matches pattern
+        if window_count == p_count:
+            result.append(i - len(p) + 1)
+
+    return result
+</code></pre>
+<p><strong>Common pitfalls:</strong> Forgetting to remove characters when window shrinks, off-by-one in window size calculations, not deleting zero-count entries from dictionary (affects <code>.size()</code> comparisons).</p>
+<h4 id="sliding-window-problems">Sliding window problems</h4>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Link</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Longest Substring Without Repeating Characters</td>
+<td>LeetCode 3</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/longest-substring-without-repeating-characters/</td>
+</tr>
+<tr>
+<td>Find All Anagrams in a String</td>
+<td>LeetCode 438</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/find-all-anagrams-in-a-string/</td>
+</tr>
+<tr>
+<td>Permutation in String</td>
+<td>LeetCode 567</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/permutation-in-string/</td>
+</tr>
+<tr>
+<td>Longest Repeating Character Replacement</td>
+<td>LeetCode 424</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/longest-repeating-character-replacement/</td>
+</tr>
+<tr>
+<td>Minimum Window Substring</td>
+<td>LeetCode 76</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/minimum-window-substring/</td>
+</tr>
+<tr>
+<td>Substring with Concatenation of All Words</td>
+<td>LeetCode 30</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/substring-with-concatenation-of-all-words/</td>
+</tr>
+<tr>
+<td>Longest Substring with At Most K Distinct Characters</td>
+<td>LeetCode 340</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/longest-substring-with-at-most-k-distinct-characters/</td>
+</tr>
+<tr>
+<td>Playlist</td>
+<td>CSES</td>
+<td>Medium</td>
+<td>https://cses.fi/problemset/task/1141</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-iii-string-hashing-and-rabin-karp">Part III: String hashing and Rabin-Karp</h2>
+<h3 id="the-polynomial-rolling-hash-concept">The polynomial rolling hash concept</h3>
+<p>String hashing maps strings to integers using a polynomial function: <code>hash(s) = s[0] + s[1]·p + s[2]·p² + ... mod m</code>. This enables <strong>O(1) substring comparison</strong> after O(n) preprocessing.</p>
+<p><strong>Key parameters:</strong></p>
+<ul>
+<li><code>p</code> = prime base (~31 for lowercase, ~53 for mixed case)</li>
+<li><code>m</code> = large prime modulus (~10⁹ + 9)</li>
+<li>Map characters to positive integers (use <code>c - 'a' + 1</code>, not <code>c - 'a'</code>)</li>
+</ul>
+<h3 id="complete-rabin-karp-implementation">Complete Rabin-Karp implementation</h3>
+<pre><code class="language-cpp">/**
+ * Rabin-Karp Pattern Matching
+ * Time: O(n + m) average, O(nm) worst case with hash collisions
+ * Space: O(n) for prefix hash array
+ */
+vector&lt;int&gt; rabin_karp(const string&amp; text, const string&amp; pattern) {
+    const long long p = 31;
+    const long long m = 1e9 + 9;
+    int T = text.size(), S = pattern.size();
+
+    if (S &gt; T) return {};
+
+    // Precompute powers of p
+    vector&lt;long long&gt; p_pow(max(S, T) + 1);
+    p_pow[0] = 1;
+    for (int i = 1; i &lt; p_pow.size(); i++)
+        p_pow[i] = (p_pow[i-1] * p) % m;
+
+    // Hash the pattern
+    long long h_pattern = 0;
+    for (int i = 0; i &lt; S; i++)
+        h_pattern = (h_pattern + (pattern[i] - 'a' + 1) * p_pow[i]) % m;
+
+    // Compute prefix hashes of text
+    vector&lt;long long&gt; h(T + 1, 0);
+    for (int i = 0; i &lt; T; i++)
+        h[i+1] = (h[i] + (text[i] - 'a' + 1) * p_pow[i]) % m;
+
+    // Find matches
+    vector&lt;int&gt; matches;
+    for (int i = 0; i + S &lt;= T; i++) {
+        long long cur_h = (h[i + S] - h[i] + m) % m;
+        if (cur_h == (h_pattern * p_pow[i]) % m)
+            matches.push_back(i);
+    }
+    return matches;
+}
+</code></pre>
+<h3 id="double-hashing-to-eliminate-false-positives">Double hashing to eliminate false positives</h3>
+<pre><code class="language-python">class DoubleHash:
+    &quot;&quot;&quot;
+    Uses two independent hash functions.
+    Collision probability drops to ~1/(m1 * m2) ≈ 10^-18
+    &quot;&quot;&quot;
+    def __init__(self, s: str):
+        self.n = len(s)
+        self.p1, self.m1 = 31, 10**9 + 9
+        self.p2, self.m2 = 37, 10**9 + 7
+
+        # Precompute powers and prefix hashes for both functions
+        self.pow1 = [1] * (self.n + 1)
+        self.pow2 = [1] * (self.n + 1)
+        self.h1 = [0] * (self.n + 1)
+        self.h2 = [0] * (self.n + 1)
+
+        for i in range(self.n):
+            val = ord(s[i]) - ord('a') + 1
+            self.pow1[i+1] = (self.pow1[i] * self.p1) % self.m1
+            self.pow2[i+1] = (self.pow2[i] * self.p2) % self.m2
+            self.h1[i+1] = (self.h1[i] + val * self.pow1[i]) % self.m1
+            self.h2[i+1] = (self.h2[i] + val * self.pow2[i]) % self.m2
+
+    def get_hash(self, l: int, r: int) -&gt; tuple:
+        &quot;&quot;&quot;Get hash pair for s[l:r+1] - O(1)&quot;&quot;&quot;
+        hash1 = (self.h1[r+1] - self.h1[l] + self.m1) % self.m1
+        hash2 = (self.h2[r+1] - self.h2[l] + self.m2) % self.m2
+        return (hash1, hash2)
+</code></pre>
+<p><strong>Common pitfalls:</strong> Integer overflow (always use modular arithmetic), mapping 'a' to 0 (causes "a", "aa", "aaa" collisions), forgetting to add modulus before taking mod of negative numbers.</p>
+<h4 id="string-hashing-problems">String hashing problems</h4>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Link</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Repeated DNA Sequences</td>
+<td>LeetCode 187</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/repeated-dna-sequences/</td>
+</tr>
+<tr>
+<td>Longest Repeating Substring</td>
+<td>LeetCode 1062</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/longest-repeating-substring/</td>
+</tr>
+<tr>
+<td>Maximum Length of Repeated Subarray</td>
+<td>LeetCode 718</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/maximum-length-of-repeated-subarray/</td>
+</tr>
+<tr>
+<td>Longest Duplicate Substring</td>
+<td>LeetCode 1044</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/longest-duplicate-substring/</td>
+</tr>
+<tr>
+<td>String Matching</td>
+<td>CSES</td>
+<td>Medium</td>
+<td>https://cses.fi/problemset/task/1753</td>
+</tr>
+<tr>
+<td>Distinct Substrings</td>
+<td>CSES</td>
+<td>Hard</td>
+<td>https://cses.fi/problemset/task/2105</td>
+</tr>
+<tr>
+<td>Good Substrings</td>
+<td>Codeforces 271D</td>
+<td>1500</td>
+<td>https://codeforces.com/problemset/problem/271/D</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-iv-kmp-and-z-algorithm">Part IV: KMP and Z-algorithm</h2>
+<h3 id="kmp-the-failure-function-explained">KMP: the failure function explained</h3>
+<p>The <strong>KMP algorithm</strong> achieves O(n+m) pattern matching by precomputing a failure function (LPS array) that tells us: "if we fail at position i, where can we restart without re-checking characters?"</p>
+<p><strong>LPS[i]</strong> = length of longest proper prefix of pattern[0..i] that is also a suffix.</p>
+<pre><code>Pattern: A B A B C A B A B
+Index:   0 1 2 3 4 5 6 7 8
+LPS:     0 0 1 2 0 1 2 3 4
+
+Explanation:
+- LPS[3] = 2: &quot;ABAB&quot; has &quot;AB&quot; as both prefix and suffix
+- LPS[8] = 4: &quot;ABABCABAB&quot; has &quot;ABAB&quot; as both prefix and suffix
+</code></pre>
+<h3 id="complete-kmp-implementation">Complete KMP implementation</h3>
+<pre><code class="language-cpp">// KMP Failure Function - O(m) time, O(m) space
+vector&lt;int&gt; computeLPS(const string&amp; pattern) {
+    int m = pattern.size();
+    vector&lt;int&gt; lps(m, 0);  // lps[0] always 0
+
+    int len = 0;  // Length of previous longest prefix-suffix
+    int i = 1;
+
+    while (i &lt; m) {
+        if (pattern[i] == pattern[len]) {
+            len++;
+            lps[i] = len;
+            i++;
+        } else {
+            if (len != 0) {
+                // Try shorter prefix using LPS
+                len = lps[len - 1];
+                // DON'T increment i!
+            } else {
+                lps[i] = 0;
+                i++;
+            }
+        }
+    }
+    return lps;
+}
+
+// KMP Search - O(n + m) time
+vector&lt;int&gt; KMPSearch(const string&amp; text, const string&amp; pattern) {
+    vector&lt;int&gt; result;
+    int n = text.size(), m = pattern.size();
+
+    if (m == 0 || m &gt; n) return result;
+
+    vector&lt;int&gt; lps = computeLPS(pattern);
+
+    int i = 0, j = 0;  // Text and pattern pointers
+    while (i &lt; n) {
+        if (text[i] == pattern[j]) {
+            i++; j++;
+            if (j == m) {
+                result.push_back(i - m);  // Match found!
+                j = lps[j - 1];  // Continue searching
+            }
+        } else {
+            if (j != 0) {
+                j = lps[j - 1];  // Use LPS to skip
+            } else {
+                i++;
+            }
+        }
+    }
+    return result;
+}
+</code></pre>
+<h3 id="z-algorithm-an-alternative-approach">Z-algorithm: an alternative approach</h3>
+<p>The <strong>Z-array</strong> stores, for each position i, the length of the longest substring starting at i that matches a prefix of the string. Pattern matching: concatenate <code>pattern + "$" + text</code> and find positions where Z[i] equals pattern length.</p>
+<pre><code class="language-cpp">// Z-Array Construction - O(n)
+vector&lt;int&gt; computeZArray(const string&amp; s) {
+    int n = s.size();
+    vector&lt;int&gt; z(n, 0);
+
+    int l = 0, r = 0;  // Z-box boundaries
+    for (int i = 1; i &lt; n; i++) {
+        if (i &lt; r) {
+            z[i] = min(r - i, z[i - l]);  // Use previous computation
+        }
+        // Extend match
+        while (i + z[i] &lt; n &amp;&amp; s[z[i]] == s[i + z[i]]) {
+            z[i]++;
+        }
+        // Update Z-box
+        if (i + z[i] &gt; r) {
+            l = i;
+            r = i + z[i];
+        }
+    }
+    return z;
+}
+
+// Pattern matching with Z-algorithm
+vector&lt;int&gt; ZSearch(const string&amp; text, const string&amp; pattern) {
+    string combined = pattern + &quot;$&quot; + text;
+    int m = pattern.size();
+    vector&lt;int&gt; z = computeZArray(combined);
+
+    vector&lt;int&gt; result;
+    for (int i = m + 1; i &lt; combined.size(); i++) {
+        if (z[i] == m)
+            result.push_back(i - m - 1);
+    }
+    return result;
+}
+</code></pre>
+<h3 id="when-to-use-which-algorithm">When to use which algorithm</h3>
+<table>
+<thead>
+<tr>
+<th>Algorithm</th>
+<th>Space</th>
+<th>Best For</th>
+<th>Streaming?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>KMP</strong></td>
+<td>O(m)</td>
+<td>Pure pattern matching, streaming data</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><strong>Z-algorithm</strong></td>
+<td>O(n+m)</td>
+<td>String properties, prefix queries</td>
+<td>No</td>
+</tr>
+<tr>
+<td><strong>Rabin-Karp</strong></td>
+<td>O(1)</td>
+<td>Multiple patterns, 2D matching</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><strong>Brute Force</strong></td>
+<td>O(1)</td>
+<td>Short patterns (m ≤ 5), random strings</td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Useful pattern:</strong> Check if string can be formed by repeating a substring using KMP: <code>n % (n - lps[n-1]) == 0</code></p>
+<h4 id="pattern-matching-problems">Pattern matching problems</h4>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Link</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Find the Index of First Occurrence</td>
+<td>LeetCode 28</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/find-the-index-of-the-first-occurrence-in-a-string/</td>
+</tr>
+<tr>
+<td>Repeated Substring Pattern</td>
+<td>LeetCode 459</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/repeated-substring-pattern/</td>
+</tr>
+<tr>
+<td>Repeated String Match</td>
+<td>LeetCode 686</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/repeated-string-match/</td>
+</tr>
+<tr>
+<td>Longest Happy Prefix</td>
+<td>LeetCode 1392</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/longest-happy-prefix/</td>
+</tr>
+<tr>
+<td>Shortest Palindrome</td>
+<td>LeetCode 214</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/shortest-palindrome/</td>
+</tr>
+<tr>
+<td>String Matching</td>
+<td>CSES</td>
+<td>Medium</td>
+<td>https://cses.fi/problemset/task/1753</td>
+</tr>
+<tr>
+<td>Finding Borders</td>
+<td>CSES</td>
+<td>Medium</td>
+<td>https://cses.fi/problemset/task/1732</td>
+</tr>
+<tr>
+<td>Finding Periods</td>
+<td>CSES</td>
+<td>Medium</td>
+<td>https://cses.fi/problemset/task/1733</td>
+</tr>
+<tr>
+<td>String Functions</td>
+<td>CSES</td>
+<td>Medium</td>
+<td>https://cses.fi/problemset/task/2107</td>
+</tr>
+<tr>
+<td>Password</td>
+<td>Codeforces 126B</td>
+<td>1700</td>
+<td>https://codeforces.com/problemset/problem/126/B</td>
+</tr>
+<tr>
+<td>Prefixes and Suffixes</td>
+<td>Codeforces 432D</td>
+<td>2000</td>
+<td>https://codeforces.com/problemset/problem/432/D</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-v-trie-prefix-tree">Part V: Trie (prefix tree)</h2>
+<h3 id="when-tries-solve-problems-efficiently">When tries solve problems efficiently</h3>
+<p>A <strong>Trie</strong> stores strings in a tree where each node represents a prefix. Use tries when you need: prefix matching, autocomplete, word dictionary operations, or maximum XOR queries.</p>
+<p><strong>Complexity:</strong> O(m) per operation where m = string length, O(total characters) space.</p>
+<h3 id="complete-trie-implementation">Complete trie implementation</h3>
+<pre><code class="language-python">class TrieNode:
+    def __init__(self):
+        self.children = {}
+        self.is_end = False
+        self.count = 0  # Words passing through this node
+
+class Trie:
+    def __init__(self):
+        self.root = TrieNode()
+
+    def insert(self, word: str) -&gt; None:
+        &quot;&quot;&quot;Insert word - O(m)&quot;&quot;&quot;
+        node = self.root
+        for char in word:
+            if char not in node.children:
+                node.children[char] = TrieNode()
+            node = node.children[char]
+            node.count += 1
+        node.is_end = True
+
+    def search(self, word: str) -&gt; bool:
+        &quot;&quot;&quot;Check if exact word exists - O(m)&quot;&quot;&quot;
+        node = self._traverse(word)
+        return node is not None and node.is_end
+
+    def startsWith(self, prefix: str) -&gt; bool:
+        &quot;&quot;&quot;Check if any word starts with prefix - O(m)&quot;&quot;&quot;
+        return self._traverse(prefix) is not None
+
+    def countPrefix(self, prefix: str) -&gt; int:
+        &quot;&quot;&quot;Count words with given prefix - O(m)&quot;&quot;&quot;
+        node = self._traverse(prefix)
+        return node.count if node else 0
+
+    def _traverse(self, s: str):
+        node = self.root
+        for char in s:
+            if char not in node.children:
+                return None
+            node = node.children[char]
+        return node
+</code></pre>
+<h3 id="bit-trie-for-xor-problems">Bit trie for XOR problems</h3>
+<pre><code class="language-python">class BitTrie:
+    &quot;&quot;&quot;Binary Trie for Maximum XOR problems&quot;&quot;&quot;
+    def __init__(self, max_bits=31):
+        self.root = {}
+        self.max_bits = max_bits
+
+    def insert(self, num: int) -&gt; None:
+        node = self.root
+        for i in range(self.max_bits, -1, -1):
+            bit = (num &gt;&gt; i) &amp; 1
+            if bit not in node:
+                node[bit] = {}
+            node = node[bit]
+
+    def find_max_xor(self, num: int) -&gt; int:
+        &quot;&quot;&quot;Find maximum XOR with any number in trie&quot;&quot;&quot;
+        node = self.root
+        result = 0
+        for i in range(self.max_bits, -1, -1):
+            bit = (num &gt;&gt; i) &amp; 1
+            toggle = 1 - bit  # Opposite bit maximizes XOR
+            if toggle in node:
+                result |= (1 &lt;&lt; i)
+                node = node[toggle]
+            elif bit in node:
+                node = node[bit]
+            else:
+                break
+        return result
+</code></pre>
+<h3 id="trie-backtracking-pattern-word-search-ii">Trie + backtracking pattern (Word Search II)</h3>
+<pre><code class="language-python">def findWords(board: list, words: list) -&gt; list:
+    &quot;&quot;&quot;LeetCode 212: Find all words from dictionary in grid&quot;&quot;&quot;
+    # Build trie
+    root = {}
+    for word in words:
+        node = root
+        for char in word:
+            node = node.setdefault(char, {})
+        node['#'] = word  # Store word at end
+
+    result = []
+    rows, cols = len(board), len(board[0])
+
+    def dfs(r, c, node):
+        char = board[r][c]
+        if char not in node:
+            return
+
+        next_node = node[char]
+        if '#' in next_node:
+            result.append(next_node['#'])
+            del next_node['#']  # Avoid duplicates
+
+        board[r][c] = '*'  # Mark visited
+        for dr, dc in [(0,1), (0,-1), (1,0), (-1,0)]:
+            nr, nc = r + dr, c + dc
+            if 0 &lt;= nr &lt; rows and 0 &lt;= nc &lt; cols and board[nr][nc] != '*':
+                dfs(nr, nc, next_node)
+        board[r][c] = char  # Restore
+
+        # Pruning: remove empty branches
+        if not next_node:
+            del node[char]
+
+    for r in range(rows):
+        for c in range(cols):
+            dfs(r, c, root)
+    return result
+</code></pre>
+<h4 id="trie-problems">Trie problems</h4>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Link</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Longest Common Prefix</td>
+<td>LeetCode 14</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/longest-common-prefix/</td>
+</tr>
+<tr>
+<td>Implement Trie</td>
+<td>LeetCode 208</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/implement-trie-prefix-tree/</td>
+</tr>
+<tr>
+<td>Design Add and Search Words</td>
+<td>LeetCode 211</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/design-add-and-search-words-data-structure/</td>
+</tr>
+<tr>
+<td>Replace Words</td>
+<td>LeetCode 648</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/replace-words/</td>
+</tr>
+<tr>
+<td>Map Sum Pairs</td>
+<td>LeetCode 677</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/map-sum-pairs/</td>
+</tr>
+<tr>
+<td>Longest Word in Dictionary</td>
+<td>LeetCode 720</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/longest-word-in-dictionary/</td>
+</tr>
+<tr>
+<td>Search Suggestions System</td>
+<td>LeetCode 1268</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/search-suggestions-system/</td>
+</tr>
+<tr>
+<td>Maximum XOR of Two Numbers</td>
+<td>LeetCode 421</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/maximum-xor-of-two-numbers-in-an-array/</td>
+</tr>
+<tr>
+<td>Word Search II</td>
+<td>LeetCode 212</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/word-search-ii/</td>
+</tr>
+<tr>
+<td>Concatenated Words</td>
+<td>LeetCode 472</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/concatenated-words/</td>
+</tr>
+<tr>
+<td>Prefix and Suffix Search</td>
+<td>LeetCode 745</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/prefix-and-suffix-search/</td>
+</tr>
+<tr>
+<td>Sum of Prefix Scores of Strings</td>
+<td>LeetCode 2416</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/sum-of-prefix-scores-of-strings/</td>
+</tr>
+<tr>
+<td>Vasiliy's Multiset</td>
+<td>Codeforces 706D</td>
+<td>1800</td>
+<td>https://codeforces.com/problemset/problem/706/D</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-vi-palindrome-algorithms">Part VI: Palindrome algorithms</h2>
+<h3 id="three-approaches-to-longest-palindromic-substring">Three approaches to longest palindromic substring</h3>
+<p><strong>1. Expand around center</strong> — O(n²) time, O(1) space, excellent for interviews:</p>
+<pre><code class="language-python">def longestPalindrome(s: str) -&gt; str:
+    def expand(left: int, right: int) -&gt; tuple:
+        while left &gt;= 0 and right &lt; len(s) and s[left] == s[right]:
+            left -= 1
+            right += 1
+        return left + 1, right - 1  # Valid bounds after failed expansion
+
+    start, end = 0, 0
+    for i in range(len(s)):
+        l1, r1 = expand(i, i)      # Odd length
+        l2, r2 = expand(i, i + 1)  # Even length
+        if r1 - l1 &gt; end - start:
+            start, end = l1, r1
+        if r2 - l2 &gt; end - start:
+            start, end = l2, r2
+
+    return s[start:end + 1]
+</code></pre>
+<p><strong>2. DP approach</strong> — O(n²) time and space, useful when you need to answer multiple palindrome queries:</p>
+<pre><code class="language-python">def longestPalindromeDP(s: str) -&gt; str:
+    n = len(s)
+    dp = [[False] * n for _ in range(n)]  # dp[i][j] = is s[i:j+1] palindrome?
+    start, max_len = 0, 1
+
+    for i in range(n):
+        dp[i][i] = True
+
+    for length in range(2, n + 1):
+        for i in range(n - length + 1):
+            j = i + length - 1
+            if s[i] == s[j] and (length == 2 or dp[i+1][j-1]):
+                dp[i][j] = True
+                if length &gt; max_len:
+                    start, max_len = i, length
+
+    return s[start:start + max_len]
+</code></pre>
+<p><strong>3. Manacher's algorithm</strong> — O(n) time, the optimal solution:</p>
+<pre><code class="language-python">def manacher(s: str) -&gt; str:
+    &quot;&quot;&quot;
+    Manacher's Algorithm - O(n) for all palindromes
+    Transform string to handle both odd/even lengths uniformly
+    &quot;&quot;&quot;
+    # Transform: &quot;abc&quot; -&gt; &quot;^#a#b#c#$&quot;
+    t = &quot;^#&quot; + &quot;#&quot;.join(s) + &quot;#$&quot;
+    n = len(t)
+    p = [0] * n  # p[i] = radius of palindrome centered at i
+
+    c, r = 0, 0  # Center and right boundary of rightmost palindrome
+
+    for i in range(1, n - 1):
+        # Use symmetry if within known palindrome
+        if i &lt; r:
+            mirror = 2 * c - i
+            p[i] = min(r - i, p[mirror])
+
+        # Expand around center i
+        while t[i + p[i] + 1] == t[i - p[i] - 1]:
+            p[i] += 1
+
+        # Update rightmost palindrome
+        if i + p[i] &gt; r:
+            c, r = i, i + p[i]
+
+    # Find maximum
+    max_len, center = max((p[i], i) for i in range(n))
+    start = (center - max_len) // 2
+    return s[start:start + max_len]
+</code></pre>
+<h3 id="palindrome-dp-patterns">Palindrome DP patterns</h3>
+<p><strong>Longest palindromic subsequence</strong> — key insight: LPS(s) = LCS(s, reverse(s))</p>
+<pre><code class="language-python">def longestPalindromeSubseq(s: str) -&gt; int:
+    n = len(s)
+    dp = [[0] * n for _ in range(n)]
+
+    for i in range(n):
+        dp[i][i] = 1
+
+    for length in range(2, n + 1):
+        for i in range(n - length + 1):
+            j = i + length - 1
+            if s[i] == s[j]:
+                dp[i][j] = 2 + dp[i+1][j-1]
+            else:
+                dp[i][j] = max(dp[i+1][j], dp[i][j-1])
+
+    return dp[0][n-1]
+</code></pre>
+<p><strong>Minimum insertions to make palindrome</strong>: <code>len(s) - LPS(s)</code></p>
+<p><strong>Shortest palindrome (add chars at beginning)</strong> — use KMP on s + "#" + reverse(s):</p>
+<pre><code class="language-python">def shortestPalindrome(s: str) -&gt; str:
+    &quot;&quot;&quot;LeetCode 214: Find longest palindromic prefix, add reverse of rest&quot;&quot;&quot;
+    rev = s[::-1]
+    combined = s + &quot;#&quot; + rev
+
+    # KMP failure function
+    fail = [0] * len(combined)
+    for i in range(1, len(combined)):
+        j = fail[i - 1]
+        while j &gt; 0 and combined[i] != combined[j]:
+            j = fail[j - 1]
+        if combined[i] == combined[j]:
+            j += 1
+        fail[i] = j
+
+    # fail[-1] = length of longest palindrome prefix
+    return rev[:len(s) - fail[-1]] + s
+</code></pre>
+<h4 id="palindrome-problems">Palindrome problems</h4>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Link</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Palindrome Number</td>
+<td>LeetCode 9</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/palindrome-number/</td>
+</tr>
+<tr>
+<td>Valid Palindrome</td>
+<td>LeetCode 125</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/valid-palindrome/</td>
+</tr>
+<tr>
+<td>Valid Palindrome II</td>
+<td>LeetCode 680</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/valid-palindrome-ii/</td>
+</tr>
+<tr>
+<td>Longest Palindromic Substring</td>
+<td>LeetCode 5</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/longest-palindromic-substring/</td>
+</tr>
+<tr>
+<td>Palindromic Substrings</td>
+<td>LeetCode 647</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/palindromic-substrings/</td>
+</tr>
+<tr>
+<td>Longest Palindromic Subsequence</td>
+<td>LeetCode 516</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/longest-palindromic-subsequence/</td>
+</tr>
+<tr>
+<td>Palindrome Partitioning</td>
+<td>LeetCode 131</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/palindrome-partitioning/</td>
+</tr>
+<tr>
+<td>Break a Palindrome</td>
+<td>LeetCode 1328</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/break-a-palindrome/</td>
+</tr>
+<tr>
+<td>Construct K Palindrome Strings</td>
+<td>LeetCode 1400</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/construct-k-palindrome-strings/</td>
+</tr>
+<tr>
+<td>Palindrome Partitioning II</td>
+<td>LeetCode 132</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/palindrome-partitioning-ii/</td>
+</tr>
+<tr>
+<td>Shortest Palindrome</td>
+<td>LeetCode 214</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/shortest-palindrome/</td>
+</tr>
+<tr>
+<td>Palindrome Pairs</td>
+<td>LeetCode 336</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/palindrome-pairs/</td>
+</tr>
+<tr>
+<td>Min Insertion Steps to Make Palindrome</td>
+<td>LeetCode 1312</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/minimum-insertion-steps-to-make-a-string-palindrome/</td>
+</tr>
+<tr>
+<td>Count Different Palindromic Subsequences</td>
+<td>LeetCode 730</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/count-different-palindromic-subsequences/</td>
+</tr>
+<tr>
+<td>Longest Palindrome</td>
+<td>CSES</td>
+<td>Medium</td>
+<td>https://cses.fi/problemset/task/1111</td>
+</tr>
+<tr>
+<td>Prefix-Suffix Palindrome</td>
+<td>Codeforces 1326D2</td>
+<td>1800</td>
+<td>https://codeforces.com/contest/1326/problem/D2</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-vii-string-dynamic-programming">Part VII: String dynamic programming</h2>
+<h3 id="edit-distance-levenshtein">Edit distance (Levenshtein)</h3>
+<p><strong>Recurrence:</strong> <code>dp[i][j]</code> = minimum operations to transform word1[0..i-1] to word2[0..j-1]</p>
+<pre><code class="language-python">def minDistance(word1: str, word2: str) -&gt; int:
+    &quot;&quot;&quot;
+    Edit Distance with O(n) space optimization
+    Operations: insert, delete, replace
+    &quot;&quot;&quot;
+    m, n = len(word1), len(word2)
+    dp = list(range(n + 1))  # Base: dp[0][j] = j (insert all)
+
+    for i in range(1, m + 1):
+        prev = dp[0]
+        dp[0] = i  # Base: dp[i][0] = i (delete all)
+
+        for j in range(1, n + 1):
+            temp = dp[j]
+            if word1[i-1] == word2[j-1]:
+                dp[j] = prev  # No operation
+            else:
+                dp[j] = 1 + min(prev, dp[j], dp[j-1])
+                # prev = replace, dp[j] = delete, dp[j-1] = insert
+            prev = temp
+
+    return dp[n]
+</code></pre>
+<h3 id="longest-common-subsequence-lcs">Longest common subsequence (LCS)</h3>
+<pre><code class="language-python">def longestCommonSubsequence(text1: str, text2: str) -&gt; int:
+    m, n = len(text1), len(text2)
+    dp = [[0] * (n + 1) for _ in range(m + 1)]
+
+    for i in range(1, m + 1):
+        for j in range(1, n + 1):
+            if text1[i-1] == text2[j-1]:
+                dp[i][j] = dp[i-1][j-1] + 1
+            else:
+                dp[i][j] = max(dp[i-1][j], dp[i][j-1])
+
+    return dp[m][n]
+
+def reconstructLCS(text1: str, text2: str) -&gt; str:
+    &quot;&quot;&quot;Backtrack through DP table to get actual LCS&quot;&quot;&quot;
+    m, n = len(text1), len(text2)
+    # ... fill dp table same as above ...
+
+    lcs = []
+    i, j = m, n
+    while i &gt; 0 and j &gt; 0:
+        if text1[i-1] == text2[j-1]:
+            lcs.append(text1[i-1])
+            i -= 1
+            j -= 1
+        elif dp[i-1][j] &gt; dp[i][j-1]:
+            i -= 1
+        else:
+            j -= 1
+
+    return ''.join(reversed(lcs))
+</code></pre>
+<p><strong>Longest common substring</strong> differs: reset to 0 on mismatch (must be contiguous).</p>
+<h3 id="regex-and-wildcard-matching">Regex and wildcard matching</h3>
+<p><strong>Regular expression matching</strong> (LC 10) — '.' matches any char, '*' matches 0+ of preceding:</p>
+<pre><code class="language-python">def isMatch(s: str, p: str) -&gt; bool:
+    m, n = len(s), len(p)
+    dp = [[False] * (n + 1) for _ in range(m + 1)]
+    dp[0][0] = True
+
+    # Handle patterns like a*, a*b* matching empty string
+    for j in range(2, n + 1):
+        if p[j-1] == '*':
+            dp[0][j] = dp[0][j-2]
+
+    for i in range(1, m + 1):
+        for j in range(1, n + 1):
+            if p[j-1] == '*':
+                # Match zero (skip char+*) OR match one+ (if preceding matches)
+                dp[i][j] = dp[i][j-2]
+                if p[j-2] == '.' or p[j-2] == s[i-1]:
+                    dp[i][j] = dp[i][j] or dp[i-1][j]
+            elif p[j-1] == '.' or p[j-1] == s[i-1]:
+                dp[i][j] = dp[i-1][j-1]
+
+    return dp[m][n]
+</code></pre>
+<p><strong>Wildcard matching</strong> (LC 44) — '?' matches any char, '*' matches any sequence:</p>
+<pre><code class="language-python">def isMatchWildcard(s: str, p: str) -&gt; bool:
+    m, n = len(s), len(p)
+    dp = [[False] * (n + 1) for _ in range(m + 1)]
+    dp[0][0] = True
+
+    for j in range(1, n + 1):
+        if p[j-1] == '*':
+            dp[0][j] = dp[0][j-1]  # * matches empty
+
+    for i in range(1, m + 1):
+        for j in range(1, n + 1):
+            if p[j-1] == '*':
+                # Match empty (dp[i][j-1]) OR match one char (dp[i-1][j])
+                dp[i][j] = dp[i][j-1] or dp[i-1][j]
+            elif p[j-1] == '?' or p[j-1] == s[i-1]:
+                dp[i][j] = dp[i-1][j-1]
+
+    return dp[m][n]
+</code></pre>
+<h3 id="word-break-with-memoization">Word break with memoization</h3>
+<pre><code class="language-python">def wordBreak(s: str, wordDict: list) -&gt; bool:
+    &quot;&quot;&quot;Can string be segmented into dictionary words?&quot;&quot;&quot;
+    word_set = set(wordDict)
+    memo = {}
+
+    def canBreak(start: int) -&gt; bool:
+        if start == len(s):
+            return True
+        if start in memo:
+            return memo[start]
+
+        for end in range(start + 1, len(s) + 1):
+            if s[start:end] in word_set and canBreak(end):
+                memo[start] = True
+                return True
+
+        memo[start] = False
+        return False
+
+    return canBreak(0)
+</code></pre>
+<h4 id="string-dp-problems">String DP problems</h4>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Link</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Is Subsequence</td>
+<td>LeetCode 392</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/is-subsequence/</td>
+</tr>
+<tr>
+<td>Decode Ways</td>
+<td>LeetCode 91</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/decode-ways/</td>
+</tr>
+<tr>
+<td>Word Break</td>
+<td>LeetCode 139</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/word-break/</td>
+</tr>
+<tr>
+<td>Longest Common Subsequence</td>
+<td>LeetCode 1143</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/longest-common-subsequence/</td>
+</tr>
+<tr>
+<td>Uncrossed Lines</td>
+<td>LeetCode 1035</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/uncrossed-lines/</td>
+</tr>
+<tr>
+<td>Delete Operation for Two Strings</td>
+<td>LeetCode 583</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/delete-operation-for-two-strings/</td>
+</tr>
+<tr>
+<td>Minimum ASCII Delete Sum</td>
+<td>LeetCode 712</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/minimum-ascii-delete-sum-for-two-strings/</td>
+</tr>
+<tr>
+<td>Interleaving String</td>
+<td>LeetCode 97</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/interleaving-string/</td>
+</tr>
+<tr>
+<td>Maximum Length of Repeated Subarray</td>
+<td>LeetCode 718</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/maximum-length-of-repeated-subarray/</td>
+</tr>
+<tr>
+<td>Edit Distance</td>
+<td>LeetCode 72</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/edit-distance/</td>
+</tr>
+<tr>
+<td>Wildcard Matching</td>
+<td>LeetCode 44</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/wildcard-matching/</td>
+</tr>
+<tr>
+<td>Regular Expression Matching</td>
+<td>LeetCode 10</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/regular-expression-matching/</td>
+</tr>
+<tr>
+<td>Distinct Subsequences</td>
+<td>LeetCode 115</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/distinct-subsequences/</td>
+</tr>
+<tr>
+<td>Word Break II</td>
+<td>LeetCode 140</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/word-break-ii/</td>
+</tr>
+<tr>
+<td>Shortest Common Supersequence</td>
+<td>LeetCode 1092</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/shortest-common-supersequence/</td>
+</tr>
+<tr>
+<td>Scramble String</td>
+<td>LeetCode 87</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/scramble-string/</td>
+</tr>
+<tr>
+<td>Edit Distance</td>
+<td>CSES</td>
+<td>Medium</td>
+<td>https://cses.fi/problemset/task/1639</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="part-viii-advanced-topics">Part VIII: Advanced topics</h2>
+<h3 id="suffix-arrays-and-lcp">Suffix arrays and LCP</h3>
+<p>A <strong>suffix array</strong> is a sorted array of all suffixes' starting positions. Combined with the <strong>LCP array</strong> (longest common prefix between adjacent suffixes), it enables powerful substring queries.</p>
+<p><strong>Applications:</strong></p>
+<ul>
+<li>Number of distinct substrings: <code>n(n+1)/2 - sum(LCP)</code></li>
+<li>Longest repeated substring: maximum LCP value</li>
+<li>Pattern matching: binary search on suffix array</li>
+</ul>
+<pre><code class="language-cpp">// LCP Array using Kasai's Algorithm - O(n)
+vector&lt;int&gt; lcp_construction(const string&amp; s, const vector&lt;int&gt;&amp; sa) {
+    int n = s.size();
+    vector&lt;int&gt; rank(n);
+    for (int i = 0; i &lt; n; i++) rank[sa[i]] = i;
+
+    int k = 0;
+    vector&lt;int&gt; lcp(n - 1);
+    for (int i = 0; i &lt; n; i++) {
+        if (rank[i] == n - 1) { k = 0; continue; }
+        int j = sa[rank[i] + 1];
+        while (i + k &lt; n &amp;&amp; j + k &lt; n &amp;&amp; s[i+k] == s[j+k]) k++;
+        lcp[rank[i]] = k;
+        if (k) k--;
+    }
+    return lcp;
+}
+</code></pre>
+<h3 id="lexicographic-problems-with-monotonic-stack">Lexicographic problems with monotonic stack</h3>
+<pre><code class="language-python">def removeDuplicateLetters(s: str) -&gt; str:
+    &quot;&quot;&quot;LeetCode 316: Lexicographically smallest with all unique chars&quot;&quot;&quot;
+    last_occurrence = {c: i for i, c in enumerate(s)}
+    stack = []
+    in_stack = set()
+
+    for i, c in enumerate(s):
+        if c in in_stack:
+            continue
+        # Pop larger chars that appear later
+        while stack and c &lt; stack[-1] and last_occurrence[stack[-1]] &gt; i:
+            in_stack.remove(stack.pop())
+        stack.append(c)
+        in_stack.add(c)
+
+    return ''.join(stack)
+</code></pre>
+<h3 id="aho-corasick-for-multiple-pattern-matching">Aho-Corasick for multiple pattern matching</h3>
+<p>When searching for <strong>multiple patterns simultaneously</strong>, Aho-Corasick builds a trie with failure links (similar to KMP) enabling O(n + m + z) matching where z = number of matches.</p>
+<h4 id="advanced-problems">Advanced problems</h4>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Link</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Number of Matching Subsequences</td>
+<td>LeetCode 792</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/number-of-matching-subsequences/</td>
+</tr>
+<tr>
+<td>Permutations</td>
+<td>LeetCode 46</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/permutations/</td>
+</tr>
+<tr>
+<td>Permutations II</td>
+<td>LeetCode 47</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/permutations-ii/</td>
+</tr>
+<tr>
+<td>Letter Case Permutation</td>
+<td>LeetCode 784</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/letter-case-permutation/</td>
+</tr>
+<tr>
+<td>Restore IP Addresses</td>
+<td>LeetCode 93</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/restore-ip-addresses/</td>
+</tr>
+<tr>
+<td>Generate Parentheses</td>
+<td>LeetCode 22</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/generate-parentheses/</td>
+</tr>
+<tr>
+<td>Next Permutation</td>
+<td>LeetCode 31</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/next-permutation/</td>
+</tr>
+<tr>
+<td>Reorganize String</td>
+<td>LeetCode 767</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/reorganize-string/</td>
+</tr>
+<tr>
+<td>Remove Duplicate Letters</td>
+<td>LeetCode 316</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/remove-duplicate-letters/</td>
+</tr>
+<tr>
+<td>Permutation Sequence</td>
+<td>LeetCode 60</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/permutation-sequence/</td>
+</tr>
+<tr>
+<td>Distinct Subsequences II</td>
+<td>LeetCode 940</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/distinct-subsequences-ii/</td>
+</tr>
+<tr>
+<td>Last Substring in Lexicographical Order</td>
+<td>LeetCode 1163</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/last-substring-in-lexicographical-order/</td>
+</tr>
+<tr>
+<td>Orderly Queue</td>
+<td>LeetCode 899</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/orderly-queue/</td>
+</tr>
+<tr>
+<td>Minimal Rotation</td>
+<td>CSES</td>
+<td>Medium</td>
+<td>https://cses.fi/problemset/task/1110</td>
+</tr>
+<tr>
+<td>Distinct Substrings</td>
+<td>CSES</td>
+<td>Hard</td>
+<td>https://cses.fi/problemset/task/2105</td>
+</tr>
+<tr>
+<td>Repeating Substring</td>
+<td>CSES</td>
+<td>Hard</td>
+<td>https://cses.fi/problemset/task/2106</td>
+</tr>
+<tr>
+<td>Required Substring</td>
+<td>CSES</td>
+<td>Hard</td>
+<td>https://cses.fi/problemset/task/1112</td>
+</tr>
+<tr>
+<td>Finding Patterns</td>
+<td>CSES</td>
+<td>Hard</td>
+<td>https://cses.fi/problemset/task/2102</td>
+</tr>
+<tr>
+<td>Counting Patterns</td>
+<td>CSES</td>
+<td>Hard</td>
+<td>https://cses.fi/problemset/task/2103</td>
+</tr>
+<tr>
+<td>Substring Order I</td>
+<td>CSES</td>
+<td>Hard</td>
+<td>https://cses.fi/problemset/task/2109</td>
+</tr>
+<tr>
+<td>Substring Order II</td>
+<td>CSES</td>
+<td>Hard</td>
+<td>https://cses.fi/problemset/task/2110</td>
+</tr>
+<tr>
+<td>Oolimry and Suffix Array</td>
+<td>Codeforces 1526E</td>
+<td>2100</td>
+<td>https://codeforces.com/problemset/problem/1526/E</td>
+</tr>
+<tr>
+<td>String Set Queries</td>
+<td>Codeforces 710F</td>
+<td>2400</td>
+<td>https://codeforces.com/problemset/problem/710/F</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="algorithm-selection-cheat-sheet">Algorithm selection cheat sheet</h2>
+<table>
+<thead>
+<tr>
+<th>Problem Pattern</th>
+<th>First Try</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Find pattern in text</td>
+<td>KMP or Z-algorithm</td>
+<td>O(n+m) guaranteed</td>
+</tr>
+<tr>
+<td>Multiple patterns in text</td>
+<td>Aho-Corasick or Trie</td>
+<td>Handles all patterns simultaneously</td>
+</tr>
+<tr>
+<td>Longest/all palindrome substrings</td>
+<td>Manacher's</td>
+<td>O(n) optimal</td>
+</tr>
+<tr>
+<td>Longest palindrome subsequence</td>
+<td>DP (LCS variant)</td>
+<td>Non-contiguous requires DP</td>
+</tr>
+<tr>
+<td>Transform string A to B</td>
+<td>Edit Distance DP</td>
+<td>Classic O(mn) solution</td>
+</tr>
+<tr>
+<td>Find all anagrams</td>
+<td>Sliding window + frequency</td>
+<td>Fixed window size</td>
+</tr>
+<tr>
+<td>Longest substring with constraint</td>
+<td>Sliding window</td>
+<td>Variable window</td>
+</tr>
+<tr>
+<td>Prefix matching / autocomplete</td>
+<td>Trie</td>
+<td>O(m) per query</td>
+</tr>
+<tr>
+<td>Maximum XOR</td>
+<td>Bit Trie</td>
+<td>Greedy on bits</td>
+</tr>
+<tr>
+<td>Count distinct substrings</td>
+<td>Suffix Array + LCP</td>
+<td>Mathematical formula</td>
+</tr>
+<tr>
+<td>Lexicographically smallest</td>
+<td>Monotonic stack</td>
+<td>Greedy removal</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="complexity-reference">Complexity reference</h2>
+<table>
+<thead>
+<tr>
+<th>Algorithm</th>
+<th>Build</th>
+<th>Query</th>
+<th>Space</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>KMP</td>
+<td>O(m)</td>
+<td>O(n)</td>
+<td>O(m)</td>
+</tr>
+<tr>
+<td>Z-algorithm</td>
+<td>O(n)</td>
+<td>O(m)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Rabin-Karp</td>
+<td>O(n)</td>
+<td>O(m) avg</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>Trie</td>
+<td>O(Σ lengths)</td>
+<td>O(m)</td>
+<td>O(Σ lengths)</td>
+</tr>
+<tr>
+<td>Manacher</td>
+<td>O(n)</td>
+<td>O(1)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Edit Distance</td>
+<td>-</td>
+<td>O(mn)</td>
+<td>O(n) optimized</td>
+</tr>
+<tr>
+<td>LCS</td>
+<td>-</td>
+<td>O(mn)</td>
+<td>O(n) optimized</td>
+</tr>
+<tr>
+<td>Suffix Array</td>
+<td>O(n log n)</td>
+<td>O(m log n)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Aho-Corasick</td>
+<td>O(Σ patterns)</td>
+<td>O(n + matches)</td>
+<td>O(Σ patterns)</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="conclusion">Conclusion</h2>
+<p>This guide covered the complete spectrum of string algorithms from basic manipulation through advanced suffix structures. The key to mastering strings is <strong>pattern recognition</strong>—identifying which technique applies to each problem type.</p>
+<p><strong>For interviews:</strong> Focus on two pointers, sliding window, tries, and expand-around-center palindromes. Implement KMP and understand its failure function.</p>
+<p><strong>For competitive programming:</strong> Add Manacher's, suffix arrays with LCP, string hashing, and Aho-Corasick to your toolkit. Practice combining techniques—many hard problems require using multiple algorithms together.</p>
+<p><strong>Practice strategy:</strong> Work through problems in order of difficulty within each category. After solving <strong>10-15 problems</strong> of a pattern, you'll recognize it instantly. The curated problems above provide a structured path from fundamentals to IOI/ICPC-level challenges.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="lists/9-the-definitive-guide-to-string-algorithms.html">Mark as read</button></div>
+<nav class="band pn"><a href="8-the-complete-stack-mastery-guide-from-fundamentals-to-competition-ready.html"><span>Previous</span>Recursive DFS (implicit stack)</a><a href="10-the-complete-guide-to-greedy-algorithms-building-intuition-and-mastering-patterns.html"><span>Next</span>Time: O(n log n), Space: O(n)</a></nav>
+<script src="../lib.js"></script>
+</body></html>

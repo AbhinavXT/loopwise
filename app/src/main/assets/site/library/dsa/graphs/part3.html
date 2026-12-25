@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graph Algorithms Mastery Guide — Part 3: Easy Problems</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Graphs</p><h1>Graph Algorithms Mastery Guide — Part 3: Easy Problems</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/graphs/part-03"</p>
+<hr>
+<h1 id="graph-algorithms-mastery-guide-part-3-easy-problems">Graph Algorithms Mastery Guide — Part 3: Easy Problems</h1>
+<h2 id="introduction-building-your-foundation">Introduction: Building Your Foundation</h2>
+<p>These problems are direct applications of BFS and DFS — the goal is to convert the Part 2 templates into instant pattern recognition. Most are grids (implicit graphs) or small explicit graphs. For each, the modeling step is the lesson: <em>what are the nodes, what are the edges, and is this reachability, counting, or shortest-path?</em></p>
+<p>Every problem states the <strong>modeling</strong> (nodes/edges/question), gives commented code, and notes complexity. Predict the approach before reading; that's how the recognition forms.</p>
+<hr>
+<h2 id="chapter-1-island-counting-measuring">Chapter 1: Island Counting &amp; Measuring</h2>
+<h3 id="problem-1-number-of-islands-leetcode-200">Problem 1: Number of Islands (LeetCode 200)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/number-of-islands/">LC 200 — Number of Islands</a></p>
+<p><strong>Problem</strong>: Count groups of connected <code>'1'</code> cells (land) in a grid of <code>'1'</code>/<code>'0'</code>.</p>
+<p><strong>Modeling</strong>: cells are nodes; orthogonally adjacent land cells are edges. This is <strong>connected components</strong> on a grid. Each time we find unvisited land, we flood its whole island and increment the count.</p>
+<pre><code class="language-cpp">void sink(vector&lt;vector&lt;char&gt;&gt;&amp; grid, int r, int c) {
+    int rows = grid.size(), cols = grid[0].size();
+    if (r &lt; 0 || r &gt;= rows || c &lt; 0 || c &gt;= cols || grid[r][c] == '0') return;
+    grid[r][c] = '0';                              // mark visited by sinking the land
+    sink(grid, r+1, c); sink(grid, r-1, c);
+    sink(grid, r, c+1); sink(grid, r, c-1);
+}
+int numIslands(vector&lt;vector&lt;char&gt;&gt;&amp; grid) {
+    int count = 0;
+    for (int r = 0; r &lt; (int)grid.size(); r++)
+        for (int c = 0; c &lt; (int)grid[0].size(); c++)
+            if (grid[r][c] == '1') { count++; sink(grid, r, c); }
+    return count;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(rows·cols), <strong>Space</strong> O(rows·cols) recursion worst case. Sinking land (overwriting to <code>'0'</code>) avoids a separate visited array.</li>
+</ul>
+<h3 id="problem-2-flood-fill-leetcode-733">Problem 2: Flood Fill (LeetCode 733)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/flood-fill/">LC 733 — Flood Fill</a></p>
+<p><strong>Problem</strong>: Starting from a pixel, recolor it and all connected same-colored pixels to a new color.</p>
+<p><strong>Modeling</strong>: pixels are nodes; adjacent same-color pixels are edges. A single DFS/BFS from the start.</p>
+<pre><code class="language-cpp">void fill(vector&lt;vector&lt;int&gt;&gt;&amp; img, int r, int c, int oldColor, int newColor) {
+    int rows = img.size(), cols = img[0].size();
+    if (r &lt; 0 || r &gt;= rows || c &lt; 0 || c &gt;= cols || img[r][c] != oldColor) return;
+    img[r][c] = newColor;
+    fill(img, r+1, c, oldColor, newColor); fill(img, r-1, c, oldColor, newColor);
+    fill(img, r, c+1, oldColor, newColor); fill(img, r, c-1, oldColor, newColor);
+}
+vector&lt;vector&lt;int&gt;&gt; floodFill(vector&lt;vector&lt;int&gt;&gt;&amp; image, int sr, int sc, int color) {
+    if (image[sr][sc] != color) fill(image, sr, sc, image[sr][sc], color);
+    return image;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(rows·cols), <strong>Space</strong> O(rows·cols). <strong>The trap</strong>: if <code>newColor == oldColor</code>, naive recursion never terminates (the "changed" check always passes) — the guard <code>if (image[sr][sc] != color)</code> prevents it.</li>
+</ul>
+<h3 id="problem-3-max-area-of-island-leetcode-695">Problem 3: Max Area of Island (LeetCode 695)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/max-area-of-island/">LC 695 — Max Area of Island</a></p>
+<p><strong>Problem</strong>: Return the area of the largest island.</p>
+<p><strong>Modeling</strong>: same as Number of Islands, but DFS <em>returns a size</em> (1 for this cell plus its neighbors' sizes).</p>
+<pre><code class="language-cpp">int area(vector&lt;vector&lt;int&gt;&gt;&amp; grid, int r, int c) {
+    int rows = grid.size(), cols = grid[0].size();
+    if (r &lt; 0 || r &gt;= rows || c &lt; 0 || c &gt;= cols || grid[r][c] == 0) return 0;
+    grid[r][c] = 0;
+    return 1 + area(grid, r+1, c) + area(grid, r-1, c)
+             + area(grid, r, c+1) + area(grid, r, c-1);
+}
+int maxAreaOfIsland(vector&lt;vector&lt;int&gt;&gt;&amp; grid) {
+    int best = 0;
+    for (int r = 0; r &lt; (int)grid.size(); r++)
+        for (int c = 0; c &lt; (int)grid[0].size(); c++)
+            best = max(best, area(grid, r, c));
+    return best;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(rows·cols), <strong>Space</strong> O(rows·cols). Returning an aggregate from DFS (size, sum, depth) is a pattern you'll reuse constantly.</li>
+</ul>
+<h3 id="problem-4-island-perimeter-leetcode-463">Problem 4: Island Perimeter (LeetCode 463)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/island-perimeter/">LC 463 — Island Perimeter</a></p>
+<p><strong>Problem</strong>: Return the perimeter of the single island.</p>
+<p><strong>The Core Insight</strong>: No traversal even needed — each land cell contributes 4 edges, minus 2 for each shared edge with an adjacent land cell (shared edges are counted from both sides). Count land cells and adjacencies.</p>
+<pre><code class="language-cpp">int islandPerimeter(vector&lt;vector&lt;int&gt;&gt;&amp; grid) {
+    int rows = grid.size(), cols = grid[0].size();
+    int perimeter = 0;
+    for (int r = 0; r &lt; rows; r++)
+        for (int c = 0; c &lt; cols; c++)
+            if (grid[r][c] == 1) {
+                perimeter += 4;
+                if (r &gt; 0 &amp;&amp; grid[r-1][c] == 1) perimeter -= 2;   // shared with cell above
+                if (c &gt; 0 &amp;&amp; grid[r][c-1] == 1) perimeter -= 2;   // shared with cell left
+            }
+    return perimeter;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(rows·cols), <strong>Space</strong> O(1). A reminder that not every grid problem needs a full traversal — sometimes counting suffices.</li>
+</ul>
+<hr>
+<h2 id="chapter-2-boundary-region-problems">Chapter 2: Boundary &amp; Region Problems</h2>
+<h3 id="problem-5-surrounded-regions-leetcode-130">Problem 5: Surrounded Regions (LeetCode 130)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/surrounded-regions/">LC 130 — Surrounded Regions</a></p>
+<p><strong>Problem</strong>: Flip every <code>'O'</code> to <code>'X'</code> <em>unless</em> it's connected to a border <code>'O'</code>.</p>
+<p><strong>The Core Insight (reverse the question)</strong>: instead of finding surrounded regions, find the <em>safe</em> ones — any <code>'O'</code> reachable from the border can't be captured. Flood from every border <code>'O'</code>, mark those safe, then flip all remaining <code>'O'</code>s.</p>
+<pre><code class="language-cpp">void markSafe(vector&lt;vector&lt;char&gt;&gt;&amp; b, int r, int c) {
+    int rows = b.size(), cols = b[0].size();
+    if (r &lt; 0 || r &gt;= rows || c &lt; 0 || c &gt;= cols || b[r][c] != 'O') return;
+    b[r][c] = 'S';                                 // temporarily mark as safe
+    markSafe(b, r+1, c); markSafe(b, r-1, c); markSafe(b, r, c+1); markSafe(b, r, c-1);
+}
+void solve(vector&lt;vector&lt;char&gt;&gt;&amp; board) {
+    int rows = board.size(), cols = board[0].size();
+    for (int r = 0; r &lt; rows; r++) { markSafe(board, r, 0); markSafe(board, r, cols-1); }
+    for (int c = 0; c &lt; cols; c++) { markSafe(board, 0, c); markSafe(board, rows-1, c); }
+    for (int r = 0; r &lt; rows; r++)
+        for (int c = 0; c &lt; cols; c++)
+            board[r][c] = (board[r][c] == 'S') ? 'O' : 'X';   // restore safe, capture rest
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(rows·cols), <strong>Space</strong> O(rows·cols). "Solve the complement from the boundary" is a recurring grid trick (also Pacific Atlantic, Number of Enclaves).</li>
+</ul>
+<h3 id="problem-6-number-of-closed-islands-leetcode-1254">Problem 6: Number of Closed Islands (LeetCode 1254)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/number-of-closed-islands/">LC 1254 — Number of Closed Islands</a></p>
+<p><strong>Problem</strong>: Count islands of <code>0</code>s that do <strong>not</strong> touch the border.</p>
+<p><strong>The Core Insight</strong>: First flood-remove every island touching the border (they're disqualified). Then count the remaining islands normally.</p>
+<pre><code class="language-cpp">void fill(vector&lt;vector&lt;int&gt;&gt;&amp; g, int r, int c) {
+    int rows = g.size(), cols = g[0].size();
+    if (r &lt; 0 || r &gt;= rows || c &lt; 0 || c &gt;= cols || g[r][c] != 0) return;
+    g[r][c] = 1;
+    fill(g, r+1, c); fill(g, r-1, c); fill(g, r, c+1); fill(g, r, c-1);
+}
+int closedIsland(vector&lt;vector&lt;int&gt;&gt;&amp; g) {
+    int rows = g.size(), cols = g[0].size();
+    for (int r = 0; r &lt; rows; r++) { fill(g, r, 0); fill(g, r, cols-1); }
+    for (int c = 0; c &lt; cols; c++) { fill(g, 0, c); fill(g, rows-1, c); }
+    int count = 0;
+    for (int r = 1; r &lt; rows-1; r++)
+        for (int c = 1; c &lt; cols-1; c++)
+            if (g[r][c] == 0) { count++; fill(g, r, c); }
+    return count;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(rows·cols), <strong>Space</strong> O(rows·cols).</li>
+</ul>
+<hr>
+<h2 id="chapter-3-explicit-graph-reachability">Chapter 3: Explicit-Graph Reachability</h2>
+<h3 id="problem-7-number-of-connected-components-in-an-undirected-graph-leetcode-323">Problem 7: Number of Connected Components in an Undirected Graph (LeetCode 323)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/number-of-connected-components-in-an-undirected-graph/">LC 323 — Number of Connected Components in an Undirected Graph</a></p>
+<p><strong>Problem</strong>: Given <code>n</code> nodes and an edge list, count connected components.</p>
+<p><strong>Modeling</strong>: build an adjacency list, then the count-components pattern from Part 2.</p>
+<pre><code class="language-cpp">int countComponents(int n, vector&lt;vector&lt;int&gt;&gt;&amp; edges) {
+    vector&lt;vector&lt;int&gt;&gt; adj(n);
+    for (auto&amp; e : edges) { adj[e[0]].push_back(e[1]); adj[e[1]].push_back(e[0]); }
+    vector&lt;bool&gt; visited(n, false);
+    int count = 0;
+    for (int i = 0; i &lt; n; i++)
+        if (!visited[i]) {
+            count++;
+            stack&lt;int&gt; st; st.push(i);
+            while (!st.empty()) {
+                int u = st.top(); st.pop();
+                if (visited[u]) continue;
+                visited[u] = true;
+                for (int v : adj[u]) if (!visited[v]) st.push(v);
+            }
+        }
+    return count;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(V + E), <strong>Space</strong> O(V + E). (This is also the textbook union-find problem — we'll solve it that way in Part 4.)</li>
+</ul>
+<h3 id="problem-8-find-if-path-exists-in-graph-leetcode-1971">Problem 8: Find if Path Exists in Graph (LeetCode 1971)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/find-if-path-exists-in-graph/">LC 1971 — Find if Path Exists in Graph</a></p>
+<p><strong>Problem</strong>: Is there a path from <code>source</code> to <code>destination</code>?</p>
+<p><strong>Modeling</strong>: plain reachability — BFS/DFS from <code>source</code>, check if <code>destination</code> is reached.</p>
+<pre><code class="language-cpp">bool validPath(int n, vector&lt;vector&lt;int&gt;&gt;&amp; edges, int source, int destination) {
+    vector&lt;vector&lt;int&gt;&gt; adj(n);
+    for (auto&amp; e : edges) { adj[e[0]].push_back(e[1]); adj[e[1]].push_back(e[0]); }
+    vector&lt;bool&gt; visited(n, false);
+    queue&lt;int&gt; q; q.push(source); visited[source] = true;
+    while (!q.empty()) {
+        int u = q.front(); q.pop();
+        if (u == destination) return true;
+        for (int v : adj[u]) if (!visited[v]) { visited[v] = true; q.push(v); }
+    }
+    return false;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(V + E), <strong>Space</strong> O(V + E).</li>
+</ul>
+<h3 id="problem-9-clone-graph-leetcode-133">Problem 9: Clone Graph (LeetCode 133)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/clone-graph/">LC 133 — Clone Graph</a></p>
+<p><strong>Problem</strong>: Deep-copy a connected undirected graph given a node reference.</p>
+<p><strong>The Core Insight</strong>: Traverse the original while building clones, using a hash map <code>original → clone</code> to (a) avoid infinite loops on cycles and (b) reuse a clone when you meet a node again.</p>
+<pre><code class="language-cpp">#include &lt;unordered_map&gt;
+class Node { public: int val; vector&lt;Node*&gt; neighbors; };
+
+unordered_map&lt;Node*, Node*&gt; cloned;
+Node* cloneGraph(Node* node) {
+    if (!node) return nullptr;
+    if (cloned.count(node)) return cloned[node];   // already copied -&gt; reuse
+    Node* copy = new Node();
+    copy-&gt;val = node-&gt;val;
+    cloned[node] = copy;                           // record BEFORE recursing (handles cycles)
+    for (Node* nb : node-&gt;neighbors)
+        copy-&gt;neighbors.push_back(cloneGraph(nb));
+    return copy;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(V + E), <strong>Space</strong> O(V). Recording the clone <em>before</em> recursing is the cycle-safety key — exactly the trick from "Copy List with Random Pointer."</li>
+</ul>
+<h3 id="problem-10-keys-and-rooms-leetcode-841">Problem 10: Keys and Rooms (LeetCode 841)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/keys-and-rooms/">LC 841 — Keys and Rooms</a></p>
+<p><strong>Problem</strong>: Rooms contain keys to other rooms; starting in room 0, can you visit every room?</p>
+<p><strong>Modeling</strong>: rooms are nodes; a key in room <code>u</code> to room <code>v</code> is a directed edge <code>u → v</code>. Reachability from room 0; check if all rooms are visited.</p>
+<pre><code class="language-cpp">bool canVisitAllRooms(vector&lt;vector&lt;int&gt;&gt;&amp; rooms) {
+    int n = rooms.size();
+    vector&lt;bool&gt; visited(n, false);
+    stack&lt;int&gt; st; st.push(0); visited[0] = true;
+    int count = 1;
+    while (!st.empty()) {
+        int u = st.top(); st.pop();
+        for (int v : rooms[u])
+            if (!visited[v]) { visited[v] = true; count++; st.push(v); }
+    }
+    return count == n;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(V + E), <strong>Space</strong> O(V).</li>
+</ul>
+<h3 id="problem-11-employee-importance-leetcode-690">Problem 11: Employee Importance (LeetCode 690)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/employee-importance/">LC 690 — Employee Importance</a></p>
+<p><strong>Problem</strong>: Sum an employee's importance plus all their (transitive) subordinates'.</p>
+<p><strong>Modeling</strong>: employees are nodes; "manages" is a directed edge. A traversal summing values.</p>
+<pre><code class="language-cpp">class Employee { public: int id, importance; vector&lt;int&gt; subordinates; };
+int getImportance(vector&lt;Employee*&gt; employees, int id) {
+    unordered_map&lt;int, Employee*&gt; byId;
+    for (auto e : employees) byId[e-&gt;id] = e;
+    int total = 0;
+    queue&lt;int&gt; q; q.push(id);
+    while (!q.empty()) {
+        Employee* e = byId[q.front()]; q.pop();
+        total += e-&gt;importance;
+        for (int sub : e-&gt;subordinates) q.push(sub);
+    }
+    return total;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(V), <strong>Space</strong> O(V). (No visited set needed: the management structure is a tree, so no cycles.)</li>
+</ul>
+<hr>
+<h2 id="chapter-4-grid-shortest-paths-bfs">Chapter 4: Grid Shortest Paths (BFS)</h2>
+<h3 id="problem-12-shortest-path-in-binary-matrix-leetcode-1091">Problem 12: Shortest Path in Binary Matrix (LeetCode 1091)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/shortest-path-in-binary-matrix/">LC 1091 — Shortest Path in Binary Matrix</a></p>
+<p><strong>Problem</strong>: Shortest clear path from top-left to bottom-right in an 8-directional binary grid (0 = open).</p>
+<p><strong>Modeling</strong>: open cells are nodes; the 8 neighbors are edges; unweighted → <strong>BFS gives the shortest path</strong>.</p>
+<pre><code class="language-cpp">int shortestPathBinaryMatrix(vector&lt;vector&lt;int&gt;&gt;&amp; grid) {
+    int n = grid.size();
+    if (grid[0][0] == 1 || grid[n-1][n-1] == 1) return -1;
+    int dr[] = {-1,-1,-1,0,0,1,1,1}, dc[] = {-1,0,1,-1,1,-1,0,1};
+    queue&lt;pair&lt;int,int&gt;&gt; q; q.push({0,0});
+    grid[0][0] = 1;                                // mark visited
+    int dist = 1;
+    while (!q.empty()) {
+        int sz = q.size();
+        for (int i = 0; i &lt; sz; i++) {
+            auto [r, c] = q.front(); q.pop();
+            if (r == n-1 &amp;&amp; c == n-1) return dist;
+            for (int d = 0; d &lt; 8; d++) {
+                int nr = r + dr[d], nc = c + dc[d];
+                if (nr &gt;= 0 &amp;&amp; nr &lt; n &amp;&amp; nc &gt;= 0 &amp;&amp; nc &lt; n &amp;&amp; grid[nr][nc] == 0) {
+                    grid[nr][nc] = 1;
+                    q.push({nr, nc});
+                }
+            }
+        }
+        dist++;
+    }
+    return -1;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n²), <strong>Space</strong> O(n²).</li>
+</ul>
+<h3 id="problem-13-01-matrix-leetcode-542">Problem 13: 01 Matrix (LeetCode 542)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/01-matrix/">LC 542 — 01 Matrix</a></p>
+<p><strong>Problem</strong>: For each cell, find the distance to the nearest <code>0</code>.</p>
+<p><strong>The Core Insight</strong>: <strong>Multi-source BFS</strong> — seed the queue with <em>all</em> the zeros at distance 0; the first time BFS reaches a <code>1</code>, that's its nearest-zero distance.</p>
+<pre><code class="language-cpp">vector&lt;vector&lt;int&gt;&gt; updateMatrix(vector&lt;vector&lt;int&gt;&gt;&amp; mat) {
+    int rows = mat.size(), cols = mat[0].size();
+    vector&lt;vector&lt;int&gt;&gt; dist(rows, vector&lt;int&gt;(cols, -1));
+    queue&lt;pair&lt;int,int&gt;&gt; q;
+    for (int r = 0; r &lt; rows; r++)
+        for (int c = 0; c &lt; cols; c++)
+            if (mat[r][c] == 0) { dist[r][c] = 0; q.push({r, c}); }   // all zeros are sources
+    int dr[] = {-1,1,0,0}, dc[] = {0,0,-1,1};
+    while (!q.empty()) {
+        auto [r, c] = q.front(); q.pop();
+        for (int d = 0; d &lt; 4; d++) {
+            int nr = r + dr[d], nc = c + dc[d];
+            if (nr &gt;= 0 &amp;&amp; nr &lt; rows &amp;&amp; nc &gt;= 0 &amp;&amp; nc &lt; cols &amp;&amp; dist[nr][nc] == -1) {
+                dist[nr][nc] = dist[r][c] + 1;
+                q.push({nr, nc});
+            }
+        }
+    }
+    return dist;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(rows·cols), <strong>Space</strong> O(rows·cols). Seeding all zeros at once is what makes this a single linear pass instead of a BFS per cell.</li>
+</ul>
+<hr>
+<h2 id="chapter-5-practice-problems-summary">Chapter 5: Practice Problems Summary</h2>
+<h3 id="must-solve-easy-problems">Must-Solve Easy Problems</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>LeetCode</th>
+<th>Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Number of Islands</td>
+<td>200</td>
+<td>grid components</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Flood Fill</td>
+<td>733</td>
+<td>single grid traversal</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Max Area of Island</td>
+<td>695</td>
+<td>DFS returns size</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Island Perimeter</td>
+<td>463</td>
+<td>counting, no traversal</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Surrounded Regions</td>
+<td>130</td>
+<td>flood from boundary</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Number of Closed Islands</td>
+<td>1254</td>
+<td>disqualify border, then count</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Connected Components</td>
+<td>323</td>
+<td>explicit-graph components</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Find if Path Exists</td>
+<td>1971</td>
+<td>reachability</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Clone Graph</td>
+<td>133</td>
+<td>traverse + hash-map clones</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Keys and Rooms</td>
+<td>841</td>
+<td>directed reachability</td>
+</tr>
+<tr>
+<td>11</td>
+<td>Employee Importance</td>
+<td>690</td>
+<td>tree traversal + sum</td>
+</tr>
+<tr>
+<td>12</td>
+<td>Shortest Path in Binary Matrix</td>
+<td>1091</td>
+<td>grid BFS (8-dir)</td>
+</tr>
+<tr>
+<td>13</td>
+<td>01 Matrix</td>
+<td>542</td>
+<td>multi-source BFS</td>
+</tr>
+</tbody>
+</table>
+<h3 id="extra-reps">Extra Reps</h3>
+<ul>
+<li>Number of Enclaves (1020) — flood from boundary, count remaining land</li>
+<li>Count Sub Islands (1905) — DFS comparing two grids</li>
+<li>Pacific Atlantic Water Flow (417) — reverse BFS from two boundaries (previews Part 4)</li>
+</ul>
+<hr>
+<h2 id="summary-key-patterns-from-easy-problems">Summary: Key Patterns from Easy Problems</h2>
+<ul>
+<li><strong>Counting components</strong> (loop vertices, flood each unvisited one) underlies islands, provinces, and friend circles.</li>
+<li><strong>DFS can return an aggregate</strong> — a size, a sum, a depth — not just mark-and-move.</li>
+<li><strong>Solve from the boundary / complement</strong> when "interior" regions are awkward to detect directly (Surrounded Regions, Closed Islands, Enclaves).</li>
+<li><strong>Hash-map <code>original → clone</code>, recorded before recursing</strong>, makes graph cloning cycle-safe.</li>
+<li><strong>Multi-source BFS</strong> answers "distance to nearest source" in one linear pass (01 Matrix, Rotting Oranges).</li>
+<li><strong>Mutating the grid as your visited marker</strong> (sink land, recolor) saves a whole <code>visited</code> array when the input is disposable.</li>
+<li>Not every grid problem needs a traversal — sometimes (Island Perimeter) counting is enough.</li>
+</ul>
+<hr>
+<h2 id="whats-next-in-part-4">What's Next in Part 4</h2>
+<p>Part 4 is the interview core: the <em>named algorithms</em>. Topological sort (Kahn's and DFS) for ordering with dependencies, cycle detection in directed and undirected graphs, bipartite checking, <strong>union-find (DSU)</strong> for equivalence and connectivity, and <strong>Dijkstra's algorithm</strong> for weighted shortest paths. These are the patterns most interviews actually test, and each is a traversal with a specific piece of extra bookkeeping.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/graphs/part3.html">Mark as read</button></div>
+<nav class="band pn"><a href="part2.html"><span>Previous</span>Graph Algorithms Mastery Guide — Part 2: Core Traversals</a><a href="part4.html"><span>Next</span>Graph Algorithms Mastery Guide — Part 4: Medium Problems</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

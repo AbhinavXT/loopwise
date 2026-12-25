@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interview prep</title>
+<meta name="description" content="Three linked courses for software engineering interviews at Google, Amazon, Microsoft, Meta, Apple, Netflix, Stripe, OpenAI, Anthropic and NVIDIA: system design, data structures and algorithms, and behavioural.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111,#ececea);--mute:light-dark(#5a5a57,#a5a5a0);--plane:light-dark(#d8d8d4,#2c2c2a);--line:light-dark(#111,#ececea);--soft:light-dark(#efefec,#232322);--y:#ffe600}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif}
+a{color:inherit;text-underline-offset:3px}
+h1,h2,h3{font-weight:500;line-height:1.05;margin:0}
+h1{font-size:clamp(38px,6vw,68px);max-width:16ch}
+h2{font-size:clamp(26px,3.2vw,36px);margin-bottom:12px}
+h3{font-size:26px}
+p{max-width:68ch}
+.band{padding-block:clamp(28px,4vw,64px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin-inline:auto}
+.mute{color:var(--mute)}.small{font-size:14px}
+.soft{background:var(--soft)}.plane{background:var(--plane)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.week{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:end;margin-top:28px}
+.week .n{font-size:clamp(56px,9vw,112px);font-weight:500;line-height:.9;font-variant-numeric:tabular-nums}
+.scale{display:grid;grid-template-columns:repeat(16,1fr);gap:3px;margin-top:16px;max-width:760px}
+.scale span{height:16px;background:var(--plane)}.scale span.past{background:var(--ink)}.scale span.now{background:var(--y);outline:2px solid var(--ink);outline-offset:-2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:2px;background:var(--line);border:2px solid var(--line)}
+.card{background:var(--bg);padding:24px;display:flex;flex-direction:column;gap:12px;text-decoration:none}
+.card:hover h3,.card:focus-visible h3{text-decoration:underline}
+.card .k{font-size:13px;color:var(--mute);letter-spacing:.04em;text-transform:uppercase}
+.card ul{margin:0;padding-left:18px}
+.meter{display:grid;gap:4px}.meter .top{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.meter .track{height:10px;background:var(--plane)}.meter .fill{height:100%;background:var(--ink)}
+.card .go{margin-top:auto;font-weight:500}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:24px}
+.steps b{display:block;font-weight:500;font-size:18px;margin-bottom:4px}
+.btn{font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1px solid var(--line);min-height:44px;padding:8px 14px;cursor:pointer}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.today{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:2px;background:var(--line);border:2px solid var(--line);margin-top:24px}
+.today a{background:var(--bg);padding:16px;text-decoration:none;display:flex;flex-direction:column;gap:4px}
+.today a b{font-size:40px;font-weight:500;line-height:1;font-variant-numeric:tabular-nums}.today a span{font-size:14px;color:var(--mute)}
+.today a.hot{background:var(--y);color:#111}.today a.hot span{color:#333}
+.today a:hover span:last-child,.today a:focus-visible span:last-child{text-decoration:underline}
+.heat{display:grid;grid-template-columns:repeat(14,1fr);gap:3px;margin-top:6px;max-width:320px}
+.heat i{aspect-ratio:1;background:var(--plane)}.heat i.on{background:var(--ink)}.heat i.now{outline:2px solid var(--y)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;display:none}
+</style>
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <p class="small mute" style="margin:0 0 10px">Software engineering interview prep</p>
+  <h1>Three courses, one loop</h1>
+  <p class="mute">A typical loop at Google, Amazon, Microsoft, Meta, Apple, Netflix, Stripe, OpenAI, Anthropic or NVIDIA has coding rounds, one or two design rounds and a behavioural round. These courses cover each, on one 16-week schedule.</p>
+  <div class="week">
+   <div><div class="small mute">Plan week</div><div class="n" id="wk">–</div></div>
+   <div><div id="wkt" style="font-size:18px;max-width:46ch"></div><div class="small mute" id="wkd"></div></div>
+  </div>
+  <div class="scale" id="scale" aria-hidden="true"></div>
+  <div class="today" id="today" aria-label="Today"></div>
+ </div>
+</header>
+
+<main>
+<section class="band plane">
+ <div class="wrap">
+  <div class="cards">
+   <a class="card" href="system-design/">
+    <span class="k">12 weeks · 83 tasks · 68 questions</span>
+    <h3>System design</h3>
+    <p style="margin:0">From the interview framework and building blocks to full designs, with company guides, estimation and deep-dive drills, and 2026 candidate reports.</p>
+    <div class="meter" data-key="sd-course-v1" data-pre="w" data-total="83" data-label="Plan tasks"></div>
+    <div class="meter" data-key="sd-course-v1" data-pre="q" data-total="68" data-label="Questions designed"></div>
+    <span class="go">Open course →</span>
+   </a>
+   <a class="card" href="dsa/">
+    <span class="k">16 weeks · 32 patterns · 35 drills</span>
+    <h3>Data structures and algorithms</h3>
+    <p style="margin:0">How to find the pattern for any problem: a pattern finder, constraint ranges, triggers, unstuck moves, tested C++ templates and disguised drills.</p>
+    <div class="meter" data-key="dsa-course-v1" data-pre="d" data-total="75" data-label="Plan tasks"></div>
+    <div class="meter" data-key="dsa-course-v1" data-pre="g" data-total="35" data-label="Drills attempted"></div>
+    <span class="go">Open course →</span>
+   </a>
+   <a class="card" href="behavioural/">
+    <span class="k">Story bank · 90 questions · 10 companies</span>
+    <h3>Behavioural</h3>
+    <p style="margin:0">Write 8–10 stories once, see which competencies they cover, and practise against company-tagged questions with a timer and scoring rubric.</p>
+    <div class="meter" id="m-stories"></div>
+    <div class="meter" id="m-bq"></div>
+    <span class="go">Open course →</span>
+   </a>
+   <a class="card" href="practice/">
+    <span class="k">Flashcards · mock interviews · problem log</span>
+    <h3>Practice</h3>
+    <p style="margin:0">Spaced-repetition cards for numbers, building blocks, patterns and Amazon's principles; timed mock rounds with scoring; and a problem log that schedules your re-solves.</p>
+    <div class="meter" id="m-cards"></div>
+    <div class="meter" id="m-mock"></div>
+    <span class="go">Open practice →</span>
+   </a>
+  </div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap">
+  <h2>How the weeks fit together</h2>
+  <div class="steps">
+   <div><b>Weeks 1–4: foundations</b>DSA arrays, pointers, stacks, binary search and linked lists. Start system design with the interview framework and estimation.</div>
+   <div><b>Weeks 5–9: core structures</b>Trees, heaps, backtracking, graphs and greedy. Design building blocks and first full designs. Write behavioural stories, 15 minutes a day.</div>
+   <div><b>Weeks 10–13: DP and advanced</b>1-D and 2-D DP, advanced graphs, bits and DS design. Company-specific designs. Tag stories to each company's values; record answers.</div>
+   <div><b>Weeks 14–16: company prep and mocks</b>Company lists and hard polish. Week 15 is a full loop in one day: two coding, one design and one behavioural round. Week 16 is re-solves only.</div>
+  </div>
+ </div>
+</section>
+
+<section class="band soft">
+ <div class="wrap">
+  <h2>Your progress stays in this browser</h2>
+  <p class="mute">Ticks, drill answers and stories are saved in this browser's local storage. Nothing is sent anywhere. Download a backup now and then, and use it to move your progress to another device.</p>
+  <div class="acts"><button class="btn" type="button" id="exp">Download progress backup</button><button class="btn" type="button" id="impb">Restore from backup</button><input type="file" id="imp" accept="application/json,.json" hidden></div>
+ </div>
+</section>
+</main>
+
+<footer class="band small mute">
+ <div class="wrap">Built from public sources, listed at the foot of each course. Company formats come from candidate reports, so confirm them with your recruiter.</div>
+</footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="data/bank.js"></script>
+<script src="data/cards.js"></script>
+<script src="common/lw.js"></script>
+<script>
+{
+function drawToday(){
+ const q=LW.queue(null),due=LW.resolvesDue(),s=LW.streak(),mock=LW.read('lw-mock-v1',[]);
+ const heat=LW.lastDays(28).map(([d,n],i,a)=>`<i class="${n?'on':''}${i===a.length-1?' now':''}" title="${d}"></i>`).join('');
+ const tile=(href,num,label,go,hot)=>`<a href="${href}" class="${hot?'hot':''}"><b>${num}</b><span>${label}</span><span>${go}</span></a>`;
+ document.getElementById('today').innerHTML=
+  tile('practice/',q.list.length,'flashcards to review today',q.list.length?'Start reviewing →':'Open flashcards →',q.list.length>0)+
+  tile('practice/log/',due.length,'problems due for a re-solve',due.length?'Re-solve now →':'Log a problem →',due.length>0)+
+  `<a href="practice/log/"><b>${s.days}</b><span>day study streak${s.today?'':' · not yet today'}</span><div class="heat" aria-hidden="true">${heat}</div></a>`+
+  tile('practice/mock/',mock.length?Math.round(mock[0].score/mock[0].of*100)+'%':'–',mock.length?'score in your last mock round':'no mock rounds yet','Run a mock round →');
+}
+const KEYS=LW.KEYS;
+const START=new Date(2026,10,23); // Mon 23 Nov 2026, from the tracker
+const $=id=>document.getElementById(id);
+const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'{}')||{}}catch(e){return{}}};
+const toast=m=>{const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2000)};
+
+const meter=(el,label,n,total)=>{const p=Math.min(100,Math.round(n/total*100));el.innerHTML=`<div class="top"><span>${label}</span><span class="mute">${n} of ${total}</span></div><div class="track"><div class="fill" style="width:${p}%"></div></div>`};
+
+function draw(){
+ document.querySelectorAll('.meter[data-key]').forEach(el=>{const st=read(el.dataset.key),pre=el.dataset.pre;
+  const n=Object.keys(st).filter(k=>new RegExp('^'+pre+'\\d').test(k)&&st[k]).length;meter(el,el.dataset.label,n,+el.dataset.total)});
+ const b=read('beh-course-v1');const stories=(b.stories||[]).filter(s=>!s.sample).length;
+ meter($('m-stories'),'Stories written (aim for 8)',Math.min(stories,8),8);
+ meter($('m-bq'),'Questions practised',Object.keys(b.qdone||{}).length,90);
+ const total=LW.decks().reduce((a,d)=>a+d.cards.length,0),seen=Object.keys(LW.srsState().cards).length;
+ meter($('m-cards'),'Flashcards learned',Math.min(seen,total),total);
+ meter($('m-mock'),'Mock rounds (aim for 12)',Math.min(LW.read('lw-mock-v1',[]).length,12),12);
+ drawToday();
+}
+draw();
+addEventListener('storage',draw);addEventListener('pageshow',draw);
+
+const today=new Date();today.setHours(0,0,0,0);
+const w=Math.floor((today-START)/864e5/7)+1;
+const notes=['', 'DSA: Arrays & hashing, prefix sum.', 'DSA: Two pointers, sliding window.', 'DSA: Stack, binary search.', 'DSA: Linked list.', 'DSA: Trees, BST. Behavioural: list 15 candidate stories.', 'DSA: Advanced trees, heaps. Behavioural: write 4 stories.', 'DSA: Backtracking, tries. Behavioural: write 4 more stories.', 'DSA: Graphs, topo sort, union-find. Behavioural: "tell me about yourself" in 90 seconds.', 'DSA: Intervals, greedy. Behavioural: add numbers to every result.', "DSA: 1-D DP. Behavioural: tag stories to Amazon's principles.", 'DSA: 2-D DP. Behavioural: a "why us" for each company.', 'DSA: Advanced graphs (Dijkstra, MST, Tarjan). Behavioural: 10 timed, recorded answers.', 'DSA: Bits, math, concurrency, DS design. Behavioural: mock with follow-ups.', 'DSA: Mixed favourites + company lists. Behavioural: company-specific mock.', 'DSA: Hard polish + company lists. Behavioural: full-loop simulation.', 'DSA: Re-solves only (no new problems). Behavioural: refresh numbers, no new stories.'];
+if(w<1){$('wk').textContent='0';$('wkt').textContent='The plan starts on Monday 23 November 2026.'}
+else if(w>16){$('wk').textContent='16+';$('wkt').textContent='The 16-week plan is complete. Keep doing mixed practice and mocks until your loops.'}
+else{$('wk').textContent=w;$('wkt').textContent=notes[w];$('wkd').textContent='The DSA and behavioural plans follow these weeks; system design runs 12 weeks and marks your first unfinished one.'}
+$('scale').innerHTML=Array.from({length:16},(_,i)=>`<span class="${i+1<w?'past':i+1===w?'now':''}"></span>`).join('');
+
+$('exp').onclick=()=>{const data={app:'interview-prep',saved:new Date().toISOString()};KEYS.forEach(k=>data[k]=read(k));
+ const name='interview-prep-progress-'+new Date().toISOString().slice(0,10)+'.json';
+ if(window.LoopwiseApp){LoopwiseApp.saveFile(name,JSON.stringify(data,null,1));return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:'application/json'}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('Backup downloaded')};
+$('impb').onclick=()=>$('imp').click();
+$('imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(d.app!=='interview-prep')throw 0;let n=0;KEYS.forEach(k=>{if(d[k]&&typeof d[k]==='object'){localStorage.setItem(k,JSON.stringify(d[k]));n++}});draw();toast(`Restored ${n} courses`)}catch(err){toast('That file is not a progress backup')}e.target.value=''};
+}
+</script>
+<script src="app-links.js" defer></script>
+</body>
+</html>

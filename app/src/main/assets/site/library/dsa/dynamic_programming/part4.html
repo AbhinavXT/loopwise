@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dynamic Programming Mastery Guide — Part 4: Medium Problems</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Dynamic programming</p><h1>Dynamic Programming Mastery Guide — Part 4: Medium Problems</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/dynamic_programming/part-04"</p>
+<hr>
+<h1 id="dynamic-programming-mastery-guide-part-4-medium-problems">Dynamic Programming Mastery Guide — Part 4: Medium Problems</h1>
+<h2 id="introduction-the-interview-core">Introduction: The Interview Core</h2>
+<p>This is the band most interviews draw from. Each family here is the five-step framework with a deliberately chosen extra state dimension: a <strong>capacity</strong> axis (knapsack), a <strong>second sequence</strong> (LCS, edit distance), or a <strong>held/sold</strong> flag (stock machines). The recurring skill is recognizing <em>which</em> second dimension a problem needs — and then getting the iteration order and base cases right so the table fills cleanly.</p>
+<p>Every problem states <strong>State / Recurrence / Base / Answer</strong>, then code and complexity. The knapsack section in particular rewards slow reading: the difference between "iterate capacity downward" and "upward" is the difference between 0/1 and unbounded, and it's the single most confused point in all of DP.</p>
+<hr>
+<h2 id="chapter-1-the-01-knapsack-family">Chapter 1: The 0/1 Knapsack Family</h2>
+<h3 id="problem-1-01-knapsack-the-template">Problem 1: 0/1 Knapsack (the template)</h3>
+<p><strong>Problem</strong>: Given items with weights <code>w[i]</code> and values <code>v[i]</code>, and a capacity <code>W</code>, choose a subset (each item at most once) maximizing total value without exceeding <code>W</code>.</p>
+<p><strong>State</strong>: <code>dp[i][c]</code> = max value using the first <code>i</code> items with capacity <code>c</code>.</p>
+<p><strong>Recurrence</strong>: for item <code>i</code>, take it or skip it:
+<code>dp[i][c] = max(dp[i-1][c], v[i-1] + dp[i-1][c - w[i-1]])</code> (the take branch only if <code>w[i-1] ≤ c</code>).</p>
+<p><strong>Base</strong>: <code>dp[0][*] = 0</code> (no items → no value).</p>
+<p><strong>Answer</strong>: <code>dp[n][W]</code>.</p>
+<pre><code class="language-cpp">int knapsack(vector&lt;int&gt;&amp; w, vector&lt;int&gt;&amp; v, int W) {
+    int n = w.size();
+    vector&lt;int&gt; dp(W + 1, 0);
+    for (int i = 0; i &lt; n; i++)
+        for (int c = W; c &gt;= w[i]; c--)            // iterate capacity DOWNWARD
+            dp[c] = max(dp[c], v[i] + dp[c - w[i]]);
+    return dp[W];
+}
+</code></pre>
+<p><strong>Why capacity goes downward</strong>: in the 1D rolling form, <code>dp[c - w[i]]</code> must still refer to the <em>previous</em> item's row (item <code>i</code> not yet used). Going downward, <code>dp[c - w[i]]</code> hasn't been overwritten this round, so we never use item <code>i</code> twice. <strong>Going upward would reuse the item — that's the unbounded knapsack (Chapter 2).</strong> This one detail is the most important line in knapsack DP.</p>
+<ul>
+<li><strong>Time</strong> O(nW), <strong>Space</strong> O(W).</li>
+</ul>
+<h3 id="problem-2-partition-equal-subset-sum-leetcode-416">Problem 2: Partition Equal Subset Sum (LeetCode 416)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/partition-equal-subset-sum/">LC 416 — Partition Equal Subset Sum</a></p>
+<p><strong>Problem</strong>: Can the array be split into two subsets with equal sum?</p>
+<p><strong>The Core Insight</strong>: Equal halves means each is <code>total / 2</code>. So the question is: <em>is there a subset summing to <code>total/2</code>?</em> — a 0/1 knapsack with boolean states (subset sum). If <code>total</code> is odd, answer is immediately false.</p>
+<pre><code class="language-cpp">bool canPartition(vector&lt;int&gt;&amp; nums) {
+    int total = 0;
+    for (int x : nums) total += x;
+    if (total % 2) return false;
+    int target = total / 2;
+
+    vector&lt;bool&gt; dp(target + 1, false);
+    dp[0] = true;                                  // empty subset sums to 0
+    for (int x : nums)
+        for (int c = target; c &gt;= x; c--)          // downward: 0/1 (use each num once)
+            dp[c] = dp[c] || dp[c - x];
+    return dp[target];
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n · target), <strong>Space</strong> O(target).</li>
+</ul>
+<h3 id="problem-3-target-sum-leetcode-494">Problem 3: Target Sum (LeetCode 494)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/target-sum/">LC 494 — Target Sum</a></p>
+<p><strong>Problem</strong>: Assign <code>+</code> or <code>-</code> to each number so the signed sum equals <code>target</code>. Count the assignments.</p>
+<p><strong>The Core Insight</strong>: Let <code>P</code> be the set assigned <code>+</code> and <code>N</code> the set assigned <code>-</code>. Then <code>sum(P) - sum(N) = target</code> and <code>sum(P) + sum(N) = total</code>, so <code>sum(P) = (target + total) / 2</code>. The problem reduces to: <em>count subsets summing to <code>(target + total)/2</code></em> — a counting knapsack. Reject if <code>(target + total)</code> is odd or negative.</p>
+<pre><code class="language-cpp">int findTargetSumWays(vector&lt;int&gt;&amp; nums, int target) {
+    int total = 0;
+    for (int x : nums) total += x;
+    long need = (long)target + total;
+    if (need &lt; 0 || need % 2) return 0;
+    int s = need / 2;
+
+    vector&lt;int&gt; dp(s + 1, 0);
+    dp[0] = 1;                                      // one way to make 0: choose nothing
+    for (int x : nums)
+        for (int c = s; c &gt;= x; c--)                // downward: each num once
+            dp[c] += dp[c - x];                     // SUM, because we count ways
+    return dp[s];
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n · s), <strong>Space</strong> O(s). Note the only change from subset-sum-feasibility to subset-sum-counting is <code>||</code> becoming <code>+=</code> and the base <code>true</code> becoming <code>1</code> — the three-flavors table from Part 2 in action.</li>
+</ul>
+<hr>
+<h2 id="chapter-2-the-unbounded-knapsack-family">Chapter 2: The Unbounded Knapsack Family</h2>
+<p>The signature difference: items can be reused. In 1D form, that means <strong>iterate capacity upward</strong>, so <code>dp[c - coin]</code> already includes the current item.</p>
+<h3 id="problem-4-coin-change-leetcode-322">Problem 4: Coin Change (LeetCode 322)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/coin-change/">LC 322 — Coin Change</a></p>
+<p><strong>Problem</strong>: Fewest coins (unlimited supply of each denomination) summing to <code>amount</code>, or -1 if impossible.</p>
+<p><strong>State / Recurrence</strong>: <code>dp[a]</code> = min coins to make amount <code>a</code> = <code>min over coins of dp[a - coin] + 1</code>.</p>
+<p><strong>Base</strong>: <code>dp[0] = 0</code>. Initialize the rest to a sentinel "infinity" (<code>amount + 1</code> works, since no answer exceeds <code>amount</code> coins).</p>
+<pre><code class="language-cpp">int coinChange(vector&lt;int&gt;&amp; coins, int amount) {
+    vector&lt;int&gt; dp(amount + 1, amount + 1);        // amount+1 = &quot;infinity&quot;
+    dp[0] = 0;
+    for (int coin : coins)
+        for (int a = coin; a &lt;= amount; a++)        // upward: reuse allowed (unbounded)
+            dp[a] = min(dp[a], dp[a - coin] + 1);
+    return dp[amount] &gt; amount ? -1 : dp[amount];
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(amount · #coins), <strong>Space</strong> O(amount).</li>
+</ul>
+<h3 id="problem-5-coin-change-ii-leetcode-518">Problem 5: Coin Change II (LeetCode 518)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/coin-change-2/">LC 518 — Coin Change II</a></p>
+<p><strong>Problem</strong>: <strong>Count</strong> the number of combinations that make up <code>amount</code>.</p>
+<p><strong>The Core Insight — order of loops matters</strong>: to count <em>combinations</em> (not permutations), the <strong>coin loop must be outer</strong>. Each coin is "fully considered" before moving to the next, so <code>{1,2}</code> and <code>{2,1}</code> aren't double-counted.</p>
+<pre><code class="language-cpp">int change(int amount, vector&lt;int&gt;&amp; coins) {
+    vector&lt;int&gt; dp(amount + 1, 0);
+    dp[0] = 1;                                      // one way to make 0
+    for (int coin : coins)                          // coins OUTER -&gt; combinations
+        for (int a = coin; a &lt;= amount; a++)        // upward -&gt; unbounded
+            dp[a] += dp[a - coin];
+    return dp[amount];
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(amount · #coins), <strong>Space</strong> O(amount). Compare carefully with the next problem — same code, loops swapped, completely different meaning.</li>
+</ul>
+<h3 id="problem-6-combination-sum-iv-leetcode-377">Problem 6: Combination Sum IV (LeetCode 377)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/combination-sum-iv/">LC 377 — Combination Sum IV</a></p>
+<p><strong>Problem</strong>: Count the number of <strong>ordered</strong> sequences (permutations) of <code>nums</code> summing to <code>target</code>.</p>
+<p><strong>The Core Insight</strong>: To count <em>permutations</em>, the <strong>target loop is outer</strong> and the nums loop inner — every ordering is counted because at each amount you try every number as the "last" element.</p>
+<pre><code class="language-cpp">int combinationSum4(vector&lt;int&gt;&amp; nums, int target) {
+    vector&lt;unsigned&gt; dp(target + 1, 0);             // unsigned: counts can overflow int
+    dp[0] = 1;
+    for (int t = 1; t &lt;= target; t++)               // target OUTER -&gt; permutations
+        for (int x : nums)
+            if (x &lt;= t) dp[t] += dp[t - x];
+    return dp[target];
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(target · |nums|), <strong>Space</strong> O(target). <strong>Memorize the rule</strong>: <em>combinations → item loop outer; permutations → target loop outer.</em> This trips up almost everyone once.</li>
+</ul>
+<h3 id="problem-7-perfect-squares-leetcode-279">Problem 7: Perfect Squares (LeetCode 279)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/perfect-squares/">LC 279 — Perfect Squares</a></p>
+<p><strong>Problem</strong>: Fewest perfect-square numbers summing to <code>n</code>.</p>
+<p><strong>The Core Insight</strong>: Unbounded knapsack where the "coins" are <code>1, 4, 9, 16, ...</code>. Same min-coins recurrence.</p>
+<pre><code class="language-cpp">int numSquares(int n) {
+    vector&lt;int&gt; dp(n + 1, INT_MAX);
+    dp[0] = 0;
+    for (int a = 1; a &lt;= n; a++)
+        for (int j = 1; j * j &lt;= a; j++)
+            dp[a] = min(dp[a], dp[a - j * j] + 1);
+    return dp[n];
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n√n), <strong>Space</strong> O(n).</li>
+</ul>
+<hr>
+<h2 id="chapter-3-subsequence-dp">Chapter 3: Subsequence DP</h2>
+<h3 id="problem-8-longest-increasing-subsequence-leetcode-300">Problem 8: Longest Increasing Subsequence (LeetCode 300)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/longest-increasing-subsequence/">LC 300 — Longest Increasing Subsequence</a></p>
+<p><strong>Problem</strong>: Length of the longest strictly increasing subsequence.</p>
+<p><strong>Approach A — O(n²) DP</strong>: <code>dp[i]</code> = length of the LIS <em>ending at index <code>i</code></em> = <code>1 + max(dp[j])</code> over all <code>j &lt; i</code> with <code>nums[j] &lt; nums[i]</code>.</p>
+<pre><code class="language-cpp">int lengthOfLIS(vector&lt;int&gt;&amp; nums) {
+    int n = nums.size(), best = 1;
+    vector&lt;int&gt; dp(n, 1);
+    for (int i = 1; i &lt; n; i++) {
+        for (int j = 0; j &lt; i; j++)
+            if (nums[j] &lt; nums[i]) dp[i] = max(dp[i], dp[j] + 1);
+        best = max(best, dp[i]);
+    }
+    return best;
+}
+</code></pre>
+<p><strong>Approach B — O(n log n) with patience sorting</strong>: maintain <code>tails</code>, where <code>tails[k]</code> is the smallest possible tail of an increasing subsequence of length <code>k+1</code>. For each number, binary-search the first tail <code>&gt;= num</code> and replace it (or append). The length of <code>tails</code> is the LIS length.</p>
+<pre><code class="language-cpp">int lengthOfLIS(vector&lt;int&gt;&amp; nums) {
+    vector&lt;int&gt; tails;
+    for (int x : nums) {
+        auto it = lower_bound(tails.begin(), tails.end(), x);  // first tail &gt;= x
+        if (it == tails.end()) tails.push_back(x);             // extend
+        else *it = x;                                          // tighten the tail
+    }
+    return tails.size();
+}
+</code></pre>
+<ul>
+<li><strong>A</strong>: O(n²), <strong>B</strong>: O(n log n). <code>tails</code> is <em>not</em> the actual subsequence, just a structure whose length equals the answer — say that explicitly so nobody thinks it's the LIS itself.</li>
+</ul>
+<h3 id="problem-9-longest-common-subsequence-leetcode-1143">Problem 9: Longest Common Subsequence (LeetCode 1143)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/longest-common-subsequence/">LC 1143 — Longest Common Subsequence</a></p>
+<p><strong>Problem</strong>: Length of the longest subsequence common to strings <code>a</code> and <code>b</code>.</p>
+<p><strong>State</strong>: <code>dp[i][j]</code> = LCS length of <code>a[0..i-1]</code> and <code>b[0..j-1]</code>.</p>
+<p><strong>Recurrence</strong>: if <code>a[i-1] == b[j-1]</code>, the characters match → <code>dp[i-1][j-1] + 1</code>; otherwise drop one character from either string → <code>max(dp[i-1][j], dp[i][j-1])</code>.</p>
+<p><strong>Base</strong>: <code>dp[0][*] = dp[*][0] = 0</code> (empty string shares nothing).</p>
+<pre><code class="language-cpp">int longestCommonSubsequence(string a, string b) {
+    int m = a.size(), n = b.size();
+    vector&lt;vector&lt;int&gt;&gt; dp(m + 1, vector&lt;int&gt;(n + 1, 0));
+    for (int i = 1; i &lt;= m; i++)
+        for (int j = 1; j &lt;= n; j++)
+            dp[i][j] = (a[i-1] == b[j-1])
+                     ? dp[i-1][j-1] + 1
+                     : max(dp[i-1][j], dp[i][j-1]);
+    return dp[m][n];
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(mn), <strong>Space</strong> O(mn) (reducible to O(min(m,n)) with two rows). LCS is the parent of a whole family: edit distance, shortest common supersequence, diff tools.</li>
+</ul>
+<h3 id="problem-10-edit-distance-leetcode-72">Problem 10: Edit Distance (LeetCode 72)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/edit-distance/">LC 72 — Edit Distance</a></p>
+<p><strong>Problem</strong>: Minimum single-character insertions, deletions, or replacements to turn <code>a</code> into <code>b</code>.</p>
+<p><strong>State</strong>: <code>dp[i][j]</code> = min edits to convert <code>a[0..i-1]</code> into <code>b[0..j-1]</code>.</p>
+<p><strong>Recurrence</strong>: if the last characters match, no cost: <code>dp[i-1][j-1]</code>. Otherwise, <code>1 + min(</code> delete <code>dp[i-1][j]</code>, insert <code>dp[i][j-1]</code>, replace <code>dp[i-1][j-1]</code> <code>)</code>.</p>
+<p><strong>Base</strong>: <code>dp[i][0] = i</code> (delete all of <code>a</code>'s prefix), <code>dp[0][j] = j</code> (insert all of <code>b</code>'s prefix).</p>
+<pre><code class="language-cpp">int minDistance(string a, string b) {
+    int m = a.size(), n = b.size();
+    vector&lt;vector&lt;int&gt;&gt; dp(m + 1, vector&lt;int&gt;(n + 1, 0));
+    for (int i = 0; i &lt;= m; i++) dp[i][0] = i;
+    for (int j = 0; j &lt;= n; j++) dp[0][j] = j;
+    for (int i = 1; i &lt;= m; i++)
+        for (int j = 1; j &lt;= n; j++)
+            dp[i][j] = (a[i-1] == b[j-1])
+                     ? dp[i-1][j-1]
+                     : 1 + min({ dp[i-1][j], dp[i][j-1], dp[i-1][j-1] });
+    return dp[m][n];
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(mn), <strong>Space</strong> O(mn). The three branches map exactly to the three operations — being able to name "this branch is a deletion" is what makes the recurrence memorable rather than memorized.</li>
+</ul>
+<hr>
+<h2 id="chapter-4-palindrome-dp">Chapter 4: Palindrome DP</h2>
+<h3 id="problem-11-longest-palindromic-subsequence-leetcode-516">Problem 11: Longest Palindromic Subsequence (LeetCode 516)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/longest-palindromic-subsequence/">LC 516 — Longest Palindromic Subsequence</a></p>
+<p><strong>Problem</strong>: Length of the longest subsequence of <code>s</code> that is a palindrome.</p>
+<p><strong>The Core Insight</strong>: It's LCS of <code>s</code> with its reverse — <em>or</em> a direct interval DP. The interval version: <code>dp[i][j]</code> = longest palindromic subsequence within <code>s[i..j]</code>. If the ends match, they wrap a smaller palindrome: <code>dp[i+1][j-1] + 2</code>; else take the better of dropping an end.</p>
+<p><strong>Iteration order</strong>: by <em>increasing interval length</em>, so inner intervals are ready — this is your first taste of interval DP (the heart of Part 5).</p>
+<pre><code class="language-cpp">int longestPalindromeSubseq(string s) {
+    int n = s.size();
+    vector&lt;vector&lt;int&gt;&gt; dp(n, vector&lt;int&gt;(n, 0));
+    for (int i = n - 1; i &gt;= 0; i--) {              // i decreasing ensures dp[i+1][*] ready
+        dp[i][i] = 1;                               // single char is a palindrome of length 1
+        for (int j = i + 1; j &lt; n; j++)
+            dp[i][j] = (s[i] == s[j])
+                     ? dp[i+1][j-1] + 2
+                     : max(dp[i+1][j], dp[i][j-1]);
+    }
+    return dp[0][n-1];
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n²), <strong>Space</strong> O(n²).</li>
+</ul>
+<h3 id="problem-12-longest-palindromic-substring-leetcode-5">Problem 12: Longest Palindromic Substring (LeetCode 5)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/longest-palindromic-substring/">LC 5 — Longest Palindromic Substring</a></p>
+<p><strong>Problem</strong>: Return the longest <em>contiguous</em> substring that is a palindrome.</p>
+<p><strong>The Core Insight (expand around center)</strong>: a palindrome mirrors around a center. There are <code>2n-1</code> centers (each character, and each gap between characters). Expand outward from each while the characters match; track the longest. This O(n²)-time, O(1)-space approach is cleaner than the DP table for <em>this</em> problem.</p>
+<pre><code class="language-cpp">string longestPalindrome(string s) {
+    if (s.empty()) return &quot;&quot;;
+    int start = 0, maxLen = 1;
+    auto expand = [&amp;](int l, int r) {
+        while (l &gt;= 0 &amp;&amp; r &lt; (int)s.size() &amp;&amp; s[l] == s[r]) { l--; r++; }
+        if (r - l - 1 &gt; maxLen) { maxLen = r - l - 1; start = l + 1; }
+    };
+    for (int i = 0; i &lt; (int)s.size(); i++) {
+        expand(i, i);       // odd-length center
+        expand(i, i + 1);   // even-length center
+    }
+    return s.substr(start, maxLen);
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n²), <strong>Space</strong> O(1). Worth knowing the <strong>DP table</strong> alternative (<code>dp[i][j]</code> = is <code>s[i..j]</code> a palindrome) too, because it generalizes to counting palindromic substrings (<a href="https://leetcode.com/problems/palindromic-substrings/">LeetCode 647</a>). Manacher's algorithm gets O(n) but is rarely required.</li>
+</ul>
+<hr>
+<h2 id="chapter-5-the-stock-state-machine-family">Chapter 5: The Stock State-Machine Family</h2>
+<p>These problems are all one idea: model your situation as a small set of <strong>states</strong> (holding a share vs. not holding) and write transitions between them. Once you see the state machine, every variant is a tweak.</p>
+<h3 id="problem-13-best-time-to-buy-and-sell-stock-ii-leetcode-122">Problem 13: Best Time to Buy and Sell Stock II (LeetCode 122)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/best-time-to-buy-and-sell-stock-ii/">LC 122 — Best Time to Buy and Sell Stock II</a></p>
+<p><strong>Problem</strong>: Unlimited transactions; maximize profit.</p>
+<p><strong>The Core Insight</strong>: Two states — <code>hold</code> (own a share) and <code>cash</code> (don't). Each day you can stay or switch.</p>
+<pre><code class="language-cpp">int maxProfit(vector&lt;int&gt;&amp; prices) {
+    int cash = 0, hold = INT_MIN;
+    for (int p : prices) {
+        cash = max(cash, hold + p);     // sell today or stay in cash
+        hold = max(hold, cash - p);     // buy today or keep holding
+    }
+    return cash;                        // end with no shares
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n), <strong>Space</strong> O(1).</li>
+</ul>
+<h3 id="problem-14-best-time-to-buy-and-sell-stock-with-cooldown-leetcode-309">Problem 14: Best Time to Buy and Sell Stock with Cooldown (LeetCode 309)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/best-time-to-buy-and-sell-stock-with-cooldown/">LC 309 — Best Time to Buy and Sell Stock with Cooldown</a></p>
+<p><strong>Problem</strong>: After selling, you must skip one day (cooldown) before buying again.</p>
+<p><strong>The Core Insight</strong>: Add a third state. <code>hold</code> (own a share), <code>sold</code> (just sold today — tomorrow is cooldown), <code>rest</code> (free to buy). Transitions encode the cooldown.</p>
+<pre><code class="language-cpp">int maxProfit(vector&lt;int&gt;&amp; prices) {
+    int hold = INT_MIN, sold = 0, rest = 0;
+    for (int p : prices) {
+        int prevSold = sold;
+        sold = hold + p;                    // sell what we held
+        hold = max(hold, rest - p);         // keep holding or buy from a rested state
+        rest = max(rest, prevSold);         // stay rested, or come from yesterday's sold
+    }
+    return max(sold, rest);                 // not holding at the end
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n), <strong>Space</strong> O(1). The cooldown is captured by routing "buy" through <code>rest</code>, which can only be reached the day <em>after</em> a sale.</li>
+</ul>
+<h3 id="problem-15-best-time-to-buy-and-sell-stock-iv-leetcode-188">Problem 15: Best Time to Buy and Sell Stock IV (LeetCode 188)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/best-time-to-buy-and-sell-stock-iv/">LC 188 — Best Time to Buy and Sell Stock IV</a></p>
+<p><strong>Problem</strong>: At most <code>k</code> transactions; maximize profit.</p>
+<p><strong>The Core Insight</strong>: Add a transaction-count dimension. <code>buy[t]</code> = best balance after opening the <code>t</code>-th position; <code>sell[t]</code> = best profit after closing the <code>t</code>-th. Process prices, updating all <code>k</code> levels.</p>
+<pre><code class="language-cpp">int maxProfit(int k, vector&lt;int&gt;&amp; prices) {
+    if (prices.empty() || k == 0) return 0;
+    // If k is large enough, it's the unlimited case (Problem 13).
+    if (k &gt;= (int)prices.size() / 2) {
+        int profit = 0;
+        for (int i = 1; i &lt; (int)prices.size(); i++)
+            if (prices[i] &gt; prices[i-1]) profit += prices[i] - prices[i-1];
+        return profit;
+    }
+    vector&lt;int&gt; buy(k + 1, INT_MIN), sell(k + 1, 0);
+    for (int p : prices)
+        for (int t = 1; t &lt;= k; t++) {
+            buy[t]  = max(buy[t], sell[t-1] - p);   // open t-th position
+            sell[t] = max(sell[t], buy[t] + p);     // close t-th position
+        }
+    return sell[k];
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(nk), <strong>Space</strong> O(k). The <code>k &gt;= n/2</code> shortcut avoids wasted work when transactions are effectively unlimited.</li>
+</ul>
+<hr>
+<h2 id="chapter-6-practice-problems-summary">Chapter 6: Practice Problems Summary</h2>
+<h3 id="core-medium-problems-must-solve">Core Medium Problems (Must Solve)</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>LeetCode</th>
+<th>Family</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Partition Equal Subset Sum</td>
+<td>416</td>
+<td>0/1 knapsack (subset sum)</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Target Sum</td>
+<td>494</td>
+<td>0/1 knapsack (counting)</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Coin Change</td>
+<td>322</td>
+<td>unbounded knapsack (min)</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Coin Change II</td>
+<td>518</td>
+<td>unbounded knapsack (combinations)</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Combination Sum IV</td>
+<td>377</td>
+<td>unbounded (permutations)</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Perfect Squares</td>
+<td>279</td>
+<td>unbounded knapsack</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Longest Increasing Subsequence</td>
+<td>300</td>
+<td>subsequence (n² and n log n)</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Longest Common Subsequence</td>
+<td>1143</td>
+<td>two-sequence DP</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Edit Distance</td>
+<td>72</td>
+<td>two-sequence DP</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Longest Palindromic Subsequence</td>
+<td>516</td>
+<td>interval DP</td>
+</tr>
+<tr>
+<td>11</td>
+<td>Longest Palindromic Substring</td>
+<td>5</td>
+<td>expand-around-center</td>
+</tr>
+<tr>
+<td>12</td>
+<td>Best Time to Buy/Sell II</td>
+<td>122</td>
+<td>state machine</td>
+</tr>
+<tr>
+<td>13</td>
+<td>Best Time with Cooldown</td>
+<td>309</td>
+<td>state machine (3 states)</td>
+</tr>
+<tr>
+<td>14</td>
+<td>Best Time IV (k transactions)</td>
+<td>188</td>
+<td>state machine + count dim</td>
+</tr>
+</tbody>
+</table>
+<h3 id="additional-medium-problems">Additional Medium Problems</h3>
+<ul>
+<li>Last Stone Weight II (1049) — reframes to subset sum</li>
+<li>Ones and Zeroes (474) — two-capacity knapsack</li>
+<li>Maximal Square (221) — grid DP with min of three neighbors</li>
+<li>Number of Longest Increasing Subsequences (673) — LIS with a count array</li>
+<li>Best Time with Transaction Fee (714) — state machine variant</li>
+</ul>
+<hr>
+<h2 id="summary-key-patterns-from-medium-problems">Summary: Key Patterns from Medium Problems</h2>
+<ul>
+<li><strong>Knapsack is two recurrences split by one detail</strong>: iterate capacity <strong>downward for 0/1</strong> (each item once), <strong>upward for unbounded</strong> (reuse). This is the most important distinction in DP.</li>
+<li><strong>Loop order encodes combinations vs permutations</strong>: item loop outer counts combinations; target loop outer counts permutations.</li>
+<li><strong>Reframing is half the battle</strong>: equal partition → subset sum; target sum → subset-sum counting; last stone → subset sum. Learn to see the knapsack hiding inside.</li>
+<li><strong>Two-sequence DP</strong> (LCS, edit distance) uses a 2D table indexed by both prefixes; matched characters consume the diagonal, mismatches drop a character from one side.</li>
+<li><strong>LIS has an elegant O(n log n) form</strong> via a tails array — whose length, not contents, is the answer.</li>
+<li><strong>State machines</strong> model "what situation am I in" (hold/cash/sold/rested) and turn complex stock rules into a handful of transitions. Add a dimension for transaction limits.</li>
+</ul>
+<hr>
+<h2 id="whats-next-in-part-5">What's Next in Part 5</h2>
+<p>Part 5 is the expert tier: <strong>interval DP</strong> (matrix-chain multiplication, Burst Balloons, palindrome partitioning), <strong>tree DP</strong> (House Robber III, binary tree max path sum), <strong>bitmask DP</strong> (traveling salesman, partition to k equal subsets), <strong>digit DP</strong> (counting numbers with a property up to N), <strong>DP on DAGs</strong> (longest path / longest increasing path in a matrix), and <strong>matrix exponentiation</strong> for linear recurrences with astronomically large <code>n</code>. These reward total fluency with the framework, so make sure Parts 2–4 are reflexes first.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/dynamic_programming/part4.html">Mark as read</button></div>
+<nav class="band pn"><a href="part3.html"><span>Previous</span>Dynamic Programming Mastery Guide — Part 3: Easy Problems</a><a href="part5.html"><span>Next</span>Dynamic Programming Mastery Guide — Part 5: Hard Problems &amp; Advanced Techniques</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

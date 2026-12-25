@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Intervals — Part 2: Core Techniques</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Intervals</p><h1>Intervals — Part 2: Core Techniques</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/intervals-guide/part-02"</p>
+<hr>
+<h1 id="intervals-part-2-core-techniques">Intervals — Part 2: Core Techniques</h1>
+<blockquote>
+<p>The engine room. The primitives (overlap, intersect) plus the four techniques that solve almost every interval problem: <strong>(1) merge scan</strong>, <strong>(2) sweep line</strong>, <strong>(3) difference array</strong>, <strong>(4) heap / ordered map</strong>. Plus the decision that precedes all of them — <strong>sort by start or by end?</strong> Learn these and Parts 3–5 are applications.</p>
+</blockquote>
+<hr>
+<h2 id="21-the-primitives-reusable">2.1 The primitives, reusable</h2>
+<pre><code class="language-cpp">// Closed intervals [s,e]. For half-open [s,e), replace &lt;= with &lt; .
+bool overlap (int as,int ae,int bs,int be){ return as &lt;= be &amp;&amp; bs &lt;= ae; }
+bool contains(int as,int ae,int bs,int be){ return as &lt;= bs &amp;&amp; be &lt;= ae; }   // a covers b
+// intersection of [as,ae] and [bs,be]: valid iff lo &lt;= hi
+//   lo = max(as,bs);  hi = min(ae,be);
+// gap between two disjoint intervals (a before b): b.s - a.e  (negative if they touch/overlap)
+</code></pre>
+<p>The two formulas to never forget: <strong>intersection = <code>[max(starts), min(ends)]</code></strong>, and <strong>overlap ⟺ <code>max(starts) &lt;= min(ends)</code></strong>. Everything else is bookkeeping around these.</p>
+<hr>
+<h2 id="22-sort-by-start-vs-sort-by-end-the-governing-decision">2.2 Sort by start vs sort by end — the governing decision</h2>
+<table>
+<thead>
+<tr>
+<th>You want to…</th>
+<th>Sort by</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>merge / combine</strong> overlapping intervals</td>
+<td><strong>start</strong></td>
+<td>overlappers become adjacent; one running end</td>
+</tr>
+<tr>
+<td><strong>intersect</strong> two interval <em>lists</em></td>
+<td>both pre-sorted</td>
+<td>two-pointer advance by smaller end</td>
+</tr>
+<tr>
+<td><strong>select</strong> max non-overlapping / min removals</td>
+<td><strong>end</strong></td>
+<td>finishing earliest leaves the most room</td>
+</tr>
+<tr>
+<td><strong>min points/arrows</strong> to stab all</td>
+<td><strong>end</strong></td>
+<td>same greedy as selection</td>
+</tr>
+<tr>
+<td><strong>count overlaps / peak</strong> simultaneity</td>
+<td><strong>endpoints</strong></td>
+<td>sweep line over events</td>
+</tr>
+</tbody>
+</table>
+<p>The split: <strong>combine → start; select/count → end (or events).</strong> When unsure, recall that merging needs adjacency (start) while selection needs the earliest finisher (end). This decision is the algorithm — the rest is a scan.</p>
+<hr>
+<h2 id="23-technique-1-the-merge-scan">2.3 Technique 1 — the merge scan</h2>
+<p>The workhorse. Sort by start; keep one running merged interval; extend it while the next overlaps, else emit it and start fresh.</p>
+<pre><code class="language-cpp">vector&lt;vector&lt;int&gt;&gt; merge(vector&lt;vector&lt;int&gt;&gt;&amp; iv) {
+    sort(iv.begin(), iv.end());                       // by start
+    vector&lt;vector&lt;int&gt;&gt; res;
+    for (auto&amp; x : iv) {
+        if (!res.empty() &amp;&amp; x[0] &lt;= res.back()[1])     // overlaps the running block
+            res.back()[1] = max(res.back()[1], x[1]);  // extend end (x may be nested!)
+        else
+            res.push_back(x);                          // disjoint -&gt; new block
+    }
+    return res;
+}
+</code></pre>
+<p><strong>Three reflexes:</strong> (1) sort by start; (2) <code>max</code> when extending — a later interval can be <em>nested</em> inside the running one, so its end might be smaller; (3) <code>&lt;=</code> vs <code>&lt;</code> is the boundary-semantics call (touching merges or not). This scan underlies Merge Intervals, Insert Interval, Remove Covered Intervals, Teemo, Summary Ranges — once you see it, you see it everywhere.</p>
+<hr>
+<h2 id="24-technique-2-the-sweep-line-the-unifying-tool">2.4 Technique 2 — the sweep line (the unifying tool)</h2>
+<p>The most powerful interval idea. Instead of intervals, process <strong>endpoints as events</strong> in time order: a start is <code>+1</code> (something begins), an end is <code>−1</code> (something ends). Sweep left to right with a running counter; that counter is exactly <strong>how many intervals are active right now.</strong> Its peak is the maximum simultaneous overlap.</p>
+<pre><code class="language-cpp">// Minimum meeting rooms = peak simultaneous overlap.
+int minMeetingRooms(vector&lt;vector&lt;int&gt;&gt;&amp; meetings) {
+    vector&lt;pair&lt;int,int&gt;&gt; events;                     // (time, +1 start / -1 end)
+    for (auto&amp; m : meetings) {
+        events.push_back({m[0], +1});
+        events.push_back({m[1], -1});
+    }
+    sort(events.begin(), events.end());               // by time; -1 sorts before +1 at a tie
+    int active = 0, peak = 0;
+    for (auto&amp; [t, delta] : events) {
+        active += delta;
+        peak = max(peak, active);
+    }
+    return peak;
+}
+</code></pre>
+<p><strong>The crucial tie-break:</strong> at the same time <code>t</code>, <strong>process ends (−1) before starts (+1)</strong> if a meeting ending at <code>t</code> should free the room for one starting at <code>t</code> (half-open semantics). Sorting <code>(time, delta)</code> with <code>−1 &lt; +1</code> does this automatically because <code>−1</code> sorts first. If touching <em>should</em> count as overlap (closed), process starts first instead. <strong>This tie-break is the boundary semantics of §1.4, encoded in the event order — get it wrong and you're off by one room.</strong></p>
+<p>The sweep generalizes far beyond rooms: car pooling (deltas are passenger counts), the skyline (deltas are heights into a heap), "max overlapping intervals," any "how many active at once" question.</p>
+<hr>
+<h2 id="25-technique-3-the-difference-array">2.5 Technique 3 — the difference array</h2>
+<p>When the axis is <strong>small integers</strong> and you're <strong>adding a value to many ranges</strong>, the difference array does all updates in O(1) each and reads the result in one pass — no per-cell loops.</p>
+<p>To add <code>v</code> to every index in <code>[l, r]</code>: do <code>diff[l] += v</code> and <code>diff[r+1] -= v</code>. After all updates, the <strong>prefix sum</strong> of <code>diff</code> gives the value at each index.</p>
+<pre><code class="language-cpp">// Car Pooling: each trip adds `passengers` over [from, to). Capacity check.
+bool carPooling(vector&lt;vector&lt;int&gt;&gt;&amp; trips, int cap) {
+    int diff[1001] = {0};                             // axis bounded (locations 0..1000)
+    for (auto&amp; t : trips) { diff[t[1]] += t[0]; diff[t[2]] -= t[0]; }  // [from, to)
+    int load = 0;
+    for (int i = 0; i &lt;= 1000; ++i) { load += diff[i]; if (load &gt; cap) return false; }
+    return true;
+}
+</code></pre>
+<p><strong>Core idea.</strong> A range-add becomes two point-updates (<code>+v</code> at the start, <code>−v</code> just past the end); the running prefix sum reconstructs every cell. It turns <em>m</em> range updates over a size-<em>R</em> axis from O(m·R) into O(m + R). The catch: if the axis is huge or non-integer, you can't index it directly — then either use the sweep line (§2.4) or <strong>coordinate-compress</strong> (Part 5). For half-open <code>[from, to)</code> the <code>−v</code> goes at <code>to</code>; for closed <code>[from, to]</code> it goes at <code>to + 1</code>. Same boundary call, again.</p>
+<hr>
+<h2 id="26-technique-4a-the-min-heap-of-end-times">2.6 Technique 4a — the min-heap of end times</h2>
+<p>An alternative to the sweep for "minimum resources": process intervals <strong>sorted by start</strong>, keeping a <strong>min-heap of the end times</strong> of currently-active intervals. For each new interval, if the earliest-ending active one has already finished (its end ≤ new start), reuse that resource (pop); otherwise allocate a new one (the heap grows). The heap's max size is the answer.</p>
+<pre><code class="language-cpp">int minMeetingRooms(vector&lt;vector&lt;int&gt;&gt;&amp; m) {
+    sort(m.begin(), m.end());                         // by start
+    priority_queue&lt;int, vector&lt;int&gt;, greater&lt;int&gt;&gt; ends;  // min-heap of end times
+    for (auto&amp; mt : m) {
+        if (!ends.empty() &amp;&amp; ends.top() &lt;= mt[0]) ends.pop();  // a room freed up -&gt; reuse
+        ends.push(mt[1]);                              // occupy a room until this end
+    }
+    return ends.size();
+}
+</code></pre>
+<p><strong>Core idea.</strong> The min-heap always exposes the <em>soonest-freeing</em> resource — exactly the one to check for reuse. This is equivalent to the sweep but more natural when you also need <em>which</em> resource or its end time (Employee Free Time, Minimum Interval to Include Each Query). Cross-references the <strong>Heaps</strong> guide. The <code>&lt;=</code> vs <code>&lt;</code> is once again the touching-semantics decision.</p>
+<hr>
+<h2 id="27-technique-4b-ordered-map-booking-insert-and-query">2.7 Technique 4b — ordered-map booking (insert-and-query)</h2>
+<p>When intervals arrive <strong>one at a time</strong> and each must be checked for overlap against <em>all previous</em> ones (calendar/booking systems), keep them in an <strong>ordered map keyed by start.</strong> To test a new <code>[s, e)</code>, use <code>lower_bound</code> to find the neighbor intervals and check only those two — O(log n) per booking instead of O(n).</p>
+<pre><code class="language-cpp">class MyCalendar {
+    map&lt;int,int&gt; book;                                // start -&gt; end, kept sorted, disjoint
+public:
+    bool book(int s, int e) {                         // half-open [s, e)
+        auto it = book.lower_bound(s);                // first booking starting &gt;= s
+        if (it != book.end() &amp;&amp; it-&gt;first &lt; e) return false;        // overlaps the next
+        if (it != book.begin() &amp;&amp; prev(it)-&gt;second &gt; s) return false;// overlaps the previous
+        book[s] = e; return true;
+    }
+};
+</code></pre>
+<p><strong>Core idea.</strong> Sorted storage means an overlap can only come from the <strong>immediate neighbors</strong> — the interval just before <code>s</code> and the one just after. <code>lower_bound</code> finds them in O(log n); you check exactly two. This "ordered set of disjoint intervals, query neighbors" structure scales to My Calendar II/III, Range Module, and Data Stream as Disjoint Intervals (Part 5). It's the dynamic counterpart to the static merge scan.</p>
+<hr>
+<h2 id="28-technique-5-two-pointer-interval-intersection">2.8 Technique 5 — two-pointer interval intersection</h2>
+<p>To intersect <strong>two already-sorted</strong> interval lists, walk both with two pointers. The intersection of the current pair is <code>[max(starts), min(ends)]</code>; advance the pointer whose interval <strong>ends first</strong> (it can't intersect anything further).</p>
+<pre><code class="language-cpp">vector&lt;vector&lt;int&gt;&gt; intervalIntersection(vector&lt;vector&lt;int&gt;&gt;&amp; A, vector&lt;vector&lt;int&gt;&gt;&amp; B) {
+    vector&lt;vector&lt;int&gt;&gt; res; int i = 0, j = 0;
+    while (i &lt; (int)A.size() &amp;&amp; j &lt; (int)B.size()) {
+        int lo = max(A[i][0], B[j][0]), hi = min(A[i][1], B[j][1]);
+        if (lo &lt;= hi) res.push_back({lo, hi});         // valid intersection
+        if (A[i][1] &lt; B[j][1]) ++i; else ++j;          // drop the one ending first
+    }
+    return res;
+}
+</code></pre>
+<p><strong>Core idea.</strong> The interval that ends first is "used up" and can't meet any later interval in the other list, so advance it. The <code>[max(starts), min(ends)]</code> formula does the actual intersecting. This is the merge-of-two-sorted-lists pattern (Linked Lists guide) specialized to intervals.</p>
+<hr>
+<h2 id="29-habits-that-prevent-interval-bugs">2.9 Habits that prevent interval bugs</h2>
+<ul>
+<li><strong>State the semantics first:</strong> closed <code>[s,e]</code> or half-open <code>[s,e)</code>? Does touching overlap? Pick <code>&lt;</code> vs <code>&lt;=</code> accordingly — <em>everywhere</em> (merge, sweep tie-break, difference-array offset, heap reuse).</li>
+<li><strong>Almost always sort first</strong>, and say which key and why.</li>
+<li><strong><code>max</code> when extending a merged end</strong> (handle nested intervals).</li>
+<li><strong>Sweep tie-break:</strong> decide whether <code>+1</code> or <code>−1</code> goes first at equal times — it's the room-vs-no-room call.</li>
+<li><strong>Difference array offset:</strong> <code>−v</code> at <code>to</code> (half-open) vs <code>to+1</code> (closed).</li>
+<li><strong>Ordered-map booking:</strong> check only the two neighbors, not all intervals.</li>
+</ul>
+<hr>
+<h2 id="whats-next">What's Next</h2>
+<p><strong>Part 3 — Easy</strong> drills the merge scan and overlap test (Merge Intervals, Meeting Rooms, Summary Ranges, Teemo Attacking). <strong>Part 4 — Medium</strong> is the core: Insert Interval, <strong>Meeting Rooms II</strong> (sweep/heap), Non-overlapping Intervals, Interval List Intersections, Car Pooling (difference array), <strong>My Calendar I</strong> (ordered map), Employee Free Time, Minimum Interval to Include Each Query. <strong>Part 5 — Hard</strong> scales the ordered-map and sweep techniques (My Calendar II/III, Range Module, Falling Squares) up to <strong>The Skyline Problem</strong>, plus coordinate compression and segment trees.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/intervals-guide/part2.html">Mark as read</button></div>
+<nav class="band pn"><a href="part1.html"><span>Previous</span>Intervals — Part 1: Foundations</a><a href="part3.html"><span>Next</span>Intervals — Part 3: Easy Problems</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

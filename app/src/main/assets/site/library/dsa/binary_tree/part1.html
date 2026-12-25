@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binary Tree Mastery Guide — Part 1: Foundations</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Binary tree</p><h1>Binary Tree Mastery Guide — Part 1: Foundations</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/binary_tree/part-01"</p>
+<hr>
+<h1 id="binary-tree-mastery-guide-part-1-foundations">Binary Tree Mastery Guide — Part 1: Foundations</h1>
+<h2 id="welcome-what-this-guide-will-transform-you-into">Welcome: What This Guide Will Transform You Into</h2>
+<p>By the end of this six-part guide, you will:</p>
+<ul>
+<li><strong>Visualize</strong> binary trees as recursive structures where each node receives information from children (bottom-up) or passes information to children (top-down)</li>
+<li><strong>Recognize</strong> which technique applies to new problems instantly</li>
+<li><strong>Implement</strong> solutions in both recursive and iterative forms</li>
+<li><strong>Solve</strong> 106 carefully curated problems from LeetCode, CSES, and Codeforces</li>
+</ul>
+<p>This is not a guide you skim — it's a guide you work through with pen, paper, and IDE open.</p>
+<hr>
+<h2 id="chapter-1-what-is-a-binary-tree-building-mental-models">Chapter 1: What Is a Binary Tree? Building Mental Models</h2>
+<h3 id="the-intuitive-picture">The Intuitive Picture</h3>
+<p>Imagine a family tree, but one where every person can have <strong>at most two children</strong> — a left child and a right child. That's a binary tree.</p>
+<pre><code>           5          ← Root (the ancestor of everyone)
+         /   \
+        3     8       ← Level 1
+       / \   / \
+      1   4 7   9     ← Level 2 (Leaves — they have no children)
+</code></pre>
+<p>Every node in a binary tree stores:</p>
+<ol>
+<li>A <strong>value</strong> (the data — could be an integer, string, object, anything)</li>
+<li>A pointer to its <strong>left child</strong> (or null if none exists)</li>
+<li>A pointer to its <strong>right child</strong> (or null if none exists)</li>
+</ol>
+<p>That's it. This simplicity is what makes binary trees so elegant and so powerful.</p>
+<h3 id="why-binary-trees-matter">Why Binary Trees Matter</h3>
+<p>Binary trees are everywhere in computer science:</p>
+<ul>
+<li><strong>Binary Search Trees (BSTs)</strong>: Enable O(log n) search, insert, delete</li>
+<li><strong>Heaps</strong>: Power priority queues and efficient sorting</li>
+<li><strong>Expression Trees</strong>: How compilers parse mathematical expressions</li>
+<li><strong>Decision Trees</strong>: Foundation of machine learning algorithms</li>
+<li><strong>File Systems</strong>: Directory structures are trees</li>
+<li><strong>DOM</strong>: Web page structure is a tree</li>
+</ul>
+<p>In interviews, binary tree problems are favorites because they test:</p>
+<ul>
+<li>Recursive thinking</li>
+<li>Space-time complexity analysis</li>
+<li>Edge case handling</li>
+<li>Multiple solution approaches</li>
+</ul>
+<hr>
+<h2 id="chapter-2-the-treenode-structure-in-c">Chapter 2: The TreeNode Structure in C++</h2>
+<h3 id="the-basic-definition">The Basic Definition</h3>
+<pre><code class="language-cpp">// This is the structure you'll see in every LeetCode tree problem
+struct TreeNode {
+    int val;                    // The value stored at this node
+    TreeNode* left;             // Pointer to left child (nullptr if none)
+    TreeNode* right;            // Pointer to right child (nullptr if none)
+
+    // Constructor with no arguments — creates node with value 0
+    TreeNode() : val(0), left(nullptr), right(nullptr) {}
+
+    // Constructor with just a value
+    TreeNode(int x) : val(x), left(nullptr), right(nullptr) {}
+
+    // Constructor with value and both children
+    TreeNode(int x, TreeNode* left, TreeNode* right) 
+        : val(x), left(left), right(right) {}
+};
+</code></pre>
+<h3 id="understanding-pointers-the-physical-reality">Understanding Pointers: The Physical Reality</h3>
+<p>When you write <code>TreeNode* root</code>, you're declaring a <strong>pointer</strong> — a variable that stores the memory address of a TreeNode.</p>
+<p>Let's trace through what happens in memory when we create a small tree:</p>
+<pre><code class="language-cpp">// Let's build this tree:
+//       5
+//      / \
+//     3   8
+
+TreeNode* node3 = new TreeNode(3);   // Allocate memory, store address in node3
+TreeNode* node8 = new TreeNode(8);   // Allocate memory, store address in node8
+TreeNode* root = new TreeNode(5);    // Allocate memory, store address in root
+root-&gt;left = node3;                   // root's left pointer now holds node3's address
+root-&gt;right = node8;                  // root's right pointer now holds node8's address
+</code></pre>
+<p><strong>Memory visualization:</strong></p>
+<pre><code>Stack Memory:           Heap Memory:
++--------+              +----------------+
+| root   |-------------&gt;| val: 5         |
++--------+              | left: 0x1000   |----+
+| node3  |--+           | right: 0x2000  |----|--+
++--------+  |           +----------------+    |  |
+| node8  |--|--+                              |  |
++--------+  |  |        +----------------+&lt;---+  |
+            +---------&gt;| val: 3         |       |
+               |        | left: nullptr  |       |
+               |        | right: nullptr |       |
+               |        +----------------+       |
+               |                                 |
+               |        +----------------+&lt;------+
+               +-------&gt;| val: 8         |
+                        | left: nullptr  |
+                        | right: nullptr |
+                        +----------------+
+</code></pre>
+<p><strong>Key insight</strong>: The tree exists entirely in <strong>heap memory</strong>. The arrows connecting nodes are just memory addresses stored in the <code>left</code> and <code>right</code> pointers.</p>
+<h3 id="why-nullptr-matters">Why <code>nullptr</code> Matters</h3>
+<p>When a node has no left or right child, that pointer is <code>nullptr</code>. This is crucial because:</p>
+<ol>
+<li>It's how we know we've reached a leaf (both children are nullptr)</li>
+<li>It's how we detect when a subtree doesn't exist</li>
+<li>Dereferencing nullptr crashes your program — so we always check first</li>
+</ol>
+<pre><code class="language-cpp">// DANGEROUS — will crash if root is nullptr
+int value = root-&gt;val;
+
+// SAFE — always check first
+if (root != nullptr) {
+    int value = root-&gt;val;
+}
+
+// IDIOMATIC C++ — same as checking != nullptr
+if (root) {
+    int value = root-&gt;val;
+}
+</code></pre>
+<hr>
+<h2 id="chapter-3-recursion-demystified-the-heart-of-tree-problems">Chapter 3: Recursion Demystified — The Heart of Tree Problems</h2>
+<h3 id="why-recursion-is-natural-for-trees">Why Recursion Is Natural for Trees</h3>
+<p>A binary tree has a beautiful <strong>recursive structure</strong>:</p>
+<ul>
+<li>A tree is either <strong>empty</strong> (nullptr), or</li>
+<li>A tree is a <strong>node</strong> with two subtrees (which are also binary trees)</li>
+</ul>
+<p>This definition is recursive — a tree is defined in terms of smaller trees. This is why recursive solutions feel so natural.</p>
+<h3 id="the-call-stack-what-actually-happens">The Call Stack: What Actually Happens</h3>
+<p>When you call a function in C++, the computer:</p>
+<ol>
+<li>Pushes a <strong>stack frame</strong> onto the call stack</li>
+<li>The stack frame contains: parameters, local variables, return address</li>
+<li>When the function returns, the stack frame is popped</li>
+</ol>
+<p>Let's trace through a simple recursive function:</p>
+<pre><code class="language-cpp">int sumTree(TreeNode* node) {
+    // Base case: empty tree has sum 0
+    if (node == nullptr) {
+        return 0;
+    }
+
+    // Recursive case: sum = this node + left subtree sum + right subtree sum
+    int leftSum = sumTree(node-&gt;left);
+    int rightSum = sumTree(node-&gt;right);
+    return node-&gt;val + leftSum + rightSum;
+}
+</code></pre>
+<p>For this tree:</p>
+<pre><code>      5
+     / \
+    3   8
+</code></pre>
+<p><strong>Call Stack Visualization:</strong></p>
+<pre><code>Step 1: sumTree(5) called
++------------------+
+| sumTree(5)       |  ← Current frame
+| node = 5         |
+| leftSum = ?      |
+| rightSum = ?     |
++------------------+
+
+Step 2: sumTree(3) called (processing left child)
++------------------+
+| sumTree(3)       |  ← Current frame
+| node = 3         |
+| leftSum = ?      |
+| rightSum = ?     |
++------------------+
+| sumTree(5)       |  ← Waiting for result
+| node = 5         |
+| leftSum = ?      |
++------------------+
+
+Step 3: sumTree(nullptr) called (left child of 3)
++------------------+
+| sumTree(null)    |  ← Current frame — BASE CASE!
++------------------+
+| sumTree(3)       |
++------------------+
+| sumTree(5)       |
++------------------+
+
+Step 4: Base case returns 0, stack pops
++------------------+
+| sumTree(3)       |  ← Back here
+| leftSum = 0      |  ← Now we know this!
+| rightSum = ?     |
++------------------+
+| sumTree(5)       |
++------------------+
+
+Step 5: sumTree(nullptr) called (right child of 3)
++------------------+
+| sumTree(null)    |  ← BASE CASE again!
++------------------+
+| sumTree(3)       |
+| leftSum = 0      |
++------------------+
+| sumTree(5)       |
++------------------+
+
+Step 6: Base case returns 0, stack pops
++------------------+
+| sumTree(3)       |  ← Back here
+| leftSum = 0      |
+| rightSum = 0     |  ← Now we know this!
++------------------+    Returns 3 + 0 + 0 = 3
+| sumTree(5)       |
++------------------+
+
+Step 7: sumTree(3) returns 3
++------------------+
+| sumTree(5)       |  ← Back here
+| leftSum = 3      |  ← Now we know this!
+| rightSum = ?     |
++------------------+
+
+... similar process for right subtree ...
+
+Step 11: Everything resolved
++------------------+
+| sumTree(5)       |
+| leftSum = 3      |
+| rightSum = 8     |
++------------------+    Returns 5 + 3 + 8 = 16
+
+Final answer: 16
+</code></pre>
+<h3 id="the-recursion-template-for-trees">The Recursion Template for Trees</h3>
+<p>Almost every recursive tree solution follows this pattern:</p>
+<pre><code class="language-cpp">ReturnType solve(TreeNode* node) {
+    // 1. BASE CASE: What do we return for an empty tree?
+    if (node == nullptr) {
+        return BASE_VALUE;
+    }
+
+    // 2. RECURSIVE CASE: 
+    //    a) Get answers from children (recursive calls)
+    auto leftResult = solve(node-&gt;left);
+    auto rightResult = solve(node-&gt;right);
+
+    //    b) Combine children's answers with current node
+    return COMBINE(node-&gt;val, leftResult, rightResult);
+}
+</code></pre>
+<p><strong>Examples:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Base Value</th>
+<th>Combine Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sum of all nodes</td>
+<td>0</td>
+<td><code>node-&gt;val + left + right</code></td>
+</tr>
+<tr>
+<td>Max depth</td>
+<td>0</td>
+<td><code>1 + max(left, right)</code></td>
+</tr>
+<tr>
+<td>Count nodes</td>
+<td>0</td>
+<td><code>1 + left + right</code></td>
+</tr>
+<tr>
+<td>Check if value exists</td>
+<td>false</td>
+<td><code>node-&gt;val == target \|\| left \|\| right</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="the-two-directions-of-information-flow">The Two Directions of Information Flow</h3>
+<p>In tree problems, information flows in two directions:</p>
+<p><strong>1. Bottom-Up (Post-order thinking):</strong></p>
+<ul>
+<li>Children compute something and pass results UP to parent</li>
+<li>Parent combines children's results</li>
+<li>Example: Calculate height, sum, count</li>
+</ul>
+<pre><code class="language-cpp">// Height flows UPWARD — children tell parent how tall they are
+int height(TreeNode* node) {
+    if (!node) return 0;
+    int leftHeight = height(node-&gt;left);    // Ask left child
+    int rightHeight = height(node-&gt;right);  // Ask right child
+    return 1 + max(leftHeight, rightHeight); // Combine and pass up
+}
+</code></pre>
+<p><strong>2. Top-Down (Pre-order thinking):</strong></p>
+<ul>
+<li>Parent passes information DOWN to children</li>
+<li>Children use parent's info to make decisions</li>
+<li>Example: Track path sum, validate BST ranges</li>
+</ul>
+<pre><code class="language-cpp">// Path sum flows DOWNWARD — parent tells child the remaining sum needed
+bool hasPathSum(TreeNode* node, int targetSum) {
+    if (!node) return false;
+
+    // At a leaf, check if we've exactly used up the target
+    if (!node-&gt;left &amp;&amp; !node-&gt;right) {
+        return node-&gt;val == targetSum;
+    }
+
+    // Pass reduced target DOWN to children
+    int remaining = targetSum - node-&gt;val;
+    return hasPathSum(node-&gt;left, remaining) || 
+           hasPathSum(node-&gt;right, remaining);
+}
+</code></pre>
+<h3 id="recursion-space-complexity-the-hidden-cost">Recursion Space Complexity: The Hidden Cost</h3>
+<p>Every recursive call uses stack space. For a tree of height h:</p>
+<ul>
+<li><strong>Best case</strong> (balanced tree): h = log(n), so O(log n) space</li>
+<li><strong>Worst case</strong> (skewed tree): h = n, so O(n) space</li>
+</ul>
+<pre><code>Balanced tree (h = 3 for n = 7):     Skewed tree (h = 5 for n = 5):
+        1                                    1
+       / \                                    \
+      2   3                                    2
+     / \ / \                                    \
+    4  5 6  7                                    3
+                                                  \
+                                                   4
+                                                    \
+                                                     5
+</code></pre>
+<p>This is why interviewers ask about iterative solutions — they let you control space explicitly.</p>
+<hr>
+<h2 id="chapter-4-tree-terminology-you-must-know">Chapter 4: Tree Terminology You Must Know</h2>
+<h3 id="essential-terms">Essential Terms</h3>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Definition</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Root</strong></td>
+<td>The topmost node (has no parent)</td>
+<td>Node 5 in the diagrams above</td>
+</tr>
+<tr>
+<td><strong>Leaf</strong></td>
+<td>A node with no children</td>
+<td>Nodes with both left and right as nullptr</td>
+</tr>
+<tr>
+<td><strong>Internal Node</strong></td>
+<td>A node with at least one child</td>
+<td>Any non-leaf node</td>
+</tr>
+<tr>
+<td><strong>Parent</strong></td>
+<td>A node that has children</td>
+<td>Node 5 is parent of 3 and 8</td>
+</tr>
+<tr>
+<td><strong>Child</strong></td>
+<td>A node connected below a parent</td>
+<td>3 and 8 are children of 5</td>
+</tr>
+<tr>
+<td><strong>Sibling</strong></td>
+<td>Nodes sharing the same parent</td>
+<td>3 and 8 are siblings</td>
+</tr>
+<tr>
+<td><strong>Ancestor</strong></td>
+<td>Any node on the path from root to this node</td>
+<td>For node 1: ancestors are 3, 5</td>
+</tr>
+<tr>
+<td><strong>Descendant</strong></td>
+<td>Any node in the subtree rooted at this node</td>
+<td>Descendants of 3: nodes 1, 4</td>
+</tr>
+<tr>
+<td><strong>Subtree</strong></td>
+<td>A node and all its descendants</td>
+<td>Left subtree of 5 is the tree rooted at 3</td>
+</tr>
+<tr>
+<td><strong>Depth</strong></td>
+<td>Distance from root to this node (root has depth 0)</td>
+<td>Depth of 1 is 2</td>
+</tr>
+<tr>
+<td><strong>Height</strong></td>
+<td>Distance from this node to its deepest descendant</td>
+<td>Height of 3 is 1, height of 5 is 2</td>
+</tr>
+<tr>
+<td><strong>Level</strong></td>
+<td>All nodes at the same depth</td>
+<td>Level 1: nodes 3 and 8</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tree-types">Tree Types</h3>
+<p><strong>Full Binary Tree</strong>: Every node has 0 or 2 children (never just 1)</p>
+<pre><code>       1
+      / \
+     2   3
+    / \
+   4   5
+</code></pre>
+<p><strong>Complete Binary Tree</strong>: All levels filled except possibly the last, which fills left-to-right</p>
+<pre><code>       1
+      / \
+     2   3
+    / \  /
+   4  5 6
+</code></pre>
+<p><strong>Perfect Binary Tree</strong>: All internal nodes have 2 children, all leaves at same level</p>
+<pre><code>       1
+      / \
+     2   3
+    / \ / \
+   4  5 6  7
+</code></pre>
+<p><strong>Binary Search Tree (BST)</strong>: For every node, left subtree values &lt; node value &lt; right subtree values</p>
+<pre><code>       5
+      / \
+     3   8       (All values in left subtree &lt; 5 &lt; All values in right subtree)
+    / \ / \
+   1  4 7  9
+</code></pre>
+<p><strong>Balanced Binary Tree</strong>: Height of left and right subtrees differ by at most 1 for every node</p>
+<hr>
+<h2 id="chapter-5-building-trees-for-testing">Chapter 5: Building Trees for Testing</h2>
+<h3 id="method-1-manual-construction">Method 1: Manual Construction</h3>
+<pre><code class="language-cpp">#include &lt;iostream&gt;
+using namespace std;
+
+struct TreeNode {
+    int val;
+    TreeNode* left;
+    TreeNode* right;
+    TreeNode(int x) : val(x), left(nullptr), right(nullptr) {}
+};
+
+// Build this tree:
+//        1
+//       / \
+//      2   3
+//     / \
+//    4   5
+
+int main() {
+    TreeNode* root = new TreeNode(1);
+    root-&gt;left = new TreeNode(2);
+    root-&gt;right = new TreeNode(3);
+    root-&gt;left-&gt;left = new TreeNode(4);
+    root-&gt;left-&gt;right = new TreeNode(5);
+
+    // Now you can test your functions with 'root'
+    return 0;
+}
+</code></pre>
+<h3 id="method-2-build-from-level-order-array-leetcode-style">Method 2: Build from Level-Order Array (LeetCode style)</h3>
+<p>LeetCode represents trees as arrays where:</p>
+<ul>
+<li>Index 0 is root</li>
+<li>For node at index i: left child at 2i+1, right child at 2i+2</li>
+<li><code>null</code> represents missing nodes</li>
+</ul>
+<pre><code class="language-cpp">#include &lt;vector&gt;
+#include &lt;queue&gt;
+#include &lt;optional&gt;
+using namespace std;
+
+// Build tree from vector like {1, 2, 3, nullopt, 5}
+// Represents:    1
+//               / \
+//              2   3
+//               \
+//                5
+
+TreeNode* buildTree(vector&lt;optional&lt;int&gt;&gt;&amp; nodes) {
+    if (nodes.empty() || !nodes[0].has_value()) {
+        return nullptr;
+    }
+
+    TreeNode* root = new TreeNode(nodes[0].value());
+    queue&lt;TreeNode*&gt; q;
+    q.push(root);
+
+    int i = 1;
+    while (!q.empty() &amp;&amp; i &lt; nodes.size()) {
+        TreeNode* current = q.front();
+        q.pop();
+
+        // Process left child
+        if (i &lt; nodes.size()) {
+            if (nodes[i].has_value()) {
+                current-&gt;left = new TreeNode(nodes[i].value());
+                q.push(current-&gt;left);
+            }
+            i++;
+        }
+
+        // Process right child
+        if (i &lt; nodes.size()) {
+            if (nodes[i].has_value()) {
+                current-&gt;right = new TreeNode(nodes[i].value());
+                q.push(current-&gt;right);
+            }
+            i++;
+        }
+    }
+
+    return root;
+}
+
+// Helper function to print tree (for debugging)
+void printTree(TreeNode* root, string prefix = &quot;&quot;, bool isLeft = true) {
+    if (root == nullptr) {
+        return;
+    }
+
+    cout &lt;&lt; prefix;
+    cout &lt;&lt; (isLeft ? &quot;├──&quot; : &quot;└──&quot;);
+    cout &lt;&lt; root-&gt;val &lt;&lt; endl;
+
+    printTree(root-&gt;left, prefix + (isLeft ? &quot;│   &quot; : &quot;    &quot;), true);
+    printTree(root-&gt;right, prefix + (isLeft ? &quot;│   &quot; : &quot;    &quot;), false);
+}
+</code></pre>
+<h3 id="method-3-build-bst-from-sorted-array-for-testing-bst-problems">Method 3: Build BST from Sorted Array (for testing BST problems)</h3>
+<pre><code class="language-cpp">TreeNode* sortedArrayToBST(vector&lt;int&gt;&amp; nums, int left, int right) {
+    if (left &gt; right) {
+        return nullptr;
+    }
+
+    int mid = left + (right - left) / 2;
+    TreeNode* root = new TreeNode(nums[mid]);
+    root-&gt;left = sortedArrayToBST(nums, left, mid - 1);
+    root-&gt;right = sortedArrayToBST(nums, mid + 1, right);
+
+    return root;
+}
+
+TreeNode* sortedArrayToBST(vector&lt;int&gt;&amp; nums) {
+    return sortedArrayToBST(nums, 0, nums.size() - 1);
+}
+</code></pre>
+<hr>
+<h2 id="chapter-6-practice-problems-for-part-1">Chapter 6: Practice Problems for Part 1</h2>
+<p>Before moving to Part 2, make sure you can:</p>
+<h3 id="conceptual-exercises">Conceptual Exercises</h3>
+<ol>
+<li>Draw the tree represented by: <code>{5, 3, 8, 1, 4, 7, 9}</code></li>
+<li>For the tree above, list all leaves, all internal nodes, and the depth of each node</li>
+<li>Trace the call stack for <code>sumTree()</code> on a 4-node tree</li>
+<li>Explain why a skewed tree has O(n) recursion depth</li>
+</ol>
+<h3 id="coding-exercises-warm-up-before-part-2">Coding Exercises (Warm-up before Part 2)</h3>
+<p>Implement these simple functions to solidify your understanding:</p>
+<pre><code class="language-cpp">// 1. Count total nodes in a tree
+int countNodes(TreeNode* root) {
+    // Your implementation
+}
+
+// 2. Find the sum of all node values
+int sumNodes(TreeNode* root) {
+    // Your implementation
+}
+
+// 3. Check if a value exists in the tree
+bool contains(TreeNode* root, int target) {
+    // Your implementation
+}
+
+// 4. Find the maximum value in the tree
+int findMax(TreeNode* root) {
+    // Your implementation — be careful with base case!
+}
+
+// 5. Count the number of leaf nodes
+int countLeaves(TreeNode* root) {
+    // Your implementation
+}
+</code></pre>
+<p><strong>Challenge</strong>: Implement each function both recursively AND iteratively using a stack.</p>
+<hr>
+<h2 id="summary-key-takeaways-from-part-1">Summary: Key Takeaways from Part 1</h2>
+<ol>
+<li><strong>Binary trees are recursive structures</strong> — a tree is either empty or a node with two subtrees</li>
+<li><strong>TreeNode contains</strong>: value, left pointer, right pointer</li>
+<li><strong>Always check for nullptr</strong> before accessing node members</li>
+<li><strong>Recursion uses the call stack</strong> — each call creates a new frame with its own local variables</li>
+<li><strong>Information flows two ways</strong>: bottom-up (children to parent) and top-down (parent to children)</li>
+<li><strong>Space complexity of recursion</strong> is O(h) where h is tree height — O(log n) for balanced, O(n) for skewed</li>
+</ol>
+<hr>
+<h2 id="whats-next-in-part-2">What's Next in Part 2</h2>
+<p>Part 2 covers <strong>Tree Traversals</strong> — the fundamental skill underlying every tree problem:</p>
+<ul>
+<li>DFS Traversals: Inorder, Preorder, Postorder (recursive and iterative)</li>
+<li>BFS Traversal: Level-order</li>
+<li>When to use which traversal</li>
+<li>Detailed call stack and queue visualizations</li>
+</ul>
+<p><strong>Proceed to Part 2 when you can comfortably implement the 5 coding exercises above.</strong></p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/binary_tree/part1.html">Mark as read</button></div>
+<nav class="band pn"><a href="../binary_search/part7.html"><span>Previous</span>Binary Search — Part 7: Recognition Training + CSES/CF Ladder</a><a href="part2.html"><span>Next</span>Binary Tree Mastery Guide — Part 2: Core Traversals</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

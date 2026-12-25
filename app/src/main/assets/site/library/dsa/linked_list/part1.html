@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linked List Mastery Guide — Part 1: Foundations</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Linked list</p><h1>Linked List Mastery Guide — Part 1: Foundations</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/linked_list/part-01"</p>
+<hr>
+<h1 id="linked-list-mastery-guide-part-1-foundations">Linked List Mastery Guide — Part 1: Foundations</h1>
+<h2 id="welcome-what-this-guide-will-transform-you-into">Welcome: What This Guide Will Transform You Into</h2>
+<p>By the end of this six-part guide, you will:</p>
+<ul>
+<li><strong>Visualize</strong> a linked list as a chain of independent heap nodes connected only by addresses — and understand why that single fact drives every technique</li>
+<li><strong>Recognize</strong> which pointer pattern applies to a new problem on sight (dummy head, fast/slow, in-place reversal, runner gap)</li>
+<li><strong>Implement</strong> every classic operation in both iterative and recursive form, without losing nodes or dereferencing null</li>
+<li><strong>Solve</strong> 100+ carefully curated problems from LeetCode, CSES, and Codeforces</li>
+</ul>
+<p>This is not a guide you skim — it's a guide you work through with pen, paper, and IDE open. Linked lists punish hand-waving. The single most common interview failure is "I'll just move this pointer here" without tracing what happens to the node that pointer <em>used</em> to reference. We will trace everything.</p>
+<hr>
+<h2 id="chapter-1-what-is-a-linked-list-building-mental-models">Chapter 1: What Is a Linked List? Building Mental Models</h2>
+<h3 id="the-intuitive-picture">The Intuitive Picture</h3>
+<p>Imagine a treasure hunt. You start with a slip of paper. On it is a value and the location of the <em>next</em> slip. You go there, read its value, and it tells you where the next one is. Eventually a slip says "no more" — that's the end.</p>
+<p>That's a singly linked list. Each "slip" is a <strong>node</strong>.</p>
+<pre><code>  head
+   |
+   v
++-----+    +-----+    +-----+    +-----+
+|  3  | -&gt; |  7  | -&gt; |  1  | -&gt; |  9  | -&gt; nullptr
++-----+    +-----+    +-----+    +-----+
+</code></pre>
+<p>Every node stores:</p>
+<ol>
+<li>A <strong>value</strong> (the data)</li>
+<li>A pointer to the <strong>next</strong> node (or <code>nullptr</code> if it's the last one)</li>
+</ol>
+<p>That's it. There is no array index. There is no "go to position 5" — the <em>only</em> way to reach a node is to walk the chain from a node you already hold.</p>
+<h3 id="the-one-fact-that-explains-everything">The One Fact That Explains Everything</h3>
+<p>In an array, elements sit in <strong>contiguous</strong> memory. Element <code>i+1</code> lives right after element <code>i</code>, so the CPU can jump to any index in O(1) by computing an address.</p>
+<p>In a linked list, nodes are scattered anywhere in the heap. The chain is held together <em>only</em> by the <code>next</code> addresses. This single difference produces every property you need to memorize:</p>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Array</th>
+<th>Linked List</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Access i-th element</td>
+<td>O(1)</td>
+<td>O(n) — must walk</td>
+</tr>
+<tr>
+<td>Insert/delete at front</td>
+<td>O(n) — shift everything</td>
+<td><strong>O(1)</strong> — repoint one pointer</td>
+</tr>
+<tr>
+<td>Insert/delete after a known node</td>
+<td>O(n)</td>
+<td><strong>O(1)</strong></td>
+</tr>
+<tr>
+<td>Insert/delete at known index</td>
+<td>O(n)</td>
+<td>O(n) to find + O(1) to splice</td>
+</tr>
+<tr>
+<td>Memory per element</td>
+<td>value only</td>
+<td>value + pointer overhead</td>
+</tr>
+<tr>
+<td>Cache friendliness</td>
+<td>excellent (contiguous)</td>
+<td>poor (scattered)</td>
+</tr>
+</tbody>
+</table>
+<p>The linked list trades random access for <strong>cheap structural edits</strong>. If your algorithm spends its time splicing, reordering, or growing at the ends, the list wins. If it spends its time indexing, the array wins.</p>
+<h3 id="why-linked-lists-matter">Why Linked Lists Matter</h3>
+<ul>
+<li><strong>The pointer-manipulation test bed</strong>: interviewers love them because correct code requires you to reason precisely about aliasing, null, and the order of assignments.</li>
+<li><strong>Building block for other structures</strong>: LRU caches (hash map + doubly linked list), adjacency lists for graphs, hash table chaining, the free lists inside allocators, undo/redo histories.</li>
+<li><strong>They teach the two-pointer mindset</strong> that carries over to arrays, strings, and trees.</li>
+</ul>
+<p>In interviews, linked list problems test:</p>
+<ul>
+<li>Pointer reassignment discipline (never lose the rest of the list)</li>
+<li>The dummy-node and fast/slow patterns</li>
+<li>In-place O(1)-space manipulation</li>
+<li>Careful edge-case handling: empty list, single node, two nodes, even vs odd length</li>
+</ul>
+<hr>
+<h2 id="chapter-2-the-listnode-structure-in-c">Chapter 2: The ListNode Structure in C++</h2>
+<h3 id="the-basic-definition">The Basic Definition</h3>
+<pre><code class="language-cpp">// This is the structure you'll see in nearly every LeetCode list problem.
+struct ListNode {
+    int val;            // The value stored at this node
+    ListNode* next;     // Pointer to the next node (nullptr if this is the tail)
+
+    // Default: value 0, no successor
+    ListNode() : val(0), next(nullptr) {}
+
+    // Value only
+    ListNode(int x) : val(x), next(nullptr) {}
+
+    // Value and an explicit successor
+    ListNode(int x, ListNode* next) : val(x), next(next) {}
+};
+</code></pre>
+<p>A <strong>doubly linked list</strong> node carries a back-pointer too. We'll use it from Part 4 onward (LRU cache, flatten, etc.):</p>
+<pre><code class="language-cpp">struct DListNode {
+    int val;
+    DListNode* prev;    // Pointer to the previous node (nullptr at head)
+    DListNode* next;    // Pointer to the next node (nullptr at tail)
+    DListNode(int x) : val(x), prev(nullptr), next(nullptr) {}
+};
+</code></pre>
+<h3 id="understanding-pointers-the-physical-reality">Understanding Pointers: The Physical Reality</h3>
+<p>When you write <code>ListNode* head</code>, you declare a <strong>pointer</strong> — a variable holding the memory address of a <code>ListNode</code>. The node itself lives on the heap; <code>head</code> just knows where.</p>
+<p>Let's trace what happens in memory as we build <code>3 -&gt; 7 -&gt; 1</code>:</p>
+<pre><code class="language-cpp">ListNode* n1 = new ListNode(3);   // allocate on heap, n1 holds its address
+ListNode* n2 = new ListNode(7);   // allocate, n2 holds its address
+ListNode* n3 = new ListNode(1);   // allocate, n3 holds its address
+n1-&gt;next = n2;                    // n1's next now stores n2's address
+n2-&gt;next = n3;                    // n2's next now stores n3's address
+// n3-&gt;next stays nullptr — n3 is the tail
+ListNode* head = n1;             // head aliases the first node
+</code></pre>
+<p><strong>Memory visualization:</strong></p>
+<pre><code>Stack Memory:          Heap Memory:
++--------+             +----------------+
+| head   |--+          | val:  3        |  (address 0x1000)
++--------+  +---------&gt;| next: 0x2000   |--+
+| n1     |--+          +----------------+  |
++--------+             +----------------+&lt;-+
+| n2     |------------&gt;| val:  7        |  (address 0x2000)
++--------+             | next: 0x3000   |--+
+| n3     |--+          +----------------+  |
++--------+  |          +----------------+&lt;-+
+            +---------&gt;| val:  1        |  (address 0x3000)
+                       | next: nullptr  |
+                       +----------------+
+</code></pre>
+<p><strong>Key insight</strong>: The list is just nodes on the heap plus the addresses linking them. <code>head</code>, <code>n1</code>, <code>n2</code>, <code>n3</code> are <em>aliases</em> — multiple pointers can name the same node. This aliasing is the source of both the power and the danger of linked lists.</p>
+<h3 id="the-cardinal-sin-losing-the-rest-of-the-list">The Cardinal Sin: Losing the Rest of the List</h3>
+<p>Watch what happens if you reassign a <code>next</code> pointer in the wrong order:</p>
+<pre><code class="language-cpp">// We have: a -&gt; b -&gt; c   and we want: a -&gt; c (drop b)
+// WRONG order of thinking:
+a-&gt;next = a-&gt;next-&gt;next;   // This is actually fine here...
+// ...but consider reversing the first two:
+//   We want b-&gt;next to point to a.
+b-&gt;next = a;               // DISASTER if we didn't save what b-&gt;next was!
+//   b used to point to c. We just overwrote that address.
+//   Unless we saved 'c' first, the nodes c, d, e... are now unreachable.
+//   They are leaked, and our list is corrupted.
+</code></pre>
+<p>The rule that prevents 90% of linked-list bugs:</p>
+<blockquote>
+<p><strong>Before you overwrite a <code>next</code> pointer, make sure the node it currently points to is reachable some other way.</strong> Usually that means saving it in a temporary first.</p>
+</blockquote>
+<pre><code class="language-cpp">ListNode* nextTemp = curr-&gt;next;  // SAVE before you overwrite
+curr-&gt;next = prev;                // now safe to repoint
+// nextTemp still lets us continue down the original chain
+</code></pre>
+<p>You will see this <code>save-the-next</code> dance in every reversal, every reorder, every splice in this guide. Burn it in.</p>
+<h3 id="why-nullptr-matters">Why <code>nullptr</code> Matters</h3>
+<p><code>nullptr</code> marks the end of the list and the absence of a node. It is also the thing that crashes your program the instant you dereference it.</p>
+<pre><code class="language-cpp">// DANGEROUS — crashes if curr is nullptr
+int v = curr-&gt;val;
+ListNode* nxt = curr-&gt;next;
+
+// SAFE — check first
+if (curr != nullptr) {
+    int v = curr-&gt;val;
+}
+
+// IDIOMATIC — a pointer is &quot;truthy&quot; when non-null
+while (curr) {            // same as: while (curr != nullptr)
+    // ... process curr ...
+    curr = curr-&gt;next;
+}
+</code></pre>
+<p>The two questions to ask at <em>every</em> dereference <code>p-&gt;...</code>:</p>
+<ol>
+<li>Can <code>p</code> be null here? (empty list, or we walked off the end)</li>
+<li>After I move <code>p</code>, is the loop guaranteed to terminate?</li>
+</ol>
+<hr>
+<h2 id="chapter-3-varieties-of-linked-list">Chapter 3: Varieties of Linked List</h2>
+<h3 id="singly-linked-list">Singly Linked List</h3>
+<p>One <code>next</code> pointer per node. Can only walk forward. Cheapest memory. The default in interview problems.</p>
+<pre><code>head -&gt; [3] -&gt; [7] -&gt; [1] -&gt; nullptr
+</code></pre>
+<h3 id="doubly-linked-list">Doubly Linked List</h3>
+<p>Adds a <code>prev</code> pointer. You can walk both directions and delete a node in O(1) <em>given only that node</em> (because you can reach its predecessor). Costs one extra pointer per node. Powers the LRU cache and editor undo stacks.</p>
+<pre><code>nullptr &lt;- [3] &lt;-&gt; [7] &lt;-&gt; [1] -&gt; nullptr
+</code></pre>
+<h3 id="circular-linked-list">Circular Linked List</h3>
+<p>The tail's <code>next</code> points back to the head instead of <code>nullptr</code>. Useful for round-robin scheduling and ring buffers. The catch: naive traversal never terminates — you must stop when you return to the start.</p>
+<pre><code>   +-------------------------+
+   |                         |
+   v                         |
+  [3] -&gt; [7] -&gt; [1] ---------+
+</code></pre>
+<h3 id="sentinel-dummy-node">Sentinel / Dummy Node</h3>
+<p>Not a separate list type, but a technique so important it deserves naming here. A <strong>dummy node</strong> is a fake node placed before the real head. It guarantees that "insert before the first element" and "delete the first element" are no longer special cases — there is always a node before the one you care about.</p>
+<pre><code>dummy -&gt; [3] -&gt; [7] -&gt; [1] -&gt; nullptr
+  ^
+  |  return dummy-&gt;next as the real head when done
+</code></pre>
+<p>We dedicate a full section to dummy nodes in Part 2, because they collapse an enormous amount of edge-case handling. If a problem can change the head, reach for a dummy.</p>
+<hr>
+<h2 id="chapter-4-linked-list-terminology-you-must-know">Chapter 4: Linked List Terminology You Must Know</h2>
+<h3 id="essential-terms">Essential Terms</h3>
+<ul>
+<li><strong>Head</strong>: the first node. Lose the head and you lose the whole list.</li>
+<li><strong>Tail</strong>: the last node; its <code>next</code> is <code>nullptr</code> (or, in a circular list, the head).</li>
+<li><strong>Node / Element</strong>: one cell holding a value and one or more pointers.</li>
+<li><strong>Length / Size</strong>: number of nodes. Often unknown up front; computing it is an O(n) walk.</li>
+<li><strong>Successor / Predecessor</strong>: the node after / before a given node.</li>
+<li><strong>Dangling pointer</strong>: a pointer to memory that's been freed or detached — dereferencing it is undefined behavior.</li>
+<li><strong>Cycle</strong>: a list where some node's <code>next</code> points back to an earlier node, so traversal loops forever.</li>
+</ul>
+<h3 id="conventions-used-throughout-this-guide">Conventions Used Throughout This Guide</h3>
+<ul>
+<li><code>head</code> is the entry pointer; <code>nullptr</code> means empty.</li>
+<li><code>dummy</code> is a sentinel whose <code>next</code> is the real head.</li>
+<li><code>prev</code>, <code>curr</code>, <code>next</code> (or <code>nxt</code>) are the three-pointer working set for in-place edits.</li>
+<li><code>slow</code>, <code>fast</code> are the two cursors for the runner technique.</li>
+<li>We use raw <code>new</code>/pointers (LeetCode style) and do not focus on <code>delete</code>/ownership unless a problem is specifically about deletion. In production code you would use smart pointers; in interviews, raw pointers are expected.</li>
+</ul>
+<hr>
+<h2 id="chapter-5-building-lists-for-testing">Chapter 5: Building Lists for Testing</h2>
+<p>You cannot debug what you cannot construct. Keep these helpers in your scratch file.</p>
+<h3 id="method-1-manual-construction">Method 1: Manual Construction</h3>
+<pre><code class="language-cpp">ListNode* a = new ListNode(3);
+ListNode* b = new ListNode(7);
+ListNode* c = new ListNode(1);
+a-&gt;next = b;
+b-&gt;next = c;
+ListNode* head = a;     // 3 -&gt; 7 -&gt; 1
+</code></pre>
+<h3 id="method-2-build-from-a-vector-the-workhorse">Method 2: Build from a vector (the workhorse)</h3>
+<pre><code class="language-cpp">#include &lt;vector&gt;
+using namespace std;
+
+ListNode* buildList(const vector&lt;int&gt;&amp; vals) {
+    ListNode dummy;                 // sentinel on the stack
+    ListNode* tail = &amp;dummy;
+    for (int v : vals) {
+        tail-&gt;next = new ListNode(v);
+        tail = tail-&gt;next;
+    }
+    return dummy.next;              // real head (nullptr if vals empty)
+}
+
+// Usage: ListNode* head = buildList({3, 7, 1, 9});
+</code></pre>
+<p>Notice the dummy node already pulling its weight: we never special-case the first insertion.</p>
+<h3 id="method-3-print-a-list-so-you-can-see-what-you-did">Method 3: Print a list (so you can see what you did)</h3>
+<pre><code class="language-cpp">#include &lt;iostream&gt;
+
+void printList(ListNode* head) {
+    while (head) {
+        cout &lt;&lt; head-&gt;val;
+        if (head-&gt;next) cout &lt;&lt; &quot; -&gt; &quot;;
+        head = head-&gt;next;
+    }
+    cout &lt;&lt; &quot; -&gt; nullptr\n&quot;;
+}
+</code></pre>
+<h3 id="method-4-build-a-list-with-a-cycle-for-testing-cycle-detection">Method 4: Build a list with a cycle (for testing cycle detection)</h3>
+<pre><code class="language-cpp">// Build the list, then connect tail-&gt;next to the node at index `pos`.
+// pos == -1 means no cycle.
+ListNode* buildListWithCycle(const vector&lt;int&gt;&amp; vals, int pos) {
+    if (vals.empty()) return nullptr;
+    vector&lt;ListNode*&gt; nodes;
+    ListNode dummy;
+    ListNode* tail = &amp;dummy;
+    for (int v : vals) {
+        tail-&gt;next = new ListNode(v);
+        tail = tail-&gt;next;
+        nodes.push_back(tail);
+    }
+    if (pos &gt;= 0 &amp;&amp; pos &lt; (int)nodes.size()) {
+        tail-&gt;next = nodes[pos];    // create the cycle
+    }
+    return dummy.next;
+}
+</code></pre>
+<h3 id="method-5-length-helper">Method 5: Length helper</h3>
+<pre><code class="language-cpp">int length(ListNode* head) {
+    int n = 0;
+    while (head) { n++; head = head-&gt;next; }
+    return n;
+}
+</code></pre>
+<hr>
+<h2 id="chapter-6-your-first-traversals">Chapter 6: Your First Traversals</h2>
+<p>Every linked list algorithm is a variation on the walk. Master the walk and the rest is bookkeeping.</p>
+<h3 id="the-iterative-walk">The Iterative Walk</h3>
+<pre><code class="language-cpp">void walk(ListNode* head) {
+    ListNode* curr = head;          // never destroy `head` — you may need it
+    while (curr != nullptr) {
+        // process curr-&gt;val
+        curr = curr-&gt;next;          // advance
+    }
+}
+</code></pre>
+<p>Two rules visible here:</p>
+<ol>
+<li><strong>Walk with a copy</strong> (<code>curr</code>), not with <code>head</code> itself, unless you intend to lose the head.</li>
+<li><strong>Advance after processing</strong>, and make sure the advance is unconditional inside the loop, or you'll spin forever.</li>
+</ol>
+<h3 id="the-recursive-walk">The Recursive Walk</h3>
+<p>A linked list <em>is</em> a recursive structure: a node plus a smaller linked list. So recursion is natural.</p>
+<pre><code class="language-cpp">void walkRec(ListNode* head) {
+    if (head == nullptr) return;    // base case: empty list
+    // process head-&gt;val          (pre-order: act before recursing)
+    walkRec(head-&gt;next);            // recurse on the rest
+    // process head-&gt;val          (post-order: act after recursing — reverse order!)
+}
+</code></pre>
+<p>The post-order position is secretly powerful: it visits nodes <strong>back to front</strong>, which is exactly what you want for problems like "print in reverse" or recursive reversal (Part 2). The recursion's call stack costs O(n) space, though — a real tradeoff versus the O(1) iterative walk.</p>
+<h3 id="counting-and-summing-the-two-information-directions">Counting and Summing — The Two Information Directions</h3>
+<p>Just like trees, list recursion flows in two directions:</p>
+<pre><code class="language-cpp">// Top-down: pass an accumulator DOWN the chain
+int sumTopDown(ListNode* head, int acc = 0) {
+    if (!head) return acc;
+    return sumTopDown(head-&gt;next, acc + head-&gt;val);
+}
+
+// Bottom-up: combine the answer coming BACK UP
+int sumBottomUp(ListNode* head) {
+    if (!head) return 0;
+    return head-&gt;val + sumBottomUp(head-&gt;next);
+}
+</code></pre>
+<p>Recognizing which direction a problem needs is the same core skill from the tree guide, now in one dimension instead of two.</p>
+<hr>
+<h2 id="chapter-7-practice-problems-for-part-1">Chapter 7: Practice Problems for Part 1</h2>
+<h3 id="conceptual-exercises-answer-without-coding">Conceptual Exercises (answer without coding)</h3>
+<ol>
+<li>You hold a pointer to a node in the <em>middle</em> of a singly linked list (not the head). Can you delete it in O(1)? What if you only need the <em>values</em> to look correct, not the exact node? (Hint: <a href="https://leetcode.com/problems/delete-node-in-a-linked-list/">LeetCode 237</a>.)</li>
+<li>Why does inserting at the front of a singly linked list cost O(1) but inserting at the back cost O(n) — unless you keep what?</li>
+<li>Given a singly linked list, why can't you walk backwards? What single change to the node makes it possible, and what does it cost?</li>
+<li>You reverse the order of two assignments in a reversal loop and your list silently loses everything after node 2. Explain why in terms of overwritten addresses.</li>
+</ol>
+<h3 id="coding-exercises-warm-up-before-part-2">Coding Exercises (warm-up before Part 2)</h3>
+<ol start="5">
+<li>Write <code>ListNode* getNode(ListNode* head, int index)</code> returning the node at 0-based <code>index</code>, or <code>nullptr</code> if out of range.</li>
+<li>Write <code>int length(ListNode* head)</code> two ways: iteratively and recursively.</li>
+<li>Write <code>bool contains(ListNode* head, int target)</code> that returns whether any node holds <code>target</code>.</li>
+<li>Write <code>ListNode* insertAfter(ListNode* node, int val)</code> that splices a new node in after <code>node</code> in O(1), returning the new node. Trace the pointer order carefully.</li>
+<li>Write <code>ListNode* deleteFront(ListNode* head)</code> returning the new head. Handle the empty list.</li>
+<li>Build <code>1 -&gt; 2 -&gt; 3 -&gt; 4 -&gt; 5</code>, then use <code>printList</code> to confirm it. Then make it circular (tail to head) and explain why <code>printList</code> now hangs.</li>
+</ol>
+<hr>
+<h2 id="summary-key-takeaways-from-part-1">Summary: Key Takeaways from Part 1</h2>
+<ul>
+<li>A linked list is <strong>scattered heap nodes joined by addresses</strong>. That one fact gives you O(1) structural edits but O(n) access — the mirror image of arrays.</li>
+<li>A pointer is an alias; multiple pointers can name one node. Aliasing is the power <em>and</em> the hazard.</li>
+<li><strong>Save the next pointer before you overwrite it.</strong> This single discipline prevents most linked-list bugs.</li>
+<li><strong><code>nullptr</code> ends the list and crashes your dereference.</strong> Check before every <code>-&gt;</code>, and make sure every loop advances.</li>
+<li>The <strong>dummy/sentinel node</strong> removes head-change special cases — keep it in your toolkit.</li>
+<li>A list is a recursive structure (node + smaller list), so recursion is natural; the <strong>post-order position visits nodes back-to-front</strong>.</li>
+</ul>
+<hr>
+<h2 id="whats-next-in-part-2">What's Next in Part 2</h2>
+<p>Part 2 is the engine room. We'll master the handful of core maneuvers that every harder problem is built from: the dummy-head insertion/deletion pattern, full list reversal (iterative <em>and</em> recursive), the fast/slow runner technique for finding the middle and detecting cycles, the gap method for "nth from the end," and merging two sorted lists. Once these are automatic, Parts 3–5 become recombinations of moves you already own.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/linked_list/part1.html">Mark as read</button></div>
+<nav class="band pn"><a href="../intervals-guide/readme.html"><span>Previous</span>Intervals — Complete Interview Guide</a><a href="part2.html"><span>Next</span>Linked List Mastery Guide — Part 2: Core Techniques</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

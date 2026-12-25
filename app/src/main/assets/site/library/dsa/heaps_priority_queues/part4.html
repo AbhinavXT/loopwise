@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heaps &amp; Priority Queues Mastery Guide — Part 4: Medium Problems</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Heaps priority queues</p><h1>Heaps &amp; Priority Queues Mastery Guide — Part 4: Medium Problems</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/heaps_priority_queues/part-04"</p>
+<hr>
+<h1 id="heaps-priority-queues-mastery-guide-part-4-medium-problems">Heaps &amp; Priority Queues Mastery Guide — Part 4: Medium Problems</h1>
+<h2 id="introduction-the-interview-core">Introduction: The Interview Core</h2>
+<p>This is the band most interviews draw from. Three families dominate: <strong>top-K with a counting twist</strong>, <strong>k-way merge over an implicit space</strong>, and <strong>heap-driven scheduling</strong>. The recurring skill is choosing the heap direction and the comparator, then composing the heap with counting, sorting, or simulation. We state the <strong>pattern</strong>, the <strong>heap choice</strong>, and the comparator for each.</p>
+<hr>
+<h2 id="chapter-1-top-k-with-counting">Chapter 1: Top-K with Counting</h2>
+<h3 id="problem-1-top-k-frequent-elements-leetcode-347">Problem 1: Top K Frequent Elements (LeetCode 347)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/top-k-frequent-elements/">LC 347 — Top K Frequent Elements</a></p>
+<p><strong>Problem</strong>: Return the <code>k</code> most frequent elements.</p>
+<p><strong>Pattern / heap</strong>: count frequencies, then a <strong>size-k min-heap</strong> keyed by frequency (keep the k most frequent by evicting the least frequent).</p>
+<pre><code class="language-cpp">#include &lt;unordered_map&gt;
+vector&lt;int&gt; topKFrequent(vector&lt;int&gt;&amp; nums, int k) {
+    unordered_map&lt;int,int&gt; freq;
+    for (int x : nums) freq[x]++;
+    // Min-heap of {frequency, value}; evict the least frequent beyond k.
+    priority_queue&lt;pair&lt;int,int&gt;, vector&lt;pair&lt;int,int&gt;&gt;, greater&lt;&gt;&gt; pq;
+    for (auto&amp; [val, f] : freq) {
+        pq.push({f, val});
+        if ((int)pq.size() &gt; k) pq.pop();
+    }
+    vector&lt;int&gt; res;
+    while (!pq.empty()) { res.push_back(pq.top().second); pq.pop(); }
+    return res;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n + u log k) where u = distinct values, <strong>Space</strong> O(u). (Bucket sort by frequency gives O(n); the heap is the standard, robust answer.)</li>
+</ul>
+<h3 id="problem-2-k-closest-points-to-origin-leetcode-973">Problem 2: K Closest Points to Origin (LeetCode 973)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/k-closest-points-to-origin/">LC 973 — K Closest Points to Origin</a></p>
+<p><strong>Problem</strong>: Return the <code>k</code> points closest to the origin.</p>
+<p><strong>Pattern / heap</strong>: size-k <strong>max-heap</strong> keyed by squared distance — keep the k closest by evicting the farthest. (Use squared distance; no need for <code>sqrt</code>.)</p>
+<pre><code class="language-cpp">vector&lt;vector&lt;int&gt;&gt; kClosest(vector&lt;vector&lt;int&gt;&gt;&amp; points, int k) {
+    // Max-heap of {distance, index}: the farthest is on top, ready to evict.
+    priority_queue&lt;pair&lt;int,int&gt;&gt; maxHeap;
+    for (int i = 0; i &lt; (int)points.size(); i++) {
+        int d = points[i][0]*points[i][0] + points[i][1]*points[i][1];
+        maxHeap.push({d, i});
+        if ((int)maxHeap.size() &gt; k) maxHeap.pop();   // drop the farthest of the k+1
+    }
+    vector&lt;vector&lt;int&gt;&gt; res;
+    while (!maxHeap.empty()) { res.push_back(points[maxHeap.top().second]); maxHeap.pop(); }
+    return res;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n log k), <strong>Space</strong> O(k). "k closest" = "k smallest distances" → max-heap of size k. Squared distance avoids floating point.</li>
+</ul>
+<h3 id="problem-3-top-k-frequent-words-leetcode-692">Problem 3: Top K Frequent Words (LeetCode 692)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/top-k-frequent-words/">LC 692 — Top K Frequent Words</a></p>
+<p><strong>Problem</strong>: Return the <code>k</code> most frequent words; ties broken by <strong>lexicographic</strong> order.</p>
+<p><strong>The Core Insight</strong>: A size-k heap with a <strong>two-key comparator</strong> — but the tiebreak must <em>invert</em> inside a size-k min-heap. To keep the answer set, the heap should evict the "worst" candidate: lower frequency, or (on ties) lexicographically <em>larger</em> word.</p>
+<pre><code class="language-cpp">vector&lt;string&gt; topKFrequent(vector&lt;string&gt;&amp; words, int k) {
+    unordered_map&lt;string,int&gt; freq;
+    for (auto&amp; w : words) freq[w]++;
+    // The heap's &quot;top&quot; is the candidate to evict: smallest freq, or (tie) lexicographically LARGEST.
+    auto cmp = [](const pair&lt;int,string&gt;&amp; a, const pair&lt;int,string&gt;&amp; b) {
+        if (a.first != b.first) return a.first &gt; b.first;   // higher freq is &quot;less&quot; -&gt; evicted last
+        return a.second &lt; b.second;                          // smaller word is &quot;greater&quot; -&gt; evicted last
+    };
+    priority_queue&lt;pair&lt;int,string&gt;, vector&lt;pair&lt;int,string&gt;&gt;, decltype(cmp)&gt; pq(cmp);
+    for (auto&amp; [w, f] : freq) {
+        pq.push({f, w});
+        if ((int)pq.size() &gt; k) pq.pop();
+    }
+    vector&lt;string&gt; res;
+    while (!pq.empty()) { res.push_back(pq.top().second); pq.pop(); }
+    reverse(res.begin(), res.end());   // heap yields worst-to-best; reverse for best-first
+    return res;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n + u log k), <strong>Space</strong> O(u). Two-key comparators with an inverted tiebreak in a size-k heap are fiddly — write the comparator as "what should be evicted first" and test it.</li>
+</ul>
+<hr>
+<h2 id="chapter-2-k-way-merge-over-implicit-spaces">Chapter 2: K-Way Merge Over Implicit Spaces</h2>
+<h3 id="problem-4-find-k-pairs-with-smallest-sums-leetcode-373">Problem 4: Find K Pairs with Smallest Sums (LeetCode 373)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/find-k-pairs-with-smallest-sums/">LC 373 — Find K Pairs with Smallest Sums</a></p>
+<p><strong>Problem</strong>: Given two sorted arrays, find the <code>k</code> pairs <code>(a, b)</code> with the smallest sums.</p>
+<p><strong>The Core Insight</strong>: A k-way merge over an implicit grid of pairs. Seed a <strong>min-heap</strong> with pairs <code>(nums1[i], nums2[0])</code>; when you pop <code>(i, j)</code>, push its neighbor <code>(i, j+1)</code>. The heap always surfaces the next-smallest sum.</p>
+<pre><code class="language-cpp">vector&lt;vector&lt;int&gt;&gt; kSmallestPairs(vector&lt;int&gt;&amp; a, vector&lt;int&gt;&amp; b, int k) {
+    using T = tuple&lt;int,int,int&gt;;                       // {sum, i, j}
+    priority_queue&lt;T, vector&lt;T&gt;, greater&lt;&gt;&gt; pq;
+    for (int i = 0; i &lt; min((int)a.size(), k); i++)     // seed first column
+        pq.push({a[i] + b[0], i, 0});
+    vector&lt;vector&lt;int&gt;&gt; res;
+    while (!pq.empty() &amp;&amp; (int)res.size() &lt; k) {
+        auto [sum, i, j] = pq.top(); pq.pop();
+        res.push_back({a[i], b[j]});
+        if (j + 1 &lt; (int)b.size()) pq.push({a[i] + b[j+1], i, j+1});   // next in this row
+    }
+    return res;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(k log k), <strong>Space</strong> O(k). Seeding only the first column (not all pairs) keeps the heap small; each pop generates at most one new candidate.</li>
+</ul>
+<h3 id="problem-5-kth-smallest-element-in-a-sorted-matrix-leetcode-378">Problem 5: Kth Smallest Element in a Sorted Matrix (LeetCode 378)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/kth-smallest-element-in-a-sorted-matrix/">LC 378 — Kth Smallest Element in a Sorted Matrix</a></p>
+<p><strong>Problem</strong>: Find the k-th smallest in a row- and column-sorted matrix.</p>
+<p><strong>The Core Insight</strong>: K-way merge of the rows. Seed a <strong>min-heap</strong> with each row's first element; pop k times, each pop pushing the next element in that row. (Binary-search-on-value, from the binary search guide, is the O(n log range) alternative.)</p>
+<pre><code class="language-cpp">int kthSmallest(vector&lt;vector&lt;int&gt;&gt;&amp; m, int k) {
+    int n = m.size();
+    using T = tuple&lt;int,int,int&gt;;                       // {value, row, col}
+    priority_queue&lt;T, vector&lt;T&gt;, greater&lt;&gt;&gt; pq;
+    for (int r = 0; r &lt; n; r++) pq.push({m[r][0], r, 0});   // first element of each row
+    int val = 0;
+    for (int i = 0; i &lt; k; i++) {
+        auto [v, r, c] = pq.top(); pq.pop();
+        val = v;
+        if (c + 1 &lt; n) pq.push({m[r][c+1], r, c+1});    // next in this row
+    }
+    return val;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(k log n), <strong>Space</strong> O(n).</li>
+</ul>
+<h3 id="problem-6-ugly-number-ii-leetcode-264">Problem 6: Ugly Number II (LeetCode 264)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/ugly-number-ii/">LC 264 — Ugly Number II</a></p>
+<p><strong>Problem</strong>: Find the n-th ugly number (positive integers whose only prime factors are 2, 3, 5).</p>
+<p><strong>The Core Insight</strong>: Generate ugly numbers in order with a <strong>min-heap</strong>: pop the smallest, push its ×2, ×3, ×5 multiples, using a set to avoid duplicates.</p>
+<pre><code class="language-cpp">#include &lt;unordered_set&gt;
+int nthUglyNumber(int n) {
+    priority_queue&lt;long long, vector&lt;long long&gt;, greater&lt;&gt;&gt; pq;
+    unordered_set&lt;long long&gt; seen;
+    pq.push(1); seen.insert(1);
+    long long ugly = 1;
+    for (int i = 0; i &lt; n; i++) {
+        ugly = pq.top(); pq.pop();
+        for (int factor : {2, 3, 5}) {
+            long long next = ugly * factor;
+            if (!seen.count(next)) { seen.insert(next); pq.push(next); }
+        }
+    }
+    return (int)ugly;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n log n), <strong>Space</strong> O(n). (A three-pointer DP gives O(n); the heap is the more intuitive "generate in sorted order" approach.)</li>
+</ul>
+<hr>
+<h2 id="chapter-3-heap-driven-scheduling">Chapter 3: Heap-Driven Scheduling</h2>
+<h3 id="problem-7-task-scheduler-leetcode-621">Problem 7: Task Scheduler (LeetCode 621)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/task-scheduler/">LC 621 — Task Scheduler</a></p>
+<p><strong>Problem</strong>: Tasks with cooldown <code>n</code> between identical tasks; minimize total time (with idle slots).</p>
+<p><strong>The Core Insight</strong>: Greedily run the <strong>most frequent</strong> available task each cycle. A <strong>max-heap</strong> of remaining counts, plus a cooldown queue holding tasks that must wait before re-entering the heap.</p>
+<pre><code class="language-cpp">#include &lt;queue&gt;
+int leastInterval(vector&lt;char&gt;&amp; tasks, int n) {
+    unordered_map&lt;char,int&gt; freq;
+    for (char t : tasks) freq[t]++;
+    priority_queue&lt;int&gt; maxHeap;                        // remaining counts
+    for (auto&amp; [t, f] : freq) maxHeap.push(f);
+    queue&lt;pair&lt;int,int&gt;&gt; cooldown;                      // {count, time it can re-enter}
+    int time = 0;
+    while (!maxHeap.empty() || !cooldown.empty()) {
+        time++;
+        if (!maxHeap.empty()) {
+            int cnt = maxHeap.top() - 1; maxHeap.pop(); // run one instance
+            if (cnt &gt; 0) cooldown.push({cnt, time + n}); // must wait n before reuse
+        }
+        if (!cooldown.empty() &amp;&amp; cooldown.front().second == time)
+            { maxHeap.push(cooldown.front().first); cooldown.pop(); }   // cooldown over -&gt; re-enter
+    }
+    return time;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(total time · log u), <strong>Space</strong> O(u). Running the most frequent task first spreads them out optimally; the cooldown queue enforces the gap.</li>
+</ul>
+<h3 id="problem-8-reorganize-string-leetcode-767">Problem 8: Reorganize String (LeetCode 767)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/reorganize-string/">LC 767 — Reorganize String</a></p>
+<p><strong>Problem</strong>: Rearrange so no two adjacent characters are equal (or return "" if impossible).</p>
+<p><strong>The Core Insight</strong>: Greedily place the <strong>most frequent</strong> remaining character that isn't the one just placed. A <strong>max-heap</strong> by frequency; hold back the previously placed character until after the next placement.</p>
+<pre><code class="language-cpp">string reorganizeString(string s) {
+    unordered_map&lt;char,int&gt; freq;
+    for (char c : s) freq[c]++;
+    priority_queue&lt;pair&lt;int,char&gt;&gt; pq;                  // {frequency, char}, max-heap
+    for (auto&amp; [c, f] : freq) pq.push({f, c});
+    string res;
+    pair&lt;int,char&gt; prev = {0, '#'};                     // the just-placed char, held out
+    while (!pq.empty()) {
+        auto [f, c] = pq.top(); pq.pop();
+        res += c;
+        if (prev.first &gt; 0) pq.push(prev);              // previous char can re-enter now
+        prev = {f - 1, c};                              // hold this one out for one step
+    }
+    return res.size() == s.size() ? res : &quot;&quot;;           // failed if we couldn't place all
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n log u), <strong>Space</strong> O(u). Holding the previous character out for exactly one step guarantees no two adjacent are equal — a clean scheduling-with-cooldown idea.</li>
+</ul>
+<h3 id="problem-9-meeting-rooms-ii-leetcode-253">Problem 9: Meeting Rooms II (LeetCode 253)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/meeting-rooms-ii/">LC 253 — Meeting Rooms II</a></p>
+<p><strong>Problem</strong>: Minimum number of meeting rooms for a set of intervals.</p>
+<p><strong>The Core Insight</strong>: Sort by start time. A <strong>min-heap of end times</strong> tracks rooms in use; when a meeting starts, free any room whose meeting has ended (heap top ≤ start). The peak heap size is the answer.</p>
+<pre><code class="language-cpp">int minMeetingRooms(vector&lt;vector&lt;int&gt;&gt;&amp; intervals) {
+    sort(intervals.begin(), intervals.end());           // by start time
+    priority_queue&lt;int, vector&lt;int&gt;, greater&lt;&gt;&gt; endTimes;  // min-heap of end times (rooms in use)
+    int rooms = 0;
+    for (auto&amp; iv : intervals) {
+        if (!endTimes.empty() &amp;&amp; endTimes.top() &lt;= iv[0])
+            endTimes.pop();                             // a room freed up -&gt; reuse it
+        endTimes.push(iv[1]);                           // occupy a room until this meeting ends
+        rooms = max(rooms, (int)endTimes.size());
+    }
+    return rooms;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n log n), <strong>Space</strong> O(n). The min-heap of end times answers "is any room free yet?" in O(log n) — the heap-as-scheduler pattern.</li>
+</ul>
+<h3 id="problem-10-single-threaded-cpu-leetcode-1834">Problem 10: Single-Threaded CPU (LeetCode 1834)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/single-threaded-cpu/">LC 1834 — Single-Threaded CPU</a></p>
+<p><strong>Problem</strong>: Tasks have <code>(enqueueTime, processingTime)</code>. The CPU always picks the available task with the <strong>shortest processing time</strong> (ties by index). Return the processing order.</p>
+<p><strong>The Core Insight</strong>: Sort tasks by enqueue time; advance a clock; a <strong>min-heap by (processingTime, index)</strong> holds available tasks. Pop the shortest available; if none available, jump the clock to the next task's enqueue time.</p>
+<pre><code class="language-cpp">vector&lt;int&gt; getOrder(vector&lt;vector&lt;int&gt;&gt;&amp; tasks) {
+    int n = tasks.size();
+    vector&lt;array&lt;int,3&gt;&gt; t(n);                          // {enqueue, processing, index}
+    for (int i = 0; i &lt; n; i++) t[i] = {tasks[i][0], tasks[i][1], i};
+    sort(t.begin(), t.end());
+    priority_queue&lt;pair&lt;int,int&gt;, vector&lt;pair&lt;int,int&gt;&gt;, greater&lt;&gt;&gt; pq;  // {processing, index}
+    vector&lt;int&gt; order;
+    long long time = 0; int i = 0;
+    while ((int)order.size() &lt; n) {
+        while (i &lt; n &amp;&amp; t[i][0] &lt;= time) { pq.push({t[i][1], t[i][2]}); i++; }  // enqueue available
+        if (pq.empty()) { time = t[i][0]; continue; }   // idle -&gt; jump to next task
+        auto [proc, idx] = pq.top(); pq.pop();
+        time += proc;                                   // run it to completion
+        order.push_back(idx);
+    }
+    return order;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n log n), <strong>Space</strong> O(n). Sorting for arrival order + a heap for "shortest available" is the standard event-simulation shape.</li>
+</ul>
+<hr>
+<h2 id="chapter-4-heap-sort-composition">Chapter 4: Heap + Sort Composition</h2>
+<h3 id="problem-11-maximum-subsequence-score-leetcode-2542">Problem 11: Maximum Subsequence Score (LeetCode 2542)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/maximum-subsequence-score/">LC 2542 — Maximum Subsequence Score</a></p>
+<p><strong>Problem</strong>: Pick <code>k</code> indices to maximize <code>(sum of chosen nums1) × (min of chosen nums2)</code>.</p>
+<p><strong>The Core Insight</strong>: Sort pairs by <code>nums2</code> <strong>descending</strong>, so as you iterate, the current element's <code>nums2</code> is the running minimum. Keep a <strong>min-heap of the k largest <code>nums1</code></strong> seen so far (evict the smallest), maintaining their sum. At each step where you have k, the score is <code>sum × current nums2</code>.</p>
+<pre><code class="language-cpp">long long maxScore(vector&lt;int&gt;&amp; nums1, vector&lt;int&gt;&amp; nums2, int k) {
+    int n = nums1.size();
+    vector&lt;pair&lt;int,int&gt;&gt; pairs(n);                     // {nums2, nums1}
+    for (int i = 0; i &lt; n; i++) pairs[i] = {nums2[i], nums1[i]};
+    sort(pairs.rbegin(), pairs.rend());                 // by nums2 descending
+
+    priority_queue&lt;int, vector&lt;int&gt;, greater&lt;&gt;&gt; pq;     // min-heap of chosen nums1
+    long long sum = 0, best = 0;
+    for (auto&amp; [n2, n1] : pairs) {
+        pq.push(n1); sum += n1;
+        if ((int)pq.size() &gt; k) { sum -= pq.top(); pq.pop(); }   // keep the k largest nums1
+        if ((int)pq.size() == k) best = max(best, sum * (long long)n2);   // n2 is the current min
+    }
+    return best;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n log n), <strong>Space</strong> O(n). Sorting fixes the "minimum" as you go; the size-k min-heap maximizes the sum of the rest. A beautiful sort + heap composition.</li>
+</ul>
+<h3 id="problem-12-seat-reservation-manager-leetcode-1845">Problem 12: Seat Reservation Manager (LeetCode 1845)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/seat-reservation-manager/">LC 1845 — Seat Reservation Manager</a></p>
+<p><strong>Problem</strong>: Manage <code>n</code> seats: <code>reserve()</code> returns the smallest available seat; <code>unreserve(seat)</code> frees one.</p>
+<p><strong>The Core Insight</strong>: A <strong>min-heap</strong> of freed seats plus a frontier counter for never-reserved seats (same "min-heap + frontier" design as Smallest Infinite Set).</p>
+<pre><code class="language-cpp">class SeatManager {
+    int next = 1;
+    priority_queue&lt;int, vector&lt;int&gt;, greater&lt;&gt;&gt; freed;  // min-heap of freed seats
+public:
+    SeatManager(int n) {}
+    int reserve() {
+        if (!freed.empty()) { int s = freed.top(); freed.pop(); return s; }
+        return next++;
+    }
+    void unreserve(int seatNumber) { freed.push(seatNumber); }
+};
+</code></pre>
+<ul>
+<li><strong>reserve / unreserve</strong> O(log n), <strong>Space</strong> O(freed).</li>
+</ul>
+<hr>
+<h2 id="chapter-5-practice-problems-summary">Chapter 5: Practice Problems Summary</h2>
+<h3 id="core-medium-problems-must-solve">Core Medium Problems (Must Solve)</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>LeetCode</th>
+<th>Pattern / heap</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Top K Frequent Elements</td>
+<td>347</td>
+<td>count + size-k min-heap</td>
+</tr>
+<tr>
+<td>2</td>
+<td>K Closest Points to Origin</td>
+<td>973</td>
+<td>size-k max-heap (by distance)</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Top K Frequent Words</td>
+<td>692</td>
+<td>size-k heap + two-key comparator</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Find K Pairs with Smallest Sums</td>
+<td>373</td>
+<td>k-way merge over a grid</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Kth Smallest in a Sorted Matrix</td>
+<td>378</td>
+<td>k-way merge of rows</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Ugly Number II</td>
+<td>264</td>
+<td>min-heap generation</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Task Scheduler</td>
+<td>621</td>
+<td>max-heap + cooldown queue</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Reorganize String</td>
+<td>767</td>
+<td>max-heap + hold previous</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Meeting Rooms II</td>
+<td>253</td>
+<td>min-heap of end times</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Single-Threaded CPU</td>
+<td>1834</td>
+<td>sort + min-heap simulation</td>
+</tr>
+<tr>
+<td>11</td>
+<td>Maximum Subsequence Score</td>
+<td>2542</td>
+<td>sort + size-k min-heap</td>
+</tr>
+<tr>
+<td>12</td>
+<td>Seat Reservation Manager</td>
+<td>1845</td>
+<td>min-heap + frontier</td>
+</tr>
+</tbody>
+</table>
+<h3 id="additional-medium-problems">Additional Medium Problems</h3>
+<ul>
+<li>Process Tasks Using Servers (1882) — two heaps (free servers / busy servers)</li>
+<li>Maximum Performance of a Team (1383) — sort + size-k heap (like 2542)</li>
+<li>Furthest Building You Can Reach (1642) — heap of jumps + greedy ladder use</li>
+<li>Minimum Number of Refueling Stops (871) — max-heap of fuel reachable</li>
+</ul>
+<hr>
+<h2 id="summary-key-patterns-from-medium-problems">Summary: Key Patterns from Medium Problems</h2>
+<ul>
+<li><strong>Top-K with counting</strong>: count frequencies, then a size-k heap — min-heap to keep the most frequent/largest, max-heap to keep the closest/smallest. Carry indices or use multi-key comparators for tiebreaks.</li>
+<li><strong>K-way merge over an implicit space</strong> (pair grid, matrix rows, ugly-number multiples): seed a min-heap and, on each pop, push the natural successor — never materialize the whole space.</li>
+<li><strong>Heap-driven scheduling</strong>: a heap surfaces "the best available next" in O(log n); pair it with a cooldown queue (Task Scheduler), a held-out previous item (Reorganize String), or an arrival sort (Single-Threaded CPU).</li>
+<li><strong>Sort + size-k heap</strong> composition fixes one quantity by sorting (the min, via descending order) while the heap optimizes the rest (Maximum Subsequence Score, Maximum Performance).</li>
+<li><strong>Min-heap + frontier counter</strong> is the reusable design for "smallest available with returns" (Seat Manager).</li>
+</ul>
+<hr>
+<h2 id="whats-next-in-part-5">What's Next in Part 5</h2>
+<p>Part 5 is the expert tier: Find Median from Data Stream and Sliding Window Median (the two-heaps technique with lazy deletion), Merge k Sorted Lists, IPO and Minimum Cost to Hire K Workers (sort + heap greedy), Smallest Range Covering Elements from K Lists, Trapping Rain Water II (heap-driven BFS), and The Skyline Problem. These reward total fluency with the four patterns and the comparator mechanics, so make sure Parts 2–4 are reflexes first.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/heaps_priority_queues/part4.html">Mark as read</button></div>
+<nav class="band pn"><a href="part3.html"><span>Previous</span>Heaps &amp; Priority Queues Mastery Guide — Part 3: Easy Problems</a><a href="part5.html"><span>Next</span>Heaps &amp; Priority Queues Mastery Guide — Part 5: Hard Problems &amp; Advanced Techniques</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linked List Mastery Guide — Part 6: Interview Strategy &amp; Quick Reference</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Linked list</p><h1>Linked List Mastery Guide — Part 6: Interview Strategy &amp; Quick Reference</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/linked_list/part-06"</p>
+<hr>
+<h1 id="linked-list-mastery-guide-part-6-interview-strategy-quick-reference">Linked List Mastery Guide — Part 6: Interview Strategy &amp; Quick Reference</h1>
+<h2 id="introduction-turning-knowledge-into-performance">Introduction: Turning Knowledge Into Performance</h2>
+<p>Knowing the techniques and <em>deploying</em> them under pressure are different skills. This part is the bridge. It gives you a repeatable way to attack any unseen linked-list problem in the first five minutes, a flowchart from problem-phrasing to technique, templates you can reproduce from memory, the bugs that sink most candidates, and what to actually say out loud. Read it the week before an interview, then again the night before.</p>
+<hr>
+<h2 id="chapter-1-the-5-minute-problem-analysis-framework">Chapter 1: The 5-Minute Problem Analysis Framework</h2>
+<h3 id="step-1-clarify-the-list-type-30-seconds">Step 1: Clarify the List Type (30 seconds)</h3>
+<p>Ask or confirm:</p>
+<ul>
+<li>Singly or doubly linked? (Doubly lets you delete a known node in O(1).)</li>
+<li>Could it have a cycle? (Changes whether naive traversal terminates.)</li>
+<li>Sorted? (Unlocks adjacent-duplicate and two-pointer-merge tricks.)</li>
+<li>Can the input be empty or a single node? (Your code must survive both.)</li>
+</ul>
+<h3 id="step-2-classify-the-problem-type-1-minute">Step 2: Classify the Problem Type (1 minute)</h3>
+<p>Most list problems fall into one of these buckets:</p>
+<ul>
+<li><strong>Reversal</strong> (whole, partial, or in k-groups)</li>
+<li><strong>Two-pointer / runner</strong> (middle, nth-from-end, cycle, intersection)</li>
+<li><strong>Merge / split</strong> (combine sorted lists, partition, sort)</li>
+<li><strong>Deletion</strong> (by value, by position, duplicates)</li>
+<li><strong>Reordering</strong> (reorder, rotate, odd-even, swap pairs)</li>
+<li><strong>Design</strong> (LRU/LFU, iterator, from-scratch list)</li>
+<li><strong>Arithmetic / encoding</strong> (add numbers, binary-to-int)</li>
+</ul>
+<p>Naming the bucket immediately narrows your toolset.</p>
+<h3 id="step-3-decide-if-the-head-can-change-1-minute">Step 3: Decide if the Head Can Change (1 minute)</h3>
+<p>If any operation could remove or replace the first node — <strong>start with a dummy node.</strong> This one decision eliminates a whole class of edge-case bugs before you write a line. When in doubt, use the dummy; it never hurts.</p>
+<h3 id="step-4-enumerate-edge-cases-1-minute">Step 4: Enumerate Edge Cases (1 minute)</h3>
+<p>Say them out loud, every time:</p>
+<ul>
+<li>Empty list (<code>head == nullptr</code>)</li>
+<li>Single node</li>
+<li>Two nodes (exposes off-by-one in pair/swap logic)</li>
+<li>Even vs odd length (which middle?)</li>
+<li>All elements equal / target is the head / target is the tail</li>
+<li>A cycle, if cycles are possible</li>
+</ul>
+<h3 id="step-5-state-your-approach-1-minute">Step 5: State Your Approach (1 minute)</h3>
+<p>Before coding, say the plan in one or two sentences: <em>"I'll use a dummy, then a fast/slow pair to find the split point, reverse the second half, and merge alternately — O(n) time, O(1) space."</em> If you can't say it, you're not ready to type it.</p>
+<hr>
+<h2 id="chapter-2-pattern-recognition-flowchart">Chapter 2: Pattern Recognition Flowchart</h2>
+<pre><code>What is the problem asking?
+│
+├─ &quot;reverse ...&quot; ?
+│   ├─ whole list ............... iterative 3-pointer reversal
+│   ├─ a sublist [l, r] ......... dummy + head-insertion partial reversal (LC 92)
+│   └─ in groups of k ........... check-k-ahead, reverse group, stitch (LC 25)
+│
+├─ &quot;find / detect a position by structure&quot; ?
+│   ├─ middle ................... fast/slow (mind which middle)
+│   ├─ nth from the end ......... gap method (advance fast by n first)
+│   ├─ has a cycle ............. Floyd fast/slow collision
+│   ├─ where the cycle starts .. Floyd + reset one pointer to head
+│   └─ intersection of 2 lists . head-switch two pointers (LC 160)
+│
+├─ &quot;combine / split / sort&quot; ?
+│   ├─ merge 2 sorted .......... splice loop with dummy
+│   ├─ merge k sorted .......... heap OR divide-and-conquer pairing
+│   ├─ sort ................... merge sort (top-down or bottom-up O(1) space)
+│   ├─ partition by value ..... two builder lists, terminate tail
+│   └─ split into k parts ..... length + base/extra slicing
+│
+├─ &quot;delete ...&quot; ?
+│   ├─ by value ............... dummy + prev/curr
+│   ├─ given only the node .... copy successor's value, unlink successor (LC 237)
+│   ├─ duplicates (keep one) .. adjacent skip, no dummy (LC 83)
+│   ├─ duplicates (remove all). dummy + skip whole run (LC 82)
+│   └─ zero-sum spans ......... prefix sums + hash map (LC 1171)
+│
+├─ &quot;reorder / rotate&quot; ?
+│   ├─ reorder L0 Ln L1 ... ... middle + reverse + merge (LC 143)
+│   ├─ rotate by k ............ ring + break at len - k%len
+│   ├─ swap adjacent pairs .... dummy + pairwise rewire (LC 24)
+│   └─ group odd/even indices . two interleaved chains (LC 328)
+│
+├─ &quot;deep copy with extra pointers&quot; ?
+│   └─ interleave clones, or hash map original-&gt;clone (LC 138)
+│
+└─ &quot;design a cache / structure&quot; ?
+    ├─ LRU ................... hash map + doubly linked list + sentinels (LC 146)
+    ├─ LFU ................... two maps + per-frequency lists + minFreq (LC 460)
+    └─ ordered, O(log n) ..... skip list (LC 1206)
+</code></pre>
+<hr>
+<h2 id="chapter-3-the-template-library">Chapter 3: The Template Library</h2>
+<p>Reproduce these from memory. They cover the large majority of problems.</p>
+<h3 id="template-1-dummy-node-deletion">Template 1: Dummy-Node Deletion</h3>
+<pre><code class="language-cpp">ListNode dummy(0);
+dummy.next = head;
+ListNode* prev = &amp;dummy, *curr = head;
+while (curr) {
+    if (/* remove curr */) prev-&gt;next = curr-&gt;next;
+    else                   prev = curr;
+    curr = curr-&gt;next;
+}
+return dummy.next;
+</code></pre>
+<h3 id="template-2-iterative-reversal">Template 2: Iterative Reversal</h3>
+<pre><code class="language-cpp">ListNode* prev = nullptr, *curr = head;
+while (curr) {
+    ListNode* nxt = curr-&gt;next;  // save
+    curr-&gt;next = prev;           // flip
+    prev = curr;                 // advance prev
+    curr = nxt;                  // advance curr
+}
+return prev;                     // new head
+</code></pre>
+<h3 id="template-3-fastslow-middle-cycle">Template 3: Fast/Slow (Middle + Cycle)</h3>
+<pre><code class="language-cpp">ListNode* slow = head, *fast = head;
+while (fast &amp;&amp; fast-&gt;next) {
+    slow = slow-&gt;next;
+    fast = fast-&gt;next-&gt;next;
+    // if (slow == fast) -&gt; cycle detected
+}
+// slow is the (second) middle if no cycle
+</code></pre>
+<h3 id="template-4-gap-method-nth-from-end">Template 4: Gap Method (Nth From End)</h3>
+<pre><code class="language-cpp">ListNode dummy(0); dummy.next = head;
+ListNode* fast = &amp;dummy, *slow = &amp;dummy;
+for (int i = 0; i &lt;= n; i++) fast = fast-&gt;next;   // open gap n+1
+while (fast) { fast = fast-&gt;next; slow = slow-&gt;next; }
+slow-&gt;next = slow-&gt;next-&gt;next;                    // slow is before target
+return dummy.next;
+</code></pre>
+<h3 id="template-5-merge-two-sorted">Template 5: Merge Two Sorted</h3>
+<pre><code class="language-cpp">ListNode dummy(0); ListNode* tail = &amp;dummy;
+while (a &amp;&amp; b) {
+    if (a-&gt;val &lt;= b-&gt;val) { tail-&gt;next = a; a = a-&gt;next; }
+    else                  { tail-&gt;next = b; b = b-&gt;next; }
+    tail = tail-&gt;next;
+}
+tail-&gt;next = a ? a : b;
+return dummy.next;
+</code></pre>
+<h3 id="template-6-doubly-linked-list-with-sentinels-for-designs">Template 6: Doubly Linked List with Sentinels (for designs)</h3>
+<pre><code class="language-cpp">// head and tail are dummy sentinels; real nodes live between them.
+void remove(Node* n)   { n-&gt;prev-&gt;next = n-&gt;next; n-&gt;next-&gt;prev = n-&gt;prev; }
+void addFront(Node* n) { n-&gt;next = head-&gt;next; n-&gt;prev = head;
+                         head-&gt;next-&gt;prev = n; head-&gt;next = n; }
+</code></pre>
+<hr>
+<h2 id="chapter-4-complexity-cheat-sheet">Chapter 4: Complexity Cheat Sheet</h2>
+<h3 id="time-complexity">Time Complexity</h3>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Complexity</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Access / search by value</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Insert/delete at front (or after a known node)</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>Insert/delete at index</td>
+<td>O(n) to walk + O(1) to splice</td>
+</tr>
+<tr>
+<td>Reverse (any form)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Find middle / detect cycle / nth-from-end</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Merge two sorted</td>
+<td>O(n + m)</td>
+</tr>
+<tr>
+<td>Merge k sorted</td>
+<td>O(N log k)</td>
+</tr>
+<tr>
+<td>Sort (merge sort)</td>
+<td>O(n log n)</td>
+</tr>
+<tr>
+<td>LRU/LFU get/put</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>Skip list search/insert/delete</td>
+<td>O(log n) expected</td>
+</tr>
+</tbody>
+</table>
+<h3 id="space-complexity">Space Complexity</h3>
+<table>
+<thead>
+<tr>
+<th>Pattern</th>
+<th>Space</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Iterative reversal / merge / fast-slow / gap</td>
+<td><strong>O(1)</strong></td>
+</tr>
+<tr>
+<td>Recursive reversal / recursive merge / top-down sort</td>
+<td>O(n) or O(log n) stack</td>
+</tr>
+<tr>
+<td>Bottom-up merge sort</td>
+<td><strong>O(1)</strong></td>
+</tr>
+<tr>
+<td>Hash-map approaches (cycle-set, copy-with-map, zero-sum)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>LRU/LFU/skip list</td>
+<td>O(capacity) or O(n)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="quick-rules-of-thumb">Quick Rules of Thumb</h3>
+<ul>
+<li>If your list solution uses O(n) extra space, ask whether a pointer trick gets it to O(1).</li>
+<li>Recursion on a list is O(n) stack — fine for interviews, risky for very long real inputs. State the tradeoff.</li>
+<li>You almost never beat O(n) time on a list, because reaching a node <em>is</em> O(n).</li>
+</ul>
+<hr>
+<h2 id="chapter-5-common-mistakes-and-how-to-avoid-them">Chapter 5: Common Mistakes and How to Avoid Them</h2>
+<h3 id="mistake-1-losing-the-rest-of-the-list">Mistake 1: Losing the Rest of the List</h3>
+<p>Overwriting <code>curr-&gt;next</code> before saving it amputates everything downstream.</p>
+<pre><code class="language-cpp">// WRONG
+curr-&gt;next = prev;
+curr = curr-&gt;next;   // curr-&gt;next is now prev — you walked backwards!
+// RIGHT: save first
+ListNode* nxt = curr-&gt;next;
+curr-&gt;next = prev;
+curr = nxt;
+</code></pre>
+<h3 id="mistake-2-dereferencing-nullptr">Mistake 2: Dereferencing nullptr</h3>
+<p>Calling <code>-&gt;</code> on a pointer that can be null. Always gate with <code>if (p)</code> and order your <code>&amp;&amp;</code> checks so the null check comes first: <code>while (fast &amp;&amp; fast-&gt;next)</code>, never <code>fast-&gt;next &amp;&amp; fast</code>.</p>
+<h3 id="mistake-3-wrong-loop-condition-for-fastslow">Mistake 3: Wrong Loop Condition for Fast/Slow</h3>
+<p><code>while (fast &amp;&amp; fast-&gt;next)</code> is required. Dropping either term crashes on even/odd lengths respectively. Memorize the exact condition.</p>
+<h3 id="mistake-4-forgetting-to-terminate-a-tail-after-splitting">Mistake 4: Forgetting to Terminate a Tail After Splitting</h3>
+<p>When you split a list or build sub-lists (partition, sort, split-in-parts), the last node of a piece may still point into the original chain — creating a cycle. Always set the new tail's <code>next = nullptr</code>.</p>
+<h3 id="mistake-5-off-by-one-in-the-gap-method">Mistake 5: Off-by-One in the Gap Method</h3>
+<p>For "nth from the end," the gap must be <code>n + 1</code> (using a dummy) so <code>slow</code> lands <em>before</em> the target. A gap of <code>n</code> lands <em>on</em> it and you can't unlink. Trace a 2-node example to verify.</p>
+<h3 id="mistake-6-not-using-a-dummy-when-the-head-can-change">Mistake 6: Not Using a Dummy When the Head Can Change</h3>
+<p>Hand-writing a separate "if the head is the one to delete" branch is bug-prone. A dummy makes the head an ordinary node. If the head can move, use a dummy — every time.</p>
+<h3 id="mistake-7-mutating-the-input-and-surprising-the-caller">Mistake 7: Mutating the Input and Surprising the Caller</h3>
+<p>Reversing the second half for a palindrome check, or modifying a shared list, leaves the caller's data corrupted. If the problem implies the input should survive, reverse it back (or copy) before returning, and say so.</p>
+<hr>
+<h2 id="chapter-6-communication-during-interviews">Chapter 6: Communication During Interviews</h2>
+<h3 id="how-to-explain-your-approach">How to Explain Your Approach</h3>
+<p>Lead with the shape of the solution, not the code: <em>"This is a fast/slow problem. I'll find the middle, reverse the second half in place, then compare the two halves — O(n) time, O(1) space."</em> Then narrate edge cases: <em>"Empty and single-node lists return true immediately."</em> Then code.</p>
+<h3 id="what-to-say-when-stuck">What to Say When Stuck</h3>
+<ul>
+<li>"Let me draw the four nodes around this splice so I can see the rewiring." (Drawing is allowed and expected — use it.)</li>
+<li>"Let me check this against a two-node list, where off-by-one bugs hide."</li>
+<li>"The brute force is O(n) space with a hash set; let me see if a two-pointer trick removes it."</li>
+</ul>
+<h3 id="how-to-recover-from-a-mistake">How to Recover From a Mistake</h3>
+<p>Found a bug while tracing? Say so plainly: <em>"My gap is off by one — <code>slow</code> is landing on the target instead of before it. I'll change the loop to <code>i &lt;= n</code>."</em> Catching your own bug by tracing is a <em>positive</em> signal. Calm correction beats silent panic.</p>
+<h3 id="always-trace-a-small-example">Always Trace a Small Example</h3>
+<p>After writing, run a 3–4 node example by hand, out loud. It catches most bugs and demonstrates rigor. Interviewers weight "verifies their own code" heavily.</p>
+<hr>
+<h2 id="chapter-7-the-complete-problem-list-study-plan">Chapter 7: The Complete Problem List &amp; Study Plan</h2>
+<h3 id="phase-1-foundations-days-14">Phase 1: Foundations (Days 1–4)</h3>
+<p>Build the primitives into reflexes.</p>
+<ul>
+<li>Reverse Linked List (206)</li>
+<li>Middle of the Linked List (876)</li>
+<li>Linked List Cycle (141)</li>
+<li>Merge Two Sorted Lists (21)</li>
+<li>Remove Linked List Elements (203)</li>
+<li>Remove Duplicates from Sorted List (83)</li>
+</ul>
+<h3 id="phase-2-two-pointer-easy-composition-days-58">Phase 2: Two-Pointer &amp; Easy Composition (Days 5–8)</h3>
+<ul>
+<li>Linked List Cycle II (142)</li>
+<li>Remove Nth Node From End (19)</li>
+<li>Palindrome Linked List (234)</li>
+<li>Intersection of Two Linked Lists (160)</li>
+<li>Delete the Middle Node (2095)</li>
+<li>Delete Node in a Linked List (237)</li>
+<li>Convert Binary Number to Integer (1290)</li>
+</ul>
+<h3 id="phase-3-medium-core-days-916">Phase 3: Medium Core (Days 9–16)</h3>
+<ul>
+<li>Reverse Linked List II (92)</li>
+<li>Swap Nodes in Pairs (24)</li>
+<li>Add Two Numbers (2)</li>
+<li>Add Two Numbers II (445)</li>
+<li>Reorder List (143)</li>
+<li>Odd Even Linked List (328)</li>
+<li>Rotate List (61)</li>
+<li>Partition List (86)</li>
+<li>Remove Duplicates from Sorted List II (82)</li>
+</ul>
+<h3 id="phase-4-sorting-copying-design-days-1724">Phase 4: Sorting, Copying &amp; Design (Days 17–24)</h3>
+<ul>
+<li>Sort List (148) — both top-down and bottom-up</li>
+<li>Copy List with Random Pointer (138)</li>
+<li>Remove Zero Sum Consecutive Nodes (1171)</li>
+<li>Flatten a Multilevel Doubly Linked List (430)</li>
+<li>Split Linked List in Parts (725)</li>
+<li>LRU Cache (146)</li>
+<li>Design Linked List (707)</li>
+</ul>
+<h3 id="phase-5-hard-advanced-days-25">Phase 5: Hard &amp; Advanced (Days 25+)</h3>
+<ul>
+<li>Reverse Nodes in k-Group (25)</li>
+<li>Merge k Sorted Lists (23)</li>
+<li>LFU Cache (460)</li>
+<li>Design Skiplist (1206)</li>
+<li>Flatten Binary Tree to Linked List (114) — tree/list crossover</li>
+<li>(Discuss) XOR list, unrolled list — for systems-flavored rounds</li>
+</ul>
+<hr>
+<h2 id="chapter-8-final-checklist-before-your-interview">Chapter 8: Final Checklist Before Your Interview</h2>
+<h3 id="the-night-before">The Night Before</h3>
+<ul>
+<li>Reproduce all six templates (Ch. 3) from a blank page, no reference.</li>
+<li>Re-derive <em>why</em> Floyd's pointers meet and <em>why</em> resetting to head finds the cycle start.</li>
+<li>Re-solve one problem from each bucket: reversal, fast/slow, merge, design.</li>
+</ul>
+<h3 id="30-minutes-before">30 Minutes Before</h3>
+<ul>
+<li>Recite the four-line reversal body in order: <strong>save, flip, advance prev, advance curr.</strong></li>
+<li>Recite the fast/slow loop condition: <strong><code>while (fast &amp;&amp; fast-&gt;next)</code></strong>.</li>
+<li>Recite the trigger: <strong>head can change ⇒ dummy node.</strong></li>
+</ul>
+<h3 id="during-the-problem">During the Problem</h3>
+<ul>
+<li>Clarify list type, cycle possibility, sorted-ness, empty/single allowed.</li>
+<li>State the bucket and the plan in one sentence before coding.</li>
+<li>Draw the nodes around every splice.</li>
+<li>Trace a small example out loud after coding.</li>
+</ul>
+<h3 id="if-you-get-stuck">If You Get Stuck</h3>
+<ul>
+<li>Fall back to the O(n)-space version (hash set / map) to get <em>something</em> working, then optimize.</li>
+<li>Test the two-node and empty cases — bugs live there.</li>
+<li>Narrate your reasoning; a thinking-out-loud candidate who recovers beats a silent one who doesn't.</li>
+</ul>
+<hr>
+<h2 id="conclusion-youre-ready">Conclusion: You're Ready</h2>
+<p>Linked lists reward exactly one thing: precision about pointers. There are only a handful of moves — reversal, fast/slow, merge, splice, dummy — and every problem in this guide, from "reverse a list" to "design an LFU cache," is those moves composed and sequenced. You've now seen each primitive, traced it, and watched it recombine into harder and harder problems.</p>
+<p>The candidates who do well aren't the ones with the most memorized solutions. They're the ones who, faced with something unfamiliar, calmly name the bucket, reach for the right template, draw the nodes, and trace their own code. Do that, and the hard problems stop being hard.</p>
+<p>Now close the guide, open a blank file, and rebuild the six templates from memory. When you can do that cold, you're ready.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/linked_list/part6.html">Mark as read</button></div>
+<nav class="band pn"><a href="part5.html"><span>Previous</span>Linked List Mastery Guide — Part 5: Hard Problems &amp; Advanced Techniques</a><a href="part7.html"><span>Next</span>Linked Lists — Part 7: Recognition Training + Practice Ladder</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

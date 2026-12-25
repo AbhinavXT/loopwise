@@ -1,0 +1,1162 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>14. The Complete Guide to Data Structure Design Problems</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../../practice/">Practice</a><a href="../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / Pattern guides and checklists / Guides</p><h1>14. The Complete Guide to Data Structure Design Problems</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: list
+tags: []</p>
+<hr>
+<p><strong>Master interview-critical design patterns by understanding WHY specific data structure combinations solve each problem type.</strong> This guide distills the essential patterns behind 100+ design problems from LeetCode, CSES, and Codeforces into a systematic framework for building design intuition. After completing this guide, you'll instantly recognize which data structure combinations solve any design problem and implement them from scratch.</p>
+<p>The fundamental insight across all design problems: <strong>complex requirements demand combining multiple data structures</strong>, where each structure compensates for another's weakness. LRU Cache pairs HashMap's O(1) lookup with Doubly Linked List's O(1) reordering. Insert Delete GetRandom pairs HashMap's O(1) delete with Array's O(1) random access. Recognizing these complementary pairings is the key skill this guide develops.</p>
+<hr>
+<h2 id="part-i-cache-design-patterns">Part I: Cache design patterns</h2>
+<h3 id="the-lru-cache-unlocks-the-hashmap-plus-dll-paradigm">The LRU Cache unlocks the HashMap-plus-DLL paradigm</h3>
+<p>The <strong>LRU Cache</strong> (LC 146) is the foundational design problem that teaches how to combine data structures. The requirements—O(1) get and O(1) put with eviction of the least recently used item—seem impossible because HashMap provides fast lookup but no ordering, while maintaining recency order typically requires O(n) scanning.</p>
+<p>The solution combines <strong>HashMap for O(1) key lookup</strong> with <strong>Doubly Linked List for O(1) reordering</strong>. When accessing any element, you need to move it to the "most recently used" position. With a singly linked list, removing a node requires O(n) to find its predecessor. A doubly linked list stores both <code>prev</code> and <code>next</code> pointers, enabling O(1) removal given a node reference—which the HashMap provides directly.</p>
+<p><strong>Recognizing this pattern</strong>: Whenever you need O(1) access by key AND O(1) reordering based on some criterion (recency, frequency), think HashMap + DLL. The HashMap stores <code>key → Node</code>, while the DLL maintains order. Moving a node to the front becomes: disconnect from current position (4 pointer updates), reconnect at head (4 pointer updates)—all O(1).</p>
+<pre><code class="language-python">class Node:
+    def __init__(self, key=0, val=0):
+        self.key, self.val = key, val
+        self.prev = self.next = None
+
+class LRUCache:
+    def __init__(self, capacity: int):
+        self.cap = capacity
+        self.cache = {}  # key → Node
+        # Dummy head/tail eliminate edge cases
+        self.left, self.right = Node(), Node()
+        self.left.next, self.right.prev = self.right, self.left
+
+    def _remove(self, node):
+        &quot;&quot;&quot;Remove node from its current position in O(1)&quot;&quot;&quot;
+        node.prev.next, node.next.prev = node.next, node.prev
+
+    def _insert_right(self, node):
+        &quot;&quot;&quot;Insert node at MRU position (before dummy tail)&quot;&quot;&quot;
+        prev = self.right.prev
+        prev.next = node
+        node.prev, node.next = prev, self.right
+        self.right.prev = node
+
+    def get(self, key: int) -&gt; int:
+        if key not in self.cache:
+            return -1
+        node = self.cache[key]
+        self._remove(node)      # Remove from current position
+        self._insert_right(node) # Move to MRU position
+        return node.val
+
+    def put(self, key: int, value: int) -&gt; None:
+        if key in self.cache:
+            self._remove(self.cache[key])
+        node = Node(key, value)
+        self.cache[key] = node
+        self._insert_right(node)
+
+        if len(self.cache) &gt; self.cap:
+            lru = self.left.next  # LRU is right after dummy head
+            self._remove(lru)
+            del self.cache[lru.key]
+</code></pre>
+<p><strong>The dummy node pattern</strong> eliminates null checks by ensuring <code>left.next</code> and <code>right.prev</code> always exist. This seemingly minor optimization prevents entire categories of bugs and simplifies code significantly.</p>
+<h3 id="lfu-cache-adds-a-second-dimension-with-frequency-buckets">LFU Cache adds a second dimension with frequency buckets</h3>
+<p>The <strong>LFU Cache</strong> (LC 460) elevates complexity by requiring eviction of the <em>least frequently used</em> item, with LRU as tiebreaker for items with equal frequency. This introduces a two-dimensional ordering problem that single data structures cannot solve.</p>
+<p>The solution uses <strong>frequency buckets</strong>: each frequency level has its own DLL maintaining LRU order within that frequency. Three key data structures work together:</p>
+<ol>
+<li><strong>keyToNode HashMap</strong>: <code>key → Node</code> for O(1) lookup</li>
+<li><strong>freqToDLL HashMap</strong>: <code>frequency → DoublyLinkedList</code> for accessing items at each frequency</li>
+<li><strong>minFreq variable</strong>: tracks the minimum frequency for O(1) eviction</li>
+</ol>
+<p><strong>Critical insight</strong>: frequencies only change by ±1. When you access a key at frequency 3, it moves to frequency 4. The <code>minFreq</code> variable only needs updating when the current minimum-frequency bucket becomes empty AND we're removing from it—or when inserting a new key (minFreq resets to 1).</p>
+<pre><code class="language-python">class LFUCache:
+    def __init__(self, capacity: int):
+        self.cap = capacity
+        self.min_freq = 0
+        self.key_to_node = {}  # key → Node(key, val, freq)
+        self.freq_to_dll = defaultdict(DoublyLinkedList)  # freq → DLL
+
+    def _update_freq(self, node):
+        &quot;&quot;&quot;Move node from freq f to freq f+1&quot;&quot;&quot;
+        old_freq = node.freq
+        self.freq_to_dll[old_freq].remove(node)
+
+        # Update minFreq if we emptied the minimum bucket
+        if (self.freq_to_dll[old_freq].is_empty() and 
+            old_freq == self.min_freq):
+            self.min_freq += 1
+
+        node.freq += 1
+        self.freq_to_dll[node.freq].add_to_head(node)
+
+    def get(self, key: int) -&gt; int:
+        if key not in self.key_to_node:
+            return -1
+        node = self.key_to_node[key]
+        self._update_freq(node)
+        return node.val
+
+    def put(self, key: int, value: int) -&gt; None:
+        if self.cap == 0:
+            return
+        if key in self.key_to_node:
+            node = self.key_to_node[key]
+            node.val = value
+            self._update_freq(node)
+            return
+
+        if len(self.key_to_node) &gt;= self.cap:
+            # Evict from minimum frequency bucket's tail (LRU within LFU)
+            lfu_list = self.freq_to_dll[self.min_freq]
+            evict = lfu_list.remove_tail()
+            del self.key_to_node[evict.key]
+
+        # New keys always start at frequency 1
+        node = Node(key, value, freq=1)
+        self.key_to_node[key] = node
+        self.freq_to_dll[1].add_to_head(node)
+        self.min_freq = 1  # New insertion resets minFreq
+</code></pre>
+<p><strong>Time complexity</strong>: All operations O(1). <strong>Space complexity</strong>: O(capacity).</p>
+<h3 id="all-o1-data-structure-pushes-frequency-bucketing-further">All O(1) Data Structure pushes frequency bucketing further</h3>
+<p>The <strong>All O(1) Data Structure</strong> (LC 432) requires <code>inc(key)</code>, <code>dec(key)</code>, <code>getMinKey()</code>, and <code>getMaxKey()</code> all in O(1). Unlike LFU Cache, there's no capacity limit—you must handle arbitrary keys with arbitrary counts.</p>
+<p>The key insight: <strong>counts only change by 1</strong>, so consecutive buckets in a sorted structure have consecutive count values. Using a <strong>DLL of buckets</strong> where each bucket holds all keys with a specific count, incrementing a key means moving it to the next bucket (creating it if necessary, removing empty buckets).</p>
+<p>The structure: <code>root ↔ Bucket(1) ↔ Bucket(2) ↔ Bucket(5) ↔ root</code> (circular DLL). Each bucket contains a <code>set</code> of keys. <code>getMinKey()</code> returns any key from the first real bucket; <code>getMaxKey()</code> returns any key from the last bucket—both O(1).</p>
+<hr>
+<h2 id="part-ii-the-hashmap-plus-array-pattern">Part II: The HashMap-plus-Array pattern</h2>
+<h3 id="insert-delete-getrandom-o1-reveals-the-random-access-trick">Insert Delete GetRandom O(1) reveals the random access trick</h3>
+<p><strong>Insert Delete GetRandom O(1)</strong> (LC 380) appears impossible because HashMap provides O(1) insert/delete but no random access, while arrays provide O(1) random access but O(n) arbitrary deletion.</p>
+<p>The solution: <strong>HashMap maps value → index in an array</strong>. The array stores values for random access. The deletion trick: <strong>swap the element to delete with the last element</strong>, then pop from the end. Array deletion from the end is O(1), and you update the HashMap entry for the swapped element.</p>
+<pre><code class="language-python">class RandomizedSet:
+    def __init__(self):
+        self.val_to_idx = {}  # value → index
+        self.values = []       # array for random access
+
+    def insert(self, val: int) -&gt; bool:
+        if val in self.val_to_idx:
+            return False
+        self.val_to_idx[val] = len(self.values)
+        self.values.append(val)
+        return True
+
+    def remove(self, val: int) -&gt; bool:
+        if val not in self.val_to_idx:
+            return False
+        idx = self.val_to_idx[val]
+        last_val = self.values[-1]
+
+        # Swap with last element
+        self.values[idx] = last_val
+        self.val_to_idx[last_val] = idx
+
+        # Remove last element
+        self.values.pop()
+        del self.val_to_idx[val]
+        return True
+
+    def getRandom(self) -&gt; int:
+        return random.choice(self.values)
+</code></pre>
+<p><strong>With duplicates</strong> (LC 381): The HashMap stores <code>value → set of indices</code>. When removing, pick any index from the set, swap with last, update both the removed value's set and the swapped value's set.</p>
+<p><strong>Pattern recognition</strong>: Whenever you need O(1) insertion, O(1) deletion by value, AND O(1) random selection, use HashMap + Array with swap-to-end deletion.</p>
+<hr>
+<h2 id="part-iii-stack-and-queue-designs">Part III: Stack and queue designs</h2>
+<h3 id="min-stack-demonstrates-auxiliary-tracking">Min Stack demonstrates auxiliary tracking</h3>
+<p><strong>Min Stack</strong> (LC 155) requires O(1) <code>push</code>, <code>pop</code>, <code>top</code>, and <code>getMin</code>. The challenge: how do you track the minimum when elements can be popped in any order?</p>
+<p><strong>Two-stack approach</strong>: Maintain a <code>min_stack</code> alongside the main stack. When pushing, also push to <code>min_stack</code> if the value is ≤ current minimum. When popping, also pop from <code>min_stack</code> if the popped value equals the current minimum.</p>
+<p><strong>Single-stack with pairs</strong>: Store <code>(value, min_so_far)</code> at each position. Every element knows the minimum of all elements at or below it.</p>
+<pre><code class="language-python">class MinStack:
+    def __init__(self):
+        self.stack = []  # stores (value, min_so_far)
+
+    def push(self, val: int) -&gt; None:
+        curr_min = min(val, self.stack[-1][1]) if self.stack else val
+        self.stack.append((val, curr_min))
+
+    def pop(self) -&gt; None:
+        self.stack.pop()
+
+    def top(self) -&gt; int:
+        return self.stack[-1][0]
+
+    def getMin(self) -&gt; int:
+        return self.stack[-1][1]
+</code></pre>
+<p><strong>Max Stack</strong> (LC 716) adds <code>popMax()</code>, which requires finding and removing the maximum from anywhere in the stack. The simple two-stack approach gives O(n) popMax. For O(log n), use <strong>TreeMap + DLL</strong>: TreeMap maps values to lists of DLL nodes, DLL maintains stack order.</p>
+<h3 id="queue-using-stacks-teaches-amortized-analysis">Queue using stacks teaches amortized analysis</h3>
+<p><strong>Implement Queue using Stacks</strong> (LC 232) uses two stacks: an <code>input</code> stack for pushes and an <code>output</code> stack for pops. When <code>output</code> is empty and we need to dequeue, transfer all elements from <code>input</code> to <code>output</code> (reversing order).</p>
+<p>Each element is moved at most twice (into input, out of input into output), giving <strong>amortized O(1)</strong> per operation despite occasional O(n) transfers.</p>
+<h3 id="circular-arrays-require-modular-arithmetic-mastery">Circular arrays require modular arithmetic mastery</h3>
+<p><strong>Design Circular Queue</strong> (LC 622) and <strong>Design Circular Deque</strong> (LC 641) use fixed-size arrays with <code>head</code> and <code>tail</code> pointers. Key formulas:</p>
+<ul>
+<li><strong>Next position</strong>: <code>(current + 1) % size</code></li>
+<li><strong>Previous position</strong>: <code>(current - 1 + size) % size</code></li>
+<li><strong>Full detection</strong>: either use a <code>count</code> variable, or sacrifice one slot (<code>(tail + 1) % size == head</code> means full)</li>
+</ul>
+<p><strong>Design Front Middle Back Queue</strong> (LC 1670) uses <strong>two deques</strong> (front half, back half) with rebalancing after each operation to keep <code>|front| == |back|</code> or <code>|front| == |back| + 1</code>.</p>
+<hr>
+<h2 id="part-iv-trie-and-tree-based-designs">Part IV: Trie and tree-based designs</h2>
+<h3 id="the-trie-pattern-handles-prefix-based-operations">The Trie pattern handles prefix-based operations</h3>
+<p><strong>Implement Trie</strong> (LC 208) is the foundational prefix tree problem. Each node has a <code>children</code> map/array and an <code>isEnd</code> boolean.</p>
+<pre><code class="language-python">class TrieNode:
+    def __init__(self):
+        self.children = {}  # char → TrieNode
+        self.is_end = False
+
+class Trie:
+    def __init__(self):
+        self.root = TrieNode()
+
+    def insert(self, word: str) -&gt; None:
+        node = self.root
+        for char in word:
+            if char not in node.children:
+                node.children[char] = TrieNode()
+            node = node.children[char]
+        node.is_end = True
+
+    def search(self, word: str) -&gt; bool:
+        node = self._find_node(word)
+        return node is not None and node.is_end
+
+    def startsWith(self, prefix: str) -&gt; bool:
+        return self._find_node(prefix) is not None
+
+    def _find_node(self, prefix: str) -&gt; TrieNode:
+        node = self.root
+        for char in prefix:
+            if char not in node.children:
+                return None
+            node = node.children[char]
+        return node
+</code></pre>
+<p><strong>Wildcard search</strong> (LC 211 - Add and Search Words): When encountering <code>.</code>, branch to ALL children recursively. Worst case O(26^m) but typically much faster.</p>
+<p><strong>Autocomplete</strong> (LC 642): Store sentence references and frequencies at nodes. Return top-K by sorting matches. The trie enables efficient prefix filtering.</p>
+<p><strong>File System as Trie</strong> (LC 588, 1166): Path segments become trie edges. Each node stores <code>isFile</code>, <code>content</code> (if file), and <code>children</code> dict. Parse paths by splitting on <code>/</code>.</p>
+<h3 id="skiplist-offers-balanced-bst-simplicity">Skiplist offers balanced BST simplicity</h3>
+<p><strong>Design Skiplist</strong> (LC 1206) implements a probabilistic alternative to balanced BSTs. Multiple levels of linked lists, where each level is a sorted subset of the level below. Expected O(log n) for search, insert, delete.</p>
+<p>Structure: Each node has <code>next</code> (horizontal) and <code>down</code> (vertical) pointers. Insert with coin-flip promotion—each level has ~50% of the level below's elements.</p>
+<hr>
+<h2 id="part-v-iterator-designs">Part V: Iterator designs</h2>
+<h3 id="controlled-traversal-with-state-preservation">Controlled traversal with state preservation</h3>
+<p><strong>BST Iterator</strong> (LC 173) performs controlled in-order traversal using a <strong>stack of ancestors</strong>. Initialize by pushing all left children of root. Each <code>next()</code> pops the stack, pushes all left children of the right child, and returns the popped value.</p>
+<pre><code class="language-python">class BSTIterator:
+    def __init__(self, root):
+        self.stack = []
+        self._push_left(root)
+
+    def _push_left(self, node):
+        while node:
+            self.stack.append(node)
+            node = node.left
+
+    def next(self) -&gt; int:
+        node = self.stack.pop()
+        self._push_left(node.right)
+        return node.val
+
+    def hasNext(self) -&gt; bool:
+        return len(self.stack) &gt; 0
+</code></pre>
+<p><strong>Space</strong>: O(h) where h = tree height. <strong>Time</strong>: O(1) amortized per <code>next()</code>.</p>
+<p><strong>Flatten Nested List Iterator</strong> (LC 341) uses a <strong>stack for lazy evaluation</strong>. Push elements in reverse order; <code>hasNext()</code> unpacks nested structures until an integer is at the top.</p>
+<p><strong>Peeking Iterator</strong> (LC 284) caches the next value in an instance variable. <code>peek()</code> returns the cached value; <code>next()</code> returns and clears it.</p>
+<hr>
+<h2 id="part-vi-time-based-and-versioned-designs">Part VI: Time-based and versioned designs</h2>
+<h3 id="binary-search-on-timestamps-enables-versioning">Binary search on timestamps enables versioning</h3>
+<p><strong>Time Based Key-Value Store</strong> (LC 981) stores <code>key → [(timestamp, value), ...]</code> where each list is sorted by timestamp. <code>set()</code> appends in O(1); <code>get(key, timestamp)</code> binary searches for the largest timestamp ≤ query in O(log n).</p>
+<pre><code class="language-python">class TimeMap:
+    def __init__(self):
+        self.store = defaultdict(list)  # key → [(ts, val), ...]
+
+    def set(self, key: str, value: str, timestamp: int) -&gt; None:
+        self.store[key].append((timestamp, value))
+
+    def get(self, key: str, timestamp: int) -&gt; str:
+        if key not in self.store:
+            return &quot;&quot;
+        arr = self.store[key]
+        # Binary search for largest ts &lt;= timestamp
+        lo, hi = 0, len(arr) - 1
+        while lo &lt;= hi:
+            mid = (lo + hi) // 2
+            if arr[mid][0] &lt;= timestamp:
+                lo = mid + 1
+            else:
+                hi = mid - 1
+        return arr[hi][1] if hi &gt;= 0 else &quot;&quot;
+</code></pre>
+<h3 id="snapshot-array-stores-only-changes">Snapshot Array stores only changes</h3>
+<p><strong>Snapshot Array</strong> (LC 1146) avoids O(n) copying per snapshot by storing <code>(snap_id, value)</code> pairs per index. Each <code>set()</code> records changes; <code>snap()</code> just increments a counter. <code>get(index, snap_id)</code> binary searches for the correct version.</p>
+<pre><code class="language-python">class SnapshotArray:
+    def __init__(self, length: int):
+        self.snap_id = 0
+        self.data = [[(0, 0)] for _ in range(length)]  # [(snap, val), ...]
+
+    def set(self, index: int, val: int) -&gt; None:
+        if self.data[index][-1][0] == self.snap_id:
+            self.data[index][-1] = (self.snap_id, val)
+        else:
+            self.data[index].append((self.snap_id, val))
+
+    def snap(self) -&gt; int:
+        self.snap_id += 1
+        return self.snap_id - 1
+
+    def get(self, index: int, snap_id: int) -&gt; int:
+        arr = self.data[index]
+        lo, hi = 0, len(arr) - 1
+        while lo &lt;= hi:
+            mid = (lo + hi) // 2
+            if arr[mid][0] &lt;= snap_id:
+                lo = mid + 1
+            else:
+                hi = mid - 1
+        return arr[hi][1]
+</code></pre>
+<h3 id="rate-limiting-with-sliding-windows">Rate limiting with sliding windows</h3>
+<p><strong>Hit Counter</strong> (LC 362) and <strong>Logger Rate Limiter</strong> (LC 359) use HashMap to track timestamps. For hit counter, a deque removes expired entries; for logger, store <code>message → last_allowed_timestamp</code>.</p>
+<p><strong>Design Underground System</strong> (LC 1396) uses two HashMaps: one for in-progress trips <code>(customer_id → (station, time))</code>, one for route statistics <code>((start, end) → (total_time, count))</code>.</p>
+<hr>
+<h2 id="part-vii-streaming-and-heap-based-designs">Part VII: Streaming and heap-based designs</h2>
+<h3 id="two-heaps-find-running-median">Two heaps find running median</h3>
+<p><strong>Find Median from Data Stream</strong> (LC 295) is the canonical two-heap problem. A <strong>max heap</strong> holds the smaller half; a <strong>min heap</strong> holds the larger half. Maintain balance: <code>|max_heap| == |min_heap|</code> or <code>|max_heap| == |min_heap| + 1</code>.</p>
+<pre><code class="language-python">class MedianFinder:
+    def __init__(self):
+        self.lo = []  # max heap (negate values)
+        self.hi = []  # min heap
+
+    def addNum(self, num: int) -&gt; None:
+        heapq.heappush(self.lo, -num)
+        heapq.heappush(self.hi, -heapq.heappop(self.lo))
+        if len(self.hi) &gt; len(self.lo):
+            heapq.heappush(self.lo, -heapq.heappop(self.hi))
+
+    def findMedian(self) -&gt; float:
+        if len(self.lo) &gt; len(self.hi):
+            return -self.lo[0]
+        return (-self.lo[0] + self.hi[0]) / 2
+</code></pre>
+<p><strong>Pattern recognition</strong>: Two heaps work when you need the middle element(s) of a dynamic stream. The max of the lower half and min of the upper half give immediate median access.</p>
+<h3 id="design-twitter-merges-k-sorted-feeds">Design Twitter merges K sorted feeds</h3>
+<p><strong>Design Twitter</strong> (LC 355) combines HashMap (user → tweets, user → followees) with <strong>merge K sorted lists</strong> for feed generation. Each user's tweets form a linked list sorted by timestamp. To get feed: use a heap to merge the 10 most recent across all followees.</p>
+<hr>
+<h2 id="part-viii-interval-and-range-query-designs">Part VIII: Interval and range query designs</h2>
+<h3 id="segment-trees-enable-range-queries-with-updates">Segment trees enable range queries with updates</h3>
+<p><strong>Range Sum Query - Mutable</strong> (LC 307) requires O(log n) point updates and O(log n) range sums. Segment trees divide the array into segments, with each node storing the aggregate (sum) of its range.</p>
+<pre><code class="language-python">class SegmentTree:
+    def __init__(self, nums):
+        self.n = len(nums)
+        self.tree = [0] * (2 * self.n)
+        # Build: leaves are tree[n:2n]
+        for i in range(self.n):
+            self.tree[self.n + i] = nums[i]
+        for i in range(self.n - 1, 0, -1):
+            self.tree[i] = self.tree[2*i] + self.tree[2*i + 1]
+
+    def update(self, idx, val):
+        idx += self.n
+        self.tree[idx] = val
+        while idx &gt; 1:
+            idx //= 2
+            self.tree[idx] = self.tree[2*idx] + self.tree[2*idx + 1]
+
+    def query(self, left, right):  # [left, right)
+        left += self.n
+        right += self.n
+        result = 0
+        while left &lt; right:
+            if left % 2 == 1:
+                result += self.tree[left]
+                left += 1
+            if right % 2 == 1:
+                right -= 1
+                result += self.tree[right]
+            left //= 2
+            right //= 2
+        return result
+</code></pre>
+<p><strong>Lazy propagation</strong> (needed for range updates) defers updates to children until necessary. Essential for <strong>Range Update Queries</strong> and <strong>My Calendar III</strong> (LC 732).</p>
+<h3 id="treemap-handles-interval-overlap-detection">TreeMap handles interval overlap detection</h3>
+<p><strong>My Calendar I/II/III</strong> (LC 729, 731, 732) use TreeMap for interval bookings. For overlap detection: an interval [s, e) overlaps [s', e') iff <code>s &lt; e'</code> and <code>s' &lt; e</code>. TreeMap's <code>floorKey</code>/<code>ceilingKey</code> find neighbors in O(log n).</p>
+<p>For <strong>My Calendar III</strong> (max concurrent bookings), use <strong>boundary counting</strong>: +1 at each start, -1 at each end. The maximum running prefix sum equals max overlapping intervals.</p>
+<hr>
+<h2 id="part-ix-complete-problem-index">Part IX: Complete problem index</h2>
+<h3 id="leetcode-cache-and-hash-designs">LeetCode cache and hash designs</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>LC#</th>
+<th>Difficulty</th>
+<th>URL</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Design HashSet</td>
+<td>705</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/design-hashset/</td>
+</tr>
+<tr>
+<td>Design HashMap</td>
+<td>706</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/design-hashmap/</td>
+</tr>
+<tr>
+<td>LRU Cache</td>
+<td>146</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/lru-cache/</td>
+</tr>
+<tr>
+<td>Insert Delete GetRandom O(1)</td>
+<td>380</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/insert-delete-getrandom-o1/</td>
+</tr>
+<tr>
+<td>Insert Delete GetRandom O(1) - Duplicates</td>
+<td>381</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/insert-delete-getrandom-o1-duplicates-allowed/</td>
+</tr>
+<tr>
+<td>LFU Cache</td>
+<td>460</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/lfu-cache/</td>
+</tr>
+<tr>
+<td>All O(1) Data Structure</td>
+<td>432</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/all-oone-data-structure/</td>
+</tr>
+<tr>
+<td>Max Frequency Stack</td>
+<td>895</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/maximum-frequency-stack/</td>
+</tr>
+<tr>
+<td>First Unique Number</td>
+<td>1429</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/first-unique-number/</td>
+</tr>
+<tr>
+<td>Design Phone Directory</td>
+<td>379</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/design-phone-directory/</td>
+</tr>
+<tr>
+<td>Encode and Decode TinyURL</td>
+<td>535</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/encode-and-decode-tinyurl/</td>
+</tr>
+<tr>
+<td>Design Bitset</td>
+<td>2166</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/design-bitset/</td>
+</tr>
+</tbody>
+</table>
+<h3 id="leetcode-stack-and-queue-designs">LeetCode stack and queue designs</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>LC#</th>
+<th>Difficulty</th>
+<th>URL</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Min Stack</td>
+<td>155</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/min-stack/</td>
+</tr>
+<tr>
+<td>Implement Stack using Queues</td>
+<td>225</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/implement-stack-using-queues/</td>
+</tr>
+<tr>
+<td>Implement Queue using Stacks</td>
+<td>232</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/implement-queue-using-stacks/</td>
+</tr>
+<tr>
+<td>Design Circular Queue</td>
+<td>622</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/design-circular-queue/</td>
+</tr>
+<tr>
+<td>Design Circular Deque</td>
+<td>641</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/design-circular-deque/</td>
+</tr>
+<tr>
+<td>Max Stack</td>
+<td>716</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/max-stack/</td>
+</tr>
+<tr>
+<td>Design Stack With Increment</td>
+<td>1381</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/design-a-stack-with-increment-operation/</td>
+</tr>
+<tr>
+<td>Design Front Middle Back Queue</td>
+<td>1670</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/design-front-middle-back-queue/</td>
+</tr>
+</tbody>
+</table>
+<h3 id="leetcode-linked-list-and-trie-designs">LeetCode linked list and trie designs</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>LC#</th>
+<th>Difficulty</th>
+<th>URL</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Design Linked List</td>
+<td>707</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/design-linked-list/</td>
+</tr>
+<tr>
+<td>Flatten Multilevel DLL</td>
+<td>430</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/flatten-a-multilevel-doubly-linked-list/</td>
+</tr>
+<tr>
+<td>Copy List with Random Pointer</td>
+<td>138</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/copy-list-with-random-pointer/</td>
+</tr>
+<tr>
+<td>Design Browser History</td>
+<td>1472</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/design-browser-history/</td>
+</tr>
+<tr>
+<td>Design Skiplist</td>
+<td>1206</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/design-skiplist/</td>
+</tr>
+<tr>
+<td>Implement Trie</td>
+<td>208</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/implement-trie-prefix-tree/</td>
+</tr>
+<tr>
+<td>Add and Search Words</td>
+<td>211</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/design-add-and-search-words-data-structure/</td>
+</tr>
+<tr>
+<td>Map Sum Pairs</td>
+<td>677</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/map-sum-pairs/</td>
+</tr>
+<tr>
+<td>Replace Words</td>
+<td>648</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/replace-words/</td>
+</tr>
+<tr>
+<td>Implement Magic Dictionary</td>
+<td>676</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/implement-magic-dictionary/</td>
+</tr>
+<tr>
+<td>Stream of Characters</td>
+<td>1032</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/stream-of-characters/</td>
+</tr>
+<tr>
+<td>Palindrome Pairs</td>
+<td>336</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/palindrome-pairs/</td>
+</tr>
+<tr>
+<td>Design Search Autocomplete</td>
+<td>642</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/design-search-autocomplete-system/</td>
+</tr>
+<tr>
+<td>Design File System</td>
+<td>1166</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/design-file-system/</td>
+</tr>
+<tr>
+<td>Design In-Memory File System</td>
+<td>588</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/design-in-memory-file-system/</td>
+</tr>
+<tr>
+<td>Serialize/Deserialize Binary Tree</td>
+<td>297</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/serialize-and-deserialize-binary-tree/</td>
+</tr>
+<tr>
+<td>Design Expression Tree</td>
+<td>1628</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/design-an-expression-tree-with-evaluate-function/</td>
+</tr>
+</tbody>
+</table>
+<h3 id="leetcode-iterator-and-time-based-designs">LeetCode iterator and time-based designs</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>LC#</th>
+<th>Difficulty</th>
+<th>URL</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Peeking Iterator</td>
+<td>284</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/peeking-iterator/</td>
+</tr>
+<tr>
+<td>BST Iterator</td>
+<td>173</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/binary-search-tree-iterator/</td>
+</tr>
+<tr>
+<td>Flatten Nested List Iterator</td>
+<td>341</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/flatten-nested-list-iterator/</td>
+</tr>
+<tr>
+<td>Zigzag Iterator</td>
+<td>281</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/zigzag-iterator/</td>
+</tr>
+<tr>
+<td>Compressed String Iterator</td>
+<td>604</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/design-compressed-string-iterator/</td>
+</tr>
+<tr>
+<td>Time Based Key-Value Store</td>
+<td>981</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/time-based-key-value-store/</td>
+</tr>
+<tr>
+<td>Snapshot Array</td>
+<td>1146</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/snapshot-array/</td>
+</tr>
+<tr>
+<td>Logger Rate Limiter</td>
+<td>359</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/logger-rate-limiter/</td>
+</tr>
+<tr>
+<td>Design Hit Counter</td>
+<td>362</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/design-hit-counter/</td>
+</tr>
+<tr>
+<td>Design Underground System</td>
+<td>1396</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/design-underground-system/</td>
+</tr>
+<tr>
+<td>Design a Leaderboard</td>
+<td>1244</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/design-a-leaderboard/</td>
+</tr>
+<tr>
+<td>Stock Price Fluctuation</td>
+<td>2034</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/stock-price-fluctuation/</td>
+</tr>
+<tr>
+<td>Design Number Container System</td>
+<td>2349</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/design-a-number-container-system/</td>
+</tr>
+</tbody>
+</table>
+<h3 id="leetcode-streaming-and-interval-designs">LeetCode streaming and interval designs</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>LC#</th>
+<th>Difficulty</th>
+<th>URL</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Moving Average from Data Stream</td>
+<td>346</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/moving-average-from-data-stream/</td>
+</tr>
+<tr>
+<td>Kth Largest in Stream</td>
+<td>703</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/kth-largest-element-in-a-stream/</td>
+</tr>
+<tr>
+<td>Find Median from Data Stream</td>
+<td>295</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/find-median-from-data-stream/</td>
+</tr>
+<tr>
+<td>Data Stream as Disjoint Intervals</td>
+<td>352</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/data-stream-as-disjoint-intervals/</td>
+</tr>
+<tr>
+<td>Design Twitter</td>
+<td>355</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/design-twitter/</td>
+</tr>
+<tr>
+<td>Online Stock Span</td>
+<td>901</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/online-stock-span/</td>
+</tr>
+<tr>
+<td>Range Sum Query - Mutable</td>
+<td>307</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/range-sum-query-mutable/</td>
+</tr>
+<tr>
+<td>Range Sum Query 2D - Mutable</td>
+<td>308</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/range-sum-query-2d-mutable/</td>
+</tr>
+<tr>
+<td>My Calendar I</td>
+<td>729</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/my-calendar-i/</td>
+</tr>
+<tr>
+<td>My Calendar II</td>
+<td>731</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/my-calendar-ii/</td>
+</tr>
+<tr>
+<td>My Calendar III</td>
+<td>732</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/my-calendar-iii/</td>
+</tr>
+<tr>
+<td>Range Module</td>
+<td>715</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/range-module/</td>
+</tr>
+<tr>
+<td>Exam Room</td>
+<td>855</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/exam-room/</td>
+</tr>
+<tr>
+<td>Count of Range Sum</td>
+<td>327</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/count-of-range-sum/</td>
+</tr>
+</tbody>
+</table>
+<h3 id="leetcode-advanced-designs">LeetCode advanced designs</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>LC#</th>
+<th>Difficulty</th>
+<th>URL</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Design Parking System</td>
+<td>1603</td>
+<td>Easy</td>
+<td>https://leetcode.com/problems/design-parking-system/</td>
+</tr>
+<tr>
+<td>Design Authentication Manager</td>
+<td>1797</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/design-authentication-manager/</td>
+</tr>
+<tr>
+<td>Design ATM Machine</td>
+<td>2241</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/design-an-atm-machine/</td>
+</tr>
+<tr>
+<td>Design Food Rating System</td>
+<td>2353</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/design-a-food-rating-system/</td>
+</tr>
+<tr>
+<td>Design SQL</td>
+<td>2408</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/design-sql/</td>
+</tr>
+<tr>
+<td>Design Text Editor</td>
+<td>2296</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/design-a-text-editor/</td>
+</tr>
+<tr>
+<td>Design Graph Shortest Path</td>
+<td>2642</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/design-graph-with-shortest-path-calculator/</td>
+</tr>
+<tr>
+<td>Design Movie Rental System</td>
+<td>1912</td>
+<td>Hard</td>
+<td>https://leetcode.com/problems/design-movie-rental-system/</td>
+</tr>
+<tr>
+<td>Design Bounded Blocking Queue</td>
+<td>1188</td>
+<td>Medium</td>
+<td>https://leetcode.com/problems/design-bounded-blocking-queue/</td>
+</tr>
+</tbody>
+</table>
+<h3 id="cses-range-query-problems">CSES range query problems</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>URL</th>
+<th>Data Structure</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Static Range Sum Queries</td>
+<td>https://cses.fi/problemset/task/1646</td>
+<td>Prefix Sums</td>
+</tr>
+<tr>
+<td>Static Range Minimum Queries</td>
+<td>https://cses.fi/problemset/task/1647</td>
+<td>Sparse Table</td>
+</tr>
+<tr>
+<td>Dynamic Range Sum Queries</td>
+<td>https://cses.fi/problemset/task/1648</td>
+<td>Segment Tree / BIT</td>
+</tr>
+<tr>
+<td>Dynamic Range Minimum Queries</td>
+<td>https://cses.fi/problemset/task/1649</td>
+<td>Segment Tree</td>
+</tr>
+<tr>
+<td>Range Xor Queries</td>
+<td>https://cses.fi/problemset/task/1650</td>
+<td>Segment Tree</td>
+</tr>
+<tr>
+<td>Range Update Queries</td>
+<td>https://cses.fi/problemset/task/1651</td>
+<td>Lazy Segment Tree</td>
+</tr>
+<tr>
+<td>Forest Queries</td>
+<td>https://cses.fi/problemset/task/1652</td>
+<td>2D Prefix Sums</td>
+</tr>
+<tr>
+<td>Hotel Queries</td>
+<td>https://cses.fi/problemset/task/1143</td>
+<td>Segment Tree</td>
+</tr>
+<tr>
+<td>List Removals</td>
+<td>https://cses.fi/problemset/task/1749</td>
+<td>Segment Tree</td>
+</tr>
+<tr>
+<td>Salary Queries</td>
+<td>https://cses.fi/problemset/task/1144</td>
+<td>Segment Tree + Compression</td>
+</tr>
+<tr>
+<td>Subarray Sum Queries</td>
+<td>https://cses.fi/problemset/task/1190</td>
+<td>Complex Segment Tree</td>
+</tr>
+<tr>
+<td>Range Updates and Sums</td>
+<td>https://cses.fi/problemset/task/1735</td>
+<td>Lazy Propagation</td>
+</tr>
+<tr>
+<td>Polynomial Queries</td>
+<td>https://cses.fi/problemset/task/1736</td>
+<td>Lazy Propagation</td>
+</tr>
+<tr>
+<td>Range Queries and Copies</td>
+<td>https://cses.fi/problemset/task/1737</td>
+<td>Persistent Segment Tree</td>
+</tr>
+<tr>
+<td>Distinct Values Queries</td>
+<td>https://cses.fi/problemset/task/1734</td>
+<td>Mo's Algorithm</td>
+</tr>
+<tr>
+<td>Forest Queries II</td>
+<td>https://cses.fi/problemset/task/1739</td>
+<td>2D Fenwick Tree</td>
+</tr>
+</tbody>
+</table>
+<h3 id="cses-dsu-and-advanced-problems">CSES DSU and advanced problems</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>URL</th>
+<th>Data Structure</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Building Roads</td>
+<td>https://cses.fi/problemset/task/1666</td>
+<td>Union-Find</td>
+</tr>
+<tr>
+<td>Road Reparation</td>
+<td>https://cses.fi/problemset/task/1675</td>
+<td>DSU + Kruskal</td>
+</tr>
+<tr>
+<td>Road Construction</td>
+<td>https://cses.fi/problemset/task/1676</td>
+<td>DSU</td>
+</tr>
+<tr>
+<td>New Roads Queries</td>
+<td>https://cses.fi/problemset/task/2101</td>
+<td>Persistent DSU</td>
+</tr>
+<tr>
+<td>Cut and Paste</td>
+<td>https://cses.fi/problemset/task/2072</td>
+<td>Treap</td>
+</tr>
+<tr>
+<td>Substring Reversals</td>
+<td>https://cses.fi/problemset/task/2073</td>
+<td>Treap + Lazy</td>
+</tr>
+<tr>
+<td>Reversals and Sums</td>
+<td>https://cses.fi/problemset/task/2074</td>
+<td>Treap</td>
+</tr>
+</tbody>
+</table>
+<h3 id="codeforces-segment-tree-problems">Codeforces segment tree problems</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Rating</th>
+<th>URL</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Xenia and Bit Operations</td>
+<td>1400</td>
+<td>https://codeforces.com/contest/339/problem/D</td>
+</tr>
+<tr>
+<td>Copying Data</td>
+<td>1500</td>
+<td>https://codeforces.com/contest/292/problem/E</td>
+</tr>
+<tr>
+<td>Sereja and Brackets</td>
+<td>2000</td>
+<td>https://codeforces.com/contest/380/problem/C</td>
+</tr>
+<tr>
+<td>Propagating tree</td>
+<td>2000</td>
+<td>https://codeforces.com/contest/383/problem/C</td>
+</tr>
+<tr>
+<td>Water Tree</td>
+<td>2100</td>
+<td>https://codeforces.com/contest/343/problem/D</td>
+</tr>
+<tr>
+<td>Circular RMQ</td>
+<td>2200</td>
+<td>https://codeforces.com/contest/52/problem/C</td>
+</tr>
+<tr>
+<td>A Simple Task</td>
+<td>2300</td>
+<td>https://codeforces.com/contest/558/problem/E</td>
+</tr>
+<tr>
+<td>The Child and Sequence</td>
+<td>2300</td>
+<td>https://codeforces.com/contest/438/problem/D</td>
+</tr>
+<tr>
+<td>DZY Loves Fibonacci Numbers</td>
+<td>2400</td>
+<td>https://codeforces.com/contest/446/problem/C</td>
+</tr>
+</tbody>
+</table>
+<h3 id="codeforces-dsu-and-mos-algorithm-problems">Codeforces DSU and Mo's algorithm problems</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Rating</th>
+<th>URL</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ice Skating</td>
+<td>1200</td>
+<td>https://codeforces.com/contest/217/problem/A</td>
+</tr>
+<tr>
+<td>Learning Languages</td>
+<td>1400</td>
+<td>https://codeforces.com/contest/277/problem/A</td>
+</tr>
+<tr>
+<td>Multiset</td>
+<td>1900</td>
+<td>https://codeforces.com/contest/1354/problem/D</td>
+</tr>
+<tr>
+<td>Restructuring Company</td>
+<td>1900</td>
+<td>https://codeforces.com/contest/566/problem/D</td>
+</tr>
+<tr>
+<td>Little Elephant and Array</td>
+<td>2100</td>
+<td>https://codeforces.com/contest/220/problem/B</td>
+</tr>
+<tr>
+<td>Powerful array</td>
+<td>2200</td>
+<td>https://codeforces.com/contest/86/problem/D</td>
+</tr>
+<tr>
+<td>XOR and Favorite Number</td>
+<td>2300</td>
+<td>https://codeforces.com/contest/617/problem/E</td>
+</tr>
+<tr>
+<td>Tree and Queries</td>
+<td>2400</td>
+<td>https://codeforces.com/contest/375/problem/D</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="conclusion-building-lasting-design-intuition">Conclusion: Building lasting design intuition</h2>
+<p>The patterns in this guide reduce to a small set of fundamental insights. <strong>HashMap + DLL</strong> solves O(1) access with O(1) reordering. <strong>HashMap + Array</strong> solves O(1) access with O(1) random selection. <strong>Two heaps</strong> solve running median. <strong>Segment trees</strong> solve range queries with updates. <strong>Tries</strong> solve prefix operations.</p>
+<p>When approaching a new design problem, identify the time complexity requirements for each operation. O(1) for everything suggests HashMap-based combinations. O(log n) suggests trees or binary search structures. Range operations with updates point to segment trees. Prefix matching means tries.</p>
+<p>The skill gap between recognizing patterns and implementing them correctly comes from practice. Work through problems in order of difficulty within each category. Start with LRU Cache, Min Stack, and Implement Trie—these three problems teach the foundational patterns that appear throughout advanced designs. Then progress to LFU Cache, Insert Delete GetRandom, and the Calendar series to see how patterns combine and extend.</p>
+<p>Design problems reward both pattern recognition and clean implementation. Master the templates, understand the WHY behind each data structure choice, and you'll solve any design problem that appears in interviews or competitions.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="lists/14-the-complete-guide-to-data-structure-design-problems.html">Mark as read</button></div>
+<nav class="band pn"><a href="13-the-complete-guide-to-number-theory-for-competitive-programming.html"><span>Previous</span>13. The Complete Guide to Number Theory for Competitive Programming</a><a href="leetcode-pattern-practice-checklist.html"><span>Next</span>LeetCode Pattern Practice Checklist</a></nav>
+<script src="../lib.js"></script>
+</body></html>

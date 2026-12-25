@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tries (Prefix Trees) — Complete Interview Guide</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Tries</p><h1>Tries (Prefix Trees) — Complete Interview Guide</h1></header>
+<main class="band doc"><p>Eleventh guide in the DSA series (trees, linked lists, DP, graphs, arrays/sliding-window, binary search, heaps, backtracking, stacks, hashing, <strong>tries</strong>). C++ throughout, ASCII diagrams, per-problem Core Insight / commented code / trace / complexity.</p>
+<h2 id="contents">Contents</h2>
+<ol>
+<li><strong>Part 1 — Foundations</strong> — what a trie is (paths spell words, prefixes shared), the node (<code>children</code> + <code>isEnd</code>), the three O(L) operations, trie-vs-hash-set (the prefix queries a set can't do), array-vs-map children, and the <strong>binary trie</strong> for XOR.</li>
+<li><strong>Part 2 — Core Techniques</strong> — node + insert/search/startsWith templates, DFS over a trie (collect/count/lexicographic), payloads at nodes (trie-as-map), wildcard matching, deletion with pruning, and the binary-trie template. <strong>The engine room.</strong></li>
+<li><strong>Part 3 — Easy</strong> (6 problems) — Implement Trie I &amp; II, Longest Common Prefix, Map Sum Pairs, Replace Words, Longest Word in Dictionary.</li>
+<li><strong>Part 4 — Medium</strong> (7 problems) — Add and Search Words (wildcard), <strong>Word Search II</strong> (trie + grid backtracking), Search Suggestions System, Maximum XOR of Two Numbers (binary trie), Max XOR with element ≤ m, Stream of Characters, Short Encoding of Words.</li>
+<li><strong>Part 5 — Hard &amp; Advanced</strong> — Concatenated Words (trie + DP), Palindrome Pairs, Word Squares, Count Pairs With XOR in a Range (binary-trie counting), and a survey of compressed tries / radix trees, ternary search trees, and Aho-Corasick.</li>
+<li><strong>Part 6 — Interview Strategy &amp; Quick Reference</strong> — 5-minute decision framework, phrasing→pattern flowchart, copy-paste templates (core, DFS, wildcard, binary trie), array-vs-map decision, complexity table, the seven bugs, communication scripts, phased study plan, and a closing note on the now-complete core series.</li>
+</ol>
+<h2 id="the-thesis">The thesis</h2>
+<p>A trie stores strings by <strong>shared prefix</strong>, so any prefix operation costs <strong>O(length) regardless of dictionary size</strong> — the one thing a hash set can't do. Build once, query many; mark word-ends with <code>isEnd</code>; DFS for autocomplete; <strong>reverse the words</strong> for suffix questions; store bits <strong>MSB-first</strong> for XOR. Reach for it on prefixes, dictionaries, board-word-search, and XOR — and reach for a hash set when it's only exact membership.</p>
+<h2 id="suggested-order">Suggested order</h2>
+<p>Read Parts 1–2 first (Part 2 is the engine room). Grind Parts 3→4→5; Word Search II in Part 4 and the binary trie are the highest-value mediums. Keep Part 6 open during practice. The phased plan in §6.8 lays out ~8 days to make it automatic.</p>
+<ol start="7">
+<li><strong>Part 7 — Recognition Training + CSES/Codeforces Ladder</strong> — signals &amp; anti-signals, a disguised-problem gallery with reveals, and a three-tier CSES/CF problem ladder (templates → disguises → expert composition) for training pattern recognition on problems that don't announce the pattern.</li>
+</ol></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/tries-guide/readme.html">Mark as read</button></div>
+<nav class="band pn"><a href="part7.html"><span>Previous</span>Tries — Part 7: Recognition Training + CSES/CF Ladder</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

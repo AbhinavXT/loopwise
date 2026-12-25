@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tree Mastery Guide (Adjacency List) — Part 6: Interview Strategy &amp; Quick Reference</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Adjacency list</p><h1>Tree Mastery Guide (Adjacency List) — Part 6: Interview Strategy &amp; Quick Reference</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/adjacency_list/part-06"</p>
+<hr>
+<h1 id="tree-mastery-guide-adjacency-list-part-6-interview-strategy-quick-reference">Tree Mastery Guide (Adjacency List) — Part 6: Interview Strategy &amp; Quick Reference</h1>
+<h2 id="introduction-putting-it-all-together">Introduction: Putting It All Together</h2>
+<p>You've learned the techniques. Now the challenge is recognizing <strong>when</strong> to use them and <strong>how</strong> to communicate your approach clearly. This final part provides frameworks for problem-solving, pattern recognition, and interview success.</p>
+<hr>
+<h2 id="chapter-1-the-problem-solving-framework">Chapter 1: The Problem-Solving Framework</h2>
+<h3 id="step-1-understand-the-problem-2-3-minutes">Step 1: Understand the Problem (2-3 minutes)</h3>
+<p>Before touching code, make sure you understand:</p>
+<p><strong>Ask yourself these questions:</strong></p>
+<ol>
+<li>What is the input format? (edges, parent array, weighted?)</li>
+<li>What exactly is being asked? (single value, per-node answer, path property?)</li>
+<li>What are the constraints? (n ≤ 1000 allows O(n²), n ≤ 200,000 needs O(n log n) or better)</li>
+<li>Are there any special conditions? (rooted vs unrooted, binary vs general tree?)</li>
+</ol>
+<p><strong>Draw a small example:</strong></p>
+<pre><code>Always draw a tree with 5-7 nodes. Trace through the problem by hand.
+This often reveals the pattern!
+
+Example tree for testing:
+       1
+      /|\
+     2 3 4
+    /|
+   5 6
+</code></pre>
+<h3 id="step-2-identify-the-pattern-2-3-minutes">Step 2: Identify the Pattern (2-3 minutes)</h3>
+<p>Use this checklist to identify which technique applies:</p>
+<p><strong>Information Flow Patterns:</strong>
+| What you need | Pattern | Example Problem |
+|---------------|---------|-----------------|
+| Info from descendants | Bottom-up DFS | Subtree size, subtree sum |
+| Info from ancestors | Top-down DFS | Depth, path from root |
+| Both directions | Two-pass DFS | Tree distances |
+| Answer for all roots | Rerooting DP | Sum of distances |</p>
+<p><strong>Query Type Patterns:</strong>
+| Query type | Technique | Time per query |
+|------------|-----------|----------------|
+| k-th ancestor | Binary lifting | O(log k) |
+| LCA of two nodes | Binary lifting | O(log n) |
+| Distance between nodes | LCA + depth formula | O(log n) |
+| Subtree aggregate | Euler tour + range DS | O(log n) |
+| Path aggregate | HLD or Euler tour | O(log² n) |</p>
+<p><strong>Problem Type Patterns:</strong>
+| Problem description | Likely technique |
+|---------------------|------------------|
+| "For each node, compute X" | Rerooting or simple DFS |
+| "Select nodes with constraint" | Tree DP with states |
+| "Count paths with property X" | Centroid decomposition |
+| "Merge information from subtrees" | Small-to-large |
+| "Update and query" | Euler tour + segment tree |</p>
+<h3 id="step-3-design-the-solution-3-5-minutes">Step 3: Design the Solution (3-5 minutes)</h3>
+<p>Once you identify the pattern, outline your approach:</p>
+<ol>
+<li><strong>Data structures needed</strong>: adj list, arrays for computed values, maybe segment tree</li>
+<li><strong>DFS structure</strong>: What to compute during traversal, what order (pre/post)</li>
+<li><strong>Key recurrence</strong>: Write out the formula (e.g., <code>dp[u][0] = sum of max(dp[v][0], dp[v][1])</code>)</li>
+<li><strong>Edge cases</strong>: Empty tree, single node, linear chain</li>
+</ol>
+<p><strong>Communicate clearly:</strong></p>
+<pre><code>&quot;I'll use a two-pass DFS approach. First pass computes subtree information 
+bottom-up. Second pass propagates the answer top-down. Let me trace through 
+this small example to verify...&quot;
+</code></pre>
+<h3 id="step-4-implement-10-15-minutes">Step 4: Implement (10-15 minutes)</h3>
+<p><strong>Start with the template:</strong></p>
+<pre><code class="language-cpp">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+const int MAXN = 200005;
+vector&lt;int&gt; adj[MAXN];
+// Add problem-specific arrays here
+
+void dfs(int u, int p) {
+    // Your logic here
+    for (int v : adj[u]) {
+        if (v != p) {
+            dfs(v, u);
+        }
+    }
+}
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    int n;
+    cin &gt;&gt; n;
+
+    for (int i = 0; i &lt; n - 1; i++) {
+        int a, b;
+        cin &gt;&gt; a &gt;&gt; b;
+        adj[a].push_back(b);
+        adj[b].push_back(a);
+    }
+
+    dfs(1, 0);
+
+    // Output
+
+    return 0;
+}
+</code></pre>
+<h3 id="step-5-verify-2-3-minutes">Step 5: Verify (2-3 minutes)</h3>
+<ol>
+<li><strong>Trace through your example</strong> by hand</li>
+<li><strong>Check edge cases</strong>: n=1, linear chain</li>
+<li><strong>Verify complexity</strong> meets constraints</li>
+</ol>
+<hr>
+<h2 id="chapter-2-pattern-recognition-cheat-sheet">Chapter 2: Pattern Recognition Cheat Sheet</h2>
+<h3 id="signal-words-and-their-patterns">Signal Words and Their Patterns</h3>
+<table>
+<thead>
+<tr>
+<th>When you see...</th>
+<th>Think about...</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"subtree"</td>
+<td>DFS with postorder computation</td>
+</tr>
+<tr>
+<td>"path from root"</td>
+<td>DFS with preorder or prefix sums</td>
+</tr>
+<tr>
+<td>"path between two nodes"</td>
+<td>LCA</td>
+</tr>
+<tr>
+<td>"for each node"</td>
+<td>Rerooting DP</td>
+</tr>
+<tr>
+<td>"maximum/minimum spanning"</td>
+<td>Tree DP with states</td>
+</tr>
+<tr>
+<td>"no two adjacent"</td>
+<td>Tree DP (take/skip)</td>
+</tr>
+<tr>
+<td>"k-th ancestor"</td>
+<td>Binary lifting</td>
+</tr>
+<tr>
+<td>"distance queries"</td>
+<td>Binary lifting + LCA</td>
+</tr>
+<tr>
+<td>"count paths of length k"</td>
+<td>Centroid decomposition</td>
+</tr>
+<tr>
+<td>"distinct values in subtree"</td>
+<td>Small-to-large merging</td>
+</tr>
+<tr>
+<td>"update node, query subtree"</td>
+<td>Euler tour + segment tree</td>
+</tr>
+</tbody>
+</table>
+<h3 id="quick-reference-complexity-requirements">Quick Reference: Complexity Requirements</h3>
+<table>
+<thead>
+<tr>
+<th>Constraint</th>
+<th>Allowed complexity</th>
+<th>Techniques</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>n ≤ 100</td>
+<td>O(n³)</td>
+<td>Anything</td>
+</tr>
+<tr>
+<td>n ≤ 1,000</td>
+<td>O(n²)</td>
+<td>Brute force, simple DP</td>
+</tr>
+<tr>
+<td>n ≤ 10,000</td>
+<td>O(n² / 64) with bitsets, or O(n√n)</td>
+<td>Careful brute force</td>
+</tr>
+<tr>
+<td>n ≤ 100,000</td>
+<td>O(n log n) or O(n log² n)</td>
+<td>Most tree techniques</td>
+</tr>
+<tr>
+<td>n ≤ 1,000,000</td>
+<td>O(n) or O(n log n)</td>
+<td>Linear techniques</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="chapter-3-common-mistakes-and-how-to-avoid-them">Chapter 3: Common Mistakes and How to Avoid Them</h2>
+<h3 id="mistake-1-forgetting-bidirectional-edges">Mistake 1: Forgetting Bidirectional Edges</h3>
+<p><strong>Wrong:</strong></p>
+<pre><code class="language-cpp">adj[u].push_back(v);
+</code></pre>
+<p><strong>Correct:</strong></p>
+<pre><code class="language-cpp">adj[u].push_back(v);
+adj[v].push_back(u);
+</code></pre>
+<p><strong>Exception</strong>: When input explicitly gives parent array (then edges are already directed).</p>
+<h3 id="mistake-2-array-index-out-of-bounds">Mistake 2: Array Index Out of Bounds</h3>
+<p><strong>Wrong:</strong></p>
+<pre><code class="language-cpp">vector&lt;int&gt; adj[n];  // Problem: n not known at compile time
+</code></pre>
+<p><strong>Correct:</strong></p>
+<pre><code class="language-cpp">vector&lt;vector&lt;int&gt;&gt; adj(n + 1);  // Dynamic sizing
+// OR
+const int MAXN = 200005;
+vector&lt;int&gt; adj[MAXN];  // Fixed max size
+</code></pre>
+<h3 id="mistake-3-integer-overflow">Mistake 3: Integer Overflow</h3>
+<p><strong>Dangerous calculations:</strong></p>
+<ul>
+<li>Sum of all node values (use <code>long long</code>)</li>
+<li>Product of subtree sizes</li>
+<li>Distance sums in large trees</li>
+</ul>
+<p><strong>Safe practice:</strong></p>
+<pre><code class="language-cpp">long long sum = 0;
+for (int i = 1; i &lt;= n; i++) {
+    sum += value[i];  // Automatic promotion to long long
+}
+</code></pre>
+<h3 id="mistake-4-stack-overflow-on-deep-trees">Mistake 4: Stack Overflow on Deep Trees</h3>
+<p><strong>Symptom</strong>: Crash on test cases with linear chains (depth ≈ n)</p>
+<p><strong>Solutions:</strong></p>
+<ol>
+<li>Increase stack size: <code>ulimit -s unlimited</code> (Linux)</li>
+<li>Use iterative DFS with explicit stack</li>
+<li>Randomize tree to avoid adversarial inputs (in some contests)</li>
+</ol>
+<p><strong>Iterative DFS template:</strong></p>
+<pre><code class="language-cpp">void iterativeDFS(int root) {
+    stack&lt;pair&lt;int, int&gt;&gt; stk;  // {node, parent}
+    stk.push({root, -1});
+
+    while (!stk.empty()) {
+        auto [u, p] = stk.top();
+        stk.pop();
+
+        // Process node u
+
+        for (int v : adj[u]) {
+            if (v != p) {
+                stk.push({v, u});
+            }
+        }
+    }
+}
+</code></pre>
+<h3 id="mistake-5-wrong-base-case-in-tree-dp">Mistake 5: Wrong Base Case in Tree DP</h3>
+<p><strong>Common error</strong>: Not handling leaves correctly</p>
+<p><strong>Example</strong>: Computing height</p>
+<pre><code class="language-cpp">// Wrong: assumes children exist
+int height(int u, int p) {
+    int h = 0;
+    for (int v : adj[u]) {
+        if (v != p) {
+            h = max(h, 1 + height(v, u));
+        }
+    }
+    return h;  // Returns 0 for leaves - is this correct?
+}
+</code></pre>
+<p>Always verify: What does your function return for a leaf? Is that the intended behavior?</p>
+<h3 id="mistake-6-confusing-node-values-and-node-indices">Mistake 6: Confusing Node Values and Node Indices</h3>
+<p><strong>Keep track of what each array represents:</strong></p>
+<pre><code class="language-cpp">value[i] = the value stored at node i
+adj[i] = neighbors of node i (these are indices, not values!)
+answer[i] = the answer for node i
+</code></pre>
+<hr>
+<h2 id="chapter-4-interview-communication-tips">Chapter 4: Interview Communication Tips</h2>
+<h3 id="when-explaining-your-approach">When Explaining Your Approach</h3>
+<p><strong>Do say:</strong></p>
+<ul>
+<li>"This is a tree DP problem where I need to track two states..."</li>
+<li>"I'll use a bottom-up DFS to compute X, then a top-down pass for Y..."</li>
+<li>"The key observation is that [specific insight]..."</li>
+<li>"Let me trace through this example to verify my understanding..."</li>
+</ul>
+<p><strong>Don't say:</strong></p>
+<ul>
+<li>"Let me just start coding and figure it out..."</li>
+<li>"I'm not sure but I'll try this..."</li>
+<li>"I've seen this problem before..." (unless you can still explain it clearly)</li>
+</ul>
+<h3 id="when-youre-stuck">When You're Stuck</h3>
+<ol>
+<li><strong>Re-read the problem</strong> — you might have missed something</li>
+<li><strong>Try a simpler version</strong> — what if n was small? What if the tree was a path?</li>
+<li><strong>Work backwards</strong> — what information would make this easy?</li>
+<li><strong>Ask clarifying questions</strong> — interviewers often give hints</li>
+</ol>
+<p><strong>Example dialogue:</strong></p>
+<pre><code>You: &quot;I'm thinking this might be a tree DP problem, but I'm not sure 
+      what states I need. Let me think about what information a node 
+      needs from its children...&quot;
+
+Interviewer: &quot;What if you knew whether each child was selected or not?&quot;
+
+You: &quot;Ah! So I need to track whether each node is selected. If I select 
+      a node, I can't select its children...&quot;
+</code></pre>
+<h3 id="writing-clean-code-during-interviews">Writing Clean Code During Interviews</h3>
+<ol>
+<li><strong>Use meaningful variable names</strong>: <code>subtree_size</code> not <code>sz</code>, <code>current_node</code> not <code>u</code></li>
+<li><strong>Add comments for complex logic</strong>: Explain your thinking</li>
+<li><strong>Structure your code consistently</strong>: Input → Processing → Output</li>
+<li><strong>Test incrementally</strong>: Run on small examples as you go</li>
+</ol>
+<hr>
+<h2 id="chapter-5-complete-problem-solving-example">Chapter 5: Complete Problem-Solving Example</h2>
+<h3 id="problem-tree-diameter">Problem: Tree Diameter</h3>
+<p><strong>Statement</strong>: Find the length of the longest path in a tree.</p>
+<p><strong>Step 1: Understand</strong></p>
+<ul>
+<li>Input: n nodes, n-1 edges</li>
+<li>Output: single integer (maximum path length)</li>
+<li>Constraint: n ≤ 200,000</li>
+</ul>
+<p><strong>Step 2: Identify Pattern</strong></p>
+<ul>
+<li>"Longest path" suggests we need to consider all pairs of nodes</li>
+<li>But that's O(n²), too slow</li>
+<li>Key insight: the longest path passes through some node; at that node, it uses the two longest downward paths</li>
+</ul>
+<p><strong>Step 3: Design</strong></p>
+<pre><code>Approach: DFS that computes height and updates global diameter
+
+For each node u:
+  - Compute heights of all children's subtrees
+  - Path through u = best_height + second_best_height
+  - Update global max if this is better
+  - Return: 1 + best_height (for parent to use)
+</code></pre>
+<p><strong>Step 4: Implement</strong></p>
+<pre><code class="language-cpp">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+const int MAXN = 200005;
+vector&lt;int&gt; adj[MAXN];
+int diameter = 0;
+
+// Returns height of subtree rooted at u
+// Updates global diameter as side effect
+int dfs(int u, int parent) {
+    int best = 0, secondBest = 0;
+
+    for (int v : adj[u]) {
+        if (v != parent) {
+            int childHeight = 1 + dfs(v, u);
+
+            if (childHeight &gt; best) {
+                secondBest = best;
+                best = childHeight;
+            } else if (childHeight &gt; secondBest) {
+                secondBest = childHeight;
+            }
+        }
+    }
+
+    // Path through this node
+    diameter = max(diameter, best + secondBest);
+
+    return best;
+}
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    int n;
+    cin &gt;&gt; n;
+
+    for (int i = 0; i &lt; n - 1; i++) {
+        int a, b;
+        cin &gt;&gt; a &gt;&gt; b;
+        adj[a].push_back(b);
+        adj[b].push_back(a);
+    }
+
+    dfs(1, 0);
+
+    cout &lt;&lt; diameter &lt;&lt; &quot;\n&quot;;
+
+    return 0;
+}
+</code></pre>
+<p><strong>Step 5: Verify</strong></p>
+<pre><code>Example:
+    1
+   / \
+  2   3
+     / \
+    4   5
+
+DFS from 1:
+- dfs(2, 1): leaf, returns 0, diameter unchanged
+- dfs(3, 1):
+  - dfs(4, 3): leaf, returns 0
+  - dfs(5, 3): leaf, returns 0
+  - best = 1, secondBest = 1 (both children contribute height 1)
+  - path through 3 = 1 + 1 = 2, diameter = 2
+  - returns 1
+- At node 1:
+  - childHeight from 2 = 1, childHeight from 3 = 2
+  - best = 2, secondBest = 1
+  - path through 1 = 2 + 1 = 3, diameter = 3
+  - returns 2
+
+Output: 3 ✓ (path: 4-3-1-2 or 5-3-1-2)
+</code></pre>
+<hr>
+<h2 id="chapter-6-practice-roadmap">Chapter 6: Practice Roadmap</h2>
+<h3 id="phase-1-foundations-week-1-2">Phase 1: Foundations (Week 1-2)</h3>
+<p><strong>Goal</strong>: Master basic DFS patterns</p>
+<table>
+<thead>
+<tr>
+<th>Day</th>
+<th>Focus</th>
+<th>Problems</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1-2</td>
+<td>Input parsing, basic DFS</td>
+<td>CSES Subordinates</td>
+</tr>
+<tr>
+<td>3-4</td>
+<td>Subtree computations</td>
+<td>CSES Tree Diameter</td>
+</tr>
+<tr>
+<td>5-7</td>
+<td>Two-pass DFS</td>
+<td>CSES Tree Distances I, II</td>
+</tr>
+</tbody>
+</table>
+<h3 id="phase-2-binary-lifting-lca-week-3-4">Phase 2: Binary Lifting &amp; LCA (Week 3-4)</h3>
+<p><strong>Goal</strong>: Master ancestor queries</p>
+<table>
+<thead>
+<tr>
+<th>Day</th>
+<th>Focus</th>
+<th>Problems</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1-3</td>
+<td>Binary lifting implementation</td>
+<td>CSES Company Queries I</td>
+</tr>
+<tr>
+<td>4-5</td>
+<td>LCA algorithm</td>
+<td>CSES Company Queries II</td>
+</tr>
+<tr>
+<td>6-7</td>
+<td>Distance queries</td>
+<td>CSES Distance Queries</td>
+</tr>
+</tbody>
+</table>
+<h3 id="phase-3-tree-dp-week-5-6">Phase 3: Tree DP (Week 5-6)</h3>
+<p><strong>Goal</strong>: Master state-based DP</p>
+<table>
+<thead>
+<tr>
+<th>Day</th>
+<th>Focus</th>
+<th>Problems</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1-3</td>
+<td>Take/skip DP</td>
+<td>CSES Tree Matching</td>
+</tr>
+<tr>
+<td>4-5</td>
+<td>Multiple states</td>
+<td>House Robber III (LeetCode 337)</td>
+</tr>
+<tr>
+<td>6-7</td>
+<td>Rerooting practice</td>
+<td>Codeforces 219D</td>
+</tr>
+</tbody>
+</table>
+<h3 id="phase-4-advanced-techniques-week-7-8">Phase 4: Advanced Techniques (Week 7-8)</h3>
+<p><strong>Goal</strong>: Learn advanced patterns</p>
+<table>
+<thead>
+<tr>
+<th>Day</th>
+<th>Focus</th>
+<th>Problems</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1-2</td>
+<td>Euler tour</td>
+<td>CSES Subtree Queries</td>
+</tr>
+<tr>
+<td>3-4</td>
+<td>Small-to-large</td>
+<td>CSES Distinct Colors</td>
+</tr>
+<tr>
+<td>5-6</td>
+<td>Centroid basics</td>
+<td>CSES Finding a Centroid</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Centroid decomposition</td>
+<td>CSES Fixed-Length Paths I</td>
+</tr>
+</tbody>
+</table>
+<h3 id="phase-5-contest-practice-ongoing">Phase 5: Contest Practice (Ongoing)</h3>
+<p><strong>Goal</strong>: Apply techniques under time pressure</p>
+<ul>
+<li>Participate in Codeforces/AtCoder rounds</li>
+<li>Upsolve tree problems you couldn't solve</li>
+<li>Review and refine your templates</li>
+</ul>
+<hr>
+<h2 id="chapter-7-templates-quick-reference">Chapter 7: Templates Quick Reference</h2>
+<h3 id="basic-dfs">Basic DFS</h3>
+<pre><code class="language-cpp">void dfs(int u, int p) {
+    for (int v : adj[u]) {
+        if (v != p) dfs(v, u);
+    }
+}
+</code></pre>
+<h3 id="binary-lifting">Binary Lifting</h3>
+<pre><code class="language-cpp">const int LOG = 18;
+int up[MAXN][LOG], depth[MAXN];
+
+void buildLCA(int u, int p) {
+    up[u][0] = p;
+    for (int j = 1; j &lt; LOG; j++)
+        up[u][j] = (up[u][j-1] == -1) ? -1 : up[up[u][j-1]][j-1];
+    for (int v : adj[u]) if (v != p) {
+        depth[v] = depth[u] + 1;
+        buildLCA(v, u);
+    }
+}
+
+int lca(int a, int b) {
+    if (depth[a] &lt; depth[b]) swap(a, b);
+    for (int j = LOG-1; j &gt;= 0; j--)
+        if (depth[a] - (1&lt;&lt;j) &gt;= depth[b]) a = up[a][j];
+    if (a == b) return a;
+    for (int j = LOG-1; j &gt;= 0; j--)
+        if (up[a][j] != up[b][j]) a = up[a][j], b = up[b][j];
+    return up[a][0];
+}
+</code></pre>
+<h3 id="euler-tour">Euler Tour</h3>
+<pre><code class="language-cpp">int tin[MAXN], tout[MAXN], timer = 0;
+
+void euler(int u, int p) {
+    tin[u] = ++timer;
+    for (int v : adj[u]) if (v != p) euler(v, u);
+    tout[u] = timer;
+}
+// Subtree of u = range [tin[u], tout[u]]
+</code></pre>
+<h3 id="centroid-finding">Centroid Finding</h3>
+<pre><code class="language-cpp">int subtree_size[MAXN];
+bool removed[MAXN];
+
+int getSize(int u, int p) {
+    subtree_size[u] = 1;
+    for (int v : adj[u])
+        if (v != p &amp;&amp; !removed[v])
+            subtree_size[u] += getSize(v, u);
+    return subtree_size[u];
+}
+
+int getCentroid(int u, int p, int n) {
+    for (int v : adj[u])
+        if (v != p &amp;&amp; !removed[v] &amp;&amp; subtree_size[v] &gt; n/2)
+            return getCentroid(v, u, n);
+    return u;
+}
+</code></pre>
+<hr>
+<h2 id="summary-the-complete-tree-problem-toolkit">Summary: The Complete Tree Problem Toolkit</h2>
+<h3 id="core-techniques-mastered">Core Techniques Mastered</h3>
+<ol>
+<li><strong>Basic DFS</strong> — foundation of everything</li>
+<li><strong>Bottom-up computation</strong> — subtree information</li>
+<li><strong>Top-down computation</strong> — ancestor information  </li>
+<li><strong>Rerooting DP</strong> — answer for all possible roots</li>
+<li><strong>Tree DP with states</strong> — optimization with constraints</li>
+<li><strong>Binary Lifting</strong> — O(log n) ancestor/LCA queries</li>
+<li><strong>Euler Tour</strong> — convert tree to array for range queries</li>
+<li><strong>Small-to-Large</strong> — efficient subtree merging</li>
+<li><strong>Centroid Decomposition</strong> — divide and conquer on trees</li>
+<li><strong>HLD</strong> — path queries with updates</li>
+</ol>
+<h3 id="problem-solving-mindset">Problem-Solving Mindset</h3>
+<ul>
+<li>Draw small examples and trace by hand</li>
+<li>Identify the information flow (up, down, or both)</li>
+<li>Match problem signals to known patterns</li>
+<li>Communicate clearly and verify your solution</li>
+<li>Practice regularly to build pattern recognition</li>
+</ul>
+<hr>
+<h2 id="final-words">Final Words</h2>
+<p>Tree problems are everywhere in competitive programming and interviews because they test recursive thinking, algorithm design, and implementation skills. With the techniques in this guide, you can solve the vast majority of tree problems you'll encounter.</p>
+<p><strong>Remember</strong>: Pattern recognition comes from practice. The more problems you solve, the faster you'll identify which technique to use. Start with the CSES tree section, move to Codeforces problems, and keep building your skills.</p>
+<p>Good luck, and happy coding!</p>
+<hr>
+<h2 id="complete-problem-index">Complete Problem Index</h2>
+<h3 id="cses-problems-covered">CSES Problems Covered</h3>
+<table>
+<thead>
+<tr>
+<th>Task ID</th>
+<th>Problem Name</th>
+<th>Part</th>
+<th>Key Technique</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1674</td>
+<td>Subordinates</td>
+<td>1</td>
+<td>Subtree size</td>
+</tr>
+<tr>
+<td>1131</td>
+<td>Tree Diameter</td>
+<td>1-2</td>
+<td>Height tracking</td>
+</tr>
+<tr>
+<td>1130</td>
+<td>Tree Matching</td>
+<td>2</td>
+<td>Tree DP</td>
+</tr>
+<tr>
+<td>1132</td>
+<td>Tree Distances I</td>
+<td>3</td>
+<td>Rerooting (max)</td>
+</tr>
+<tr>
+<td>1133</td>
+<td>Tree Distances II</td>
+<td>3</td>
+<td>Rerooting (sum)</td>
+</tr>
+<tr>
+<td>1687</td>
+<td>Company Queries I</td>
+<td>4</td>
+<td>Binary lifting</td>
+</tr>
+<tr>
+<td>1688</td>
+<td>Company Queries II</td>
+<td>4</td>
+<td>LCA</td>
+</tr>
+<tr>
+<td>1135</td>
+<td>Distance Queries</td>
+<td>4</td>
+<td>LCA + distance</td>
+</tr>
+<tr>
+<td>1136</td>
+<td>Counting Paths</td>
+<td>4</td>
+<td>LCA + difference</td>
+</tr>
+<tr>
+<td>1137</td>
+<td>Subtree Queries</td>
+<td>5</td>
+<td>Euler tour</td>
+</tr>
+<tr>
+<td>1138</td>
+<td>Path Queries</td>
+<td>5</td>
+<td>Euler tour</td>
+</tr>
+<tr>
+<td>1139</td>
+<td>Distinct Colors</td>
+<td>5</td>
+<td>Small-to-large</td>
+</tr>
+<tr>
+<td>2079</td>
+<td>Finding a Centroid</td>
+<td>3, 5</td>
+<td>Centroid</td>
+</tr>
+<tr>
+<td>2080</td>
+<td>Fixed-Length Paths I</td>
+<td>5</td>
+<td>Centroid decomp</td>
+</tr>
+</tbody>
+</table>
+<h3 id="codeforces-problems-referenced">Codeforces Problems Referenced</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Rating</th>
+<th>Key Technique</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>115A Party</td>
+<td>900</td>
+<td>Basic tree depth</td>
+</tr>
+<tr>
+<td>580C Kefa and Park</td>
+<td>1500</td>
+<td>DFS with constraints</td>
+</tr>
+<tr>
+<td>219D Choosing Capital</td>
+<td>1700</td>
+<td>Rerooting</td>
+</tr>
+<tr>
+<td>161D Distance in Tree</td>
+<td>1800</td>
+<td>Path counting</td>
+</tr>
+<tr>
+<td>519E A and B and Lecture Rooms</td>
+<td>1800</td>
+<td>LCA applications</td>
+</tr>
+<tr>
+<td>191C Fools and Roads</td>
+<td>2000</td>
+<td>LCA + edge counting</td>
+</tr>
+<tr>
+<td>600E Lomsat gelral</td>
+<td>2100</td>
+<td>DSU on tree</td>
+</tr>
+<tr>
+<td>342E Xenia and Tree</td>
+<td>2100</td>
+<td>Centroid decomposition</td>
+</tr>
+<tr>
+<td>343D Water Tree</td>
+<td>2100</td>
+<td>Euler tour + segment tree</td>
+</tr>
+</tbody>
+</table></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/adjacency_list/part6.html">Mark as read</button></div>
+<nav class="band pn"><a href="part5.html"><span>Previous</span>Tree Mastery Guide (Adjacency List) — Part 5: Hard Problems &amp; Advanced Techniques</a><a href="part7.html"><span>Next</span>Adjacency List &amp; Trees-as-Graphs — Part 7: Recognition Training + CSES/CF Ladder</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

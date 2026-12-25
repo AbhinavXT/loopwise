@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>5. Consistent Hashing</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design notes / Volume 1</p><h1>5. Consistent Hashing</h1></header>
+<main class="band doc"><h2 id="introduction">Introduction</h2>
+<p>This chapter explores consistent hashing, a technique essential for achieving horizontal scaling by efficiently distributing requests and data across servers. It minimizes data redistribution when servers are added or removed and ensures an even distribution of data to mitigate issues like server hotspots.</p>
+<h2 id="the-rehashing-problem">The Rehashing Problem</h2>
+<h3 id="explanation">Explanation</h3>
+<p>In traditional hashing methods, such as <code>serverIndex = hash(key) % N</code>, data redistribution becomes problematic when the number of servers changes. For example:</p>
+<ul>
+<li>Removing a server causes most keys to be reassigned, leading to cache misses.</li>
+<li>Adding a server results in unnecessary key redistributions.</li>
+</ul>
+<p><img loading="lazy" src="../../img/system-design-notes/05. Consistent Hashing/images/server-hashing.webp"  alt="Server hashing" width="450"></p>
+<ul>
+<li>This approach works well when the size of the server pool is fixed. However, problems arise when new servers are added, or existing servers are removed.</li>
+</ul>
+<p><img loading="lazy" src="../../img/system-design-notes/05. Consistent Hashing/images/server-hashing-miss.webp"  alt="Server hashing Miss" width="450"></p>
+<h3 id="key-issue">Key Issue</h3>
+<p>Redistribution of most keys when server count changes causes inefficiency and overload.</p>
+<h2 id="consistent-hashing">Consistent Hashing</h2>
+<h3 id="definition">Definition</h3>
+<p>Consistent hashing ensures that only a fraction of keys are remapped when servers are added or removed. This minimizes disruptions and enhances scalability.</p>
+<h3 id="key-concepts">Key Concepts</h3>
+<ol>
+<li><strong>Hash Space and Ring:</strong> The hash space forms a continuous ring, with hash values distributed from <code>0</code> to <code>2^160-1</code> (e.g., using hash function like SHA-1). By connecting both ends we get a ring.</li>
+</ol>
+<p align="center">
+<img loading="lazy" src="../../img/system-design-notes/05. Consistent Hashing/images/hash-ring.webp"  alt="Hash Ring" width="450">
+    </p>
+
+<ul>
+<li>Using the same hash function f, we map servers based on server IP or name onto the ring.  </li>
+</ul>
+<p align="center">
+<img loading="lazy" src="../../img/system-design-notes/05. Consistent Hashing/images/server-ring.webp"  alt="Server Ring" width="450">
+    </p>
+
+<ol>
+<li><strong>Server Lookup</strong>
+- A key's server is determined by traversing clockwise on the ring until a server is found.</li>
+</ol>
+<p align="center">
+  <img loading="lazy" src="../../img/system-design-notes/05. Consistent Hashing/images/server-lookup.webp"  alt="Server Lookup" width="450">
+  </p>
+
+<ol start="2">
+<li><strong>Adding and Removing Servers</strong>
+- Adding a server redistributes only nearby keys. Only a fraction of keys are redistributed to the new server.</li>
+</ol>
+<p align="center">
+  <img loading="lazy" src="../../img/system-design-notes/05. Consistent Hashing/images/adding-server.webp"  alt="Adding Server" width="450">
+  </p>
+
+<ul>
+<li>Removing a server affects only the keys in its range. Only keys from the removed server are reassigned to the next server clockwise.</li>
+</ul>
+<p align="center">
+  <img loading="lazy" src="../../img/system-design-notes/05. Consistent Hashing/images/removing-server.webp"  alt="Removing Server" width="450">
+  </p>
+
+<h2 id="challenges-and-solutions">Challenges and Solutions</h2>
+<h3 id="two-issues-in-basic-approach">Two Issues in Basic Approach</h3>
+<ol>
+<li><strong>Uneven Partition Sizes:</strong> Servers may have unequal data partitions.</li>
+<li><strong>Non-uniform Key Distribution:</strong> Some servers may receive significantly more keys than others.</li>
+</ol>
+<h3 id="solution-virtual-nodes">Solution: Virtual Nodes</h3>
+<ul>
+<li>Each server is represented by multiple virtual nodes on the ring uniformly distrubuted on the ring.</li>
+<li>Virtual nodes improve key distribution and balance load. As the number of virtual nodes increases, the distribution of keys       becomes more balanced. This is because the standard deviation gets smaller with more virtual nodes, leading to balanced data distribution.</li>
+</ul>
+<p align="center">
+  <img loading="lazy" src="../../img/system-design-notes/05. Consistent Hashing/images/virtual-nodes.webp"   alt="Virtual Nodes" width="450">
+  </p>
+
+<h2 id="affected-keys">Affected Keys</h2>
+<p>When servers are added or removed:</p>
+<ul>
+<li><strong>Added Server:</strong> Affected keys are those between the new server and its predecessor.
+  In the following example server 4 is added onto the ring. The affected range starts from s4 (newly
+  added node) and moves anticlockwise around the ring until a server is found (s3). Thus, keys
+  located between s3 and s4 need to be redistributed to s4.</li>
+</ul>
+<p align="center">
+  <img loading="lazy" src="../../img/system-design-notes/05. Consistent Hashing/images/server-addition.webp"   alt="Server Addition" width="450">
+  </p>
+
+<ul>
+<li><strong>Removed Server:</strong> Affected keys are those between the removed server and its predecessor. In the following example when a server (s1) is removed, the affected range starts from s1
+(removed node) and moves anticlockwise around the ring until a server is found (s0). Thus, keys located between s0 and s1 must be redistributed to s2.</li>
+</ul>
+<p align="center">
+  <img loading="lazy" src="../../img/system-design-notes/05. Consistent Hashing/images/server-removed.webp"   alt="Server Removed" width="450">
+  </p>
+
+<h2 id="benefits-of-consistent-hashing">Benefits of Consistent Hashing</h2>
+<ul>
+<li><strong>Minimized Redistribution:</strong> Only a fraction of keys are reassigned.</li>
+<li><strong>Scalability:</strong> Enables horizontal scaling.</li>
+<li><strong>Mitigates Hotspots:</strong> Balances data distribution to avoid server overload.</li>
+</ul>
+<h2 id="real-world-applications">Real-World Applications</h2>
+<ul>
+<li>Amazon Dynamo DB</li>
+<li>Apache Cassandra</li>
+<li>Discord</li>
+<li>Akamai CDN</li>
+<li>Maglev Load Balancer</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="notes/05/index.html">Mark as read</button></div>
+<nav class="band pn"><a href="../04/index.html"><span>Previous</span>4. Rate Limiter</a><a href="../06/index.html"><span>Next</span>6. Key-Value Store</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

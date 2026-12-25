@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tries (Prefix Trees) — Part 1: Foundations</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Tries</p><h1>Tries (Prefix Trees) — Part 1: Foundations</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/tries-guide/part-01"</p>
+<hr>
+<h1 id="tries-prefix-trees-part-1-foundations">Tries (Prefix Trees) — Part 1: Foundations</h1>
+<blockquote>
+<p><strong>The series so far:</strong> trees, linked lists, DP, graphs, arrays/sliding-window, binary search, heaps, backtracking, stacks, hashing. This is tries — the structure that does the <em>one</em> thing a hash set can't: answer questions about <strong>prefixes</strong>. It's a narrow tool, but where it fits (autocomplete, dictionary search, XOR-maximization) nothing else comes close. Part 1 builds the mental model. Part 2 builds the templates. Then we grind.</p>
+</blockquote>
+<hr>
+<h2 id="11-the-one-idea-behind-a-trie">1.1 The one idea behind a trie</h2>
+<p>A <strong>trie</strong> (a.k.a. prefix tree) is a tree where <strong>each path from the root spells out a string</strong>, and <strong>common prefixes share the same path</strong>. Every node represents a prefix; every edge is labeled with one character.</p>
+<pre><code>Insert &quot;cat&quot;, &quot;car&quot;, &quot;card&quot;, &quot;dog&quot;:
+
+              (root)
+              /    \
+            c       d
+            |       |
+            a       o
+           / \      |
+          t   r     g*        '*' = a complete word ends here
+          *   |*
+              d
+              *
+
+words: cat*  car*  card*  dog*
+prefixes &quot;ca&quot;, &quot;car&quot; are shared -- stored once
+</code></pre>
+<p>The payoff: because shared prefixes are stored once, <strong>any operation about a prefix touches only <code>O(L)</code> nodes</strong> (L = the prefix length), <em>independent of how many words are in the trie</em>. Asking "do any of my 100,000 words start with <code>car</code>?" walks three nodes — <code>c → a → r</code> — and checks if anything hangs below. A hash set of strings can't do that without scanning all 100,000.</p>
+<blockquote>
+<p><strong>The mindset that picks tries:</strong> <em>when a problem repeatedly asks about prefixes (or, via a twist, suffixes or bit-prefixes) of a fixed set of strings or numbers, build a trie once and answer each query in O(length).</em> Hold that — it's the recognition trigger for the whole guide.</p>
+</blockquote>
+<hr>
+<h2 id="12-the-two-things-a-node-needs">1.2 The two things a node needs</h2>
+<p>A trie node is almost nothing:</p>
+<ol>
+<li><strong>Children</strong> — a way to get from this prefix to the next character's node. Either a fixed array (<code>children[26]</code> for lowercase) or a hash map (<code>unordered_map&lt;char, Node*&gt;</code> for arbitrary alphabets).</li>
+<li><strong>An end-of-word flag</strong> — <code>isEnd</code> (a.k.a. <code>isWord</code>). Because <code>car</code> and <code>card</code> share a path, you need to mark <em>which</em> nodes complete an actual inserted word. Without it, you couldn't tell that <code>car</code> is a word but <code>ca</code> is not.</li>
+</ol>
+<pre><code class="language-cpp">struct TrieNode {
+    TrieNode* children[26] = {nullptr};   // index = letter - 'a'
+    bool isEnd = false;                    // does a word end exactly here?
+};
+</code></pre>
+<p>That <code>isEnd</code> flag is the single most-forgotten detail. <strong>A node existing on the path is not the same as a word ending there.</strong> <code>search("ca")</code> must return false even though the nodes for <code>c</code> and <code>a</code> exist, because <code>isEnd</code> is false at the <code>a</code> node.</p>
+<hr>
+<h2 id="13-the-three-core-operations-and-why-theyre-all-ol">1.3 The three core operations (and why they're all O(L))</h2>
+<p>Every trie supports three operations, each just "walk the path character by character":</p>
+<ul>
+<li><strong><code>insert(word)</code></strong> — walk down, <strong>creating</strong> missing child nodes; mark <code>isEnd</code> at the last node.</li>
+<li><strong><code>search(word)</code></strong> — walk down; if any step is missing, return false; at the end, return <code>isEnd</code>.</li>
+<li><strong><code>startsWith(prefix)</code></strong> — walk down; if any step is missing, return false; <strong>otherwise true</strong> (don't check <code>isEnd</code> — you only care that the path exists).</li>
+</ul>
+<pre><code>search(&quot;car&quot;)  : c-&gt;a-&gt;r, all exist, r.isEnd == true   -&gt; found
+search(&quot;ca&quot;)   : c-&gt;a,   exist, a.isEnd == false        -&gt; NOT a word
+startsWith(&quot;ca&quot;): c-&gt;a,  exist                           -&gt; true (prefix exists)
+search(&quot;cab&quot;)  : c-&gt;a-&gt;? 'b' child missing              -&gt; not found
+</code></pre>
+<p>The only difference between <code>search</code> and <code>startsWith</code> is the final check: <strong>search demands <code>isEnd</code>; startsWith just demands arrival.</strong> Getting that distinction is half of trie problems.</p>
+<p>All three are <strong>O(L)</strong> where L is the word/prefix length — and critically, <strong>independent of N</strong>, the number of words stored. That N-independence is the entire reason tries exist.</p>
+<hr>
+<h2 id="14-trie-vs-hash-set-the-comparison-that-decides-everything">1.4 Trie vs hash set — the comparison that decides everything</h2>
+<p>People reach for a <code>unordered_set&lt;string&gt;</code> and wonder why they'd ever need a trie. Here's the precise trade:</p>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Hash set</th>
+<th>Trie</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Exact membership ("is <code>cat</code> in?")</td>
+<td><strong>O(L) average</strong></td>
+<td>O(L)</td>
+</tr>
+<tr>
+<td>Prefix query ("any word starts with <code>ca</code>?")</td>
+<td><strong>O(N·L)</strong> scan all</td>
+<td><strong>O(L)</strong> ✓</td>
+</tr>
+<tr>
+<td>Autocomplete ("all words with prefix <code>ca</code>")</td>
+<td>O(N·L) scan all</td>
+<td>O(L + #matches) ✓</td>
+</tr>
+<tr>
+<td>Lexicographic / sorted traversal</td>
+<td>impossible directly</td>
+<td><strong>O(total) DFS</strong> ✓</td>
+</tr>
+<tr>
+<td>Longest-prefix-of-a-query match</td>
+<td>hard</td>
+<td><strong>O(L)</strong> ✓</td>
+</tr>
+<tr>
+<td>Memory</td>
+<td>one blob per string</td>
+<td>shared prefixes, but pointer overhead</td>
+</tr>
+</tbody>
+</table>
+<p>The verdict: <strong>for pure exact membership, use a hash set — it's simpler and the constant is smaller.</strong> Reach for a trie the instant the problem involves <strong>prefixes, ordering, or longest-match</strong> against a <em>fixed dictionary you'll query many times.</em> If you see "autocomplete," "starts with," "dictionary of words," "longest word built from others," or "maximize XOR," think trie.</p>
+<p>A subtle point: a trie is also a <strong>map keyed by string</strong> if you store a value at each <code>isEnd</code> node (a count, an index, a payload). That makes it a sorted, prefix-queryable alternative to <code>unordered_map&lt;string, V&gt;</code> (Map Sum Pairs in Part 3 uses exactly this).</p>
+<hr>
+<h2 id="15-array-children-vs-map-children-the-implementation-fork">1.5 Array children vs map children — the implementation fork</h2>
+<p>The single design decision in every trie:</p>
+<p><strong>Array <code>children[26]</code></strong> (or <code>[128]</code> for ASCII):</p>
+<ul>
+<li>✅ Fastest — direct index, no hashing.</li>
+<li>✅ Children come out in sorted order for free (index 0 = 'a'), which makes lexicographic DFS trivial.</li>
+<li>❌ Wastes memory when the alphabet is large or the trie is sparse (26 pointers per node even if one is used).</li>
+<li><strong>Use for:</strong> lowercase-only problems (most interview problems), and binary tries (<code>children[2]</code>).</li>
+</ul>
+<p><strong>Map <code>unordered_map&lt;char, TrieNode*&gt;</code></strong>:</p>
+<ul>
+<li>✅ Memory-proportional to actual children — great for large/Unicode alphabets or sparse tries.</li>
+<li>✅ No fixed-alphabet assumption.</li>
+<li>❌ Slower constant (hashing per step); children unordered (sort if you need lexicographic output).</li>
+<li><strong>Use for:</strong> arbitrary characters, very wide alphabets, or when memory matters.</li>
+</ul>
+<pre><code class="language-cpp">// Array version (default for interviews):
+struct TrieNode { TrieNode* next[26] = {nullptr}; bool isEnd = false; };
+
+// Map version (arbitrary alphabet):
+struct TrieNode { unordered_map&lt;char, TrieNode*&gt; next; bool isEnd = false; };
+</code></pre>
+<blockquote>
+<p><strong>Default:</strong> array <code>[26]</code> for lowercase interview problems — it's fast and gives sorted children for free. Switch to a map only when the alphabet is large/unknown or the trie is sparse enough that 26-wide nodes waste real memory.</p>
+</blockquote>
+<hr>
+<h2 id="16-the-binary-trie-the-one-nobody-recognizes">1.6 The binary trie — the one nobody recognizes</h2>
+<p>Here's the twist that catches people. A trie doesn't have to store letters. Store the <strong>bits of integers</strong> — each number as a path of 0s and 1s from the most-significant bit down — and you get a <strong>binary trie</strong> with <code>children[2]</code>. This solves a whole class of <strong>XOR problems</strong> in O(31) per query:</p>
+<pre><code>Insert 5 (00101) and 6 (00110) as 5-bit paths from the MSB:
+
+         (root)
+           |0
+           0
+           |0
+           0
+           |1
+           1
+          / \
+        0     1        &lt;- here the two numbers diverge (bit 1)
+        |0    |0
+        1     0        5 = ...101,  6 = ...110
+</code></pre>
+<p>To find the number in the set that <strong>maximizes XOR</strong> with a query <code>x</code>, walk the trie from the MSB always trying to go to the <strong>opposite</strong> bit of <code>x</code> (because opposite bits make XOR's bit a 1, maximizing the result). That's Maximum XOR of Two Numbers (Part 4) — a problem that looks nothing like a string problem but <em>is</em> a trie problem. Recognizing "XOR-maximize/count" → binary trie is a high-value pattern most people miss.</p>
+<hr>
+<h2 id="17-complexity-summary">1.7 Complexity summary</h2>
+<table>
+<thead>
+<tr>
+<th>Operation / pattern</th>
+<th>Time</th>
+<th>Space</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>insert / search / startsWith (length L)</td>
+<td>O(L)</td>
+<td>O(L) new nodes (insert)</td>
+</tr>
+<tr>
+<td>Build a trie of N words, avg length L</td>
+<td>O(N·L)</td>
+<td>O(N·L · Σ) worst</td>
+</tr>
+<tr>
+<td>Collect all words under a prefix</td>
+<td>O(L + total chars output)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Wildcard search (<code>.</code> matches any), length L</td>
+<td>O(Σ^(#dots) · …) worst, O(L) typical</td>
+<td>O(L) recursion</td>
+</tr>
+<tr>
+<td>Binary-trie XOR query (B bits)</td>
+<td>O(B) (≈31)</td>
+<td>O(N·B)</td>
+</tr>
+</tbody>
+</table>
+<p>The headline: <strong>trie operations cost O(length), not O(N).</strong> The space can be large (up to <code>O(N·L·Σ)</code> in the worst case with array nodes), which is the trie's main cost and the thing to mention when an interviewer asks about trade-offs.</p>
+<hr>
+<h2 id="whats-next">What's Next</h2>
+<p><strong>Part 2 — Core Techniques</strong> is the engine room: the standard node, the insert/search/startsWith templates you'll write a hundred times, DFS over a trie (collect/count/lexicographic), deletion-with-pruning (the genuinely tricky op), wildcard matching, storing payloads at nodes (trie-as-map), and the binary-trie template. Everything in Parts 3–5 is an application of those.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/tries-guide/part1.html">Mark as read</button></div>
+<nav class="band pn"><a href="../stacks-guide/readme.html"><span>Previous</span>Stacks &amp; Monotonic Stacks — Complete Interview Guide</a><a href="part2.html"><span>Next</span>Tries (Prefix Trees) — Part 2: Core Techniques</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

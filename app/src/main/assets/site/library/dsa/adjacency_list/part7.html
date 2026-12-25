@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adjacency List &amp; Trees-as-Graphs — Part 7: Recognition Training + CSES/CF Ladder</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Adjacency list</p><h1>Adjacency List &amp; Trees-as-Graphs — Part 7: Recognition Training + CSES/CF Ladder</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/adjacency_list/part-07"</p>
+<hr>
+<h1 id="adjacency-list-trees-as-graphs-part-7-recognition-training-csescf-ladder">Adjacency List &amp; Trees-as-Graphs — Part 7: Recognition Training + CSES/CF Ladder</h1>
+<blockquote>
+<p>This guide's territory: rooted-tree DP, rerooting, Euler tours, binary lifting, LCA. Recognition here is about <strong>query shape</strong>: "one answer for the whole tree" vs "an answer per node" vs "many (u,v) queries" — each shape has a canonical machine.</p>
+</blockquote>
+<hr>
+<h2 id="71-recognition-signals-match-the-query-shape">7.1 Recognition signals — match the query shape</h2>
+<table>
+<thead>
+<tr>
+<th>Query shape</th>
+<th>Machine</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One value over the whole tree (diameter, best path, count)</td>
+<td>Single DFS with subtree DP (post-order)</td>
+</tr>
+<tr>
+<td><strong>An answer for EVERY node as root</strong> ("for each node, sum of distances / farthest node")</td>
+<td><strong>Rerooting</strong> (two DFS passes: down-values, then push parent context down)</td>
+</tr>
+<tr>
+<td>Many queries "k-th ancestor of v"</td>
+<td><strong>Binary lifting</strong> (up[v][j] table, O(n log n) build, O(log n) query)</td>
+</tr>
+<tr>
+<td>Many queries about pair (u,v): distance, path property</td>
+<td><strong>LCA</strong> (lifting or Euler+RMQ); dist = d(u)+d(v)−2·d(lca)</td>
+</tr>
+<tr>
+<td>"Is u in the subtree of v?" (many times)</td>
+<td><strong>Euler tour</strong> intervals: in[v] ≤ in[u] &lt; out[v]</td>
+</tr>
+<tr>
+<td>Subtree aggregate with updates</td>
+<td>Euler tour flattening + BIT/segment tree</td>
+</tr>
+<tr>
+<td>Path updates/queries at scale</td>
+<td>HLD (know it exists; rarely interviewed)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Constraint signal:</strong> q up to 2·10⁵ queries + tree → precompute (lifting/Euler); one-shot question → plain DFS.</p>
+<p><strong>Anti-signals:</strong></p>
+<ul>
+<li>"Tree" but edges can form cycles per the statement → it's a general graph; visited[] returns.</li>
+<li>Functional graph (each node one out-edge, "everyone names a successor") → cycles + tails, binary lifting on successors (CSES Planets Queries) — not a rooted tree.</li>
+<li>Small tree (n ≤ 2000) + few queries → O(n) walk per query beats building LCA machinery.</li>
+</ul>
+<hr>
+<h2 id="72-disguise-gallery">7.2 Disguise gallery</h2>
+<p><strong>D1.</strong> <em>"In a company, for every employee count their subordinates."</em>
+→ Subtree sizes, one post-order DFS. The hello-world of this guide.</p>
+<p><strong>D2.</strong> <em>"For every city in a road network (n cities, n−1 roads), report the farthest city."</em>
+→ Answer-per-node = rerooting; or the diameter trick (farthest node is always a diameter endpoint → two BFS). Knowing BOTH and choosing the lighter one is the expert tell.</p>
+<p><strong>D3.</strong> <em>"A time machine sends you k days back in your ancestry chart; who do you reach?"</em> (q queries, k up to 10⁹)
+→ k-th ancestor = binary lifting; decompose k into bits.</p>
+<p><strong>D4.</strong> <em>"After everyone names their crush (functional graph), who does person x reach after 10⁹ steps?"</em>
+→ Binary lifting on a successor array — no tree in sight. (CSES Planets Queries I.)</p>
+<p><strong>D5.</strong> <em>"Package routing: q queries 'does the route u→v pass through hub w?'"</em>
+→ w on path(u,v) ⟺ dist(u,w)+dist(w,v) = dist(u,v) — three LCA distance calls. Or: (lca(u,w)==w or lca(v,w)==w) and lca(u,v) is an ancestor of w.</p>
+<p><strong>D6.</strong> <em>"Sum of values in each manager's org, where values change over time."</em>
+→ Euler tour flatten + BIT: subtree = contiguous range. The tree-to-array compiler.</p>
+<hr>
+<h2 id="73-the-ladder">7.3 The ladder</h2>
+<h3 id="tier-1-cses-tree-algorithms-section-the-canonical-run">Tier 1 — CSES Tree Algorithms section (the canonical run)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CSES — Subordinates</td>
+<td>subtree sizes (D1)</td>
+</tr>
+<tr>
+<td>CSES — Tree Matching</td>
+<td>subtree DP with take/skip states</td>
+</tr>
+<tr>
+<td>CSES — Tree Diameter</td>
+<td>DP way AND two-BFS way</td>
+</tr>
+<tr>
+<td>CSES — Tree Distances I</td>
+<td>rerooting intro (D2)</td>
+</tr>
+<tr>
+<td>CSES — Tree Distances II</td>
+<td>full rerooting (sum of distances) — THE rerooting exam</td>
+</tr>
+<tr>
+<td>CSES — Company Queries I</td>
+<td>binary lifting (D3)</td>
+</tr>
+<tr>
+<td>CSES — Company Queries II</td>
+<td>LCA via lifting</td>
+</tr>
+<tr>
+<td>CSES — Distance Queries</td>
+<td>dist via LCA (D5's engine)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tier-2-disguises">Tier 2 — disguises</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Rating</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CSES — Planets Queries I</td>
+<td>—</td>
+<td>lifting on functional graph (D4)</td>
+</tr>
+<tr>
+<td>CSES — Planets Cycles</td>
+<td>—</td>
+<td>cycle+tail decomposition</td>
+</tr>
+<tr>
+<td>CF 580C — Kefa and Park</td>
+<td>1500</td>
+<td>rooted DFS with down-flowing constraint</td>
+</tr>
+<tr>
+<td>CF 1092F — Tree with Maximum Cost</td>
+<td>1700</td>
+<td>rerooting with weighted sums</td>
+</tr>
+<tr>
+<td>LC 834 — Sum of Distances in Tree</td>
+<td>—</td>
+<td>Tree Distances II on LeetCode</td>
+</tr>
+<tr>
+<td>LC 236 → LC 1650</td>
+<td>—</td>
+<td>LCA with/without parent pointers</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tier-3-expert">Tier 3 — expert</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CSES — Subtree Queries</td>
+<td>Euler tour + BIT (D6)</td>
+</tr>
+<tr>
+<td>CSES — Path Queries</td>
+<td>Euler tour with +x/−x trick for root-to-node sums</td>
+</tr>
+<tr>
+<td>CSES — Distinct Colors</td>
+<td>small-to-large set merging</td>
+</tr>
+<tr>
+<td>CF 1076E — Vasya and a Tree (~1700)</td>
+<td>offline subtree updates via DFS + BIT on depth</td>
+</tr>
+<tr>
+<td>LC 2003 — Smallest Missing Genetic Value (hard)</td>
+<td>subtree + mex — composition boss</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="74-self-test">7.4 Self-test</h2>
+<ul>
+<li>[ ] Given a query shape (whole-tree / per-node / per-pair / subtree), you name the machine instantly.</li>
+<li>[ ] You can build the up[v][j] lifting table from memory, including the fill order (j-1 before j).</li>
+<li>[ ] You can state the Euler-tour subtree condition and why in/out times make subtrees contiguous.</li>
+<li>[ ] You've implemented rerooting once without reference and can explain the "remove child's contribution" step.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/adjacency_list/part7.html">Mark as read</button></div>
+<nav class="band pn"><a href="part6.html"><span>Previous</span>Tree Mastery Guide (Adjacency List) — Part 6: Interview Strategy &amp; Quick Reference</a><a href="../arrays_and_strings/part1.html"><span>Next</span>Arrays, Two Pointers &amp; Sliding Window Mastery Guide — Part 1: Foundations</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binary Search Mastery Guide — Part 4: Medium Problems</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Binary search</p><h1>Binary Search Mastery Guide — Part 4: Medium Problems</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/binary_search/part-04"</p>
+<hr>
+<h1 id="binary-search-mastery-guide-part-4-medium-problems">Binary Search Mastery Guide — Part 4: Medium Problems</h1>
+<h2 id="introduction-the-interview-core">Introduction: The Interview Core</h2>
+<p>This is the band most interviews draw from. Two flavors dominate: <strong>binary search where the monotone structure is hidden</strong> (rotated arrays, peaks, matrices) and <strong>binary search on the answer</strong> (Koko, shipping, divisors) — the technique that turns "minimize the maximum / find the smallest workable value" into O(n log range). The recurring skill for the second flavor is writing a correct, monotone <code>feasible(x)</code>. We state the <strong>range</strong> and the <strong>predicate</strong> for every such problem.</p>
+<hr>
+<h2 id="chapter-1-rotated-sorted-arrays">Chapter 1: Rotated Sorted Arrays</h2>
+<p>A sorted array rotated at some pivot (<code>[4,5,6,7,0,1,2]</code>) is still <em>half-sorted</em>: at least one side of any midpoint is sorted. That's enough monotone structure for binary search.</p>
+<h3 id="problem-1-find-minimum-in-rotated-sorted-array-leetcode-153">Problem 1: Find Minimum in Rotated Sorted Array (LeetCode 153)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/find-minimum-in-rotated-sorted-array/">LC 153 — Find Minimum in Rotated Sorted Array</a></p>
+<p><strong>Problem</strong>: Find the minimum of a rotated sorted array (distinct values).</p>
+<p><strong>The Core Insight</strong>: Compare <code>a[mid]</code> to <code>a[hi]</code>. If <code>a[mid] &gt; a[hi]</code>, the rotation point (and the min) is to the <strong>right</strong> of mid. Otherwise it's at mid or to the left. Comparing to <code>a[hi]</code> (not <code>a[lo]</code>) is the clean choice.</p>
+<pre><code class="language-cpp">int findMin(vector&lt;int&gt;&amp; a) {
+    int lo = 0, hi = a.size() - 1;
+    while (lo &lt; hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (a[mid] &gt; a[hi]) lo = mid + 1;   // min is in the right (unsorted) half
+        else hi = mid;                       // min is at mid or in the left half
+    }
+    return a[lo];
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(log n), <strong>Space</strong> O(1). Why compare to <code>a[hi]</code>: the right end is in the "lower" sorted run after rotation, so <code>a[mid] &gt; a[hi]</code> cleanly means "mid is still in the upper run."</li>
+</ul>
+<h3 id="problem-2-search-in-rotated-sorted-array-leetcode-33">Problem 2: Search in Rotated Sorted Array (LeetCode 33)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/search-in-rotated-sorted-array/">LC 33 — Search in Rotated Sorted Array</a></p>
+<p><strong>Problem</strong>: Find <code>target</code>'s index in a rotated sorted array, or -1.</p>
+<p><strong>The Core Insight</strong>: At each step, <strong>one half is sorted</strong>. Identify which (compare <code>a[lo]</code> to <code>a[mid]</code>), check whether <code>target</code> lies within that sorted half's range, and recurse into the correct side.</p>
+<pre><code class="language-cpp">int search(vector&lt;int&gt;&amp; a, int target) {
+    int lo = 0, hi = a.size() - 1;
+    while (lo &lt;= hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (a[mid] == target) return mid;
+        if (a[lo] &lt;= a[mid]) {                       // LEFT half [lo..mid] is sorted
+            if (a[lo] &lt;= target &amp;&amp; target &lt; a[mid]) hi = mid - 1;  // target in left half
+            else lo = mid + 1;
+        } else {                                     // RIGHT half [mid..hi] is sorted
+            if (a[mid] &lt; target &amp;&amp; target &lt;= a[hi]) lo = mid + 1;  // target in right half
+            else hi = mid - 1;
+        }
+    }
+    return -1;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(log n), <strong>Space</strong> O(1). The pattern — "find the sorted half, test the range, discard one side" — is the signature of rotated-array search.</li>
+</ul>
+<hr>
+<h2 id="chapter-2-peaks-in-unsorted-arrays">Chapter 2: Peaks in Unsorted Arrays</h2>
+<h3 id="problem-3-find-peak-element-leetcode-162">Problem 3: Find Peak Element (LeetCode 162)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/find-peak-element/">LC 162 — Find Peak Element</a></p>
+<p><strong>Problem</strong>: Return the index of <em>any</em> peak (<code>a[i] &gt; both neighbors</code>); imagine <code>a[-1] = a[n] = -∞</code>.</p>
+<p><strong>The Core Insight</strong>: Even with no global sort, the slope is locally monotone enough: if <code>a[mid] &lt; a[mid+1]</code>, an upward slope guarantees a peak to the right; otherwise a peak is at mid or left. Always walk uphill.</p>
+<pre><code class="language-cpp">int findPeakElement(vector&lt;int&gt;&amp; a) {
+    int lo = 0, hi = a.size() - 1;
+    while (lo &lt; hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (a[mid] &lt; a[mid + 1]) lo = mid + 1;   // ascending -&gt; peak on the right
+        else hi = mid;                            // descending -&gt; peak here or left
+    }
+    return lo;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(log n), <strong>Space</strong> O(1). The guarantee that walking uphill always reaches <em>a</em> peak (because the ends are −∞) is why O(log n) works on unsorted data.</li>
+</ul>
+<hr>
+<h2 id="chapter-3-2d-matrix-search">Chapter 3: 2D Matrix Search</h2>
+<h3 id="problem-4-search-a-2d-matrix-leetcode-74">Problem 4: Search a 2D Matrix (LeetCode 74)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/search-a-2d-matrix/">LC 74 — Search a 2D Matrix</a></p>
+<p><strong>Problem</strong>: Each row is sorted, and the first element of each row exceeds the last of the previous. Search for <code>target</code>.</p>
+<p><strong>The Core Insight</strong>: The matrix is one sorted sequence wrapped into rows. Treat indices <code>0..m·n-1</code> as a virtual 1D array; map index <code>k</code> to <code>(k / cols, k % cols)</code>.</p>
+<pre><code class="language-cpp">bool searchMatrix(vector&lt;vector&lt;int&gt;&gt;&amp; m, int target) {
+    int rows = m.size(), cols = m[0].size();
+    int lo = 0, hi = rows * cols - 1;
+    while (lo &lt;= hi) {
+        int mid = lo + (hi - lo) / 2;
+        int val = m[mid / cols][mid % cols];     // 1D index -&gt; 2D coordinates
+        if (val == target) return true;
+        else if (val &lt; target) lo = mid + 1;
+        else hi = mid - 1;
+    }
+    return false;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(log(m·n)), <strong>Space</strong> O(1). The index-flattening trick reduces 2D search to plain binary search.</li>
+</ul>
+<h3 id="problem-5-search-a-2d-matrix-ii-leetcode-240">Problem 5: Search a 2D Matrix II (LeetCode 240)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/search-a-2d-matrix-ii/">LC 240 — Search a 2D Matrix II</a></p>
+<p><strong>Problem</strong>: Rows sorted left-to-right, columns sorted top-to-bottom (but rows <em>don't</em> chain). Search for <code>target</code>.</p>
+<p><strong>The Core Insight</strong>: Not a binary search but a <strong>staircase walk</strong> — start at the top-right corner. If the value is too big, move left (smaller); too small, move down (bigger). Each step eliminates a row or column.</p>
+<pre><code class="language-cpp">bool searchMatrix(vector&lt;vector&lt;int&gt;&gt;&amp; m, int target) {
+    int r = 0, c = m[0].size() - 1;              // top-right corner
+    while (r &lt; (int)m.size() &amp;&amp; c &gt;= 0) {
+        if (m[r][c] == target) return true;
+        else if (m[r][c] &gt; target) c--;          // too big -&gt; go left
+        else r++;                                 // too small -&gt; go down
+    }
+    return false;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(m + n), <strong>Space</strong> O(1). Worth knowing alongside binary search: when the matrix isn't a single sorted sequence, the staircase beats per-row binary search's O(m log n).</li>
+</ul>
+<hr>
+<h2 id="chapter-4-binary-search-on-the-answer-the-heart-of-the-topic">Chapter 4: Binary Search on the Answer (The Heart of the Topic)</h2>
+<p>The recipe (Part 2): <strong>find the range, write a monotone <code>feasible(x)</code>, search the boundary.</strong> Master this and a huge class of "optimize a threshold" problems becomes routine.</p>
+<h3 id="problem-6-koko-eating-bananas-leetcode-875">Problem 6: Koko Eating Bananas (LeetCode 875)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/koko-eating-bananas/">LC 875 — Koko Eating Bananas</a></p>
+<p><strong>Problem</strong>: Minimum eating speed <code>k</code> so all piles are finished within <code>h</code> hours. At speed <code>k</code>, pile <code>p</code> takes <code>ceil(p/k)</code> hours.</p>
+<p><strong>Range</strong>: <code>[1, max(piles)]</code>. <strong>Predicate</strong>: <code>canFinish(k)</code> = total hours <code>≤ h</code> (monotone: faster always finishes).</p>
+<pre><code class="language-cpp">int minEatingSpeed(vector&lt;int&gt;&amp; piles, int h) {
+    auto canFinish = [&amp;](int k) {
+        long long hours = 0;
+        for (int p : piles) hours += (p + k - 1) / k;   // ceil(p / k)
+        return hours &lt;= h;
+    };
+    int lo = 1, hi = *max_element(piles.begin(), piles.end());
+    while (lo &lt; hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (canFinish(mid)) hi = mid;       // works -&gt; try slower
+        else lo = mid + 1;                  // too slow -&gt; faster
+    }
+    return lo;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n log maxPile), <strong>Space</strong> O(1).</li>
+</ul>
+<h3 id="problem-7-capacity-to-ship-packages-within-d-days-leetcode-1011">Problem 7: Capacity To Ship Packages Within D Days (LeetCode 1011)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/capacity-to-ship-packages-within-d-days/">LC 1011 — Capacity To Ship Packages Within D Days</a></p>
+<p><strong>Problem</strong>: Ship packages in order within <code>days</code> days; minimize the ship's daily capacity.</p>
+<p><strong>Range</strong>: <code>[max(weights), sum(weights)]</code> — capacity must hold the heaviest package, and the whole load is always enough. <strong>Predicate</strong>: <code>canShip(cap)</code> = days needed <code>≤ days</code> (monotone: bigger capacity never needs more days).</p>
+<pre><code class="language-cpp">int shipWithinDays(vector&lt;int&gt;&amp; w, int days) {
+    auto canShip = [&amp;](int cap) {
+        int needed = 1, load = 0;
+        for (int x : w) {
+            if (load + x &gt; cap) { needed++; load = 0; }   // start a new day
+            load += x;
+        }
+        return needed &lt;= days;
+    };
+    int lo = *max_element(w.begin(), w.end());
+    int hi = accumulate(w.begin(), w.end(), 0);
+    while (lo &lt; hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (canShip(mid)) hi = mid;
+        else lo = mid + 1;
+    }
+    return lo;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n log(sum)), <strong>Space</strong> O(1). Setting <code>lo = max(weights)</code> (not 1) is the subtlety — a capacity below the heaviest package can never work, so don't waste range on it.</li>
+</ul>
+<h3 id="problem-8-minimum-number-of-days-to-make-m-bouquets-leetcode-1482">Problem 8: Minimum Number of Days to Make m Bouquets (LeetCode 1482)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/minimum-number-of-days-to-make-m-bouquets/">LC 1482 — Minimum Number of Days to Make m Bouquets</a></p>
+<p><strong>Problem</strong>: Flower <code>i</code> blooms on day <code>bloomDay[i]</code>. Each bouquet needs <code>k</code> <strong>adjacent</strong> bloomed flowers. Minimum day to make <code>m</code> bouquets.</p>
+<p><strong>Range</strong>: <code>[min(bloomDay), max(bloomDay)]</code>. <strong>Predicate</strong>: <code>canMake(day)</code> = on this day, the number of bouquets formable from runs of bloomed flowers <code>≥ m</code> (monotone: later days only add blooms).</p>
+<pre><code class="language-cpp">int minDays(vector&lt;int&gt;&amp; bloomDay, int m, int k) {
+    long long need = (long long)m * k;
+    if (need &gt; (long long)bloomDay.size()) return -1;   // not enough flowers ever
+    auto canMake = [&amp;](int day) {
+        int bouquets = 0, run = 0;
+        for (int b : bloomDay) {
+            if (b &lt;= day) { if (++run == k) { bouquets++; run = 0; } }   // adjacent bloomed
+            else run = 0;                                                // a gap resets the run
+        }
+        return bouquets &gt;= m;
+    };
+    int lo = *min_element(bloomDay.begin(), bloomDay.end());
+    int hi = *max_element(bloomDay.begin(), bloomDay.end());
+    while (lo &lt; hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (canMake(mid)) hi = mid;
+        else lo = mid + 1;
+    }
+    return lo;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n log(maxDay)), <strong>Space</strong> O(1). Notice the predicate counts <em>adjacent</em> runs — getting <code>feasible</code> right is the whole problem; the search is boilerplate.</li>
+</ul>
+<h3 id="problem-9-find-the-smallest-divisor-given-a-threshold-leetcode-1283">Problem 9: Find the Smallest Divisor Given a Threshold (LeetCode 1283)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/find-the-smallest-divisor-given-a-threshold/">LC 1283 — Find the Smallest Divisor Given a Threshold</a></p>
+<p><strong>Problem</strong>: Find the smallest divisor <code>d</code> such that <code>sum(ceil(a[i] / d)) ≤ threshold</code>.</p>
+<p><strong>Range</strong>: <code>[1, max(a)]</code>. <strong>Predicate</strong>: the sum of ceilings <code>≤ threshold</code> (monotone: a bigger divisor shrinks the sum).</p>
+<pre><code class="language-cpp">int smallestDivisor(vector&lt;int&gt;&amp; a, int threshold) {
+    auto ok = [&amp;](int d) {
+        long long sum = 0;
+        for (int x : a) sum += (x + d - 1) / d;   // ceil(x / d)
+        return sum &lt;= threshold;
+    };
+    int lo = 1, hi = *max_element(a.begin(), a.end());
+    while (lo &lt; hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (ok(mid)) hi = mid;
+        else lo = mid + 1;
+    }
+    return lo;
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(n log(maxA)), <strong>Space</strong> O(1). The family resemblance to Koko is total — same shape, different predicate. Once you've seen three of these, you've seen them all.</li>
+</ul>
+<hr>
+<h2 id="chapter-5-clever-boundary-searches">Chapter 5: Clever Boundary Searches</h2>
+<h3 id="problem-10-single-element-in-a-sorted-array-leetcode-540">Problem 10: Single Element in a Sorted Array (LeetCode 540)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/single-element-in-a-sorted-array/">LC 540 — Single Element in a Sorted Array</a></p>
+<p><strong>Problem</strong>: Every element appears twice except one. Find it, in O(log n).</p>
+<p><strong>The Core Insight</strong>: Pair up indices <code>(0,1), (2,3), ...</code>. Before the single element, each pair is <code>(even, odd)</code> with equal values; after it, the pairing shifts. Binary-search on the <strong>first even index whose partner differs</strong> — that's where the single element lives.</p>
+<pre><code class="language-cpp">int singleNonDuplicate(vector&lt;int&gt;&amp; a) {
+    int lo = 0, hi = a.size() - 1;
+    while (lo &lt; hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (mid % 2 == 1) mid--;                 // force mid to the even index of its pair
+        if (a[mid] == a[mid + 1]) lo = mid + 2;  // pair intact -&gt; single is to the right
+        else hi = mid;                            // pair broken -&gt; single is here or left
+    }
+    return a[lo];
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(log n), <strong>Space</strong> O(1). Binary-searching on <em>pair parity</em> rather than values is the clever modeling step.</li>
+</ul>
+<h3 id="problem-11-find-k-closest-elements-leetcode-658">Problem 11: Find K Closest Elements (LeetCode 658)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/find-k-closest-elements/">LC 658 — Find K Closest Elements</a></p>
+<p><strong>Problem</strong>: Return the <code>k</code> elements closest to <code>x</code> (sorted). Ties prefer the smaller element.</p>
+<p><strong>The Core Insight</strong>: The answer is a contiguous window of length <code>k</code>. Binary-search its <strong>left boundary</strong>: among candidate starts <code>[0, n-k]</code>, compare the distances of the two window edges <code>a[mid]</code> and <code>a[mid+k]</code> to <code>x</code>; if the right edge is closer, shift the window right.</p>
+<pre><code class="language-cpp">vector&lt;int&gt; findClosestElements(vector&lt;int&gt;&amp; a, int k, int x) {
+    int lo = 0, hi = a.size() - k;               // window start candidates
+    while (lo &lt; hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (x - a[mid] &gt; a[mid + k] - x) lo = mid + 1;   // right edge closer -&gt; move window right
+        else hi = mid;                                    // keep mid as the start
+    }
+    return vector&lt;int&gt;(a.begin() + lo, a.begin() + lo + k);
+}
+</code></pre>
+<ul>
+<li><strong>Time</strong> O(log(n−k) + k), <strong>Space</strong> O(k). Binary-searching the <em>window position</em> (not an element) is a powerful reframing.</li>
+</ul>
+<hr>
+<h2 id="chapter-6-applied-design">Chapter 6: Applied / Design</h2>
+<h3 id="problem-12-time-based-key-value-store-leetcode-981">Problem 12: Time Based Key-Value Store (LeetCode 981)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/time-based-key-value-store/">LC 981 — Time Based Key-Value Store</a></p>
+<p><strong>Problem</strong>: <code>set(key, value, timestamp)</code> and <code>get(key, timestamp)</code> returning the value with the largest timestamp <code>≤ timestamp</code>.</p>
+<p><strong>The Core Insight</strong>: Store each key's <code>(timestamp, value)</code> pairs in timestamp order (they arrive increasing). <code>get</code> is an <code>upper_bound</code> on timestamp, stepping back one — the largest timestamp not exceeding the query.</p>
+<pre><code class="language-cpp">#include &lt;map&gt;
+class TimeMap {
+    unordered_map&lt;string, vector&lt;pair&lt;int,string&gt;&gt;&gt; store;   // key -&gt; sorted (ts, val)
+public:
+    void set(string key, string value, int timestamp) {
+        store[key].push_back({timestamp, value});            // timestamps arrive increasing
+    }
+    string get(string key, int timestamp) {
+        auto&amp; v = store[key];
+        int lo = 0, hi = v.size();
+        while (lo &lt; hi) {                                    // first index with ts &gt; timestamp
+            int mid = lo + (hi - lo) / 2;
+            if (v[mid].first &gt; timestamp) hi = mid;
+            else lo = mid + 1;
+        }
+        return lo == 0 ? &quot;&quot; : v[lo - 1].second;             // step back to ts &lt;= timestamp
+    }
+};
+</code></pre>
+<ul>
+<li><strong>set</strong> O(1), <strong>get</strong> O(log n), <strong>Space</strong> O(total entries). Classic "largest value ≤ query" = upper_bound − 1.</li>
+</ul>
+<hr>
+<h2 id="chapter-7-practice-problems-summary">Chapter 7: Practice Problems Summary</h2>
+<h3 id="core-medium-problems-must-solve">Core Medium Problems (Must Solve)</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>LeetCode</th>
+<th>Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Find Minimum in Rotated Sorted Array</td>
+<td>153</td>
+<td>rotated (compare to a[hi])</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Search in Rotated Sorted Array</td>
+<td>33</td>
+<td>rotated (find sorted half)</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Find Peak Element</td>
+<td>162</td>
+<td>slope search</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Search a 2D Matrix</td>
+<td>74</td>
+<td>flatten to 1D</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Search a 2D Matrix II</td>
+<td>240</td>
+<td>staircase walk</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Koko Eating Bananas</td>
+<td>875</td>
+<td>answer search (min speed)</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Capacity To Ship Packages</td>
+<td>1011</td>
+<td>answer search (min capacity)</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Min Days to Make m Bouquets</td>
+<td>1482</td>
+<td>answer search (min day)</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Smallest Divisor Given Threshold</td>
+<td>1283</td>
+<td>answer search (min divisor)</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Single Element in a Sorted Array</td>
+<td>540</td>
+<td>search on pair parity</td>
+</tr>
+<tr>
+<td>11</td>
+<td>Find K Closest Elements</td>
+<td>658</td>
+<td>search the window start</td>
+</tr>
+<tr>
+<td>12</td>
+<td>Time Based Key-Value Store</td>
+<td>981</td>
+<td>upper_bound − 1</td>
+</tr>
+</tbody>
+</table>
+<h3 id="additional-medium-problems">Additional Medium Problems</h3>
+<ul>
+<li>Search in Rotated Sorted Array II (81) — with duplicates (Part 5 territory)</li>
+<li>Find Minimum in Rotated Sorted Array II (154) — duplicates</li>
+<li>Maximum Number of Removable Characters (1898) — answer search + verify</li>
+<li>Minimized Maximum of Products in a Store (2064) — answer search</li>
+<li>Magnetic Force Between Two Balls (1552) — answer search (maximize min gap)</li>
+</ul>
+<hr>
+<h2 id="summary-key-patterns-from-medium-problems">Summary: Key Patterns from Medium Problems</h2>
+<ul>
+<li><strong>Rotated arrays</strong> stay half-sorted: compare to <code>a[hi]</code> to find the minimum; find the sorted half to search for a target.</li>
+<li><strong>Slope search</strong> finds a peak in O(log n) even without a global sort, because the ±∞ ends guarantee uphill leads to a peak.</li>
+<li><strong>2D</strong>: flatten to 1D when rows chain (74); staircase-walk from a corner when they don't (240).</li>
+<li><strong>Binary search on the answer</strong> is the dominant medium pattern: Koko, shipping, bouquets, and divisors are the <em>same</em> algorithm with different <code>feasible(x)</code> predicates. Always pin the <strong>range</strong> (mind <code>lo = max(...)</code> when a floor exists) and confirm <strong>monotonicity</strong>.</li>
+<li>You can binary-search on <strong>derived structure</strong> — pair parity (540) or a <strong>window's start position</strong> (658) — not just raw values.</li>
+<li>"Largest value ≤ query" is <strong>upper_bound − 1</strong> (981).</li>
+</ul>
+<hr>
+<h2 id="whats-next-in-part-5">What's Next in Part 5</h2>
+<p>Part 5 is the expert tier: the hardest binary searches — Median of Two Sorted Arrays (the partition search), Split Array Largest Sum and its "minimize the maximum" siblings, the <strong>search-on-value-with-a-counting-predicate</strong> family (Kth Smallest in a Sorted Matrix, Kth Smallest Pair Distance), rotated arrays with duplicates, real-valued/parametric search, and Find in Mountain Array. These reward total fluency with the boundary template and the answer-search recipe, so make sure Parts 2–4 are reflexes first.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/binary_search/part4.html">Mark as read</button></div>
+<nav class="band pn"><a href="part3.html"><span>Previous</span>Binary Search Mastery Guide — Part 3: Easy Problems</a><a href="part5.html"><span>Next</span>Binary Search Mastery Guide — Part 5: Hard Problems &amp; Advanced Techniques</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

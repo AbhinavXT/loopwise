@@ -1,0 +1,1364 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2. Complete Binary Tree Problem Mastery Guide</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../../practice/">Practice</a><a href="../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / Pattern guides and checklists / Guides</p><h1>2. Complete Binary Tree Problem Mastery Guide</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: list
+tags: []</p>
+<hr>
+<p><strong>106 problems</strong> across LeetCode, CSES, and Codeforces form the ultimate learning path for binary tree mastery. This guide organizes every major pattern from basic traversals to advanced techniques like Heavy-Light Decomposition and Centroid Decomposition, progressing from foundational concepts to competition-level challenges.</p>
+<hr>
+<h2 id="1-tree-traversals-the-foundation-of-every-tree-problem">1. Tree traversals: the foundation of every tree problem</h2>
+<p>Traversals teach how to visit every node systematically—the prerequisite for all subsequent patterns. Master both recursive and iterative implementations before proceeding.</p>
+<h3 id="basic-dfs-traversals-inorder-preorder-postorder">Basic DFS traversals (Inorder, Preorder, Postorder)</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Pattern</th>
+<th>status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>94</td>
+<td><a href="https://leetcode.com/problems/binary-tree-inorder-traversal/">Binary Tree Inorder Traversal</a></td>
+<td>LeetCode</td>
+<td>Easy</td>
+<td>Left→Root→Right; produces sorted output for BST; practice iterative with stack</td>
+<td>done</td>
+</tr>
+<tr>
+<td>144</td>
+<td><a href="https://leetcode.com/problems/binary-tree-preorder-traversal/">Binary Tree Preorder Traversal</a></td>
+<td>LeetCode</td>
+<td>Easy</td>
+<td>Root→Left→Right; first node visited is root; used for serialization</td>
+<td>done</td>
+</tr>
+<tr>
+<td>145</td>
+<td><a href="https://leetcode.com/problems/binary-tree-postorder-traversal/">Binary Tree Postorder Traversal</a></td>
+<td>LeetCode</td>
+<td>Easy</td>
+<td>Left→Right→Root; bottom-up processing; trickiest iterative implementation</td>
+<td>done</td>
+</tr>
+<tr>
+<td>589</td>
+<td><a href="https://leetcode.com/problems/n-ary-tree-preorder-traversal/">N-ary Tree Preorder Traversal</a></td>
+<td>LeetCode</td>
+<td>Easy</td>
+<td>Extends binary pattern to N children; reinforces recursive thinking</td>
+<td>done</td>
+</tr>
+<tr>
+<td>590</td>
+<td><a href="https://leetcode.com/problems/n-ary-tree-postorder-traversal/">N-ary Tree Postorder Traversal</a></td>
+<td>LeetCode</td>
+<td>Easy</td>
+<td>N-ary bottom-up processing; iterative requires careful child reversal</td>
+<td>done</td>
+</tr>
+</tbody>
+</table>
+<h3 id="level-order-traversal-bfs">Level order traversal (BFS)</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Pattern</th>
+<th>status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>102</td>
+<td><a href="https://leetcode.com/problems/binary-tree-level-order-traversal/">Binary Tree Level Order Traversal</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Classic BFS with queue; foundation for all level-based problems</td>
+<td>done</td>
+</tr>
+<tr>
+<td>107</td>
+<td><a href="https://leetcode.com/problems/binary-tree-level-order-traversal-ii/">Binary Tree Level Order Traversal II</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Bottom-up level order; simple result reversal</td>
+<td>done</td>
+</tr>
+<tr>
+<td>103</td>
+<td><a href="https://leetcode.com/problems/binary-tree-zigzag-level-order-traversal/">Binary Tree Zigzag Level Order Traversal</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Alternating direction each level; common interview variation</td>
+<td>done</td>
+</tr>
+<tr>
+<td>199</td>
+<td><a href="https://leetcode.com/problems/binary-tree-right-side-view/">Binary Tree Right Side View</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Rightmost node per level; BFS or DFS with depth tracking</td>
+<td>done</td>
+</tr>
+<tr>
+<td>637</td>
+<td><a href="https://leetcode.com/problems/average-of-levels-in-binary-tree/">Average of Levels in Binary Tree</a></td>
+<td>LeetCode</td>
+<td>Easy</td>
+<td>Level order with aggregation; teaches per-level processing</td>
+<td>done</td>
+</tr>
+</tbody>
+</table>
+<h3 id="vertical-and-special-traversals">Vertical and special traversals</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Pattern</th>
+<th>status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>314</td>
+<td><a href="https://leetcode.com/problems/binary-tree-vertical-order-traversal/">Binary Tree Vertical Order Traversal</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Column indexing with BFS; 2D positioning in trees</td>
+<td>premium</td>
+</tr>
+<tr>
+<td>987</td>
+<td><a href="https://leetcode.com/problems/vertical-order-traversal-of-a-binary-tree/">Vertical Order Traversal of a Binary Tree</a></td>
+<td>LeetCode</td>
+<td>Hard</td>
+<td>Row+column tracking with custom sorting rules; tiebreaker handling</td>
+<td></td>
+</tr>
+<tr>
+<td>545</td>
+<td><a href="https://leetcode.com/problems/boundary-of-binary-tree/">Boundary of Binary Tree</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Anti-clockwise boundary: left edge→leaves→right edge (reversed)</td>
+<td>premium</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="2-tree-properties-measuring-and-validating-structure">2. Tree properties: measuring and validating structure</h2>
+<p>These problems teach fundamental structural analysis—height, balance, symmetry—which appear as subproblems in harder challenges.</p>
+<h3 id="height-and-depth-calculations">Height and depth calculations</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Pattern</th>
+<th>status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>104</td>
+<td><a href="https://leetcode.com/problems/maximum-depth-of-binary-tree/">Maximum Depth of Binary Tree</a></td>
+<td>LeetCode</td>
+<td>Easy</td>
+<td><code>1 + max(left, right)</code>; building block for countless problems</td>
+<td>done</td>
+</tr>
+<tr>
+<td>111</td>
+<td><a href="https://leetcode.com/problems/minimum-depth-of-binary-tree/">Minimum Depth of Binary Tree</a></td>
+<td>LeetCode</td>
+<td>Easy</td>
+<td>Must handle single-child nodes; BFS optimal (stops at first leaf)</td>
+<td>done</td>
+</tr>
+<tr>
+<td>559</td>
+<td><a href="https://leetcode.com/problems/maximum-depth-of-n-ary-tree/">Maximum Depth of N-ary Tree</a></td>
+<td>LeetCode</td>
+<td>Easy</td>
+<td>Extends depth pattern to N children</td>
+<td>done(again)</td>
+</tr>
+<tr>
+<td>1843C</td>
+<td><a href="https://codeforces.com/problemset/problem/1843/C">Sum in Binary Tree</a></td>
+<td>Codeforces</td>
+<td>800</td>
+<td>Path-to-root sum; teaches binary tree indexing (parent = n/2)</td>
+<td>done(the parent of each child is n/2)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="structural-validation">Structural validation</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Pattern</th>
+<th>status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>100</td>
+<td><a href="https://leetcode.com/problems/same-tree/">Same Tree</a></td>
+<td>LeetCode</td>
+<td>Easy</td>
+<td>Parallel recursive comparison; foundation for subtree matching</td>
+<td>done(again)</td>
+</tr>
+<tr>
+<td>101</td>
+<td><a href="https://leetcode.com/problems/symmetric-tree/">Symmetric Tree</a></td>
+<td>LeetCode</td>
+<td>Easy</td>
+<td>Mirror comparison: left.left↔right.right, left.right↔right.left</td>
+<td>done(again)</td>
+</tr>
+<tr>
+<td>110</td>
+<td><a href="https://leetcode.com/problems/balanced-binary-tree/">Balanced Binary Tree</a></td>
+<td>LeetCode</td>
+<td>Easy</td>
+<td>Height difference ≤1 everywhere; return -1 to short-circuit</td>
+<td>done(again)</td>
+</tr>
+<tr>
+<td>572</td>
+<td><a href="https://leetcode.com/problems/subtree-of-another-tree/">Subtree of Another Tree</a></td>
+<td>LeetCode</td>
+<td>Easy</td>
+<td>Combines Same Tree as helper; O(m×n) matching</td>
+<td>done(again)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="diameter-and-distance">Diameter and distance</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Pattern</th>
+<th>status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>543</td>
+<td><a href="https://leetcode.com/problems/diameter-of-binary-tree/">Diameter of Binary Tree</a></td>
+<td>LeetCode</td>
+<td>Easy</td>
+<td>At each node: diameter = left_height + right_height; update global max</td>
+<td>done</td>
+</tr>
+<tr>
+<td>1131</td>
+<td><a href="https://cses.fi/problemset/task/1131">Tree Diameter</a></td>
+<td>CSES</td>
+<td>Easy-Medium</td>
+<td>Two BFS/DFS approach or tree DP; classic competitive problem</td>
+<td>done(adj list) do using bfs, dfs both</td>
+</tr>
+<tr>
+<td>1617</td>
+<td><a href="https://leetcode.com/problems/longest-univalue-path/">Longest Univalue Path</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Diameter variant with value constraints; same tracking pattern</td>
+<td>done(similar to diameter of binary tree)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="node-counting">Node counting</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Pattern</th>
+<th>status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>222</td>
+<td><a href="https://leetcode.com/problems/count-complete-tree-nodes/">Count Complete Tree Nodes</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>O(log²n) by exploiting complete tree properties; compare left/right heights</td>
+<td>done(O(n) is easy but for O(log^2 n) needs to check height of left and right subtrees and use complete tree property that in it every level is full with 2^(n - 1) nodes except the last level which starts filling from left to right</td>
+</tr>
+<tr>
+<td>1448</td>
+<td><a href="https://leetcode.com/problems/count-good-nodes-in-binary-tree/">Count Good Nodes in Binary Tree</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Track maximum on path; count nodes ≥ path maximum</td>
+<td>done</td>
+</tr>
+<tr>
+<td>1674</td>
+<td><a href="https://cses.fi/problemset/task/1674">Subordinates</a></td>
+<td>CSES</td>
+<td>Easy</td>
+<td>Subtree size calculation; basic tree DP</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="3-binary-search-tree-operations-leveraging-the-ordering-property">3. Binary Search Tree operations: leveraging the ordering property</h2>
+<p>BST problems exploit the left &lt; root &lt; right invariant for efficient operations. The inorder traversal produces sorted output—a crucial insight for many problems.</p>
+<h3 id="search-operations">Search operations</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Pattern</th>
+<th>status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>700</td>
+<td><a href="https://leetcode.com/problems/search-in-a-binary-search-tree/">Search in a Binary Search Tree</a></td>
+<td>LeetCode</td>
+<td>Easy</td>
+<td>O(log n) search using BST property; go left if smaller, right if larger</td>
+<td>done</td>
+</tr>
+<tr>
+<td>938</td>
+<td><a href="https://leetcode.com/problems/range-sum-of-bst/">Range Sum of BST</a></td>
+<td>LeetCode</td>
+<td>Easy</td>
+<td>BST pruning: skip entire subtrees outside range</td>
+<td>use property of bst to reject going into specific subtrees</td>
+</tr>
+<tr>
+<td>653</td>
+<td><a href="https://leetcode.com/problems/two-sum-iv-input-is-a-bst/">Two Sum IV - Input is a BST</a></td>
+<td>LeetCode</td>
+<td>Easy</td>
+<td>Inorder traversal + two-pointer or HashSet approach</td>
+<td>done</td>
+</tr>
+</tbody>
+</table>
+<h3 id="insert-and-delete-operations">Insert and delete operations</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Pattern</th>
+<th>status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>701</td>
+<td><a href="https://leetcode.com/problems/insert-into-a-binary-search-tree/">Insert into a Binary Search Tree</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Navigate to correct leaf position; insert maintaining BST property</td>
+<td></td>
+</tr>
+<tr>
+<td>450</td>
+<td><a href="https://leetcode.com/problems/delete-node-in-a-bst/">Delete Node in a BST</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Three cases: leaf, one child, two children (use successor/predecessor)</td>
+<td></td>
+</tr>
+<tr>
+<td>669</td>
+<td><a href="https://leetcode.com/problems/trim-a-binary-search-tree/">Trim a Binary Search Tree</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Range-based pruning; if value &lt; low, entire left subtree goes</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="validation-and-repair">Validation and repair</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>98</td>
+<td><a href="https://leetcode.com/problems/validate-binary-search-tree/">Validate Binary Search Tree</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Range validation: pass min/max bounds; or check inorder is sorted</td>
+</tr>
+<tr>
+<td>99</td>
+<td><a href="https://leetcode.com/problems/recover-binary-search-tree/">Recover Binary Search Tree</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Detect two swapped nodes via inorder; Morris traversal for O(1) space</td>
+</tr>
+<tr>
+<td>530</td>
+<td><a href="https://leetcode.com/problems/minimum-absolute-difference-in-bst/">Minimum Absolute Difference in BST</a></td>
+<td>LeetCode</td>
+<td>Easy</td>
+<td>Adjacent inorder elements have minimum difference</td>
+</tr>
+<tr>
+<td>501</td>
+<td><a href="https://leetcode.com/problems/find-mode-in-binary-search-tree/">Find Mode in Binary Search Tree</a></td>
+<td>LeetCode</td>
+<td>Easy</td>
+<td>Inorder with counting; O(1) space via Morris traversal</td>
+</tr>
+<tr>
+<td>797D</td>
+<td><a href="https://codeforces.com/problemset/problem/797/D">Broken BST</a></td>
+<td>Codeforces</td>
+<td>1900</td>
+<td>Count unreachable values in invalid BST; BST invariant analysis</td>
+</tr>
+</tbody>
+</table>
+<h3 id="sorted-arraylist-conversions">Sorted array/list conversions</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Pattern</th>
+<th>status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>108</td>
+<td><a href="https://leetcode.com/problems/convert-sorted-array-to-binary-search-tree/">Convert Sorted Array to Binary Search Tree</a></td>
+<td>LeetCode</td>
+<td>Easy</td>
+<td>Middle element becomes root; divide-and-conquer for balance</td>
+<td>done</td>
+</tr>
+<tr>
+<td>109</td>
+<td><a href="https://leetcode.com/problems/convert-sorted-list-to-binary-search-tree/">Convert Sorted List to Binary Search Tree</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>In-order simulation avoids O(n) middle finding in linked list</td>
+<td></td>
+</tr>
+<tr>
+<td>1382</td>
+<td><a href="https://leetcode.com/problems/balance-a-binary-search-tree/">Balance a Binary Search Tree</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Inorder to array → rebuild balanced; combines two concepts</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="bst-iterators-and-kth-element">BST iterators and kth element</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>173</td>
+<td><a href="https://leetcode.com/problems/binary-search-tree-iterator/">Binary Search Tree Iterator</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Controlled inorder with stack; O(h) space; essential design pattern</td>
+</tr>
+<tr>
+<td>230</td>
+<td><a href="https://leetcode.com/problems/kth-smallest-element-in-a-bst/">Kth Smallest Element in a BST</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Inorder with counter stops at kth; follow-up: augment tree with rank</td>
+</tr>
+<tr>
+<td>235</td>
+<td><a href="https://leetcode.com/problems/lowest-common-ancestor-of-a-binary-search-tree/">Lowest Common Ancestor of a Binary Search Tree</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>LCA is split point where p and q diverge to different subtrees</td>
+</tr>
+</tbody>
+</table>
+<h3 id="unique-bst-counting-catalan-numbers">Unique BST counting (Catalan numbers)</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>96</td>
+<td><a href="https://leetcode.com/problems/unique-binary-search-trees/">Unique Binary Search Trees</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>G(n) = Σ G(i-1)×G(n-i); introduces Catalan numbers</td>
+</tr>
+<tr>
+<td>95</td>
+<td><a href="https://leetcode.com/problems/unique-binary-search-trees-ii/">Unique Binary Search Trees II</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Generate all unique BSTs; divide-and-conquer tree construction</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="4-tree-construction-building-trees-from-specifications">4. Tree construction: building trees from specifications</h2>
+<p>Construction problems test deep understanding of traversal meanings and tree structure.</p>
+<h3 id="build-from-traversals">Build from traversals</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>105</td>
+<td><a href="https://leetcode.com/problems/construct-binary-tree-from-preorder-and-inorder-traversal/">Construct Binary Tree from Preorder and Inorder Traversal</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Preorder gives root; inorder splits left/right; use hashmap for O(n)</td>
+</tr>
+<tr>
+<td>106</td>
+<td><a href="https://leetcode.com/problems/construct-binary-tree-from-inorder-and-postorder-traversal/">Construct Binary Tree from Inorder and Postorder Traversal</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Postorder root is last; build right subtree before left</td>
+</tr>
+<tr>
+<td>889</td>
+<td><a href="https://leetcode.com/problems/construct-binary-tree-from-preorder-and-postorder-traversal/">Construct Binary Tree from Preorder and Postorder Traversal</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Multiple valid trees possible; preorder[1] identifies left subtree root</td>
+</tr>
+<tr>
+<td>1008</td>
+<td><a href="https://leetcode.com/problems/construct-binary-search-tree-from-preorder-traversal/">Construct Binary Search Tree from Preorder Traversal</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Use upper bound to determine left subtree extent; O(n) possible</td>
+</tr>
+</tbody>
+</table>
+<h3 id="serialize-and-deserialize">Serialize and deserialize</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>449</td>
+<td><a href="https://leetcode.com/problems/serialize-and-deserialize-bst/">Serialize and Deserialize BST</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>BST property allows compact encoding without null markers</td>
+</tr>
+<tr>
+<td>297</td>
+<td><a href="https://leetcode.com/problems/serialize-and-deserialize-binary-tree/">Serialize and Deserialize Binary Tree</a></td>
+<td>LeetCode</td>
+<td>Hard</td>
+<td>Classic design problem; preorder with null markers or level-order</td>
+</tr>
+</tbody>
+</table>
+<h3 id="construct-from-descriptions">Construct from descriptions</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2196</td>
+<td><a href="https://leetcode.com/problems/create-binary-tree-from-descriptions/">Create Binary Tree From Descriptions</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>HashMap for node lookup; set to find root (no parent)</td>
+</tr>
+<tr>
+<td>698B</td>
+<td><a href="https://codeforces.com/problemset/problem/698/B">Fix a Tree</a></td>
+<td>Codeforces</td>
+<td>1700</td>
+<td>Tree construction from parent array; cycle detection and repair</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="5-lowest-common-ancestor-lca-meeting-point-of-two-paths">5. Lowest Common Ancestor (LCA): meeting point of two paths</h2>
+<p>LCA appears constantly in tree problems. Master the basic recursive approach, then learn binary lifting for efficient queries.</p>
+<h3 id="standard-lca">Standard LCA</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>236</td>
+<td><a href="https://leetcode.com/problems/lowest-common-ancestor-of-a-binary-tree/">Lowest Common Ancestor of a Binary Tree</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>If both subtrees return non-null, current node is LCA; O(n)</td>
+</tr>
+<tr>
+<td>1644</td>
+<td><a href="https://leetcode.com/problems/lowest-common-ancestor-of-a-binary-tree-ii/">Lowest Common Ancestor of a Binary Tree II</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Nodes may not exist; verify both found before returning</td>
+</tr>
+<tr>
+<td>1650</td>
+<td><a href="https://leetcode.com/problems/lowest-common-ancestor-of-a-binary-tree-iii/">Lowest Common Ancestor of a Binary Tree III</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>With parent pointers; linked list intersection technique</td>
+</tr>
+<tr>
+<td>1676</td>
+<td><a href="https://leetcode.com/problems/lowest-common-ancestor-of-a-binary-tree-iv/">Lowest Common Ancestor of a Binary Tree IV</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Multiple nodes; use set for O(1) lookup</td>
+</tr>
+</tbody>
+</table>
+<h3 id="specialized-lca-variants">Specialized LCA variants</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1123</td>
+<td><a href="https://leetcode.com/problems/lowest-common-ancestor-of-deepest-leaves/">Lowest Common Ancestor of Deepest Leaves</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Return (depth, LCA) pairs; when depths match, current is answer</td>
+</tr>
+<tr>
+<td>865</td>
+<td><a href="https://leetcode.com/problems/smallest-subtree-with-all-the-deepest-nodes/">Smallest Subtree with all the Deepest Nodes</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Identical to 1123; practice recognizing equivalent problems</td>
+</tr>
+</tbody>
+</table>
+<h3 id="binary-lifting-for-lca-competitive-programming-essential">Binary lifting for LCA (competitive programming essential)</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1483</td>
+<td><a href="https://leetcode.com/problems/kth-ancestor-of-a-tree-node/">Kth Ancestor of a Tree Node</a></td>
+<td>LeetCode</td>
+<td>Hard</td>
+<td>Binary lifting: precompute 2^j ancestors for O(log k) queries</td>
+</tr>
+<tr>
+<td>1687</td>
+<td><a href="https://cses.fi/problemset/task/1687">Company Queries I</a></td>
+<td>CSES</td>
+<td>Medium</td>
+<td>Kth ancestor queries via binary lifting</td>
+</tr>
+<tr>
+<td>1688</td>
+<td><a href="https://cses.fi/problemset/task/1688">Company Queries II</a></td>
+<td>CSES</td>
+<td>Medium</td>
+<td>LCA using binary lifting in O(log n) per query</td>
+</tr>
+<tr>
+<td>1135</td>
+<td><a href="https://cses.fi/problemset/task/1135">Distance Queries</a></td>
+<td>CSES</td>
+<td>Medium</td>
+<td>dist(u,v) = depth[u] + depth[v] - 2×depth[LCA(u,v)]</td>
+</tr>
+<tr>
+<td>208E</td>
+<td><a href="https://codeforces.com/problemset/problem/208/E">Blood Cousins</a></td>
+<td>Codeforces</td>
+<td>2100</td>
+<td>Count k-th cousins using LCA + binary lifting</td>
+</tr>
+<tr>
+<td>519E</td>
+<td><a href="https://codeforces.com/problemset/problem/519/E">A and B and Lecture Rooms</a></td>
+<td>Codeforces</td>
+<td>2100</td>
+<td>Count vertices equidistant from two nodes using LCA</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="6-path-problems-tracking-values-along-tree-routes">6. Path problems: tracking values along tree routes</h2>
+<p>Path problems require carrying state during traversal and often combine with prefix sums or global max tracking.</p>
+<h3 id="root-to-leaf-paths">Root-to-leaf paths</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Pattern</th>
+<th>status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>112</td>
+<td><a href="https://leetcode.com/problems/path-sum/">Path Sum</a></td>
+<td>LeetCode</td>
+<td>Easy</td>
+<td>Running sum to target; check at leaf if sum equals 0</td>
+<td>done</td>
+</tr>
+<tr>
+<td>257</td>
+<td><a href="https://leetcode.com/problems/binary-tree-paths/">Binary Tree Paths</a></td>
+<td>LeetCode</td>
+<td>Easy</td>
+<td>Enumerate all paths; teaches backtracking with strings</td>
+<td>done</td>
+</tr>
+<tr>
+<td>129</td>
+<td><a href="https://leetcode.com/problems/sum-root-to-leaf-numbers/">Sum Root to Leaf Numbers</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Digit building: val×10 + node.val; sum at leaves</td>
+<td></td>
+</tr>
+<tr>
+<td>1022</td>
+<td><a href="https://leetcode.com/problems/sum-of-root-to-leaf-binary-numbers/">Sum of Root To Leaf Binary Numbers</a></td>
+<td>LeetCode</td>
+<td>Easy</td>
+<td>Binary arithmetic: val×2 + node.val along path</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="path-sum-variants">Path sum variants</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>113</td>
+<td><a href="https://leetcode.com/problems/path-sum-ii/">Path Sum II</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Collect all valid paths; classic backtracking pattern</td>
+</tr>
+<tr>
+<td>437</td>
+<td><a href="https://leetcode.com/problems/path-sum-iii/">Path Sum III</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Any-start paths; <strong>prefix sum + hashmap</strong> for O(n); critical pattern</td>
+</tr>
+<tr>
+<td>666</td>
+<td><a href="https://leetcode.com/problems/path-sum-iv/">Path Sum IV</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Array-encoded tree; hashmap for parent-child relationships</td>
+</tr>
+</tbody>
+</table>
+<h3 id="maximum-path-tracking">Maximum path tracking</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1026</td>
+<td><a href="https://leetcode.com/problems/maximum-difference-between-node-and-ancestor/">Maximum Difference Between Node and Ancestor</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Track min/max on path; at each node compute</td>
+</tr>
+<tr>
+<td>124</td>
+<td><a href="https://leetcode.com/problems/binary-tree-maximum-path-sum/">Binary Tree Maximum Path Sum</a></td>
+<td>LeetCode</td>
+<td>Hard</td>
+<td>Separate: return value upward vs global max; ignore negative paths</td>
+</tr>
+<tr>
+<td>2096</td>
+<td><a href="https://leetcode.com/problems/step-by-step-directions-from-a-binary-tree-node-to-another/">Step-By-Step Directions From a Binary Tree Node to Another</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>LCA + path reconstruction; convert upward moves to 'U'</td>
+</tr>
+</tbody>
+</table>
+<h3 id="path-queries-competitive-programming">Path queries (competitive programming)</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1138</td>
+<td><a href="https://cses.fi/problemset/task/1138">Path Queries</a></td>
+<td>CSES</td>
+<td>Medium-Hard</td>
+<td>Sum on path from root; Euler tour + Fenwick tree</td>
+</tr>
+<tr>
+<td>1136</td>
+<td><a href="https://cses.fi/problemset/task/1136">Counting Paths</a></td>
+<td>CSES</td>
+<td>Medium-Hard</td>
+<td>Path difference technique: +1 endpoints, -1 at LCA and parent</td>
+</tr>
+<tr>
+<td>1328E</td>
+<td><a href="https://codeforces.com/problemset/problem/1328/E">Tree Queries</a></td>
+<td>Codeforces</td>
+<td>1900</td>
+<td>Check if vertices lie on single root-to-vertex path</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="7-tree-modifications-restructuring-while-preserving-relationships">7. Tree modifications: restructuring while preserving relationships</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>226</td>
+<td><a href="https://leetcode.com/problems/invert-binary-tree/">Invert Binary Tree</a></td>
+<td>LeetCode</td>
+<td>Easy</td>
+<td>Recursive swap of left/right children; iconic interview problem</td>
+</tr>
+<tr>
+<td>617</td>
+<td><a href="https://leetcode.com/problems/merge-two-binary-trees/">Merge Two Binary Trees</a></td>
+<td>LeetCode</td>
+<td>Easy</td>
+<td>Parallel traversal; sum overlapping, use non-null otherwise</td>
+</tr>
+<tr>
+<td>114</td>
+<td><a href="https://leetcode.com/problems/flatten-binary-tree-to-linked-list/">Flatten Binary Tree to Linked List</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>In-place restructuring; O(1) space uses Morris-like technique</td>
+</tr>
+<tr>
+<td>814</td>
+<td><a href="https://leetcode.com/problems/binary-tree-pruning/">Binary Tree Pruning</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Post-order pruning: process children first, decide to keep</td>
+</tr>
+<tr>
+<td>1325</td>
+<td><a href="https://leetcode.com/problems/delete-leaves-with-a-given-value/">Delete Leaves With a Given Value</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Cascading deletion; post-order handles in single pass</td>
+</tr>
+<tr>
+<td>1110</td>
+<td><a href="https://leetcode.com/problems/delete-nodes-and-return-forest/">Delete Nodes And Return Forest</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Return resulting forest; deleted nodes' children become roots</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="8-advanced-tree-patterns-next-level-techniques">8. Advanced tree patterns: next-level techniques</h2>
+<h3 id="next-right-pointer-level-linking">Next right pointer (level linking)</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>116</td>
+<td><a href="https://leetcode.com/problems/populating-next-right-pointers-in-each-node/">Populating Next Right Pointers in Each Node</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Perfect tree; use previous next pointers for O(1) space BFS</td>
+</tr>
+<tr>
+<td>117</td>
+<td><a href="https://leetcode.com/problems/populating-next-right-pointers-in-each-node-ii/">Populating Next Right Pointers in Each Node II</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Any tree; dummy head technique for linking next level</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tree-dp-robskip-coverage-coloring">Tree DP (rob/skip, coverage, coloring)</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>337</td>
+<td><a href="https://leetcode.com/problems/house-robber-iii/">House Robber III</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Track (robbed, not_robbed) states; cannot rob adjacent</td>
+</tr>
+<tr>
+<td>968</td>
+<td><a href="https://leetcode.com/problems/binary-tree-cameras/">Binary Tree Cameras</a></td>
+<td>LeetCode</td>
+<td>Hard</td>
+<td>3 states: needs camera, has camera, covered; greedy post-order</td>
+</tr>
+<tr>
+<td>979</td>
+<td><a href="https://leetcode.com/problems/distribute-coins-in-binary-tree/">Distribute Coins in Binary Tree</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Track excess flow; moves =</td>
+</tr>
+<tr>
+<td>1373</td>
+<td><a href="https://leetcode.com/problems/maximum-sum-bst-in-binary-tree/">Maximum Sum BST in Binary Tree</a></td>
+<td>LeetCode</td>
+<td>Hard</td>
+<td>Track (isBST, min, max, sum) per subtree</td>
+</tr>
+<tr>
+<td>1372</td>
+<td><a href="https://leetcode.com/problems/longest-zigzag-path-in-a-binary-tree/">Longest ZigZag Path in a Binary Tree</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Track direction state; reset on same-direction move</td>
+</tr>
+<tr>
+<td>1130</td>
+<td><a href="https://cses.fi/problemset/task/1130">Tree Matching</a></td>
+<td>CSES</td>
+<td>Easy-Medium</td>
+<td>Maximum matching via tree DP with matched/unmatched states</td>
+</tr>
+<tr>
+<td>581F</td>
+<td><a href="https://codeforces.com/problemset/problem/581/F">Zublicanes and Mumocrates</a></td>
+<td>Codeforces</td>
+<td>2100</td>
+<td>Tree DP with coloring constraints</td>
+</tr>
+</tbody>
+</table>
+<h3 id="rerooting-technique">Rerooting technique</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1132</td>
+<td><a href="https://cses.fi/problemset/task/1132">Tree Distances I</a></td>
+<td>CSES</td>
+<td>Medium</td>
+<td>Max distance from each node; rerooting DP</td>
+</tr>
+<tr>
+<td>1133</td>
+<td><a href="https://cses.fi/problemset/task/1133">Tree Distances II</a></td>
+<td>CSES</td>
+<td>Medium</td>
+<td>Sum of distances from each node; rerooting contribution</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tree-splitting-and-products">Tree splitting and products</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1339</td>
+<td><a href="https://leetcode.com/problems/maximum-product-of-splitted-binary-tree/">Maximum Product of Splitted Binary Tree</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Two-pass: total sum, then subtree×(total-subtree) for each</td>
+</tr>
+<tr>
+<td>894</td>
+<td><a href="https://leetcode.com/problems/all-possible-full-binary-trees/">All Possible Full Binary Trees</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Generate all full trees; Catalan-style recursion with memoization</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="9-euler-tour-technique-flattening-trees-for-range-queries">9. Euler tour technique: flattening trees for range queries</h2>
+<p>The Euler tour transforms tree problems into array problems, enabling segment tree and Fenwick tree solutions.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1137</td>
+<td><a href="https://cses.fi/problemset/task/1137">Subtree Queries</a></td>
+<td>CSES</td>
+<td>Medium</td>
+<td>Euler tour + Fenwick tree for subtree sum queries with updates</td>
+</tr>
+<tr>
+<td>343D</td>
+<td><a href="https://codeforces.com/problemset/problem/343/D">Water Tree</a></td>
+<td>Codeforces</td>
+<td>2100</td>
+<td>Subtree fill + path-to-root empty; Euler tour + segment tree</td>
+</tr>
+<tr>
+<td>383C</td>
+<td><a href="https://codeforces.com/problemset/problem/383/C">Propagating Tree</a></td>
+<td>Codeforces</td>
+<td>2000</td>
+<td>Alternating-sign subtree updates via Euler tour</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="10-small-to-large-merging-dsu-on-tree-sack">10. Small-to-large merging (DSU on tree / Sack)</h2>
+<p>This technique enables efficient subtree aggregation queries in O(n log n) total time.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1139</td>
+<td><a href="https://cses.fi/problemset/task/1139">Distinct Colors</a></td>
+<td>CSES</td>
+<td>Medium-Hard</td>
+<td>Count distinct colors per subtree; small-to-large set merging</td>
+</tr>
+<tr>
+<td>375D</td>
+<td><a href="https://codeforces.com/problemset/problem/375/D">Tree and Queries</a></td>
+<td>Codeforces</td>
+<td>2400</td>
+<td>Count colors with ≥k occurrences in subtree; DSU on tree</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="11-heavy-light-decomposition-hld">11. Heavy-Light Decomposition (HLD)</h2>
+<p>HLD decomposes the tree into heavy chains enabling O(log²n) path queries with updates.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2134</td>
+<td><a href="https://cses.fi/problemset/task/2134">Path Queries II</a></td>
+<td>CSES</td>
+<td>Hard</td>
+<td>Path maximum with node updates; HLD + segment tree</td>
+</tr>
+<tr>
+<td>609E</td>
+<td><a href="https://codeforces.com/problemset/problem/609/E">MST for Each Edge</a></td>
+<td>Codeforces</td>
+<td>2100</td>
+<td>MST + path max queries using LCA/HLD techniques</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="12-centroid-decomposition">12. Centroid decomposition</h2>
+<p>This divide-and-conquer technique solves path counting and distance problems efficiently.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2079</td>
+<td><a href="https://cses.fi/problemset/task/2079">Finding a Centroid</a></td>
+<td>CSES</td>
+<td>Medium</td>
+<td>Find node where all subtrees have ≤n/2 nodes</td>
+</tr>
+<tr>
+<td>2080</td>
+<td><a href="https://cses.fi/problemset/task/2080">Fixed-Length Paths I</a></td>
+<td>CSES</td>
+<td>Hard</td>
+<td>Count paths of exactly length k; centroid decomposition</td>
+</tr>
+<tr>
+<td>2081</td>
+<td><a href="https://cses.fi/problemset/task/2081">Fixed-Length Paths II</a></td>
+<td>CSES</td>
+<td>Very Hard</td>
+<td>Count paths with length in range [k1, k2]; advanced centroid</td>
+</tr>
+<tr>
+<td>1087D</td>
+<td><a href="https://codeforces.com/problemset/problem/1087/D">Minimum Diameter Tree</a></td>
+<td>Codeforces</td>
+<td>1700</td>
+<td>Minimize diameter by edge weight distribution</td>
+</tr>
+<tr>
+<td>1499F</td>
+<td><a href="https://codeforces.com/problemset/problem/1499/F">Diameter Cuts</a></td>
+<td>Codeforces</td>
+<td>2100</td>
+<td>Count valid edge removals with diameter constraint</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="13-morris-traversal-o1-space-traversal">13. Morris traversal: O(1) space traversal</h2>
+<p>Morris traversal achieves constant space by temporarily threading pointers through the tree.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>94</td>
+<td><a href="https://leetcode.com/problems/binary-tree-inorder-traversal/">Binary Tree Inorder Traversal</a></td>
+<td>LeetCode</td>
+<td>Easy</td>
+<td>Morris: thread predecessor's right to current; visit when returning</td>
+</tr>
+<tr>
+<td>99</td>
+<td><a href="https://leetcode.com/problems/recover-binary-search-tree/">Recover Binary Search Tree</a></td>
+<td>LeetCode</td>
+<td>Medium</td>
+<td>Morris + inorder violation detection achieves O(1) space</td>
+</tr>
+<tr>
+<td>1900C</td>
+<td><a href="https://codeforces.com/problemset/problem/1900/C">Anji's Binary Tree</a></td>
+<td>Codeforces</td>
+<td>1100</td>
+<td>Tree navigation; conceptually related to controlled traversal</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="recommended-learning-path">Recommended learning path</h2>
+<p><strong>Phase 1: Foundations (Week 1-2)</strong> — Complete all Easy problems from sections 1-3. Master recursive and iterative traversals. Understand BST property deeply.</p>
+<p><strong>Phase 2: Core Patterns (Week 3-4)</strong> — Medium problems from tree properties, BST operations, and basic path problems. Focus on #98 (Validate BST), #102 (Level Order), #105 (Construct Tree), #236 (LCA), #113 (Path Sum II).</p>
+<p><strong>Phase 3: Interview Essentials (Week 5-6)</strong> — Critical medium/hard problems: #124 (Max Path Sum), #297 (Serialize/Deserialize), #437 (Path Sum III with prefix sums), #173 (BST Iterator), #968 (Binary Tree Cameras).</p>
+<p><strong>Phase 4: Competitive Programming (Week 7-8)</strong> — CSES tree section in order. Learn binary lifting, Euler tour technique, rerooting DP. These techniques rarely appear in interviews but dominate competitive programming.</p>
+<p><strong>Phase 5: Advanced Techniques (Week 9+)</strong> — HLD, centroid decomposition, DSU on tree. Tackle Codeforces 2000+ rated problems. These complete mastery but require significant dedicated practice.</p>
+<hr>
+<h2 id="key-insights-for-pattern-recognition">Key insights for pattern recognition</h2>
+<p>The patterns that unlock most tree problems are <strong>recursive structure</strong> (break into subproblems on left/right subtrees), <strong>global state tracking</strong> (max path sum pattern), <strong>prefix sum on paths</strong> (Path Sum III technique), and <strong>binary lifting</strong> (efficient ancestor queries). When stuck, ask: "What information do I need from subtrees?" and "What should I return versus track globally?" Every tree problem reduces to some combination of traversal order and state management.</p>
+<p>After completing this guide, you will visualize binary trees as recursive structures where each node receives information from children (bottom-up) or passes information to children (top-down), recognize which technique applies to new problems instantly, and implement solutions in both recursive and iterative forms—the complete skill set for technical interviews and competitive programming alike.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="lists/2-complete-binary-tree-problem-mastery-guide.html">Mark as read</button></div>
+<nav class="band pn"><a href="1-the-complete-two-pointer-mastery-guide-75-problems.html"><span>Previous</span>1. The Complete Two Pointer Mastery Guide - 75+ Problems</a><a href="3-the-complete-dynamic-programming-mastery-guide.html"><span>Next</span>Part 1: 1D Dynamic Programming</a></nav>
+<script src="../lib.js"></script>
+</body></html>

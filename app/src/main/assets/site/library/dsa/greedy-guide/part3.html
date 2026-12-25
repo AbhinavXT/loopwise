@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Greedy Algorithms — Part 3: Easy Problems</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Greedy</p><h1>Greedy Algorithms — Part 3: Easy Problems</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/greedy-guide/part-03"</p>
+<hr>
+<h1 id="greedy-algorithms-part-3-easy-problems">Greedy Algorithms — Part 3: Easy Problems</h1>
+<blockquote>
+<p>Nine warmups in safe, provable greedies. Series format: <strong>Core Insight</strong> (with <em>why the greedy is safe</em>), commented C++, a trace, complexity. Chapters: <strong>grab-every-gain</strong> (1–2), <strong>sort-and-pair</strong> (3–5), <strong>reach/coverage</strong> (6–7), <strong>count-by-rule</strong> (8–9). Every one states the greedy choice and a one-line justification — build that reflex now.</p>
+</blockquote>
+<hr>
+<h2 id="chapter-a-grab-every-gain">Chapter A — Grab Every Gain</h2>
+<h3 id="a1-best-time-to-buy-and-sell-stock-ii">A1. Best Time to Buy and Sell Stock II</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/best-time-to-buy-and-sell-stock-ii/">LC 122 — Best Time to Buy and Sell Stock II</a></p>
+<p><em>Unlimited transactions; maximize profit. <code>[7,1,5,3,6,4] -&gt; 7</code>.</em></p>
+<p><strong>Core Insight.</strong> Capture <strong>every upward step</strong>. Any multi-day gain equals the sum of consecutive daily gains, so summing each positive <code>price[i] − price[i−1]</code> achieves the max. <strong>Safe because</strong> a rising run <code>a &lt; b &lt; c</code> gives the same profit whether you hold (<code>c−a</code>) or sum steps (<code>(b−a)+(c−b)</code>), and you never lose by skipping a drop.</p>
+<pre><code class="language-cpp">int maxProfit(vector&lt;int&gt;&amp; p) {
+    int profit = 0;
+    for (int i = 1; i &lt; (int)p.size(); ++i)
+        if (p[i] &gt; p[i-1]) profit += p[i] - p[i-1];   // bank every rise
+    return profit;
+}
+</code></pre>
+<p><strong>Trace</strong> <code>[7,1,5,3,6,4]</code>: gains +4 (1→5), +3 (3→6) → 7.</p>
+<p><strong>Complexity.</strong> O(n) time, O(1) space. <em>The cleanest "obvious best move at each step" greedy. The justification — daily gains sum to any run's total — is the kind of one-liner to say aloud.</em></p>
+<hr>
+<h3 id="a2-maximum-subarray-kadane-greedy-view">A2. Maximum Subarray (Kadane, greedy view)</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/maximum-subarray/">LC 53 — Maximum Subarray</a></p>
+<p><em>Largest-sum contiguous subarray. <code>[-2,1,-3,4,-1,2,1,-5,4] -&gt; 6</code>.</em></p>
+<p><strong>Core Insight.</strong> Greedily <strong>drop the running sum whenever it goes negative</strong> — a negative prefix can only hurt any future subarray, so abandon it and start fresh. Track the best seen.</p>
+<pre><code class="language-cpp">int maxSubArray(vector&lt;int&gt;&amp; nums) {
+    int best = nums[0], cur = nums[0];
+    for (int i = 1; i &lt; (int)nums.size(); ++i) {
+        cur = max(nums[i], cur + nums[i]);    // extend, or restart at nums[i]
+        best = max(best, cur);
+    }
+    return best;
+}
+</code></pre>
+<p><strong>Trace</strong> <code>...4,-1,2,1...</code>: running sum climbs to 6 over <code>4,-1,2,1</code>; earlier negative prefix was dropped → best 6.</p>
+<p><strong>Complexity.</strong> O(n) time, O(1) space. <em><code>cur = max(nums[i], cur+nums[i])</code> is the greedy "restart if the past is a liability." (Also a 1-D DP — greedy and DP coincide here.)</em></p>
+<hr>
+<h2 id="chapter-b-sort-and-pair">Chapter B — Sort and Pair</h2>
+<h3 id="b1-assign-cookies">B1. Assign Cookies</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/assign-cookies/">LC 455 — Assign Cookies</a></p>
+<p><em>Children with greed factors <code>g</code>, cookies with sizes <code>s</code>; a child is content if some cookie ≥ their greed. Maximize content children. <code>g=[1,2,3], s=[1,1] -&gt; 1</code>.</em></p>
+<p><strong>Core Insight.</strong> Sort both. Give the <strong>smallest adequate cookie to the least greedy child</strong> — wasting the smallest cookie that still satisfies someone. Two pointers advance. <strong>Safe because</strong> if a cookie can satisfy the least greedy unsatisfied child, using it there never blocks a better assignment (any larger child could use a larger cookie).</p>
+<pre><code class="language-cpp">int findContentChildren(vector&lt;int&gt;&amp; g, vector&lt;int&gt;&amp; s) {
+    sort(g.begin(), g.end()); sort(s.begin(), s.end());
+    int i = 0, j = 0, content = 0;
+    while (i &lt; (int)g.size() &amp;&amp; j &lt; (int)s.size()) {
+        if (s[j] &gt;= g[i]) { ++content; ++i; }   // cookie j satisfies child i
+        ++j;                                     // either way, this cookie is used up
+    }
+    return content;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n log n) time, O(1) space. <em>Sort-both-then-two-pointer is the canonical "match supply to demand" greedy.</em></p>
+<hr>
+<h3 id="b2-maximum-units-on-a-truck">B2. Maximum Units on a Truck</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/maximum-units-on-a-truck/">LC 1710 — Maximum Units on a Truck</a></p>
+<p><em>Boxes with (count, unitsPerBox); load ≤ <code>truckSize</code> boxes to maximize units. Greedy by unit value.</em></p>
+<p><strong>Core Insight.</strong> Sort box types by <strong>units-per-box descending</strong>; fill with the most valuable boxes first. <strong>Safe because</strong> every box slot is interchangeable, so filling slots with the highest-value boxes maximizes the total — a pure "best per slot" argument.</p>
+<pre><code class="language-cpp">int maximumUnits(vector&lt;vector&lt;int&gt;&gt;&amp; boxTypes, int truckSize) {
+    sort(boxTypes.begin(), boxTypes.end(),
+         [](auto&amp; a, auto&amp; b){ return a[1] &gt; b[1]; });   // units per box, desc
+    int units = 0;
+    for (auto&amp; b : boxTypes) {
+        int take = min(b[0], truckSize);
+        units += take * b[1]; truckSize -= take;
+        if (truckSize == 0) break;
+    }
+    return units;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n log n) time, O(1) space. <em>When slots are interchangeable and items independent, "highest value first" is always optimal — the fractional-knapsack intuition.</em></p>
+<hr>
+<h3 id="b3-boats-to-save-people">B3. Boats to Save People</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/boats-to-save-people/">LC 881 — Boats to Save People</a></p>
+<p><em>Each boat holds ≤ 2 people and ≤ <code>limit</code> weight. Min boats. <code>people=[3,2,2,1], limit=3 -&gt; 3</code>.</em></p>
+<p><strong>Core Insight.</strong> Sort; <strong>pair the heaviest with the lightest</strong> if they fit, else the heaviest goes alone. Two pointers from the ends. <strong>Safe because</strong> the heaviest person must ship; pairing them with the lightest available wastes the least capacity — no other pairing helps the heavy person more.</p>
+<pre><code class="language-cpp">int numRescueBoats(vector&lt;int&gt;&amp; people, int limit) {
+    sort(people.begin(), people.end());
+    int lo = 0, hi = people.size() - 1, boats = 0;
+    while (lo &lt;= hi) {
+        if (people[lo] + people[hi] &lt;= limit) ++lo;   // lightest rides with heaviest
+        --hi; ++boats;                                 // heaviest always ships this boat
+    }
+    return boats;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n log n) time, O(1) space. <em>Two-pointer-from-extremes after sorting — pair the must-go heavy item with the lightest partner.</em></p>
+<hr>
+<h2 id="chapter-c-reach-coverage">Chapter C — Reach &amp; Coverage</h2>
+<h3 id="c1-jump-game">C1. Jump Game</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/jump-game/">LC 55 — Jump Game</a></p>
+<p><em>Each <code>nums[i]</code> is your max jump from <code>i</code>. Can you reach the last index? <code>[2,3,1,1,4] -&gt; true</code>.</em></p>
+<p><strong>Core Insight.</strong> Track the <strong>farthest index reachable so far</strong>; extend it as you scan. If you ever stand on an index beyond the current reach, you're stuck. <strong>Safe because</strong> reach only depends on the max distance any earlier index grants — order within doesn't matter.</p>
+<pre><code class="language-cpp">bool canJump(vector&lt;int&gt;&amp; nums) {
+    int reach = 0;
+    for (int i = 0; i &lt; (int)nums.size(); ++i) {
+        if (i &gt; reach) return false;          // can't even get here
+        reach = max(reach, i + nums[i]);      // extend the frontier
+    }
+    return true;
+}
+</code></pre>
+<p><strong>Trace</strong> <code>[2,3,1,1,4]</code>: reach 0→2→4 by i=1 → covers last index → true.</p>
+<p><strong>Complexity.</strong> O(n) time, O(1) space. <em>"Maintain the farthest frontier" is a recurring coverage greedy — Jump Game II (Part 4) extends it to count jumps.</em></p>
+<hr>
+<h3 id="c2-can-place-flowers">C2. Can Place Flowers</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/can-place-flowers/">LC 605 — Can Place Flowers</a></p>
+<p><em>Plant flowers in a 0/1 bed with no two adjacent; can you plant <code>n</code> more? Greedy left-to-right.</em></p>
+<p><strong>Core Insight.</strong> Scan; plant whenever the current plot and both neighbors are empty, <strong>committing immediately</strong>. <strong>Safe because</strong> planting at the earliest legal spot never blocks more future plantings than waiting would (a standard "earliest feasible" exchange).</p>
+<pre><code class="language-cpp">bool canPlaceFlowers(vector&lt;int&gt;&amp; bed, int n) {
+    for (int i = 0; i &lt; (int)bed.size() &amp;&amp; n &gt; 0; ++i) {
+        bool leftFree  = (i == 0) || bed[i-1] == 0;
+        bool rightFree = (i+1 == (int)bed.size()) || bed[i+1] == 0;
+        if (bed[i] == 0 &amp;&amp; leftFree &amp;&amp; rightFree) { bed[i] = 1; --n; }  // plant now
+    }
+    return n == 0;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n) time, O(1) space. <em>"Take the earliest legal action" greedy. The boundary handling (ends count as free) is the bug-prone part.</em></p>
+<hr>
+<h2 id="chapter-d-count-by-rule">Chapter D — Count by Rule</h2>
+<h3 id="d1-lemonade-change">D1. Lemonade Change</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/lemonade-change/">LC 860 — Lemonade Change</a></p>
+<p><em>Customers pay $5/$10/$20; you start empty and must give exact change. Possible? Greedy on bills.</em></p>
+<p><strong>Core Insight.</strong> Simulate, and when giving change for a $20, <strong>prefer a $10+$5 over three $5s</strong> — hoard the flexible $5s. <strong>Safe because</strong> $5 bills are the only change for a $10, so spending them last preserves the most future options.</p>
+<pre><code class="language-cpp">bool lemonadeChange(vector&lt;int&gt;&amp; bills) {
+    int five = 0, ten = 0;
+    for (int b : bills) {
+        if (b == 5) ++five;
+        else if (b == 10) { if (!five) return false; --five; ++ten; }
+        else {                                    // $20: prefer 10+5, else 5+5+5
+            if (ten &amp;&amp; five) { --ten; --five; }
+            else if (five &gt;= 3) five -= 3;
+            else return false;
+        }
+    }
+    return true;
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n) time, O(1) space. <em>"Spend the less flexible resource first, hoard the flexible one" — the same instinct as Lemonade's cousin problems.</em></p>
+<hr>
+<h3 id="d2-minimum-cost-to-move-chips">D2. Minimum Cost to Move Chips</h3>
+<p><strong>Practice:</strong> <a href="https://leetcode.com/problems/play-with-chips/">LC 1217 — Minimum Cost to Move Chips to The Same Position</a></p>
+<p><em>Move chips to one position; ±2 moves are free, ±1 costs 1. Min cost.</em></p>
+<p><strong>Core Insight.</strong> Parity. Moving by 2 is free, so <strong>all even positions are mutually free, all odd positions are mutually free</strong> — the cost is just merging the smaller parity group into the larger. Answer = <code>min(#even, #odd)</code>.</p>
+<pre><code class="language-cpp">int minCostToMoveChips(vector&lt;int&gt;&amp; position) {
+    int even = 0, odd = 0;
+    for (int p : position) (p % 2 == 0) ? ++even : ++odd;
+    return min(even, odd);                        // move the smaller group, 1 each
+}
+</code></pre>
+<p><strong>Complexity.</strong> O(n) time, O(1) space. <em>The greedy insight is a </em>reframing<em>: free ±2 moves collapse the problem to two parity classes. Spotting the invariant beats simulating.</em></p>
+<hr>
+<h2 id="pattern-recap">Pattern recap</h2>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Greedy choice</th>
+<th>Why safe (1-liner)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Buy/Sell Stock II</td>
+<td>bank every daily rise</td>
+<td>run-total = sum of steps</td>
+</tr>
+<tr>
+<td>Maximum Subarray</td>
+<td>drop negative running prefix</td>
+<td>negative prefix only hurts</td>
+</tr>
+<tr>
+<td>Assign Cookies</td>
+<td>smallest cookie to least greedy</td>
+<td>doesn't block larger matches</td>
+</tr>
+<tr>
+<td>Maximum Units</td>
+<td>highest units-per-box first</td>
+<td>slots interchangeable</td>
+</tr>
+<tr>
+<td>Boats to Save People</td>
+<td>pair heaviest + lightest</td>
+<td>heavy must go; waste least</td>
+</tr>
+<tr>
+<td>Jump Game</td>
+<td>extend farthest reach</td>
+<td>reach = max grant so far</td>
+</tr>
+<tr>
+<td>Can Place Flowers</td>
+<td>plant at earliest legal spot</td>
+<td>earliest feasible never blocks more</td>
+</tr>
+<tr>
+<td>Lemonade Change</td>
+<td>give 10+5 before 5+5+5</td>
+<td>hoard the flexible $5</td>
+</tr>
+<tr>
+<td>Move Chips</td>
+<td>merge smaller parity group</td>
+<td>±2 is free → parity classes</td>
+</tr>
+</tbody>
+</table>
+<p>Notice every row has a <em>why</em>. Train yourself to fill that column before coding.</p>
+<h2 id="whats-next">What's Next</h2>
+<p><strong>Part 4 — Medium</strong> is the interval &amp; scheduling core: <strong>Non-overlapping Intervals</strong> and <strong>Min Arrows</strong> (sort by end), <strong>Merge/Insert Intervals</strong> (sort by start), <strong>Gas Station</strong>, <strong>Partition Labels</strong>, <strong>Task Scheduler</strong>, <strong>Queue Reconstruction</strong>, and <strong>Jump Game II</strong>. Each leads with the sort key and an exchange-argument justification — exactly the discipline Part 2 set up.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/greedy-guide/part3.html">Mark as read</button></div>
+<nav class="band pn"><a href="part2.html"><span>Previous</span>Greedy Algorithms — Part 2: Core Techniques</a><a href="part4.html"><span>Next</span>Greedy Algorithms — Part 4: Medium Problems (The Interview Core)</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

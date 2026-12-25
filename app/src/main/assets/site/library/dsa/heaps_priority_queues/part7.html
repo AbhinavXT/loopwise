@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heaps &amp; Priority Queues — Part 7: Recognition Training + CSES/CF Ladder</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Heaps priority queues</p><h1>Heaps &amp; Priority Queues — Part 7: Recognition Training + CSES/CF Ladder</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/heaps_priority_queues/part-07"</p>
+<hr>
+<h1 id="heaps-priority-queues-part-7-recognition-training-csescf-ladder">Heaps &amp; Priority Queues — Part 7: Recognition Training + CSES/CF Ladder</h1>
+<blockquote>
+<p>The heap question is never "is this a heap problem?" — it's "do I need <em>repeated access to the current best</em> while the collection changes?" If the collection were static, you'd just sort. Train that distinction here.</p>
+</blockquote>
+<hr>
+<h2 id="71-recognition-signals">7.1 Recognition signals</h2>
+<p><strong>It's a HEAP when:</strong></p>
+<ul>
+<li>"<strong>Top k</strong> / k largest / k most frequent / k closest" → size-k heap of the <em>opposite</em> kind (min-heap for top-k largest).</li>
+<li>"<strong>Repeatedly</strong> take the smallest/largest, do something, maybe push back" → simulation heap (stones, tasks, refuels).</li>
+<li>"<strong>Merge k</strong> sorted lists/streams" → heap of heads.</li>
+<li>"<strong>Median of a stream</strong> / balance two halves" → two heaps.</li>
+<li>Greedy where "the best choice changes as items arrive" → heap-powered greedy (this is half of interval scheduling and most CF greedy-C problems).</li>
+</ul>
+<p><strong>Constraint signal:</strong> stream/online input, or n up to 10⁵–10⁶ with "repeatedly pick best" → O(n log n) heap. If everything is known upfront and picked once → sort.</p>
+<p><strong>Anti-signals:</strong></p>
+<ul>
+<li>k-th smallest, one-shot, array fits in memory → <code>nth_element</code> O(n), or sort. Mention it in interviews.</li>
+<li>Sliding-window max → monotonic deque (O(1) amortized beats heap's O(log n) + stale-entry juggling).</li>
+<li>Need delete-arbitrary or floor/ceiling queries → <code>std::multiset</code>, not a heap.</li>
+<li>k-th smallest in sorted matrix / with value bounds → binary search on value is the expert route.</li>
+</ul>
+<p><strong>The lazy-deletion idiom (contests):</strong> need "erase from a priority_queue"? Keep a second heap (or timestamp) of pending deletions; pop both tops while equal. Cheaper than multiset in tight limits.</p>
+<hr>
+<h2 id="72-disguise-gallery">7.2 Disguise gallery</h2>
+<p><strong>D1.</strong> <em>"A car drives to a town with limited fuel; stations along the way offer fuel. Minimum stops?"</em>
+→ Greedy + max-heap of passed stations: when stranded, retroactively take the largest skipped refuel. (<a href="https://leetcode.com/problems/minimum-number-of-refueling-stops/">LC 871</a>.) Signal: "minimum number of X, choices become known as you pass them."</p>
+<p><strong>D2.</strong> <em>"CPU tasks arrive over time, each with a duration; always run the shortest available. Output order."</em>
+→ Event-driven simulation: sort by arrival, heap keyed by (duration, index). Time jumps when idle. (<a href="https://leetcode.com/problems/single-threaded-cpu/">LC 1834</a>.) Classic CF-C shape.</p>
+<p><strong>D3.</strong> <em>"n ropes; joining two of lengths a,b costs a+b; minimize total cost to join all."</em>
+→ Huffman idea: always join the two smallest → min-heap. (Also: CF 'minimum cost merges'.)</p>
+<p><strong>D4.</strong> <em>"A conveyor produces items; every minute you may ship the most valuable item; values known in advance with deadlines."</em>
+→ Scan deadlines, heap of candidates, pop max each slot — or the exchange variant: keep a min-heap of chosen items, replace the worst. (<a href="https://codeforces.com/problemset/problem/1526/C">CF 1526C</a> 'Potions' shape, ~1500.)</p>
+<p><strong>D5.</strong> <em>"Find the running median of a stream of judge scores."</em>
+→ Two heaps, rebalance sizes. If instead asked "median of each sliding window" → harder: two multisets or heap + lazy deletion.</p>
+<p><strong>D6.</strong> <em>"k sorted server logs must be merged into one timeline."</em>
+→ K-way merge, heap of (head, which-list). Same skeleton as "smallest range covering one element from each list" (<a href="https://leetcode.com/problems/smallest-range-covering-elements-from-k-lists/">LC 632</a>).</p>
+<hr>
+<h2 id="73-the-ladder">7.3 The ladder</h2>
+<h3 id="tier-1-templates">Tier 1 — templates</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://leetcode.com/problems/kth-largest-element-in-an-array/">LC 215</a> — Kth Largest</td>
+<td>size-k min-heap; ALSO do nth_element</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/top-k-frequent-elements/">LC 347</a> / 973</td>
+<td>top-k frequent / k closest (comparator practice)</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/last-stone-weight/">LC 1046</a> — Last Stone Weight</td>
+<td>simulation heap</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/find-median-from-data-stream/">LC 295</a> — Median from Stream</td>
+<td>two heaps</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1091">CSES — Concert Tickets</a></td>
+<td>multiset as "heap with floor query" — know the difference</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tier-2-heap-powered-greedy-the-cf-sweet-spot">Tier 2 — heap-powered greedy (the CF sweet spot)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Rating</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/1526/C1">CF 1526C1</a>/C2 — Potions</td>
+<td>1300/1500</td>
+<td>exchange greedy: min-heap of taken, swap out the worst (D4)</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1630">CSES — Tasks and Deadlines</a></td>
+<td>—</td>
+<td>sort-based greedy: know when a heap is unnecessary</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/minimum-number-of-refueling-stops/">LC 871</a> — Minimum Refueling Stops</td>
+<td>~1900 CF-equivalent</td>
+<td>retroactive greedy (D1)</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/single-threaded-cpu/">LC 1834</a> — Single-Threaded CPU</td>
+<td>—</td>
+<td>event simulation (D2)</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1163">CSES — Traffic Lights</a></td>
+<td>—</td>
+<td>multiset of gaps (heap-adjacent)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tier-3-expert">Tier 3 — expert</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://leetcode.com/problems/merge-k-sorted-lists/">LC 23</a> — Merge k Sorted Lists</td>
+<td>k-way merge</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/smallest-range-covering-elements-from-k-lists/">LC 632</a> — Smallest Range Covering K Lists</td>
+<td>k-way merge + window over heads</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/sliding-window-median/">LC 480</a> — Sliding Window Median</td>
+<td>two heaps + lazy deletion (the pain builds character)</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/ipo/">LC 502</a> — IPO</td>
+<td>two heaps handing off (capital unlocks projects)</td>
+</tr>
+<tr>
+<td>(Optional expert rabbit hole) "Slope trick" tutorials</td>
+<td>where heaps meet advanced DP</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="74-self-test">7.4 Self-test</h2>
+<ul>
+<li>[ ] You can say in one sentence why top-k largest uses a MIN-heap.</li>
+<li>[ ] "Repeatedly take best while things change" fires the heap reflex; "take best once" fires sort/nth_element.</li>
+<li>[ ] You can implement lazy deletion without looking it up.</li>
+<li>[ ] You caught yourself NOT using a heap on at least one ladder problem where sort sufficed.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/heaps_priority_queues/part7.html">Mark as read</button></div>
+<nav class="band pn"><a href="part6.html"><span>Previous</span>Heaps &amp; Priority Queues Mastery Guide — Part 6: Interview Strategy &amp; Quick Reference</a><a href="../intervals-guide/part1.html"><span>Next</span>Intervals — Part 1: Foundations</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

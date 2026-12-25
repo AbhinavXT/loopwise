@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tries (Prefix Trees) — Part 2: Core Techniques</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Tries</p><h1>Tries (Prefix Trees) — Part 2: Core Techniques</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/tries-guide/part-02"</p>
+<hr>
+<h1 id="tries-prefix-trees-part-2-core-techniques">Tries (Prefix Trees) — Part 2: Core Techniques</h1>
+<blockquote>
+<p>The engine room. Six things to master: <strong>(1)</strong> the node + insert/search/startsWith templates, <strong>(2)</strong> DFS over a trie (collect / count / lexicographic), <strong>(3)</strong> deletion with pruning, <strong>(4)</strong> wildcard matching, <strong>(5)</strong> storing payloads at nodes (trie-as-map), <strong>(6)</strong> the binary trie for XOR. Learn these and Parts 3–5 are applications.</p>
+</blockquote>
+<hr>
+<h2 id="21-the-node-and-the-three-core-operations">2.1 The node and the three core operations</h2>
+<p>The template you'll reproduce constantly. Array-of-26 children, an <code>isEnd</code> flag, three walks.</p>
+<pre><code class="language-cpp">struct TrieNode {
+    TrieNode* next[26] = {nullptr};
+    bool isEnd = false;
+};
+
+class Trie {
+    TrieNode* root;
+public:
+    Trie() : root(new TrieNode()) {}
+
+    void insert(const string&amp; word) {
+        TrieNode* cur = root;
+        for (char c : word) {
+            int i = c - 'a';
+            if (!cur-&gt;next[i]) cur-&gt;next[i] = new TrieNode();   // create on demand
+            cur = cur-&gt;next[i];
+        }
+        cur-&gt;isEnd = true;                    // mark the END of a real word
+    }
+
+    bool search(const string&amp; word) {
+        TrieNode* node = walk(word);
+        return node &amp;&amp; node-&gt;isEnd;           // arrived AND a word ends here
+    }
+
+    bool startsWith(const string&amp; prefix) {
+        return walk(prefix) != nullptr;       // arrived (don't check isEnd)
+    }
+
+private:
+    TrieNode* walk(const string&amp; s) {         // follow the path, or null if it breaks
+        TrieNode* cur = root;
+        for (char c : s) {
+            int i = c - 'a';
+            if (!cur-&gt;next[i]) return nullptr; // missing step -&gt; not present
+            cur = cur-&gt;next[i];
+        }
+        return cur;
+    }
+};
+</code></pre>
+<p><strong>The three reflexes:</strong></p>
+<ol>
+<li><strong>Insert creates; search/startsWith only follow.</strong> The <code>if (!cur-&gt;next[i]) new</code> is what builds the tree.</li>
+<li><strong><code>isEnd</code> is set on insert and checked on search.</strong> It is the <em>only</em> difference between <code>search</code> and <code>startsWith</code>.</li>
+<li><strong>Factor the walk.</strong> <code>search</code> and <code>startsWith</code> both walk the path; sharing a <code>walk</code> helper keeps them honest and bug-free.</li>
+</ol>
+<hr>
+<h2 id="22-dfs-over-a-trie-collect-count-lexicographic">2.2 DFS over a trie — collect, count, lexicographic</h2>
+<p>Once words are in, you often need to enumerate them — autocomplete, "all words under prefix <code>ca</code>," "the lexicographically smallest." That's a DFS from a node, accumulating the path.</p>
+<pre><code class="language-cpp">// Collect every complete word in the subtree rooted at `node`, in lexicographic order.
+void dfs(TrieNode* node, string&amp; path, vector&lt;string&gt;&amp; out) {
+    if (!node) return;
+    if (node-&gt;isEnd) out.push_back(path);     // a word ends here -&gt; emit
+    for (int i = 0; i &lt; 26; ++i) {            // 0..25 = 'a'..'z' -&gt; sorted order FREE
+        if (node-&gt;next[i]) {
+            path.push_back('a' + i);
+            dfs(node-&gt;next[i], path, out);
+            path.pop_back();                  // backtrack: undo the char
+        }
+    }
+}
+// Autocomplete: walk to the prefix node, then DFS from there.
+vector&lt;string&gt; wordsWithPrefix(Trie&amp; t, const string&amp; prefix) {
+    TrieNode* start = t.walk(prefix);         // (expose walk or inline it)
+    vector&lt;string&gt; out;
+    if (start) { string path = prefix; dfs(start, path, out); }
+    return out;
+}
+</code></pre>
+<p><strong>Core idea.</strong> Iterating children <code>0→25</code> yields words in <strong>sorted order automatically</strong> — the array layout <em>is</em> alphabetical. The <code>path.push_back/pop_back</code> is the backtracking discipline from the Backtracking guide: every char you add on the way down, you remove on the way up. To get just the <em>top-k</em> lexicographically, stop the DFS after collecting k (Search Suggestions System, Part 4).</p>
+<p>To <strong>count</strong> words under a prefix instead of listing them, store a counter in each node (next section) — counting by DFS is O(subtree); a stored counter is O(L).</p>
+<hr>
+<h2 id="23-storing-payloads-at-nodes-the-trie-as-a-map">2.3 Storing payloads at nodes — the trie as a map</h2>
+<p>A trie becomes a <strong>string-keyed map</strong> (and a <em>counted</em> set) by storing data at nodes instead of a bare <code>isEnd</code>. Two common payloads:</p>
+<ul>
+<li><strong><code>prefixCount</code></strong> — how many inserted words pass through this node (incremented on every insert step). Answers "how many words start with prefix P?" in O(L).</li>
+<li><strong><code>wordCount</code></strong> — how many times this exact word was inserted (for multisets / Implement Trie II).</li>
+<li><strong>A value <code>V</code></strong> — turning the trie into <code>map&lt;string, V&gt;</code> with prefix-sum-over-values queries (Map Sum Pairs).</li>
+</ul>
+<pre><code class="language-cpp">struct Node {
+    Node* next[26] = {nullptr};
+    int wordCount = 0;        // exact-word multiplicity
+    int prefixCount = 0;      // words passing through (this prefix)
+    int val = 0;              // payload, e.g. for Map Sum
+};
+void insert(Node* root, const string&amp; w, int value) {
+    Node* cur = root;
+    for (char c : w) {
+        int i = c - 'a';
+        if (!cur-&gt;next[i]) cur-&gt;next[i] = new Node();
+        cur = cur-&gt;next[i];
+        cur-&gt;prefixCount++;   // every node on the path gains a passer-by
+    }
+    cur-&gt;wordCount++;
+    cur-&gt;val = value;
+}
+// countWordsStartingWith(p) = walk(p) ? walk(p)-&gt;prefixCount : 0      -- O(L)
+// countWordsEqualTo(w)      = walk(w) ? walk(w)-&gt;wordCount   : 0      -- O(L)
+</code></pre>
+<p><strong>Core idea.</strong> <code>isEnd</code> is just the boolean special case of a node payload. The instant a problem asks "how many words start with…", store <code>prefixCount</code> and the answer is a single walk. This is the difference between Implement Trie (I) and Implement Trie II.</p>
+<hr>
+<h2 id="24-wildcard-pattern-search-matches-any">2.4 Wildcard / pattern search (<code>.</code> matches any)</h2>
+<p>"Design Add and Search Words" allows a <code>.</code> that matches any single character. A plain walk can't handle it — at a <code>.</code>, you must try <strong>all</strong> children. That turns the walk into a <strong>DFS with branching</strong>.</p>
+<pre><code class="language-cpp">bool searchPattern(TrieNode* node, const string&amp; word, int idx) {
+    if (!node) return false;
+    if (idx == (int)word.size()) return node-&gt;isEnd;   // consumed the pattern
+    char c = word[idx];
+    if (c == '.') {                                    // wildcard: try every child
+        for (int i = 0; i &lt; 26; ++i)
+            if (searchPattern(node-&gt;next[i], word, idx + 1)) return true;
+        return false;
+    }
+    return searchPattern(node-&gt;next[c - 'a'], word, idx + 1);  // fixed char: one path
+}
+</code></pre>
+<p><strong>Core idea.</strong> A literal character follows <strong>one</strong> edge; a <code>.</code> branches into <strong>all 26</strong>. Worst case (all dots) is O(26^L), but real patterns have few dots, so it's near O(L) in practice. This "recurse over all children at a wildcard" is the same shape as trie + backtracking on a grid (Word Search II, Part 4) — the trie tells you which branches are worth exploring.</p>
+<hr>
+<h2 id="25-deletion-with-pruning-the-tricky-one">2.5 Deletion with pruning (the tricky one)</h2>
+<p>Deletion is the trie operation people botch. You can't just unset <code>isEnd</code> and leave dead nodes (correct but leaky); to truly delete, you <strong>prune nodes that are no longer part of any word.</strong> A node is prunable iff it has no children <strong>and</strong> isn't the end of another word. This is a post-order recursion: delete the child, then check if <em>this</em> node can now go too.</p>
+<pre><code class="language-cpp">// Returns true if the child pointer for this subtree should be removed by the caller.
+bool eraseRec(TrieNode* node, const string&amp; word, int idx) {
+    if (!node) return false;
+    if (idx == (int)word.size()) {
+        if (!node-&gt;isEnd) return false;       // word wasn't present
+        node-&gt;isEnd = false;                  // unmark it
+    } else {
+        int i = word[idx] - 'a';
+        if (eraseRec(node-&gt;next[i], word, idx + 1)) {
+            delete node-&gt;next[i];
+            node-&gt;next[i] = nullptr;          // detach the pruned child
+        }
+    }
+    // prune THIS node iff it ends no word and has no remaining children
+    if (node-&gt;isEnd) return false;
+    for (int i = 0; i &lt; 26; ++i) if (node-&gt;next[i]) return false;
+    return true;                              // safe to delete (caller detaches)
+}
+</code></pre>
+<p><strong>Core idea.</strong> Two guards stop you from pruning a node that's still needed: it might <strong>end another word</strong> (<code>isEnd</code>), or it might be <strong>on the path of a longer word</strong> (has children). Only when both are false is the node dead. Most interview problems never require deletion — but if asked, the post-order "delete child, then re-check self" is the answer, and naming the two guards earns the point.</p>
+<hr>
+<h2 id="26-the-binary-trie-xor-problems">2.6 The binary trie (XOR problems)</h2>
+<p>Store integers as fixed-width bit paths from the <strong>most-significant bit</strong>. <code>children[2]</code>. The MSB-first ordering is essential — it's what lets the greedy "go opposite" walk maximize XOR.</p>
+<pre><code class="language-cpp">struct BitNode { BitNode* next[2] = {nullptr, nullptr}; };
+const int B = 31;                              // bits for 32-bit non-negative ints
+
+void insert(BitNode* root, int x) {
+    BitNode* cur = root;
+    for (int b = B; b &gt;= 0; --b) {             // MSB -&gt; LSB
+        int bit = (x &gt;&gt; b) &amp; 1;
+        if (!cur-&gt;next[bit]) cur-&gt;next[bit] = new BitNode();
+        cur = cur-&gt;next[bit];
+    }
+}
+int maxXor(BitNode* root, int x) {             // best XOR of x with any inserted number
+    BitNode* cur = root; int res = 0;
+    for (int b = B; b &gt;= 0; --b) {
+        int bit = (x &gt;&gt; b) &amp; 1;
+        int want = bit ^ 1;                    // opposite bit makes this XOR bit a 1
+        if (cur-&gt;next[want]) { res |= (1 &lt;&lt; b); cur = cur-&gt;next[want]; }
+        else cur = cur-&gt;next[bit];             // forced to take the same bit
+    }
+    return res;
+}
+</code></pre>
+<p><strong>Core idea.</strong> XOR is maximized <strong>greedily from the top bit down</strong>: at each level, prefer the child whose bit <em>differs</em> from <code>x</code>'s, because that sets the current (high-value) result bit to 1. Process MSB-first or the greedy fails. This template + offline sorting handles "max XOR ≤ limit" and "count pairs with XOR in a range" (Part 5).</p>
+<hr>
+<h2 id="27-habits-that-prevent-the-common-trie-bugs">2.7 Habits that prevent the common trie bugs</h2>
+<ul>
+<li><strong>Always set <code>isEnd</code> on insert and check it in <code>search</code></strong> (not in <code>startsWith</code>). The most common bug is <code>search</code> returning true for a prefix that isn't a word.</li>
+<li><strong>Null-check every child before following</strong> (<code>if (!cur-&gt;next[i]) return ...</code>). Following a null is a crash.</li>
+<li><strong>Backtrack the path in DFS</strong> (<code>push_back</code> then <code>pop_back</code>) — forgetting the <code>pop_back</code> corrupts every subsequent branch.</li>
+<li><strong>Binary trie: iterate MSB→LSB</strong>, fixed width. LSB-first or variable width breaks the greedy.</li>
+<li><strong>Prefer a <code>walk</code>/<code>find-node</code> helper</strong> so search, startsWith, autocomplete, and counts all share one correct traversal.</li>
+<li><strong>Memory:</strong> array nodes are 26 pointers each; for big inputs say "switch to a map per node" rather than blowing memory.</li>
+</ul>
+<hr>
+<h2 id="whats-next">What's Next</h2>
+<p><strong>Part 3 — Easy</strong> drills the templates: Implement Trie (I and II), Longest Common Prefix, Map Sum Pairs, Replace Words, Longest Word in Dictionary. <strong>Part 4 — Medium</strong> is the interview core: wildcard search (Add and Search Words), the trie + grid-backtracking crown jewel (Word Search II), autocomplete (Search Suggestions), and the binary trie (Maximum XOR). <strong>Part 5 — Hard</strong> layers tries with DP and reversed/suffix tricks (Concatenated Words, Palindrome Pairs, Stream of Characters) and surveys compressed tries and Aho-Corasick.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/tries-guide/part2.html">Mark as read</button></div>
+<nav class="band pn"><a href="part1.html"><span>Previous</span>Tries (Prefix Trees) — Part 1: Foundations</a><a href="part3.html"><span>Next</span>Tries (Prefix Trees) — Part 3: Easy Problems</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

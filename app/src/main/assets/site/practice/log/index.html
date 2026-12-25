@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice: problem log</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../common/lw.css">
+<style>
+.form{border:2px solid var(--line);background:var(--bg);padding:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:0 14px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{border:1px solid var(--line);background:var(--bg);min-height:40px;padding:6px 12px;font-size:14.5px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.due{display:grid;gap:2px;background:var(--line);border:2px solid var(--line)}
+.due>div{background:var(--bg);padding:12px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+.due .acts{margin:0}.due .btn{min-height:38px;padding:4px 10px;font-size:14px}
+.weak td.bar{width:30%}.weak .b{height:10px;background:var(--plane)}.weak .b i{display:block;height:100%;background:var(--ink)}
+.weak tr.worst td:first-child{box-shadow:inset 6px 0 var(--y)}
+.res-clean{color:var(--good)}.res-failed{color:var(--bad)}
+</style>
+</head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../../library/">Library</a><a href="../" aria-current="page">Practice</a></div>
+
+<header class="band">
+ <div class="wrap">
+  <h1>Problem log</h1>
+  <p class="mute">Log every problem you attempt. Anything you needed a hint for, or failed, comes back for a re-solve within days; clean solves come back in a week, then three, then two months. Patterns you keep missing rise to the top of the table below.</p>
+  <nav class="subnav" aria-label="Practice tools"><a href="../">Flashcards</a><a href="../mock/">Mock interview</a><a href="./" aria-current="page">Problem log</a></nav>
+ </div>
+</header>
+
+<main>
+<section class="band soft">
+ <div class="wrap">
+  <div class="stats" id="stats"></div>
+  <h2 style="margin-top:28px">Re-solve today</h2>
+  <p class="mute small" id="dueNote"></p>
+  <div class="due" id="due"></div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap">
+  <h2>Log a problem</h2>
+  <form class="form" id="f" autocomplete="off">
+   <div class="grid">
+    <div><label class="f" for="p">Problem: LeetCode number, name or link</label><input type="text" id="p" placeholder="e.g. 76 Minimum Window Substring" required></div>
+    <div><label class="f" for="pat">Pattern</label><select id="pat"></select></div>
+    <div><label class="f" for="mins">Minutes taken</label><input type="number" id="mins" min="1" max="300" inputmode="numeric" placeholder="25"></div>
+   </div>
+   <label class="f">Difficulty</label><div class="seg" id="diff" data-v="Medium"></div>
+   <label class="f">Result</label><div class="seg" id="res" data-v="clean"></div>
+   <label class="f">What went wrong (if anything)</label><div class="seg" id="mis"></div>
+   <label class="f" for="n">Notes: the key insight, or the bug</label><textarea id="n"></textarea>
+   <div class="acts"><button class="btn pri" type="submit">Save</button></div>
+  </form>
+ </div>
+</section>
+
+<section class="band plane">
+ <div class="wrap">
+  <h2>Where you lose points</h2>
+  <div class="scroll"><table class="weak stack"><thead><tr><th>Pattern</th><th>Attempts</th><th>Clean</th><th class="bar">Clean rate</th><th>Avg minutes</th><th>Practise next</th></tr></thead><tbody id="weak"></tbody></table></div>
+  <h3 style="margin-top:24px">Mistakes you repeat</h3>
+  <div id="mist" class="small"></div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap">
+  <h2>All entries</h2>
+  <input type="search" id="q" placeholder="Filter by problem, pattern or note" aria-label="Filter entries" style="max-width:420px">
+  <div class="scroll" style="margin-top:10px"><table class="stack"><thead><tr><th>Date</th><th>Problem</th><th>Pattern</th><th>Result</th><th>Minutes</th><th>Next re-solve</th><th></th></tr></thead><tbody id="all"></tbody></table></div>
+ </div>
+</section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="../../data/bank.js"></script>
+<script src="../../common/lw.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id),{esc}=LW,B=LW_BANK;
+const PAT=Object.fromEntries(B.dsa.patterns.map(p=>[p.id,p]));
+const SLUG={};B.dsa.patterns.forEach(p=>p.problems.forEach(x=>SLUG[x.n]=x.slug));
+const RES={clean:'Clean',hint:'Needed a hint',failed:'Failed'};
+const MIS={edge:'Edge case',offby1:'Off by one',null:'Null / empty input',overflow:'Overflow',tle:'Too slow (TLE)',pattern:'Wrong pattern',compile:'Compile error',logic:'Logic bug'};
+$('pat').innerHTML=B.dsa.patterns.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');
+const seg=(id,opts,multi)=>{const el=$(id);el.innerHTML=Object.entries(opts).map(([k,v])=>`<button type="button" data-k="${k}" aria-pressed="${!multi&&el.dataset.v===k}">${esc(v)}</button>`).join('');
+ el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(multi)b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');else{el.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));el.dataset.v=b.dataset.k}})};
+seg('diff',{Easy:'Easy',Medium:'Medium',Hard:'Hard'});seg('res',RES);seg('mis',MIS,true);
+
+function link(e){const t=e.problem.trim();if(/^https?:\/\//.test(t))return t;const m=t.match(/^(\d{1,4})\b/);if(m&&SLUG[+m[1]])return`https://leetcode.com/problems/${SLUG[+m[1]]}/`;
+ if(m)return`https://leetcode.com/problemset/?search=${m[1]}`;return null}
+const nice=e=>{const t=e.problem.trim();return /^https?:/.test(t)?t.replace(/^https?:\/\/(www\.)?leetcode\.com\/problems\/([^/]+).*/,'$2').replace(/-/g,' '):t};
+const plink=e=>{const u=link(e);return u?`<a href="${esc(u)}">${esc(nice(e))}</a>`:esc(nice(e))};
+const nextDate=(result,stage)=>{const s=LW.RESOLVE[result];return stage<s.length?LW.iso(LW.addDays(new Date(),s[stage])):null};
+
+$('f').addEventListener('submit',e=>{e.preventDefault();const p=$('p').value.trim();if(!p)return;
+ const result=$('res').dataset.v,entries=LW.logEntries();
+ entries.unshift({id:'e'+Date.now(),date:LW.iso(),problem:p,pattern:$('pat').value,diff:$('diff').dataset.v,result,mins:+$('mins').value||null,
+  mistakes:[...$('mis').querySelectorAll('[aria-pressed=true]')].map(b=>b.dataset.k),notes:$('n').value.trim(),stage:0,next:nextDate(result,0),history:[{date:LW.iso(),result}]});
+ LW.write(LW.LOG,entries);LW.markActive();
+ $('p').value='';$('mins').value='';$('n').value='';$('mis').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed','false'));
+ draw();toast(result==='clean'?'Saved. Re-solve in a week.':'Saved. It comes back in '+LW.RESOLVE[result][0]+(LW.RESOLVE[result][0]===1?' day.':' days.'))});
+
+function resolve(id,result){const entries=LW.logEntries(),e=entries.find(x=>x.id===id);if(!e)return;
+ // A clean solve after a clean solve moves up the ladder (7 → 21 → 60 days → retired);
+ // the first clean solve after a miss starts the ladder again at 7 days.
+ const last=e.history.at(-1).result;e.history.push({date:LW.iso(),result});
+ e.stage=result==='clean'&&last==='clean'?e.stage+1:0;e.result=result;
+ e.next=nextDate(result,e.stage);LW.write(LW.LOG,entries);LW.markActive();draw();
+ toast(e.next?`Next re-solve ${e.next}`:'Retired: solved cleanly three times in a row')}
+$('due').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(b)resolve(b.dataset.id,b.dataset.r)});
+$('all').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;
+ if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='Confirm';setTimeout(()=>{if(b.isConnected){b.dataset.armed='';b.textContent='Delete'}},3000);return}
+ LW.write(LW.LOG,LW.logEntries().filter(x=>x.id!==b.dataset.del));draw()});
+$('q').addEventListener('input',drawAll);
+
+function draw(){
+ const E=LW.logEntries(),due=LW.resolvesDue(),today=LW.iso();
+ const week=E.filter(e=>e.history.some(h=>(new Date(today)-new Date(h.date))/864e5<7)).length;
+ const clean=E.length?Math.round(E.filter(e=>e.history[0].result==='clean').length/E.length*100):0;
+ $('stats').innerHTML=[['Re-solves due',due.length,1],['Problems logged',E.length],['Touched this week',week],['First-try clean rate',E.length?clean+'%':'–']].map(([l,v,h])=>`<div class="stat${h?' hi':''}"><b>${v}</b><span>${l}</span></div>`).join('');
+ $('dueNote').textContent=due.length?'Solve each again from scratch without looking at your old code, then mark how it went.':'Nothing due. New problems from the DSA course plan are the best use of today.';
+ $('due').innerHTML=due.map(e=>`<div><div><b style="font-weight:500">${plink(e)}</b><div class="small mute">${esc(PAT[e.pattern]?.name||e.pattern)} · last: ${esc(RES[e.history.at(-1).result])} · due ${e.next}</div>${e.notes?`<div class="small">${esc(e.notes)}</div>`:''}</div>
+   <div class="acts"><button class="btn" data-id="${e.id}" data-r="clean">Clean</button><button class="btn" data-id="${e.id}" data-r="hint">Hint</button><button class="btn" data-id="${e.id}" data-r="failed">Failed</button></div></div>`).join('');
+ $('due').hidden=!due.length;
+ // weakness by pattern: attempts include re-solves
+ const by={};E.forEach(e=>e.history.forEach(h=>{const s=by[e.pattern]??={n:0,clean:0,mins:[]};s.n++;if(h.result==='clean')s.clean++}));
+ E.forEach(e=>{if(e.mins&&by[e.pattern])by[e.pattern].mins.push(e.mins)});
+ const rows=Object.entries(by).map(([k,s])=>({k,...s,rate:s.clean/s.n})).sort((a,b)=>a.rate-b.rate||b.n-a.n);
+ const logged=new Set(E.map(e=>(e.problem.match(/^(\d+)/)||[])[1]).filter(Boolean).map(Number));
+ $('weak').innerHTML=rows.map((r,i)=>{const p=PAT[r.k],next=(p?.problems||[]).filter(x=>!logged.has(x.n)).slice(0,2);
+  return `<tr class="${i<3&&r.rate<.7?'worst':''}"><td>${esc(p?.name||r.k)}</td><td>${r.n}</td><td>${r.clean}</td><td class="bar"><div class="b"><i style="width:${r.rate*100}%"></i></div></td><td>${r.mins.length?Math.round(r.mins.reduce((a,b)=>a+b,0)/r.mins.length):'–'}</td>
+   <td class="small">${next.map(x=>`<a href="https://leetcode.com/problems/${x.slug}/">LC ${x.n}</a>`).join(', ')||'–'}</td></tr>`}).join('')||'<tr><td colspan="6" class="mute">Log a few problems to see which patterns cost you most.</td></tr>';
+ const mc={};E.forEach(e=>(e.mistakes||[]).forEach(m=>mc[m]=(mc[m]||0)+1));
+ const ms=Object.entries(mc).sort((a,b)=>b[1]-a[1]);
+ $('mist').innerHTML=ms.length?ms.map(([k,n])=>`<span class="tag">${esc(MIS[k]||k)} × ${n}</span>`).join(' ')+`<p class="mute">Before you submit, check your top two: ${ms.slice(0,2).map(([k])=>esc(MIS[k])).join(' and ')}.</p>`:'<span class="mute">Tag mistakes when you log a problem; the most frequent ones show here.</span>';
+ drawAll();
+}
+function drawAll(){const s=$('q').value.trim().toLowerCase();
+ $('all').innerHTML=LW.logEntries().filter(e=>!s||[e.problem,PAT[e.pattern]?.name,e.notes].join(' ').toLowerCase().includes(s)).map(e=>`<tr><td>${e.date}</td><td>${plink(e)}${e.notes?`<div class="small mute">${esc(e.notes)}</div>`:''}</td><td class="small">${esc(PAT[e.pattern]?.name||e.pattern)}</td>
+  <td class="res-${e.history.at(-1).result}">${esc(RES[e.history.at(-1).result])}${e.history.length>1?` <span class="small mute">(${e.history.length} tries)</span>`:''}</td><td>${e.mins||'–'}</td><td>${e.next||'Retired'}</td><td><button class="btn" style="min-height:34px;padding:2px 10px;font-size:13px" data-del="${e.id}">Delete</button></td></tr>`).join('')||'<tr><td colspan="7" class="mute">No problems logged yet.</td></tr>'}
+const toast=m=>{const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2200)};
+draw();
+}
+</script>
+</body>
+</html>

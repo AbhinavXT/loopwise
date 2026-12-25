@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binary Trees — Part 7: Recognition Training + CSES/CF Ladder</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Binary tree</p><h1>Binary Trees — Part 7: Recognition Training + CSES/CF Ladder</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/binary_tree/part-07"</p>
+<hr>
+<h1 id="binary-trees-part-7-recognition-training-csescf-ladder">Binary Trees — Part 7: Recognition Training + CSES/CF Ladder</h1>
+<blockquote>
+<p>Interview trees announce themselves ("given the root…"). Contest trees don't — they arrive as n−1 edges and become graph problems. The recognition skill here is <em>choosing the recursion contract</em>: what does each call return, and who combines it?</p>
+</blockquote>
+<hr>
+<h2 id="71-recognition-signals">7.1 Recognition signals</h2>
+<p><strong>Pick the traversal by what the problem needs:</strong></p>
+<ul>
+<li>Need children's answers before deciding → <strong>post-order</strong> (heights, diameter, subtree sums, "delete/prune").</li>
+<li>Need to pass context <em>down</em> (path so far, bounds) → <strong>pre-order with parameters</strong> (path sum, BST validation with min/max bounds).</li>
+<li>BST + "in sorted order / k-th smallest / closest value" → <strong>in-order</strong> (or exploit ordering to go one side only, O(h)).</li>
+<li>"Level by level / zigzag / rightmost per level / minimum depth" → <strong>BFS</strong>.</li>
+</ul>
+<p><strong>The two-value contract signal.</strong> Problems like <em>diameter</em>, <em>max path sum</em>, <em>longest univalue path</em> all share one shape: the recursion <strong>returns</strong> the best "arm" usable by the parent, while <strong>updating a global</strong> with the best "arch" through the node. If a problem talks about paths that can bend, reach for this contract.</p>
+<p><strong>Anti-signals:</strong></p>
+<ul>
+<li>"Tree" with arbitrary children / given as edge list → adjacency-list guide (subtree DP, rerooting, LCA), not the ListNode-style toolkit.</li>
+<li>"K-th ancestor / path between two nodes, many queries" → binary lifting + LCA (adjacency-list guide Part 4).</li>
+<li>BST insert/delete asked at scale in a contest → usually a <code>std::set</code>/ordered map stands in for the tree.</li>
+</ul>
+<hr>
+<h2 id="72-disguise-gallery">7.2 Disguise gallery</h2>
+<p><strong>D1.</strong> <em>"A company org chart: each manager has ≤2 reports. Find the longest chain of command passing through anyone."</em>
+→ Diameter. Post-order returning height, global tracking left+right.</p>
+<p><strong>D2.</strong> <em>"Cameras in a museum: each camera covers its node, parent, children; minimize cameras."</em>
+→ Greedy on post-order with 3 states (covered/has-camera/needs-coverage) — LC 968. Signal: children's <em>states</em> must be known before the parent decides.</p>
+<p><strong>D3.</strong> <em>"Serialize a hierarchy to a string so it can be rebuilt exactly."</em>
+→ Pre-order with null markers. Any traversal + structure markers works; pre-order rebuilds with one index.</p>
+<p><strong>D4.</strong> <em>"Given salaries in a BST-organized index, find the k-th lowest, repeatedly, with inserts."</em>
+→ In-order = sorted; with updates, augment nodes with subtree sizes (order statistics).</p>
+<p><strong>D5.</strong> <em>"Is this sequence a valid pre-order of some BST?"</em>
+→ Bounds-passing idea run in reverse — monotonic stack simulation. Bridges to the stacks guide.</p>
+<p><strong>D6.</strong> <em>"Sum of all numbers formed root→leaf where each node is a digit."</em>
+→ Pre-order accumulating <code>val = val*10 + node</code>; leaves contribute. Context flows down = pre-order.</p>
+<hr>
+<h2 id="73-the-ladder">7.3 The ladder</h2>
+<h3 id="tier-1-the-recursion-contracts-leetcode-canon">Tier 1 — the recursion contracts (LeetCode canon)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Contract it drills</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LC 104 / 110 / 543</td>
+<td>post-order height; 543 = the two-value contract</td>
+</tr>
+<tr>
+<td>LC 226 / 101 / 100</td>
+<td>structural recursion on two trees</td>
+</tr>
+<tr>
+<td>LC 112/113/437</td>
+<td>pre-order path context; 437 adds prefix-sum-on-path (hashing crossover)</td>
+</tr>
+<tr>
+<td>LC 98 — Validate BST</td>
+<td>bounds passing (min,max), the #1 tree interview</td>
+</tr>
+<tr>
+<td>LC 102/103/199</td>
+<td>BFS variants</td>
+</tr>
+<tr>
+<td>LC 105 — Build from preorder+inorder</td>
+<td>index maps + divide and conquer</td>
+</tr>
+<tr>
+<td>LC 236 — LCA</td>
+<td>the "found in left/right?" post-order</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tier-2-cses-trees-as-edge-lists-the-contest-form">Tier 2 — CSES (trees as edge lists — the contest form)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CSES — Subordinates</td>
+<td>subtree sizes = post-order on adjacency list</td>
+</tr>
+<tr>
+<td>CSES — Tree Matching</td>
+<td>greedy/DP on tree, leaf-up</td>
+</tr>
+<tr>
+<td>CSES — Tree Diameter</td>
+<td>D1 at contest scale (two BFS or DP)</td>
+</tr>
+<tr>
+<td>CSES — Tree Distances I</td>
+<td>rerooting technique intro</td>
+</tr>
+<tr>
+<td>CSES — Company Queries I &amp; II</td>
+<td>binary lifting + LCA (adjacency-list guide)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tier-3-expert">Tier 3 — expert</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LC 124 — Max Path Sum</td>
+<td>two-value contract + negative pruning</td>
+</tr>
+<tr>
+<td>LC 968 — Cameras (D2)</td>
+<td>state-machine post-order greedy</td>
+</tr>
+<tr>
+<td>LC 297 — Serialize/Deserialize</td>
+<td>D3, full design</td>
+</tr>
+<tr>
+<td>CF 580C — Kefa and Park (~1500)</td>
+<td>DFS with a down-flowing constraint (consecutive cats)</td>
+</tr>
+<tr>
+<td>CSES — Distinct Colors</td>
+<td>small-to-large merging (expert subtree technique)</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="74-self-test">7.4 Self-test</h2>
+<ul>
+<li>[ ] Given any statement, you name pre/post/in/BFS <strong>and say why</strong> in one sentence.</li>
+<li>[ ] You can write the two-value (arm/arch) contract from memory and list 3 problems it solves.</li>
+<li>[ ] You're comfortable when a "tree" arrives as n−1 edges with no root and you must pick one.</li>
+<li>[ ] You know which BST tasks collapse to <code>std::set</code> in a contest setting.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/binary_tree/part7.html">Mark as read</button></div>
+<nav class="band pn"><a href="part6.html"><span>Previous</span>Binary Tree Mastery Guide — Part 6: Interview Strategy &amp; Quick Reference</a><a href="../dynamic_programming/part1.html"><span>Next</span>Dynamic Programming Mastery Guide — Part 1: Foundations</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

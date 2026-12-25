@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linked Lists — Part 7: Recognition Training + Practice Ladder</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Linked list</p><h1>Linked Lists — Part 7: Recognition Training + Practice Ladder</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/linked_list/part-07"</p>
+<hr>
+<h1 id="linked-lists-part-7-recognition-training-practice-ladder">Linked Lists — Part 7: Recognition Training + Practice Ladder</h1>
+<blockquote>
+<p>Linked lists are rare on Codeforces (arrays with indices dominate), but the <em>ideas</em> — fast/slow pointers, cycle detection, in-place rewiring, "next" arrays — appear constantly in disguise. This part trains both the interview form and the contest form.</p>
+</blockquote>
+<hr>
+<h2 id="71-recognition-signals">7.1 Recognition signals</h2>
+<p><strong>Reach for linked-list technique when:</strong></p>
+<ul>
+<li>"In place, O(1) extra space" + reordering/reversing a sequence → pointer surgery.</li>
+<li>"Find the middle / k-th from the end in one pass" → fast/slow or two-pointer gap.</li>
+<li>"Does the sequence eventually repeat?" → <strong>Floyd's cycle detection</strong> — and this applies to <em>any</em> function iteration <code>x → f(x)</code>, not just ListNodes.</li>
+<li>A structure needs O(1) insert/delete at known positions → doubly linked list (usually fused with a hash map: LRU).</li>
+</ul>
+<p><strong>The contest disguise:</strong> on CF, "linked list" appears as a <strong><code>nxt[]</code> array</strong> — an array where <code>nxt[i]</code> tells you the next index. Union-find with path compression, "delete elements and skip them efficiently," and "next living person in a circle" are all linked lists wearing array clothes.</p>
+<p><strong>Anti-signals:</strong></p>
+<ul>
+<li>Random access needed (indices, binary search) → vector, not list.</li>
+<li>"Cycle in a <em>graph</em>" → DFS colors/union-find, not Floyd. Floyd is for functional graphs (out-degree exactly 1).</li>
+</ul>
+<hr>
+<h2 id="72-disguise-gallery">7.2 Disguise gallery</h2>
+<p><strong>D1.</strong> <em>"Each person in a company has exactly one manager-of-the-day; following managers from anyone eventually loops. Find where the loop starts."</em>
+→ Functional graph = linked list with a cycle → Floyd's, phase 2 finds the entry. (Same as <a href="https://leetcode.com/problems/linked-list-cycle-ii/">LC 142</a> and "Find the Duplicate Number.")</p>
+<p><strong>D2.</strong> <em>"An array of n+1 numbers from 1..n has one repeated value; O(1) space, don't modify the array."</em>
+→ The famous disguise: treat <code>i → a[i]</code> as a linked list; the duplicate is a cycle entry → Floyd. (<a href="https://leetcode.com/problems/find-the-duplicate-number/">LC 287</a>.)</p>
+<p><strong>D3.</strong> <em>"Josephus: n people in a circle, every k-th is removed; who survives?"</em>
+→ Circular list simulation (or the O(n) recurrence). CSES has both variants.</p>
+<p><strong>D4.</strong> <em>"Process deletions of array elements; after each deletion, queries ask 'next remaining element to the right.'"</em>
+→ <code>nxt[]</code>/<code>prev[]</code> arrays updated in O(1) per deletion — a doubly linked list without nodes. (Also solvable with union-find "next alive.")</p>
+<p><strong>D5.</strong> <em>"Reverse the order of guests between positions l and r in a line, many times"</em> (small constraints).
+→ Interview form: Reverse Linked List II — the pre-node + head-insertion loop.</p>
+<p><strong>D6.</strong> <em>"Design a browser history / text editor cursor."</em>
+→ Doubly linked list (or two stacks). O(1) moves at the cursor.</p>
+<hr>
+<h2 id="73-the-ladder">7.3 The ladder</h2>
+<h3 id="tier-1-interview-canon-leetcode-make-automatic">Tier 1 — interview canon (LeetCode, make automatic)</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://leetcode.com/problems/reverse-linked-list/">LC 206</a> — Reverse Linked List</td>
+<td>the 3-pointer loop, cold</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/merge-two-sorted-lists/">LC 21</a> — Merge Two Sorted Lists</td>
+<td>dummy-node discipline</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/linked-list-cycle/">LC 141</a>/<a href="https://leetcode.com/problems/linked-list-cycle-ii/">LC 142</a> — Cycle I/II</td>
+<td>Floyd both phases</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/middle-of-the-linked-list/">LC 876</a> / 19</td>
+<td>fast-slow middle / k-th from end</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/reorder-list/">LC 143</a> — Reorder List</td>
+<td>middle + reverse + interleave (composition)</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/reverse-nodes-in-k-group/">LC 25</a> — Reverse Nodes in k-Group</td>
+<td>the hardest pure-pointer exercise</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/lru-cache/">LC 146</a> — LRU Cache</td>
+<td>map + DLL fusion</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tier-2-the-ideas-on-csescf">Tier 2 — the ideas on CSES/CF</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://cses.fi/problemset/task/2162">CSES — Josephus Problem I</a> &amp; II</td>
+<td>circle removal (II needs an indexed structure)</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/find-the-duplicate-number/">LC 287</a> — Find the Duplicate</td>
+<td>Floyd on <code>i → a[i]</code> (D2)</td>
+</tr>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/1154/E">CF 1154E</a> — Two Teams (~1600)</td>
+<td><code>nxt/prev</code> array deletion (D4)</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1751">CSES — Planets Cycles</a></td>
+<td>functional graph: cycle length + tail per node</td>
+</tr>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/1249/B2">CF 1249B2</a> — Books Exchange (hard version) (~1300)</td>
+<td>permutation cycles = linked structure</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tier-3-expert">Tier 3 — expert</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://leetcode.com/problems/merge-k-sorted-lists/">LC 23</a> — Merge k Sorted Lists</td>
+<td>k-way merge (bridge to heaps guide)</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/copy-list-with-random-pointer/">LC 138</a> — Copy List with Random Pointer</td>
+<td>O(1)-space interleaved clone</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1669">CSES — Round Trip</a> (graph guide crossover)</td>
+<td>when Floyd <em>doesn't</em> apply (general graph)</td>
+</tr>
+<tr>
+<td>Design: LFU Cache (<a href="https://leetcode.com/problems/lfu-cache/">LC 460</a>)</td>
+<td>map + frequency buckets of DLLs</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="74-self-test">7.4 Self-test</h2>
+<ul>
+<li>[ ] You can write reverse-in-place with zero references, including empty/one-node lists.</li>
+<li>[ ] You explain <em>why</em> Floyd's meeting point implies the cycle-entry math (Part 2 proof) in &lt;90 seconds.</li>
+<li>[ ] Shown a "sequence eventually repeats" problem with no ListNode in sight, you name Floyd.</li>
+<li>[ ] You know when a <code>nxt[]</code> array beats an actual node-based list (always, in contests).</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/linked_list/part7.html">Mark as read</button></div>
+<nav class="band pn"><a href="part6.html"><span>Previous</span>Linked List Mastery Guide — Part 6: Interview Strategy &amp; Quick Reference</a><a href="../stacks-guide/part1.html"><span>Next</span>Stacks &amp; Monotonic Stacks — Part 1: Foundations</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

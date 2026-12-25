@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stacks &amp; Monotonic Stacks — Part 7: Recognition Training + CSES/CF Ladder</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Stacks</p><h1>Stacks &amp; Monotonic Stacks — Part 7: Recognition Training + CSES/CF Ladder</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/stacks-guide/part-07"</p>
+<hr>
+<h1 id="stacks-monotonic-stacks-part-7-recognition-training-csescf-ladder">Stacks &amp; Monotonic Stacks — Part 7: Recognition Training + CSES/CF Ladder</h1>
+<blockquote>
+<p>Plain stacks announce themselves (brackets, nesting, undo). Monotonic stacks never do — they hide inside "for each element, something about the nearest bigger/smaller thing." Train that phrase-detector here.</p>
+</blockquote>
+<hr>
+<h2 id="71-recognition-signals">7.1 Recognition signals</h2>
+<p><strong>Plain stack:</strong> matched pairs/nesting (brackets, tags, paths), "undo," evaluate expressions, "process most-recent-first," recursion → explicit stack.</p>
+<p><strong>Monotonic stack — the golden phrases:</strong></p>
+<ul>
+<li>"For each element, the <strong>next/previous greater/smaller</strong> element"</li>
+<li>"How many days until a warmer temperature" (next greater, dressed up)</li>
+<li>"<strong>Span</strong>: how far back does this element dominate?"</li>
+<li>"Largest rectangle …" (histogram family)</li>
+<li>"Remove elements to make it smallest/largest" (greedy pop while better)</li>
+<li>"Visible buildings / who can see whom" (strictly decreasing visibility stack)</li>
+</ul>
+<p><strong>The deeper signal:</strong> an O(n²) loop where the inner scan stops at the first bigger/smaller element. Each element is pushed once, popped once → O(n).</p>
+<p><strong>Monotonic DEQUE when:</strong> sliding window <strong>max/min</strong> — both ends move.</p>
+<p><strong>Anti-signals:</strong></p>
+<ul>
+<li>Need the k-th greater, not the nearest → not a stack (order statistics / different tool).</li>
+<li>"Nearest greater" but the array is being <em>modified</em> between queries → stack precompute breaks.</li>
+<li>Nesting depth only (no matching content) → a counter suffices; don't over-engineer.</li>
+</ul>
+<hr>
+<h2 id="72-disguise-gallery">7.2 Disguise gallery</h2>
+<p><strong>D1.</strong> <em>"Stock spans: for each day, how many consecutive prior days had price ≤ today's?"</em>
+→ Previous-greater distance = monotonic (decreasing) stack. Span = i − indexOf(prev greater).</p>
+<p><strong>D2.</strong> <em>"n buildings in a row; a building sees the sunset (to the right) if taller than everything after it. Count them."</em>
+→ Suffix max scan (degenerate monotonic idea). Variant "count pairs that see each other" → real monotonic stack. (<a href="https://codeforces.com/problemset/problem/1364/B">CF 1364B</a>-ish family; classic "Sunset Views.")</p>
+<p><strong>D3.</strong> <em>"Given daily rainfall bars, how much water pools between them?"</em>
+→ Trapping Rain Water — stack version pops valleys, or two-pointer version. Recognize both; say which and why.</p>
+<p><strong>D4.</strong> <em>"Remove k digits so the remaining number is smallest."</em>
+→ Greedy pop-while-bigger = increasing stack with a budget. Any "delete to optimize lexicographic order" is this.</p>
+<p><strong>D5.</strong> <em>"In a queue, each person is annoyed by the nearest taller person in front; find everyone's annoyer."</em>
+→ Next greater element wearing a story. The moment you see "nearest taller in one direction," it's over.</p>
+<p><strong>D6.</strong> <em>"Sum over all subarrays of (min of subarray)."</em>
+→ Contribution technique: for each element, count subarrays where it's the min = (dist to prev smaller) × (dist to next smaller). <a href="https://leetcode.com/problems/sum-of-subarray-minimums/">LC 907</a>. The most disguised monotonic-stack application; also appears on CF ~1700+.</p>
+<hr>
+<h2 id="73-the-ladder">7.3 The ladder</h2>
+<h3 id="tier-1-templates-cold">Tier 1 — templates cold</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://leetcode.com/problems/valid-parentheses/">LC 20</a> — Valid Parentheses</td>
+<td>plain stack canon</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/min-stack/">LC 155</a> — Min Stack</td>
+<td>augmented stack</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/daily-temperatures/">LC 739</a> — Daily Temperatures</td>
+<td>next greater, index stack</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/next-greater-element-i/">LC 496</a>/<a href="https://leetcode.com/problems/next-greater-element-ii/">LC 503</a></td>
+<td>next greater + circular trick (i % n, 2n loop)</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/online-stock-span/">LC 901</a> — Stock Span</td>
+<td>D1</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1645">CSES — Nearest Smaller Values</a></td>
+<td>the exact primitive, clean statement</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tier-2-disguise-layer">Tier 2 — disguise layer</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Rating</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/5/C">CF 5C</a> — Longest Regular Bracket Sequence</td>
+<td>1900*</td>
+<td>stack of indices + interval merging (*old rating; ~1500 by feel)</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/remove-k-digits/">LC 402</a> — Remove K Digits</td>
+<td>—</td>
+<td>D4 greedy stack</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/trapping-rain-water/">LC 42</a> — Trapping Rain Water</td>
+<td>—</td>
+<td>D3, know both solutions</td>
+</tr>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/1313/C1">CF 1313C1</a> — Skyscrapers (easy)</td>
+<td>1300</td>
+<td>prev-smaller both directions + prefix idea</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/score-of-parentheses/">LC 856</a> — Score of Parentheses</td>
+<td>—</td>
+<td>value-carrying stack</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tier-3-expert">Tier 3 — expert</h3>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Trains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://leetcode.com/problems/largest-rectangle-in-histogram/">LC 84</a> — Largest Rectangle in Histogram</td>
+<td>THE monotonic stack boss; sentinel technique</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/maximal-rectangle/">LC 85</a> — Maximal Rectangle</td>
+<td>84 applied per row (composition)</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/sum-of-subarray-minimums/">LC 907</a> — Sum of Subarray Minimums</td>
+<td>D6 contribution counting + strict/non-strict tie-breaking</td>
+</tr>
+<tr>
+<td><a href="https://codeforces.com/problemset/problem/1313/C2">CF 1313C2</a> — Skyscrapers (hard) (~1900)</td>
+<td>84's machinery for an optimization</td>
+</tr>
+<tr>
+<td><a href="https://leetcode.com/problems/sliding-window-maximum/">LC 239</a> — Sliding Window Maximum</td>
+<td>monotonic deque</td>
+</tr>
+<tr>
+<td><a href="https://cses.fi/problemset/task/1142">CSES — Advertisement</a></td>
+<td>Largest Rectangle at contest scale</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="74-self-test">7.4 Self-test</h2>
+<ul>
+<li>[ ] "Nearest greater/smaller in one direction" triggers the stack before you consciously decide.</li>
+<li>[ ] You can state the strict-vs-non-strict comparison rule for <a href="https://leetcode.com/problems/sum-of-subarray-minimums/">LC 907</a> (one side strict, one not — why?).</li>
+<li>[ ] You can write Largest Rectangle with the sentinel (push a 0 at the end) with no off-by-ones.</li>
+<li>[ ] You know when a deque replaces the stack (window = removal from both ends).</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/stacks-guide/part7.html">Mark as read</button></div>
+<nav class="band pn"><a href="part6.html"><span>Previous</span>Stacks &amp; Monotonic Stacks — Part 6: Interview Strategy &amp; Quick Reference</a><a href="readme.html"><span>Next</span>Stacks &amp; Monotonic Stacks — Complete Interview Guide</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

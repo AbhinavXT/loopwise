@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stacks &amp; Monotonic Stacks — Part 6: Interview Strategy &amp; Quick Reference</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Stacks</p><h1>Stacks &amp; Monotonic Stacks — Part 6: Interview Strategy &amp; Quick Reference</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: guide
+topic: dsa
+tags: []
+blog: "Blog/dsa-series/stacks-guide/part-06"</p>
+<hr>
+<h1 id="stacks-monotonic-stacks-part-6-interview-strategy-quick-reference">Stacks &amp; Monotonic Stacks — Part 6: Interview Strategy &amp; Quick Reference</h1>
+<blockquote>
+<p>Everything compressed into what you actually do in the room: recognize the pattern in 5 minutes, pick the right template, avoid the seven bugs, narrate convincingly, and study in the right order. Keep this page open during practice.</p>
+</blockquote>
+<hr>
+<h2 id="61-the-5-minute-decision-framework">6.1 The 5-minute decision framework</h2>
+<p>When a problem lands, ask these in order:</p>
+<ol>
+<li><strong>Does it involve matching, nesting, or "most recent unresolved"?</strong> → plain stack. (Parentheses, paths, undo, decode.)</li>
+<li><strong>Does it ask, for each element, about the nearest bigger/smaller element — or a distance/span/width to one?</strong> → <strong>monotonic stack.</strong> This is the single highest-value recognition. Keywords: <em>next greater, next warmer, span, largest rectangle, trapped water, previous smaller.</em></li>
+<li><strong>Does it ask to build the lexicographically smallest/largest result by removing/keeping elements?</strong> → <strong>greedy monotonic build</strong> (Remove K Digits, Remove Duplicate Letters).</li>
+<li><strong>Does it sum/aggregate over ALL subarrays based on min/max?</strong> → <strong>contribution counting</strong> (PSE + NSE), and immediately flag the <strong>tie-handling</strong> decision.</li>
+<li><strong>Is it an expression / calculator / RPN?</strong> → <strong>parsing skeleton</strong> (values stack, maybe operator handling).</li>
+<li><strong>Is it a sliding window max/min?</strong> → <strong>monotonic deque</strong>, not stack.</li>
+</ol>
+<p>If none fire, it's probably not a stack problem — don't force it.</p>
+<hr>
+<h2 id="62-phrasing-pattern-flowchart">6.2 Phrasing → pattern flowchart</h2>
+<pre><code>&quot;valid / balanced / matching brackets&quot;        -&gt; plain stack, match top
+&quot;nested ... decode / evaluate&quot;                -&gt; stack of contexts (save on open)
+&quot;next greater / warmer / taller to the right&quot; -&gt; mono stack, store INDEX, answer on POP
+&quot;previous greater / smaller&quot;                  -&gt; mono stack, answer = top BEFORE push
+&quot;how many days/steps until ...&quot;               -&gt; mono stack, store index, answer = i - j
+&quot;largest rectangle / max area&quot;                -&gt; histogram: PSE + NSE span
+&quot;trapped / contained water&quot;                   -&gt; decreasing mono stack, valley fill
+&quot;sum over all subarrays of min/max&quot;           -&gt; contribution count, MIND THE TIES
+&quot;smallest/largest result after removing k&quot;    -&gt; greedy mono build
+&quot;evaluate expression / calculator / RPN&quot;      -&gt; parsing skeleton
+&quot;max/min of every window of size k&quot;           -&gt; monotonic DEQUE
+&quot;could this stack pop-order happen&quot;           -&gt; simulate + greedy pop
+</code></pre>
+<hr>
+<h2 id="63-the-four-templates-copy-paste-reference">6.3 The four templates — copy-paste reference</h2>
+<pre><code class="language-cpp">// NEXT GREATER: left-&gt;right, decreasing stack, answer when you POP
+for (int i = 0; i &lt; n; ++i) {
+    while (!st.empty() &amp;&amp; a[st.top()] &lt; a[i]) { res[st.top()] = i; st.pop(); }
+    st.push(i);
+}
+// NEXT SMALLER: flip &lt; to &gt;
+//   while (!st.empty() &amp;&amp; a[st.top()] &gt; a[i]) { res[st.top()] = i; st.pop(); }
+// PREVIOUS GREATER: left-&gt;right, decreasing, answer = top BEFORE push
+for (int i = 0; i &lt; n; ++i) {
+    while (!st.empty() &amp;&amp; a[st.top()] &lt;= a[i]) st.pop();
+    res[i] = st.empty() ? -1 : st.top();
+    st.push(i);
+}
+// PREVIOUS SMALLER: flip &lt;= to &gt;=
+//   while (!st.empty() &amp;&amp; a[st.top()] &gt;= a[i]) st.pop();
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Template</th>
+<th>Iterate</th>
+<th>Stack (bot→top)</th>
+<th>Pop while</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NGE</td>
+<td>L→R</td>
+<td>decreasing</td>
+<td><code>a[top] &lt; a[i]</code></td>
+<td>popper <code>i</code></td>
+</tr>
+<tr>
+<td>NSE</td>
+<td>L→R</td>
+<td>increasing</td>
+<td><code>a[top] &gt; a[i]</code></td>
+<td>popper <code>i</code></td>
+</tr>
+<tr>
+<td>PGE</td>
+<td>L→R</td>
+<td>decreasing</td>
+<td><code>a[top] &lt;= a[i]</code></td>
+<td>top after pop</td>
+</tr>
+<tr>
+<td>PSE</td>
+<td>L→R</td>
+<td>increasing</td>
+<td><code>a[top] &gt;= a[i]</code></td>
+<td>top after pop</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Mnemonic:</strong> <em>Next pops the answer, Previous peeks the answer. Greater stacks decrease, Smaller stacks increase.</em></p>
+<hr>
+<h2 id="64-strict-vs-non-strict-cheat-sheet">6.4 Strict-vs-non-strict cheat sheet</h2>
+<table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Comparison in pop-condition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No duplicates in the array</td>
+<td>doesn't matter — pick either</td>
+</tr>
+<tr>
+<td>Simple NGE/NSE/distance (Daily Temps)</td>
+<td><strong>strict</strong> (<code>&lt;</code> / <code>&gt;</code>)</td>
+</tr>
+<tr>
+<td>Histogram (Largest Rectangle)</td>
+<td>strict on the flush (<code>&gt;</code> pop)</td>
+</tr>
+<tr>
+<td><strong>Sum of Subarray Minimums</strong> (count subarrays)</td>
+<td><strong>asymmetric</strong>: prev <code>&gt;=</code> pops (strict-smaller), next <code>&gt;</code> pops (smaller-or-equal) — ties go to the leftmost</td>
+</tr>
+</tbody>
+</table>
+<p>The only place this is do-or-die is <strong>contribution counting over all subarrays with duplicates</strong>. Say out loud: <em>"To avoid double-counting equal minimums, I make one boundary strict and the other non-strict."</em> That sentence is worth points.</p>
+<hr>
+<h2 id="65-complexity-cheat-sheet">6.5 Complexity cheat sheet</h2>
+<table>
+<thead>
+<tr>
+<th>Pattern</th>
+<th>Time</th>
+<th>Space</th>
+<th>Note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Plain stack ops</td>
+<td>O(1) each</td>
+<td>O(n)</td>
+<td>push/pop/top/empty</td>
+</tr>
+<tr>
+<td>Any monotonic stack pass</td>
+<td><strong>O(n)</strong></td>
+<td>O(n)</td>
+<td>amortized: each index in/out once</td>
+</tr>
+<tr>
+<td>Histogram / span (2 passes)</td>
+<td>O(n)</td>
+<td>O(n)</td>
+<td>PSE + NSE</td>
+</tr>
+<tr>
+<td>Contribution counting</td>
+<td>O(n)</td>
+<td>O(n)</td>
+<td>replaces O(n²) subarray loop</td>
+</tr>
+<tr>
+<td>Expression parsing</td>
+<td>O(n)</td>
+<td>O(n)</td>
+<td>n tokens</td>
+</tr>
+<tr>
+<td>Queue-from-stacks per op</td>
+<td>amortized O(1)</td>
+<td>O(n)</td>
+<td>single transfer per element</td>
+</tr>
+<tr>
+<td>Monotonic deque (window)</td>
+<td>O(n)</td>
+<td>O(k)</td>
+<td>window of size k</td>
+</tr>
+<tr>
+<td>Car Fleet</td>
+<td>O(n log n)</td>
+<td>O(n)</td>
+<td>sort dominates</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The amortization speech</strong> (memorize): <em>"The inner while-loop looks like it makes this O(n²), but each element is pushed once and popped at most once across the whole run, so the total work in all the while-loops combined is O(n). The algorithm is O(n) amortized."</em> Interviewers specifically listen for this.</p>
+<hr>
+<h2 id="66-the-seven-bugs-that-cost-interviews">6.6 The seven bugs that cost interviews</h2>
+<ol>
+<li><strong>Calling <code>top()</code>/<code>pop()</code> on an empty stack.</strong> Always <code>while (!st.empty() &amp;&amp; ...)</code> — empty check <strong>first</strong> (short-circuit). On <code>std::stack</code> this is UB, not an exception; it'll pass small tests and crash on the hidden ones.</li>
+<li><strong><code>pop()</code> returns void in C++.</strong> Read <code>top()</code> first, then <code>pop()</code>. Writing <code>int x = st.pop();</code> doesn't compile — and in the panic you'll waste two minutes.</li>
+<li><strong>Storing values when you need indices.</strong> The moment the answer involves a distance, span, or width, you need indices. Decide before you write the loop.</li>
+<li><strong>Wrong strict/non-strict with duplicates.</strong> Double-counts or misses subarrays in contribution problems. Decide consciously (§6.4).</li>
+<li><strong>Forgetting leftovers after the loop.</strong> Remaining stack elements mean "no answer found" (default −1) or "unbalanced" (parentheses). Use a sentinel (<code>i == n</code> → 0, base index −1) or an explicit drain.</li>
+<li><strong>Operand order in subtraction/division</strong> (RPN, calculator). Pop the <strong>second</strong> operand first: <code>a</code> is deeper, <code>b</code> is on top, result is <code>a − b</code>.</li>
+<li><strong>Circular-array off-by-one.</strong> Iterate <code>0..2n-1</code>, index <code>i % n</code>, and <strong>push only real indices</strong> (<code>if (i &lt; n)</code>) so answers aren't overwritten on the second pass.</li>
+</ol>
+<hr>
+<h2 id="67-communication-scripts">6.7 Communication scripts</h2>
+<p><strong>Recognizing the pattern (say this first):</strong></p>
+<blockquote>
+<p>"For each element I need the nearest greater element to the right — that's a classic monotonic stack. I'll keep a stack of indices with decreasing values, and when a bigger element arrives it resolves everyone smaller that's waiting."</p>
+</blockquote>
+<p><strong>Justifying complexity (say this when you finish):</strong></p>
+<blockquote>
+<p>"Even though there's a while-loop inside the for-loop, each index is pushed once and popped at most once, so it's O(n) amortized, O(n) space."</p>
+</blockquote>
+<p><strong>Handling duplicates (say this in contribution problems):</strong></p>
+<blockquote>
+<p>"There are duplicates, so I'll make the previous-boundary strictly smaller and the next-boundary smaller-or-equal. That way each subarray is counted by exactly one representative minimum and nothing's double-counted."</p>
+</blockquote>
+<p><strong>Choosing the structure (say this up front):</strong></p>
+<blockquote>
+<p>"I'll use a vector as my stack here because I need to peek below the top / iterate the result at the end."</p>
+</blockquote>
+<hr>
+<h2 id="68-phased-study-plan">6.8 Phased study plan</h2>
+<p><strong>Phase 1 — Mechanics (1–2 days).</strong> Write from a blank editor until automatic: Valid Parentheses, Min Stack, Queue-from-Stacks, Remove Adjacent Duplicates, Eval RPN. Goal: never fumble <code>top()</code>/<code>pop()</code>/empty-guard again.</p>
+<p><strong>Phase 2 — The four templates (2–3 days).</strong> Implement NGE/NSE/PGE/PSE on plain arrays cold, then Daily Temperatures and Next Greater Element II. Goal: store indices reflexively, write the answer on the right event (pop vs peek). <em>This phase is the whole guide — don't rush it.</em></p>
+<p><strong>Phase 3 — Greedy build &amp; parsing (2 days).</strong> Remove K Digits, Remove Duplicate Letters, Decode String, Asteroid Collision, Simplify Path. Goal: the "pop-while-condition then push" decision under different rules.</p>
+<p><strong>Phase 4 — The summit (3–4 days).</strong> Largest Rectangle in Histogram (write it five times — the sentinel and span formula must be muscle memory), then Maximal Rectangle, Trapping Rain Water, and Sum of Subarray Minimums (derive the strict/non-strict split yourself, don't memorize it).</p>
+<p><strong>Phase 5 — Advanced &amp; review (2 days).</strong> Basic Calculator I/II, Longest Valid Parentheses, Sliding Window Maximum (the deque), Max Frequency Stack. Then re-solve one problem from each phase timed. Goal: pattern-match instantly and narrate cleanly.</p>
+<p><strong>The one-line summary of this entire guide:</strong> <em>A stack gives you the most recent unresolved thing in O(1); a monotonic stack uses that to find each element's nearest greater/smaller neighbor — and therefore spans, areas, and subarray contributions — in O(n) instead of O(n².) Store indices, write the answer when you pop (next) or peek (previous), and decide strict-vs-non-strict on purpose.</em></p>
+<hr>
+<h2 id="series-cross-reference">Series cross-reference</h2>
+<table>
+<thead>
+<tr>
+<th>If the problem also involves...</th>
+<th>See guide</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Recursion you're making iterative</td>
+<td>(this) + Trees</td>
+</tr>
+<tr>
+<td>Sliding window sums/counts</td>
+<td>Arrays/Sliding-Window</td>
+</tr>
+<tr>
+<td>"Binary search on the answer"</td>
+<td>Binary Search</td>
+</tr>
+<tr>
+<td>Top-K / streaming extremes (not recent)</td>
+<td>Heaps</td>
+</tr>
+<tr>
+<td>DP where you also track a stack state</td>
+<td>Dynamic Programming</td>
+</tr>
+<tr>
+<td>Expression trees / parsing to a tree</td>
+<td>Trees + (this)</td>
+</tr>
+</tbody>
+</table>
+<p>That's the stacks &amp; monotonic-stack guide — nine guides now in the set. The natural remaining gaps are <strong>hashing / hash maps</strong> and <strong>tries</strong>; hashing is the most interview-common of those. Say the word.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/stacks-guide/part6.html">Mark as read</button></div>
+<nav class="band pn"><a href="part5.html"><span>Previous</span>Stacks &amp; Monotonic Stacks — Part 5: Hard Problems &amp; Advanced Techniques</a><a href="part7.html"><span>Next</span>Stacks &amp; Monotonic Stacks — Part 7: Recognition Training + CSES/CF Ladder</a></nav>
+<script src="../../lib.js"></script>
+</body></html>

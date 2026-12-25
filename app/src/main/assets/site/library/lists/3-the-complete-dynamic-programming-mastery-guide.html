@@ -1,0 +1,1593 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Part 1: 1D Dynamic Programming</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../../practice/">Practice</a><a href="../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / Pattern guides and checklists / Guides</p><h1>Part 1: 1D Dynamic Programming</h1></header>
+<main class="band doc"><hr>
+<p>date: 2026-08-02
+type: list
+tags: []</p>
+<hr>
+<p><strong>Dynamic programming is the backbone of algorithmic problem-solving</strong>, and mastering it requires systematic progression through fundamental patterns before tackling advanced variants. This guide presents <strong>155+ curated problems</strong> across LeetCode, CSES, and Codeforces—organized by dimensionality, pattern, and difficulty—to build complete interview and competition readiness.</p>
+<p>The two major sections below (1D DP and 2D DP) represent fundamentally different state representations: 1D problems track a single index or value dimension, while 2D problems require tracking relationships between two indices, sequences, or grid coordinates.</p>
+<hr>
+<h1 id="part-1-1d-dynamic-programming">Part 1: 1D Dynamic Programming</h1>
+<p>One-dimensional DP problems use state representations indexed by a single variable. The recurrence typically follows <strong>dp[i] = f(dp[i-1], dp[i-2], ..., input[i])</strong>, where the current state depends on previous states and the current input.</p>
+<hr>
+<h2 id="11-linear-dp-fundamentals-fibonacci-pattern">1.1 Linear DP Fundamentals (Fibonacci Pattern)</h2>
+<p><strong>Core recurrence:</strong> <code>dp[i] = dp[i-1] + dp[i-2]</code> (or with optimization)</p>
+<p>These problems establish the foundation—counting ways or optimizing values where each state depends on the immediately preceding states. Master these before progressing.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Concept</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><a href="https://leetcode.com/problems/fibonacci-number/">Fibonacci Number</a></td>
+<td>LeetCode 509</td>
+<td>Easy</td>
+<td>Base DP pattern: F(n) = F(n-1) + F(n-2)</td>
+</tr>
+<tr>
+<td>2</td>
+<td><a href="https://leetcode.com/problems/n-th-tribonacci-number/">N-th Tribonacci Number</a></td>
+<td>LeetCode 1137</td>
+<td>Easy</td>
+<td>Three-term recurrence extension</td>
+</tr>
+<tr>
+<td>3</td>
+<td><a href="https://leetcode.com/problems/climbing-stairs/">Climbing Stairs</a></td>
+<td>LeetCode 70</td>
+<td>Easy</td>
+<td>Fibonacci in disguise—counting paths</td>
+</tr>
+<tr>
+<td>4</td>
+<td><a href="https://cses.fi/problemset/task/1633">Dice Combinations</a></td>
+<td>CSES 1633</td>
+<td>Easy</td>
+<td>Six-term recurrence: dp[i] = Σdp[i-k] for k∈[1,6]</td>
+</tr>
+<tr>
+<td>5</td>
+<td><a href="https://cses.fi/problemset/task/1637">Removing Digits</a></td>
+<td>CSES 1637</td>
+<td>Easy</td>
+<td>State-space DP with digit-based transitions</td>
+</tr>
+<tr>
+<td>6</td>
+<td><a href="https://leetcode.com/problems/min-cost-climbing-stairs/">Min Cost Climbing Stairs</a></td>
+<td>LeetCode 746</td>
+<td>Easy</td>
+<td>Fibonacci + minimization: dp[i] = cost[i] + min(dp[i-1], dp[i-2])</td>
+</tr>
+<tr>
+<td>7</td>
+<td><a href="https://leetcode.com/problems/house-robber/">House Robber</a></td>
+<td>LeetCode 198</td>
+<td>Medium</td>
+<td>Non-adjacent selection: dp[i] = max(dp[i-1], dp[i-2] + nums[i])</td>
+</tr>
+<tr>
+<td>8</td>
+<td><a href="https://leetcode.com/problems/delete-and-earn/">Delete and Earn</a></td>
+<td>LeetCode 740</td>
+<td>Medium</td>
+<td>Transform to frequency array, then House Robber</td>
+</tr>
+<tr>
+<td>9</td>
+<td><a href="https://cses.fi/problemset/task/2413">Counting Towers</a></td>
+<td>CSES 2413</td>
+<td>Medium</td>
+<td>Multi-state recurrence with careful state definition</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Prerequisites:</strong> Basic recursion, memoization concepts, modular arithmetic for large numbers.</p>
+<hr>
+<h2 id="12-kadanes-algorithm-variants">1.2 Kadane's Algorithm Variants</h2>
+<p><strong>Core recurrence:</strong> <code>dp[i] = max(nums[i], dp[i-1] + nums[i])</code></p>
+<p>Kadane's algorithm solves maximum subarray problems in O(n) by deciding at each position whether to extend the previous subarray or start fresh.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Concept</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><a href="https://leetcode.com/problems/maximum-subarray/">Maximum Subarray</a></td>
+<td>LeetCode 53</td>
+<td>Medium</td>
+<td>Classic Kadane's—extend or restart decision</td>
+</tr>
+<tr>
+<td>2</td>
+<td><a href="https://leetcode.com/problems/maximum-product-subarray/">Maximum Product Subarray</a></td>
+<td>LeetCode 152</td>
+<td>Medium</td>
+<td>Track both max AND min (negatives flip signs)</td>
+</tr>
+<tr>
+<td>3</td>
+<td><a href="https://leetcode.com/problems/longest-turbulent-subarray/">Longest Turbulent Subarray</a></td>
+<td>LeetCode 978</td>
+<td>Medium</td>
+<td>Track alternating pattern lengths</td>
+</tr>
+<tr>
+<td>4</td>
+<td><a href="https://leetcode.com/problems/maximum-sum-circular-subarray/">Maximum Sum Circular Subarray</a></td>
+<td>LeetCode 918</td>
+<td>Medium</td>
+<td>Max of (standard Kadane, total - minSubarray)</td>
+</tr>
+<tr>
+<td>5</td>
+<td><a href="https://codeforces.com/problemset/problem/1155/D">Beautiful Array</a></td>
+<td>CF 1155D</td>
+<td>1900</td>
+<td>Kadane's with optional multiplication operation</td>
+</tr>
+<tr>
+<td>6</td>
+<td><a href="https://codeforces.com/contest/1296/problem/E">Yet Another Yet Another Task</a></td>
+<td>CF 1296E</td>
+<td>2000</td>
+<td>Kadane variant with element removal</td>
+</tr>
+</tbody>
+</table>
+<p><strong>State transition logic:</strong> At each index, choose whether including the current element improves the running sum/product, or whether starting fresh is better.</p>
+<hr>
+<h2 id="13-coin-change-unbounded-knapsack">1.3 Coin Change / Unbounded Knapsack</h2>
+<p><strong>Core recurrence:</strong> <code>dp[amount] = min/count over all coins c: dp[amount - c] + 1</code></p>
+<p>Items can be used unlimited times. The key insight is iterating over amounts (outer loop) then coins (inner loop) for permutations, or coins then amounts for combinations.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Concept</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><a href="https://cses.fi/problemset/task/1634">Minimizing Coins</a></td>
+<td>CSES 1634</td>
+<td>Easy</td>
+<td>Minimum coins to reach target</td>
+</tr>
+<tr>
+<td>2</td>
+<td><a href="https://cses.fi/problemset/task/1635">Coin Combinations I</a></td>
+<td>CSES 1635</td>
+<td>Easy</td>
+<td>Count ordered ways (permutations)</td>
+</tr>
+<tr>
+<td>3</td>
+<td><a href="https://leetcode.com/problems/perfect-squares/">Perfect Squares</a></td>
+<td>LeetCode 279</td>
+<td>Medium</td>
+<td>Min perfect squares summing to n</td>
+</tr>
+<tr>
+<td>4</td>
+<td><a href="https://leetcode.com/problems/coin-change/">Coin Change</a></td>
+<td>LeetCode 322</td>
+<td>Medium</td>
+<td>Minimum coins for amount</td>
+</tr>
+<tr>
+<td>5</td>
+<td><a href="https://leetcode.com/problems/coin-change-ii/">Coin Change II</a></td>
+<td>LeetCode 518</td>
+<td>Medium</td>
+<td>Count unordered combinations</td>
+</tr>
+<tr>
+<td>6</td>
+<td><a href="https://cses.fi/problemset/task/1636">Coin Combinations II</a></td>
+<td>CSES 1636</td>
+<td>Medium</td>
+<td>Combinations—loop coins first, then amounts</td>
+</tr>
+<tr>
+<td>7</td>
+<td><a href="https://leetcode.com/problems/combination-sum-iv/">Combination Sum IV</a></td>
+<td>LeetCode 377</td>
+<td>Medium</td>
+<td>Count permutations (order matters)</td>
+</tr>
+<tr>
+<td>8</td>
+<td><a href="https://leetcode.com/problems/integer-break/">Integer Break</a></td>
+<td>LeetCode 343</td>
+<td>Medium</td>
+<td>Maximize product of integer parts</td>
+</tr>
+<tr>
+<td>9</td>
+<td><a href="https://leetcode.com/problems/minimum-cost-for-tickets/">Minimum Cost For Tickets</a></td>
+<td>LeetCode 983</td>
+<td>Medium</td>
+<td>Date-based unbounded knapsack variant</td>
+</tr>
+<tr>
+<td>10</td>
+<td><a href="https://codeforces.com/problemset/problem/189/A">Cut Ribbon</a></td>
+<td>CF 189A</td>
+<td>1300</td>
+<td>Maximum pieces with given lengths</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Critical insight:</strong> Loop order determines whether you count permutations or combinations. For combinations, process each coin completely before moving to the next.</p>
+<hr>
+<h2 id="14-01-knapsack-patterns">1.4 0/1 Knapsack Patterns</h2>
+<p><strong>Core recurrence:</strong> <code>dp[i][w] = max(dp[i-1][w], dp[i-1][w-weight[i]] + value[i])</code></p>
+<p>Each item can be used at most once. Space optimization reduces to 1D array by iterating capacity backwards.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Concept</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><a href="https://cses.fi/problemset/task/1745">Money Sums</a></td>
+<td>CSES 1745</td>
+<td>Medium</td>
+<td>Find all reachable sums (subset sum variant)</td>
+</tr>
+<tr>
+<td>2</td>
+<td><a href="https://leetcode.com/problems/partition-equal-subset-sum/">Partition Equal Subset Sum</a></td>
+<td>LeetCode 416</td>
+<td>Medium</td>
+<td>Can we reach sum/2? Boolean knapsack</td>
+</tr>
+<tr>
+<td>3</td>
+<td><a href="https://leetcode.com/problems/target-sum/">Target Sum</a></td>
+<td>LeetCode 494</td>
+<td>Medium</td>
+<td>Count ways with +/- assignments</td>
+</tr>
+<tr>
+<td>4</td>
+<td><a href="https://leetcode.com/problems/last-stone-weight-ii/">Last Stone Weight II</a></td>
+<td>LeetCode 1049</td>
+<td>Medium</td>
+<td>Minimize partition difference</td>
+</tr>
+<tr>
+<td>5</td>
+<td><a href="https://cses.fi/problemset/task/1158">Book Shop</a></td>
+<td>CSES 1158</td>
+<td>Medium</td>
+<td>Classic 0/1 knapsack—maximize pages</td>
+</tr>
+<tr>
+<td>6</td>
+<td><a href="https://leetcode.com/problems/ones-and-zeroes/">Ones and Zeroes</a></td>
+<td>LeetCode 474</td>
+<td>Medium</td>
+<td>2D constraint knapsack (m zeros, n ones)</td>
+</tr>
+<tr>
+<td>7</td>
+<td><a href="https://codeforces.com/problemset/problem/687/C">The Values You Can Make</a></td>
+<td>CF 687C</td>
+<td>1800</td>
+<td>Track which values are constructible</td>
+</tr>
+<tr>
+<td>8</td>
+<td><a href="https://codeforces.com/problemset/problem/1446/A">Knapsack</a></td>
+<td>CF 1446A</td>
+<td>1300</td>
+<td>Greedy/DP hybrid</td>
+</tr>
+<tr>
+<td>9</td>
+<td><a href="https://codeforces.com/problemset/problem/837/D">Round Subset</a></td>
+<td>CF 837D</td>
+<td>2100</td>
+<td>Knapsack with prime factorization (2s and 5s)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Space optimization:</strong> Iterate capacity in reverse when reducing from 2D to 1D to avoid using items multiple times.</p>
+<hr>
+<h2 id="15-longest-increasing-subsequence-lis">1.5 Longest Increasing Subsequence (LIS)</h2>
+<p><strong>Core recurrence:</strong> <code>dp[i] = max(dp[j] + 1) for all j &lt; i where nums[j] &lt; nums[i]</code></p>
+<p>The O(n²) approach extends each position by the longest valid predecessor. Binary search optimization achieves O(n log n).</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Concept</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><a href="https://leetcode.com/problems/longest-continuous-increasing-subsequence/">Longest Continuous Increasing Subsequence</a></td>
+<td>LeetCode 674</td>
+<td>Easy</td>
+<td>Contiguous version (simpler)</td>
+</tr>
+<tr>
+<td>2</td>
+<td><a href="https://codeforces.com/problemset/problem/264/B">Good Sequences</a></td>
+<td>CF 264B</td>
+<td>1500</td>
+<td>LIS with divisibility condition</td>
+</tr>
+<tr>
+<td>3</td>
+<td><a href="https://codeforces.com/problemset/problem/1682/C">LIS or Reverse LIS?</a></td>
+<td>CF 1682C</td>
+<td>1400</td>
+<td>LIS/LDS optimization</td>
+</tr>
+<tr>
+<td>4</td>
+<td><a href="https://leetcode.com/problems/longest-increasing-subsequence/">Longest Increasing Subsequence</a></td>
+<td>LeetCode 300</td>
+<td>Medium</td>
+<td>Classic LIS—O(n²) or O(n log n)</td>
+</tr>
+<tr>
+<td>5</td>
+<td><a href="https://cses.fi/problemset/task/1145">Increasing Subsequence</a></td>
+<td>CSES 1145</td>
+<td>Medium</td>
+<td>LIS with binary search</td>
+</tr>
+<tr>
+<td>6</td>
+<td><a href="https://leetcode.com/problems/maximum-length-of-pair-chain/">Maximum Length of Pair Chain</a></td>
+<td>LeetCode 646</td>
+<td>Medium</td>
+<td>LIS on intervals</td>
+</tr>
+<tr>
+<td>7</td>
+<td><a href="https://leetcode.com/problems/largest-divisible-subset/">Largest Divisible Subset</a></td>
+<td>LeetCode 368</td>
+<td>Medium</td>
+<td>LIS with divisibility (requires sorting)</td>
+</tr>
+<tr>
+<td>8</td>
+<td><a href="https://leetcode.com/problems/number-of-longest-increasing-subsequence/">Number of Longest Increasing Subsequence</a></td>
+<td>LeetCode 673</td>
+<td>Medium</td>
+<td>Track both length and count</td>
+</tr>
+<tr>
+<td>9</td>
+<td><a href="https://leetcode.com/problems/longest-string-chain/">Longest String Chain</a></td>
+<td>LeetCode 1048</td>
+<td>Medium</td>
+<td>LIS on strings with predecessor relation</td>
+</tr>
+<tr>
+<td>10</td>
+<td><a href="https://codeforces.com/problemset/problem/1304/D">Shortest and Longest LIS</a></td>
+<td>CF 1304D</td>
+<td>1700</td>
+<td>Construct sequences with specific LIS</td>
+</tr>
+<tr>
+<td>11</td>
+<td><a href="https://leetcode.com/problems/russian-doll-envelopes/">Russian Doll Envelopes</a></td>
+<td>LeetCode 354</td>
+<td>Hard</td>
+<td>Sort by width, LIS on height</td>
+</tr>
+<tr>
+<td>12</td>
+<td><a href="https://leetcode.com/problems/longest-increasing-subsequence-ii/">Longest Increasing Subsequence II</a></td>
+<td>LeetCode 2407</td>
+<td>Hard</td>
+<td>LIS with bounded difference constraint</td>
+</tr>
+<tr>
+<td>13</td>
+<td><a href="https://codeforces.com/problemset/problem/486/E">LIS of Sequence</a></td>
+<td>CF 486E</td>
+<td>2200</td>
+<td>Categorize elements by LIS participation</td>
+</tr>
+<tr>
+<td>14</td>
+<td><a href="https://codeforces.com/problemset/problem/10/D">LCIS</a></td>
+<td>CF 10D</td>
+<td>2200</td>
+<td>Longest Common Increasing Subsequence</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Binary search optimization:</strong> Maintain a tail array where tail[i] = smallest ending element of LIS of length i. Use lower_bound to find position.</p>
+<hr>
+<h2 id="16-word-break-partition-problems">1.6 Word Break / Partition Problems</h2>
+<p><strong>Core recurrence:</strong> <code>dp[i] = true if dp[j] = true and s[j:i] is valid for some j &lt; i</code></p>
+<p>These problems segment strings into valid parts, often using a dictionary or palindrome check.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Concept</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><a href="https://leetcode.com/problems/palindrome-partitioning/">Palindrome Partitioning</a></td>
+<td>LeetCode 131</td>
+<td>Medium</td>
+<td>Find all partitions (backtracking + DP precomputation)</td>
+</tr>
+<tr>
+<td>2</td>
+<td><a href="https://leetcode.com/problems/word-break/">Word Break</a></td>
+<td>LeetCode 139</td>
+<td>Medium</td>
+<td>Can string be segmented into dictionary words?</td>
+</tr>
+<tr>
+<td>3</td>
+<td><a href="https://leetcode.com/problems/palindrome-partitioning-ii/">Palindrome Partitioning II</a></td>
+<td>LeetCode 132</td>
+<td>Hard</td>
+<td>Minimum cuts for palindrome partition</td>
+</tr>
+<tr>
+<td>4</td>
+<td><a href="https://leetcode.com/problems/word-break-ii/">Word Break II</a></td>
+<td>LeetCode 140</td>
+<td>Hard</td>
+<td>Find all valid sentences (DP + backtracking)</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="17-jump-game-variants">1.7 Jump Game Variants</h2>
+<p><strong>Core concept:</strong> Can we reach position j from position i given constraints on jump lengths?</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Concept</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><a href="https://leetcode.com/problems/jump-game/">Jump Game</a></td>
+<td>LeetCode 55</td>
+<td>Medium</td>
+<td>Can reach last index? (greedy works)</td>
+</tr>
+<tr>
+<td>2</td>
+<td><a href="https://leetcode.com/problems/jump-game-ii/">Jump Game II</a></td>
+<td>LeetCode 45</td>
+<td>Medium</td>
+<td>Minimum jumps (BFS/greedy)</td>
+</tr>
+<tr>
+<td>3</td>
+<td><a href="https://leetcode.com/problems/jump-game-iii/">Jump Game III</a></td>
+<td>LeetCode 1306</td>
+<td>Medium</td>
+<td>Bidirectional jumps, reach value 0</td>
+</tr>
+<tr>
+<td>4</td>
+<td><a href="https://leetcode.com/problems/jump-game-vi/">Jump Game VI</a></td>
+<td>LeetCode 1696</td>
+<td>Medium</td>
+<td>Maximum score path (monotonic deque)</td>
+</tr>
+<tr>
+<td>5</td>
+<td><a href="https://leetcode.com/problems/jump-game-vii/">Jump Game VII</a></td>
+<td>LeetCode 1871</td>
+<td>Medium</td>
+<td>Range jumps with prefix sum optimization</td>
+</tr>
+<tr>
+<td>6</td>
+<td><a href="https://leetcode.com/problems/jump-game-iv/">Jump Game IV</a></td>
+<td>LeetCode 1345</td>
+<td>Hard</td>
+<td>Same-value teleportation (BFS)</td>
+</tr>
+<tr>
+<td>7</td>
+<td><a href="https://leetcode.com/problems/jump-game-v/">Jump Game V</a></td>
+<td>LeetCode 1340</td>
+<td>Hard</td>
+<td>DP on sorted positions by height</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="18-stock-buysell-state-machine-dp">1.8 Stock Buy/Sell (State Machine DP)</h2>
+<p><strong>Core concept:</strong> Track states (holding/not holding stock, cooldown, transactions remaining) and transitions between them.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Concept</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><a href="https://leetcode.com/problems/best-time-to-buy-and-sell-stock/">Best Time to Buy and Sell Stock</a></td>
+<td>LeetCode 121</td>
+<td>Easy</td>
+<td>Single transaction: track min price</td>
+</tr>
+<tr>
+<td>2</td>
+<td><a href="https://leetcode.com/problems/best-time-to-buy-and-sell-stock-ii/">Best Time to Buy and Sell Stock II</a></td>
+<td>LeetCode 122</td>
+<td>Medium</td>
+<td>Unlimited transactions: sum positive diffs</td>
+</tr>
+<tr>
+<td>3</td>
+<td><a href="https://leetcode.com/problems/best-time-to-buy-and-sell-stock-with-cooldown/">Best Time to Buy and Sell Stock with Cooldown</a></td>
+<td>LeetCode 309</td>
+<td>Medium</td>
+<td>Three states: hold, sold, cooldown</td>
+</tr>
+<tr>
+<td>4</td>
+<td><a href="https://leetcode.com/problems/best-time-to-buy-and-sell-stock-with-transaction-fee/">Best Time to Buy and Sell Stock with Transaction Fee</a></td>
+<td>LeetCode 714</td>
+<td>Medium</td>
+<td>Two states with fee on sell</td>
+</tr>
+<tr>
+<td>5</td>
+<td><a href="https://leetcode.com/problems/best-time-to-buy-and-sell-stock-iii/">Best Time to Buy and Sell Stock III</a></td>
+<td>LeetCode 123</td>
+<td>Hard</td>
+<td>At most 2 transactions: 4 states</td>
+</tr>
+<tr>
+<td>6</td>
+<td><a href="https://leetcode.com/problems/best-time-to-buy-and-sell-stock-iv/">Best Time to Buy and Sell Stock IV</a></td>
+<td>LeetCode 188</td>
+<td>Hard</td>
+<td>At most k transactions: 2k states</td>
+</tr>
+</tbody>
+</table>
+<p><strong>State machine formulation:</strong></p>
+<ul>
+<li><code>hold[i]</code> = max profit at day i while holding stock</li>
+<li><code>sold[i]</code> = max profit at day i just after selling</li>
+<li><code>rest[i]</code> = max profit at day i doing nothing (cooldown)</li>
+</ul>
+<hr>
+<h2 id="19-decode-ways-counting-problems">1.9 Decode Ways / Counting Problems</h2>
+<p><strong>Core recurrence:</strong> <code>dp[i] = dp[i-1] * (ways for single digit) + dp[i-2] * (ways for two digits)</code></p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Concept</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><a href="https://codeforces.com/problemset/problem/166/E">Tetrahedron</a></td>
+<td>CF 166E</td>
+<td>1500</td>
+<td>Linear counting DP on states</td>
+</tr>
+<tr>
+<td>2</td>
+<td><a href="https://leetcode.com/problems/decode-ways/">Decode Ways</a></td>
+<td>LeetCode 91</td>
+<td>Medium</td>
+<td>Count valid decodings (1-26 mapping)</td>
+</tr>
+<tr>
+<td>3</td>
+<td><a href="https://leetcode.com/problems/unique-binary-search-trees/">Unique Binary Search Trees</a></td>
+<td>LeetCode 96</td>
+<td>Medium</td>
+<td>Catalan numbers</td>
+</tr>
+<tr>
+<td>4</td>
+<td><a href="https://leetcode.com/problems/number-of-dice-rolls-with-target-sum/">Number of Dice Rolls With Target Sum</a></td>
+<td>LeetCode 1155</td>
+<td>Medium</td>
+<td>Multi-face dice counting</td>
+</tr>
+<tr>
+<td>5</td>
+<td><a href="https://codeforces.com/problemset/problem/1324/E">Sleep Schedule</a></td>
+<td>CF 1324E</td>
+<td>1700</td>
+<td>Linear DP with modular constraints</td>
+</tr>
+<tr>
+<td>6</td>
+<td><a href="https://leetcode.com/problems/decode-ways-ii/">Decode Ways II</a></td>
+<td>LeetCode 639</td>
+<td>Hard</td>
+<td>Wildcards multiply possibilities</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="110-state-machine-dp-paint-house-multi-state">1.10 State Machine DP (Paint House, Multi-State)</h2>
+<p><strong>Core concept:</strong> Maintain multiple DP arrays or dimensions for different states (colors, conditions, positions).</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Concept</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><a href="https://leetcode.com/problems/paint-fence/">Paint Fence</a></td>
+<td>LeetCode 276</td>
+<td>Medium</td>
+<td>same/diff states—no 3 consecutive</td>
+</tr>
+<tr>
+<td>2</td>
+<td><a href="https://leetcode.com/problems/paint-house/">Paint House</a></td>
+<td>LeetCode 256</td>
+<td>Medium</td>
+<td>3 color states, adjacent constraint</td>
+</tr>
+<tr>
+<td>3</td>
+<td><a href="https://leetcode.com/problems/house-robber-ii/">House Robber II</a></td>
+<td>LeetCode 213</td>
+<td>Medium</td>
+<td>Circular: run twice (exclude first/last)</td>
+</tr>
+<tr>
+<td>4</td>
+<td><a href="https://cses.fi/problemset/task/1746">Array Description</a></td>
+<td>CSES 1746</td>
+<td>Medium</td>
+<td>Fill unknowns with adjacency constraint</td>
+</tr>
+<tr>
+<td>5</td>
+<td><a href="https://leetcode.com/problems/house-robber-iii/">House Robber III</a></td>
+<td>LeetCode 337</td>
+<td>Medium</td>
+<td>Tree DP: rob/not-rob states</td>
+</tr>
+<tr>
+<td>6</td>
+<td><a href="https://leetcode.com/problems/paint-house-ii/">Paint House II</a></td>
+<td>LeetCode 265</td>
+<td>Hard</td>
+<td>k colors—track min and second-min</td>
+</tr>
+<tr>
+<td>7</td>
+<td><a href="https://leetcode.com/problems/number-of-ways-to-stay-in-the-same-place-after-some-steps/">Ways to Stay in Same Place</a></td>
+<td>LeetCode 1269</td>
+<td>Hard</td>
+<td>Position × steps state space</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="111-bitmask-dp">1.11 Bitmask DP</h2>
+<p><strong>Core concept:</strong> Use a bitmask to represent subset states. <code>dp[mask]</code> = optimal value for elements included in mask.</p>
+<p><strong>Recurrence:</strong> <code>dp[mask | (1 &lt;&lt; i)] = f(dp[mask], element[i])</code> for each unset bit i.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Concept</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><a href="https://leetcode.com/problems/partition-to-k-equal-sum-subsets/">Partition to K Equal Sum Subsets</a></td>
+<td>LeetCode 698</td>
+<td>Medium</td>
+<td>Bitmask tracks used elements</td>
+</tr>
+<tr>
+<td>2</td>
+<td><a href="https://codeforces.com/problemset/problem/580/D">Kefa and Dishes</a></td>
+<td>CF 580D</td>
+<td>1800</td>
+<td>TSP-style with adjacency bonus</td>
+</tr>
+<tr>
+<td>3</td>
+<td><a href="https://codeforces.com/contest/16/problem/E">Fish</a></td>
+<td>CF 16E</td>
+<td>1900</td>
+<td>Bitmask probability DP</td>
+</tr>
+<tr>
+<td>4</td>
+<td><a href="https://codeforces.com/problemset/problem/453/B">Little Pony and Harmony Chest</a></td>
+<td>CF 453B</td>
+<td>2000</td>
+<td>Bitmask on prime factors</td>
+</tr>
+<tr>
+<td>5</td>
+<td><a href="https://codeforces.com/problemset/problem/401/D">Roman and Numbers</a></td>
+<td>CF 401D</td>
+<td>2000</td>
+<td>Digit permutation with remainder</td>
+</tr>
+<tr>
+<td>6</td>
+<td><a href="https://cses.fi/problemset/task/1653">Elevator Rides</a></td>
+<td>CSES 1653</td>
+<td>Hard</td>
+<td>Bin packing—(rides, remaining weight) pairs</td>
+</tr>
+<tr>
+<td>7</td>
+<td><a href="https://leetcode.com/problems/special-permutations/">Special Permutations</a></td>
+<td>LeetCode 2741</td>
+<td>Medium</td>
+<td>Count permutations with divisibility</td>
+</tr>
+<tr>
+<td>8</td>
+<td><a href="https://leetcode.com/problems/find-the-shortest-superstring/">Find the Shortest Superstring</a></td>
+<td>LeetCode 943</td>
+<td>Hard</td>
+<td>TSP-style string concatenation</td>
+</tr>
+<tr>
+<td>9</td>
+<td><a href="https://leetcode.com/problems/smallest-sufficient-team/">Smallest Sufficient Team</a></td>
+<td>LeetCode 1125</td>
+<td>Hard</td>
+<td>Minimum people covering skill bitmask</td>
+</tr>
+<tr>
+<td>10</td>
+<td><a href="https://leetcode.com/problems/maximum-students-taking-exam/">Maximum Students Taking Exam</a></td>
+<td>LeetCode 1349</td>
+<td>Hard</td>
+<td>Row-by-row bitmask with neighbor constraints</td>
+</tr>
+<tr>
+<td>11</td>
+<td><a href="https://leetcode.com/problems/number-of-ways-to-wear-different-hats-to-each-other/">Number of Ways to Wear Different Hats</a></td>
+<td>LeetCode 1434</td>
+<td>Hard</td>
+<td>Bitmask on people (≤10), iterate hats</td>
+</tr>
+<tr>
+<td>12</td>
+<td><a href="https://leetcode.com/problems/minimum-incompatibility/">Minimum Incompatibility</a></td>
+<td>LeetCode 1681</td>
+<td>Hard</td>
+<td>Partition into k subsets minimizing range</td>
+</tr>
+<tr>
+<td>13</td>
+<td><a href="https://cses.fi/problemset/task/2181">Counting Tilings</a></td>
+<td>CSES 2181</td>
+<td>Hard</td>
+<td>Profile DP (broken profile bitmask)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Complexity:</strong> O(2^n × n) for n elements. Practical limit: n ≤ 20.</p>
+<hr>
+<h2 id="112-advanced-1d-dp-techniques">1.12 Advanced 1D DP Techniques</h2>
+<h3 id="digit-dp">Digit DP</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Concept</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><a href="https://cses.fi/problemset/task/2220">Counting Numbers</a></td>
+<td>CSES 2220</td>
+<td>Hard</td>
+<td>Count integers with no adjacent equal digits</td>
+</tr>
+</tbody>
+</table>
+<h3 id="dp-with-binary-search-optimization">DP with Binary Search Optimization</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Concept</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><a href="https://cses.fi/problemset/task/1140">Projects</a></td>
+<td>CSES 1140</td>
+<td>Hard</td>
+<td>Weighted job scheduling with binary search</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h1 id="part-2-2d-dynamic-programming">Part 2: 2D Dynamic Programming</h1>
+<p>Two-dimensional DP uses states indexed by two variables—typically <code>dp[i][j]</code> representing a subproblem involving the first i elements of sequence 1 and j elements of sequence 2, or a substring/subgrid from index i to j.</p>
+<hr>
+<h2 id="21-grid-traversal-dp">2.1 Grid Traversal DP</h2>
+<p><strong>Core recurrence:</strong> <code>dp[i][j] = grid[i][j] + min/max/count(dp[i-1][j], dp[i][j-1])</code></p>
+<p>Path problems on grids where movement is restricted (typically down/right only).</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Concept</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><a href="https://leetcode.com/problems/pascals-triangle/">Pascal's Triangle</a></td>
+<td>LeetCode 118</td>
+<td>Easy</td>
+<td>dp[i][j] = dp[i-1][j-1] + dp[i-1][j]</td>
+</tr>
+<tr>
+<td>2</td>
+<td><a href="https://leetcode.com/problems/pascals-triangle-ii/">Pascal's Triangle II</a></td>
+<td>LeetCode 119</td>
+<td>Easy</td>
+<td>Space-optimized single row</td>
+</tr>
+<tr>
+<td>3</td>
+<td><a href="https://cses.fi/problemset/task/1638">Grid Paths</a></td>
+<td>CSES 1638</td>
+<td>Easy</td>
+<td>Count paths avoiding traps</td>
+</tr>
+<tr>
+<td>4</td>
+<td><a href="https://leetcode.com/problems/unique-paths/">Unique Paths</a></td>
+<td>LeetCode 62</td>
+<td>Medium</td>
+<td>dp[i][j] = dp[i-1][j] + dp[i][j-1]</td>
+</tr>
+<tr>
+<td>5</td>
+<td><a href="https://leetcode.com/problems/unique-paths-ii/">Unique Paths II</a></td>
+<td>LeetCode 63</td>
+<td>Medium</td>
+<td>Handle obstacles (set dp = 0)</td>
+</tr>
+<tr>
+<td>6</td>
+<td><a href="https://leetcode.com/problems/minimum-path-sum/">Minimum Path Sum</a></td>
+<td>LeetCode 64</td>
+<td>Medium</td>
+<td>Sum minimization on grid</td>
+</tr>
+<tr>
+<td>7</td>
+<td><a href="https://leetcode.com/problems/triangle/">Triangle</a></td>
+<td>LeetCode 120</td>
+<td>Medium</td>
+<td>Bottom-up on triangle structure</td>
+</tr>
+<tr>
+<td>8</td>
+<td><a href="https://leetcode.com/problems/minimum-falling-path-sum/">Minimum Falling Path Sum</a></td>
+<td>LeetCode 931</td>
+<td>Medium</td>
+<td>Column flexibility (can move diagonally)</td>
+</tr>
+<tr>
+<td>9</td>
+<td><a href="https://codeforces.com/problemset/problem/429/B">Working Out</a></td>
+<td>CF 429B</td>
+<td>1600</td>
+<td>Two non-intersecting paths</td>
+</tr>
+<tr>
+<td>10</td>
+<td><a href="https://leetcode.com/problems/minimum-falling-path-sum-ii/">Minimum Falling Path Sum II</a></td>
+<td>LeetCode 1289</td>
+<td>Hard</td>
+<td>Can't use same column consecutively</td>
+</tr>
+<tr>
+<td>11</td>
+<td><a href="https://leetcode.com/problems/dungeon-game/">Dungeon Game</a></td>
+<td>LeetCode 174</td>
+<td>Hard</td>
+<td>Reverse DP—minimum initial health</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="22-classic-dual-sequence-dp">2.2 Classic Dual-Sequence DP</h2>
+<p><strong>Core recurrence for LCS:</strong> <code>dp[i][j] = dp[i-1][j-1] + 1</code> if match, else <code>max(dp[i-1][j], dp[i][j-1])</code></p>
+<p><strong>Core recurrence for Edit Distance:</strong> <code>dp[i][j] = min(dp[i-1][j]+1, dp[i][j-1]+1, dp[i-1][j-1] + (0 or 1))</code></p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Concept</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><a href="https://leetcode.com/problems/longest-common-subsequence/">Longest Common Subsequence</a></td>
+<td>LeetCode 1143</td>
+<td>Medium</td>
+<td>Foundation of dual-sequence DP</td>
+</tr>
+<tr>
+<td>2</td>
+<td><a href="https://leetcode.com/problems/delete-operation-for-two-strings/">Delete Operation for Two Strings</a></td>
+<td>LeetCode 583</td>
+<td>Medium</td>
+<td>Minimize deletions = maximize LCS</td>
+</tr>
+<tr>
+<td>3</td>
+<td><a href="https://leetcode.com/problems/uncrossed-lines/">Uncrossed Lines</a></td>
+<td>LeetCode 1035</td>
+<td>Medium</td>
+<td>LCS in disguise</td>
+</tr>
+<tr>
+<td>4</td>
+<td><a href="https://leetcode.com/problems/edit-distance/">Edit Distance</a></td>
+<td>LeetCode 72</td>
+<td>Medium</td>
+<td>Levenshtein distance—insert/delete/replace</td>
+</tr>
+<tr>
+<td>5</td>
+<td><a href="https://cses.fi/problemset/task/1639">Edit Distance</a></td>
+<td>CSES 1639</td>
+<td>Medium</td>
+<td>Classic string transformation</td>
+</tr>
+<tr>
+<td>6</td>
+<td><a href="https://leetcode.com/problems/minimum-ascii-delete-sum-for-two-strings/">Minimum ASCII Delete Sum</a></td>
+<td>LeetCode 712</td>
+<td>Medium</td>
+<td>Weighted edit distance</td>
+</tr>
+<tr>
+<td>7</td>
+<td><a href="https://codeforces.com/problemset/problem/1061/C">Multiplicity</a></td>
+<td>CF 1061C</td>
+<td>1700</td>
+<td>Subsequence counting with divisibility</td>
+</tr>
+<tr>
+<td>8</td>
+<td><a href="https://leetcode.com/problems/distinct-subsequences/">Distinct Subsequences</a></td>
+<td>LeetCode 115</td>
+<td>Hard</td>
+<td>Count ways to form t from s</td>
+</tr>
+<tr>
+<td>9</td>
+<td><a href="https://leetcode.com/problems/shortest-common-supersequence/">Shortest Common Supersequence</a></td>
+<td>LeetCode 1092</td>
+<td>Hard</td>
+<td>Build SCS using LCS reconstruction</td>
+</tr>
+<tr>
+<td>10</td>
+<td><a href="https://leetcode.com/problems/minimum-insertion-steps-to-make-a-string-palindrome/">Minimum Insertion Steps to Make Palindrome</a></td>
+<td>LeetCode 1312</td>
+<td>Hard</td>
+<td>n - LPS(s) gives answer</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="23-palindrome-dp-substringsubsequence">2.3 Palindrome DP (Substring/Subsequence)</h2>
+<p><strong>Core recurrence:</strong> <code>dp[i][j] = dp[i+1][j-1] + (s[i] == s[j] ? 2 : 0)</code></p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Concept</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><a href="https://leetcode.com/problems/palindromic-substrings/">Palindromic Substrings</a></td>
+<td>LeetCode 647</td>
+<td>Medium</td>
+<td>Count all palindromes (expand from center)</td>
+</tr>
+<tr>
+<td>2</td>
+<td><a href="https://leetcode.com/problems/longest-palindromic-substring/">Longest Palindromic Substring</a></td>
+<td>LeetCode 5</td>
+<td>Medium</td>
+<td>dp[i][j] = isPalindrome check</td>
+</tr>
+<tr>
+<td>3</td>
+<td><a href="https://leetcode.com/problems/longest-palindromic-subsequence/">Longest Palindromic Subsequence</a></td>
+<td>LeetCode 516</td>
+<td>Medium</td>
+<td>LCS of string and its reverse</td>
+</tr>
+<tr>
+<td>4</td>
+<td><a href="https://codeforces.com/problemset/problem/245/H">Queries for Number of Palindromes</a></td>
+<td>CF 245H</td>
+<td>1800</td>
+<td>Range DP + prefix sums</td>
+</tr>
+<tr>
+<td>5</td>
+<td><a href="https://leetcode.com/problems/count-different-palindromic-subsequences/">Count Different Palindromic Subsequences</a></td>
+<td>LeetCode 730</td>
+<td>Hard</td>
+<td>Complex counting with deduplication</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="24-palindrome-partitioning-problems">2.4 Palindrome Partitioning Problems</h2>
+<p><strong>Core concept:</strong> Precompute palindrome table, then find optimal cuts.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Concept</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><a href="https://leetcode.com/problems/palindrome-partitioning/">Palindrome Partitioning</a></td>
+<td>LeetCode 131</td>
+<td>Medium</td>
+<td>Find all partitions (backtracking + DP)</td>
+</tr>
+<tr>
+<td>2</td>
+<td><a href="https://leetcode.com/problems/palindrome-partitioning-ii/">Palindrome Partitioning II</a></td>
+<td>LeetCode 132</td>
+<td>Hard</td>
+<td>Minimum cuts</td>
+</tr>
+<tr>
+<td>3</td>
+<td><a href="https://leetcode.com/problems/palindrome-partitioning-iii/">Palindrome Partitioning III</a></td>
+<td>LeetCode 1278</td>
+<td>Hard</td>
+<td>k partitions with minimum changes</td>
+</tr>
+<tr>
+<td>4</td>
+<td><a href="https://leetcode.com/problems/palindrome-partitioning-iv/">Palindrome Partitioning IV</a></td>
+<td>LeetCode 1745</td>
+<td>Hard</td>
+<td>Can split into exactly 3 palindromes?</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="25-interleaving-two-sequence-alignment">2.5 Interleaving / Two-Sequence Alignment</h2>
+<p><strong>Core recurrence:</strong> <code>dp[i][j] = (dp[i-1][j] AND s1[i-1] == s3[i+j-1]) OR (dp[i][j-1] AND s2[j-1] == s3[i+j-1])</code></p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Concept</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><a href="https://leetcode.com/problems/interleaving-string/">Interleaving String</a></td>
+<td>LeetCode 97</td>
+<td>Medium</td>
+<td>Can s3 be formed by interleaving s1, s2?</td>
+</tr>
+<tr>
+<td>2</td>
+<td><a href="https://leetcode.com/problems/distinct-subsequences/">Distinct Subsequences</a></td>
+<td>LeetCode 115</td>
+<td>Hard</td>
+<td>Count subsequence formations</td>
+</tr>
+<tr>
+<td>3</td>
+<td><a href="https://leetcode.com/problems/shortest-common-supersequence/">Shortest Common Supersequence</a></td>
+<td>LeetCode 1092</td>
+<td>Hard</td>
+<td>Construct shortest string containing both</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="26-range-interval-dp">2.6 Range / Interval DP</h2>
+<p><strong>Core recurrence:</strong> <code>dp[i][j] = optimal over all k in [i,j-1]: dp[i][k] ⊕ dp[k+1][j] + cost(i, k, j)</code></p>
+<p>Iterate by increasing interval length. The key insight is often considering which element to process last.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Concept</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><a href="https://leetcode.com/problems/minimum-score-triangulation-of-polygon/">Minimum Score Triangulation of Polygon</a></td>
+<td>LeetCode 1039</td>
+<td>Medium</td>
+<td>MCM-style on polygon vertices</td>
+</tr>
+<tr>
+<td>2</td>
+<td><a href="https://leetcode.com/problems/minimum-cost-tree-from-leaf-values/">Minimum Cost Tree From Leaf Values</a></td>
+<td>LeetCode 1130</td>
+<td>Medium</td>
+<td>Interval DP for tree cost</td>
+</tr>
+<tr>
+<td>3</td>
+<td><a href="https://cses.fi/problemset/task/1744">Rectangle Cutting</a></td>
+<td>CSES 1744</td>
+<td>Medium</td>
+<td>2D interval partitioning</td>
+</tr>
+<tr>
+<td>4</td>
+<td><a href="https://codeforces.com/problemset/problem/607/B">Zuma</a></td>
+<td>CF 607B</td>
+<td>1900</td>
+<td>Range DP for palindrome deletion</td>
+</tr>
+<tr>
+<td>5</td>
+<td><a href="https://codeforces.com/problemset/problem/149/D">Coloring Brackets</a></td>
+<td>CF 149D</td>
+<td>1900</td>
+<td>Range DP with bracket coloring</td>
+</tr>
+<tr>
+<td>6</td>
+<td><a href="https://leetcode.com/problems/burst-balloons/">Burst Balloons</a></td>
+<td>LeetCode 312</td>
+<td>Hard</td>
+<td>Consider last balloon to burst</td>
+</tr>
+<tr>
+<td>7</td>
+<td><a href="https://leetcode.com/problems/minimum-cost-to-cut-a-stick/">Minimum Cost to Cut a Stick</a></td>
+<td>LeetCode 1547</td>
+<td>Hard</td>
+<td>Interval DP on cut positions</td>
+</tr>
+<tr>
+<td>8</td>
+<td><a href="https://leetcode.com/problems/strange-printer/">Strange Printer</a></td>
+<td>LeetCode 664</td>
+<td>Hard</td>
+<td>Minimum print operations</td>
+</tr>
+<tr>
+<td>9</td>
+<td><a href="https://leetcode.com/problems/remove-boxes/">Remove Boxes</a></td>
+<td>LeetCode 546</td>
+<td>Hard</td>
+<td>3D interval DP with count tracking</td>
+</tr>
+<tr>
+<td>10</td>
+<td><a href="https://leetcode.com/problems/minimum-cost-to-merge-stones/">Minimum Cost to Merge Stones</a></td>
+<td>LeetCode 1000</td>
+<td>Hard</td>
+<td>k-merge constraint adds dimension</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="27-game-theory-dp">2.7 Game Theory DP</h2>
+<p><strong>Core recurrence (minimax):</strong> <code>dp[i][j] = max(arr[i] - dp[i+1][j], arr[j] - dp[i][j-1])</code></p>
+<p>The current player maximizes their advantage, which equals their pick minus opponent's optimal play.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Concept</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><a href="https://leetcode.com/problems/stone-game/">Stone Game</a></td>
+<td>LeetCode 877</td>
+<td>Medium</td>
+<td>Alice always wins (math proof exists)</td>
+</tr>
+<tr>
+<td>2</td>
+<td><a href="https://leetcode.com/problems/predict-the-winner/">Predict the Winner</a></td>
+<td>LeetCode 486</td>
+<td>Medium</td>
+<td>Score difference in interval [i,j]</td>
+</tr>
+<tr>
+<td>3</td>
+<td><a href="https://leetcode.com/problems/can-i-win/">Can I Win</a></td>
+<td>LeetCode 464</td>
+<td>Medium</td>
+<td>Bitmask game theory</td>
+</tr>
+<tr>
+<td>4</td>
+<td><a href="https://cses.fi/problemset/task/1097">Removal Game</a></td>
+<td>CSES 1097</td>
+<td>Medium</td>
+<td>First player maximize with interval DP</td>
+</tr>
+<tr>
+<td>5</td>
+<td><a href="https://leetcode.com/problems/stone-game-ii/">Stone Game II</a></td>
+<td>LeetCode 1140</td>
+<td>Medium</td>
+<td>Variable M parameter</td>
+</tr>
+<tr>
+<td>6</td>
+<td><a href="https://leetcode.com/problems/stone-game-iii/">Stone Game III</a></td>
+<td>LeetCode 1406</td>
+<td>Hard</td>
+<td>Take 1-3 piles, Alice vs Bob</td>
+</tr>
+<tr>
+<td>7</td>
+<td><a href="https://leetcode.com/problems/stone-game-iv/">Stone Game IV</a></td>
+<td>LeetCode 1510</td>
+<td>Hard</td>
+<td>Perfect square removal game</td>
+</tr>
+<tr>
+<td>8</td>
+<td><a href="https://leetcode.com/problems/stone-game-v/">Stone Game V</a></td>
+<td>LeetCode 1563</td>
+<td>Hard</td>
+<td>Split and take smaller half</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="28-grid-optimization-with-multiple-paths">2.8 Grid Optimization with Multiple Paths</h2>
+<p><strong>Core concept:</strong> Track multiple simultaneous traversals or constrained paths.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Concept</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><a href="https://leetcode.com/problems/out-of-boundary-paths/">Out of Boundary Paths</a></td>
+<td>LeetCode 576</td>
+<td>Medium</td>
+<td>Count paths exiting grid in k moves</td>
+</tr>
+<tr>
+<td>2</td>
+<td><a href="https://leetcode.com/problems/maximum-non-negative-product-in-a-matrix/">Maximum Non Negative Product in Matrix</a></td>
+<td>LeetCode 1594</td>
+<td>Medium</td>
+<td>Track max AND min products</td>
+</tr>
+<tr>
+<td>3</td>
+<td><a href="https://leetcode.com/problems/cherry-pickup/">Cherry Pickup</a></td>
+<td>LeetCode 741</td>
+<td>Hard</td>
+<td>Two simultaneous paths (3D state)</td>
+</tr>
+<tr>
+<td>4</td>
+<td><a href="https://leetcode.com/problems/cherry-pickup-ii/">Cherry Pickup II</a></td>
+<td>LeetCode 1463</td>
+<td>Hard</td>
+<td>Two robots, row-synchronized</td>
+</tr>
+<tr>
+<td>5</td>
+<td><a href="https://codeforces.com/problemset/problem/722/E">Research Rover</a></td>
+<td>CF 722E</td>
+<td>2200</td>
+<td>Grid DP with blocked cells</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="29-maximal-squarerectangle-in-matrix">2.9 Maximal Square/Rectangle in Matrix</h2>
+<p><strong>Core recurrence:</strong> <code>dp[i][j] = min(dp[i-1][j], dp[i][j-1], dp[i-1][j-1]) + 1</code> if cell is 1</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Concept</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><a href="https://leetcode.com/problems/range-sum-query-2d-immutable/">Range Sum Query 2D</a></td>
+<td>LeetCode 304</td>
+<td>Medium</td>
+<td>2D prefix sum foundation</td>
+</tr>
+<tr>
+<td>2</td>
+<td><a href="https://leetcode.com/problems/maximal-square/">Maximal Square</a></td>
+<td>LeetCode 221</td>
+<td>Medium</td>
+<td>Largest square of 1s</td>
+</tr>
+<tr>
+<td>3</td>
+<td><a href="https://leetcode.com/problems/count-square-submatrices-with-all-ones/">Count Square Submatrices with All Ones</a></td>
+<td>LeetCode 1277</td>
+<td>Medium</td>
+<td>Sum all dp values</td>
+</tr>
+<tr>
+<td>4</td>
+<td><a href="https://leetcode.com/problems/count-submatrices-with-all-ones/">Count Submatrices With All Ones</a></td>
+<td>LeetCode 1504</td>
+<td>Medium</td>
+<td>Count all rectangles using histogram</td>
+</tr>
+<tr>
+<td>5</td>
+<td><a href="https://leetcode.com/problems/maximal-rectangle/">Maximal Rectangle</a></td>
+<td>LeetCode 85</td>
+<td>Hard</td>
+<td>Convert rows to histogram + largest rectangle</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="210-tree-dp-advanced-2d">2.10 Tree DP (Advanced 2D)</h2>
+<p><strong>Core concept:</strong> <code>dp[node][state] = f(dp[child1][...], dp[child2][...], ...)</code></p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Platform</th>
+<th>Difficulty</th>
+<th>Key Concept</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><a href="https://codeforces.com/problemset/problem/219/D">Choosing Capital for Treeland</a></td>
+<td>CF 219D</td>
+<td>1700</td>
+<td>Rerooting technique</td>
+</tr>
+<tr>
+<td>2</td>
+<td><a href="https://codeforces.com/problemset/problem/161/D">Distance in Tree</a></td>
+<td>CF 161D</td>
+<td>1800</td>
+<td>Count paths of length k</td>
+</tr>
+<tr>
+<td>3</td>
+<td><a href="https://codeforces.com/problemset/problem/1092/F">Tree with Maximum Cost</a></td>
+<td>CF 1092F</td>
+<td>1900</td>
+<td>Rerooting for weighted tree</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h1 id="summary-the-complete-dp-learning-path">Summary: The Complete DP Learning Path</h1>
+<h2 id="phase-1-foundation-30-problems">Phase 1: Foundation (30 problems)</h2>
+<p>Start with <strong>Linear DP basics</strong> (Fibonacci, Climbing Stairs, House Robber), then <strong>Kadane's algorithm</strong>, followed by <strong>basic Coin Change</strong> and <strong>simple grid paths</strong>. These establish state transition thinking.</p>
+<h2 id="phase-2-core-patterns-50-problems">Phase 2: Core Patterns (50 problems)</h2>
+<p>Master <strong>0/1 and unbounded knapsack</strong>, <strong>LIS with O(n log n) optimization</strong>, <strong>dual-sequence DP</strong> (LCS, Edit Distance), and <strong>basic interval DP</strong>. Practice converting problem statements to state definitions.</p>
+<h2 id="phase-3-advanced-techniques-40-problems">Phase 3: Advanced Techniques (40 problems)</h2>
+<p>Tackle <strong>state machine DP</strong> (stocks, paint house), <strong>game theory</strong> (Stone Games, minimax), <strong>complex interval DP</strong> (Burst Balloons), and <strong>grid optimizations</strong> (Cherry Pickup).</p>
+<h2 id="phase-4-expert-level-35-problems">Phase 4: Expert Level (35 problems)</h2>
+<p>Master <strong>bitmask DP</strong> (TSP variants, subset optimization), <strong>digit DP</strong>, <strong>profile DP</strong> (Counting Tilings), and <strong>DP with binary search optimization</strong>.</p>
+<hr>
+<h2 id="key-recurrence-pattern-summary">Key Recurrence Pattern Summary</h2>
+<table>
+<thead>
+<tr>
+<th>Pattern</th>
+<th>State</th>
+<th>Recurrence Template</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Fibonacci/Linear</strong></td>
+<td>dp[i]</td>
+<td>dp[i] = f(dp[i-1], dp[i-2])</td>
+</tr>
+<tr>
+<td><strong>Kadane's</strong></td>
+<td>dp[i]</td>
+<td>dp[i] = max(arr[i], dp[i-1] + arr[i])</td>
+</tr>
+<tr>
+<td><strong>Unbounded Knapsack</strong></td>
+<td>dp[w]</td>
+<td>dp[w] = opt(dp[w-coin] for all coins)</td>
+</tr>
+<tr>
+<td><strong>0/1 Knapsack</strong></td>
+<td>dp[i][w]</td>
+<td>dp[i][w] = max(dp[i-1][w], dp[i-1][w-wt[i]] + val[i])</td>
+</tr>
+<tr>
+<td><strong>LIS</strong></td>
+<td>dp[i]</td>
+<td>dp[i] = max(dp[j] + 1) for j &lt; i where a[j] &lt; a[i]</td>
+</tr>
+<tr>
+<td><strong>LCS</strong></td>
+<td>dp[i][j]</td>
+<td>dp[i][j] = dp[i-1][j-1] + 1 if match, else max of sides</td>
+</tr>
+<tr>
+<td><strong>Edit Distance</strong></td>
+<td>dp[i][j]</td>
+<td>dp[i][j] = min(insert, delete, replace/match)</td>
+</tr>
+<tr>
+<td><strong>Interval</strong></td>
+<td>dp[i][j]</td>
+<td>dp[i][j] = opt over k: dp[i][k] ⊕ dp[k+1][j] + cost</td>
+</tr>
+<tr>
+<td><strong>Game Theory</strong></td>
+<td>dp[i][j]</td>
+<td>dp[i][j] = max(pick_left - dp[i+1][j], pick_right - dp[i][j-1])</td>
+</tr>
+<tr>
+<td><strong>Bitmask</strong></td>
+<td>dp[mask]</td>
+<td>dp[mask ∪ {i}] = f(dp[mask], element[i])</td>
+</tr>
+<tr>
+<td><strong>Grid</strong></td>
+<td>dp[i][j]</td>
+<td>dp[i][j] = f(dp[i-1][j], dp[i][j-1]) + grid[i][j]</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<p><strong>Total problems: 155+</strong> across LeetCode, CSES, and Codeforces, covering every major DP pattern. Complete this curriculum systematically, and you will possess the pattern recognition and state-design intuition to solve any dynamic programming problem in technical interviews.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="lists/3-the-complete-dynamic-programming-mastery-guide.html">Mark as read</button></div>
+<nav class="band pn"><a href="2-complete-binary-tree-problem-mastery-guide.html"><span>Previous</span>2. Complete Binary Tree Problem Mastery Guide</a><a href="4-the-complete-guide-to-graph-algorithms-for-competitive-programming.html"><span>Next</span>4. The complete guide to graph algorithms for competitive programming</a></nav>
+<script src="../lib.js"></script>
+</body></html>

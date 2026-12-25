@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Intervals — Complete Interview Guide</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Intervals</p><h1>Intervals — Complete Interview Guide</h1></header>
+<main class="band doc"><p>Thirteenth guide in the DSA series (trees, linked lists, DP, graphs, arrays/sliding-window, binary search, heaps, backtracking, stacks, hashing, tries, greedy, <strong>intervals</strong>). C++ throughout, ASCII diagrams, per-problem Core Insight / commented code / trace / complexity.</p>
+<h2 id="contents">Contents</h2>
+<ol>
+<li><strong>Part 1 — Foundations</strong> — what an interval is, representation, the <strong>overlap test</strong> primitive (<code>[max(starts), min(ends)]</code>), <strong>boundary semantics</strong> (closed vs half-open, touching), why sorting is step 1, and the four techniques previewed.</li>
+<li><strong>Part 2 — Core Techniques</strong> — overlap/intersect primitives, the sort-by-start-vs-end decision, and the four tools: <strong>merge scan</strong>, <strong>sweep line</strong>, <strong>difference array</strong>, <strong>heap / ordered-map booking</strong>, plus two-pointer intersection. <strong>The engine room.</strong></li>
+<li><strong>Part 3 — Easy</strong> (7 problems) — Merge Intervals, Remove Covered Intervals, Teemo Attacking, Meeting Rooms, Summary Ranges, Missing Ranges, Intersection Size ≥ 2.</li>
+<li><strong>Part 4 — Medium</strong> (11 problems) — Insert Interval, Meeting Rooms II (sweep/heap), Non-overlapping Intervals, Min Arrows, Interval List Intersections, Car Pooling (difference array), My Calendar I (ordered map), Employee Free Time, Minimum Interval to Include Each Query.</li>
+<li><strong>Part 5 — Hard &amp; Advanced</strong> — My Calendar II/III, Range Module, Data Stream as Disjoint Intervals, Maximum Events Attended, Falling Squares (coordinate compression + segment tree), and <strong>The Skyline Problem</strong> — plus interval trees, lazy segment trees, and coordinate compression.</li>
+<li><strong>Part 6 — Interview Strategy &amp; Quick Reference</strong> — 5-minute framework, the overlap-test + boundary-semantics cheat sheet, sort-key table, technique selector, complexity table, the seven bugs, communication scripts, phased study plan.</li>
+</ol>
+<h2 id="the-thesis">The thesis</h2>
+<p>Almost every interval problem is <strong>"sort, then sweep with one running boundary, a heap, or an ordered map."</strong> The first move is a sort whose key the <em>question</em> dictates — <strong>start</strong> to combine, <strong>end</strong> to select, <strong>events</strong> to count — and the eternal bug is <strong>boundary semantics</strong> (closed vs half-open, touching vs not), so state it before you write a single <code>&lt;</code>. Reach for the <strong>difference array</strong> on small integer axes, the <strong>ordered map</strong> for incremental booking, and a <strong>lazy segment tree</strong> (after coordinate compression) for range-update-plus-query.</p>
+<h2 id="suggested-order">Suggested order</h2>
+<p>Read Parts 1–2 first (the overlap primitive and boundary semantics in Part 1, the four techniques in Part 2). Grind Parts 3→4→5; Meeting Rooms II and the Skyline Problem are the highest-value sweep problems. Keep Part 6 open during practice — its boundary-semantics cheat sheet is the single most bug-preventing page. The phased plan in §6.8 lays out ~10 days.</p>
+<ol start="7">
+<li><strong>Part 7 — Recognition Training + CSES/Codeforces Ladder</strong> — signals &amp; anti-signals, a disguised-problem gallery with reveals, and a three-tier CSES/CF problem ladder (templates → disguises → expert composition) for training pattern recognition on problems that don't announce the pattern.</li>
+</ol></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/intervals-guide/readme.html">Mark as read</button></div>
+<nav class="band pn"><a href="part7.html"><span>Previous</span>Intervals — Part 7: Recognition Training + CSES/CF Ladder</a><a href="../linked_list/part1.html"><span>Next</span>Linked List Mastery Guide — Part 1: Foundations</a></nav>
+<script src="../../lib.js"></script>
+</body></html>
