@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preparing for Anthropic: interview loop and questions</title>
+<!-- site-meta: scripts/build-site.mjs -->
+<link rel="canonical" href="https://loopwise-prep.vercel.app/companies/anthropic/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Loopwise interview prep">
+<meta property="og:title" content="Preparing for Anthropic: interview loop and questions"><meta property="og:description" content="How Anthropic&#39;s software engineering interview loop works: coding, system design and behavioural rounds, what they value, questions reported there, and a mock round set up for Anthropic.">
+<meta property="og:url" content="https://loopwise-prep.vercel.app/companies/anthropic/"><meta property="og:image" content="https://loopwise-prep.vercel.app/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#111111"><link rel="icon" href="../../icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../../icons/icon-180.png"><link rel="manifest" href="../../manifest.webmanifest">
+<!-- /site-meta -->
+<meta name="description" content="How Anthropic&#39;s software engineering interview loop works: coding, system design and behavioural rounds, what they value, questions reported there, and a mock round set up for Anthropic.">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../common/lw.css">
+<style>.lead{font-size:18px;max-width:62ch}.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:24px}
+.box{border:2px solid var(--line);padding:16px 18px;background:var(--bg)}.box h3{margin:0 0 6px}.box p{margin:6px 0}
+ul.qs{padding-left:20px;margin:6px 0}ul.qs li{margin:4px 0}.cos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:2px;background:var(--line);border:2px solid var(--line)}
+.cos a{background:var(--bg);padding:16px;text-decoration:none;display:flex;flex-direction:column;gap:4px}.cos a b{font-size:22px;font-weight:500}.cos a span{font-size:14px;color:var(--mute)}
+.cos a:hover b,.cos a:focus-visible b{text-decoration:underline}</style>
+</head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../../library/">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<header class="band soft"><div class="wrap">
+  <p class="small mute" style="margin:0 0 8px"><a href="../">Company guides</a></p>
+  <h1>Preparing for Anthropic</h1>
+  <p class="lead mute">The loop, what Anthropic looks for, and the questions candidates report, from the three courses in one place.</p>
+  <div class="acts"><a class="btn pri" href="../../practice/mock/?co=Anthropic&mode=loop" style="text-decoration:none">Run a full mock loop for Anthropic</a>
+   <a class="btn" href="../../practice/mock/?co=Anthropic&mode=design" style="text-decoration:none">Design round</a>
+   <a class="btn" href="../../practice/mock/?co=Anthropic&mode=behavioural" style="text-decoration:none">Behavioural round</a>
+   <button class="btn y" type="button" id="focusBtn" data-co="Anthropic">Make Anthropic my focus</button></div>
+  <p class="small mute" id="focusNote" style="margin-top:8px">Your focus company tilts practice towards Anthropic: behavioural questions, mock rounds and today's design question. Add your interview date on the <a href="../../">home page</a> for a countdown.</p>
+</div></header>
+<main>
+<section class="band"><div class="wrap grid2">
+  <div class="box"><h3>Coding rounds</h3><p>CodeSignal assessment that grows in levels on one codebase; onsite practical builds (parser, thread-safe store, rate limiter).</p><p><b>Prepare:</b> KV store in levels, rate limiter, concurrency.</p><p class="small"><a href="../../dsa/#companies">More in the DSA course</a></p></div>
+  <div class="box"><h3>System design</h3><p>A 60-minute system design phone screen is reported (LeetCode, 2026), then onsite design rounds. Classic questions get pushed toward ML infrastructure, with heavy probing on failure handling and edge cases.</p><p><b>What they reward:</b> Correctness under failure, clear reasoning about GPU constraints, estimating out loud when unsure, and naming what each choice gives up.</p><p><b>Prepare:</b> Week 11, plus the deep-dive drills. Rehearse “what happens when this component dies” for every box you draw.</p><p class="small"><a href="../../system-design/#companies">More in the system design course</a></p></div>
+  <div class="box"><h3>Behavioural</h3><p>A culture/values round reported in every loop and described as personal and conversational rather than STAR. Reported prompts: values tested at work, raising an unpopular concern, changing your mind, your critique of Anthropic&#39;s approach.</p><p><b>Prepare:</b> Honesty over polish: rehearsed STAR answers are reported as a top failure. Have a considered view on AI safety and one genuine critique.</p><p class="small"><a href="../../behavioural/#companies">More in the behavioural course</a> · <a href="https://www.anthropic.com/company">Source</a></p></div>
+  <div class="box"><h3>What Anthropic values</h3><p>Published values include acting for the global good, igniting a race to the top on safety, and doing the simple thing that works.</p></div>
+</div></section>
+<section class="band soft"><div class="wrap grid2">
+  <div><h2>Design questions reported at Anthropic</h2><ul class="qs"><li>Inference batching on one GPU, ≤100 per batch (most reported)</li><li>1-on-1 chat system</li><li>Model weight distribution</li><li>Prompt playground<div class="small mute">Strong answers cover Versioned prompts, sharing and permissions, running evals, streaming results, cost limits.</div></li><li>File cache, web crawler, KV store</li><li>Key-value store<div class="small mute">Strong answers cover Consistent hashing, quorum N/R/W, LSM tree, hinted handoff, anti-entropy.</div></li><li>Distributed or file cache<div class="small mute">Strong answers cover Eviction policy, write-through vs back, hot keys, invalidation, cache stampede.</div></li><li>Web crawler<div class="small mute">Strong answers cover URL frontier, politeness per host, dedup with fingerprints, multithreaded workers, robots.txt.</div></li><li>1-on-1 and group chat<div class="small mute">Strong answers cover WebSockets, message ordering per conversation, offline delivery, read receipts, storage by conversation.</div></li><li>Inference batching on a single GPU (≤100 per batch)<div class="small mute">Strong answers cover Request queue, batch window vs max size, timeouts, back-pressure, fairness, synchronous waiting clients.</div></li><li>LLM inference gateway across model versions<div class="small mute">Strong answers cover Routing and canaries, autoscaling GPU pools, cost vs SLA, KV-cache-aware routing.</div></li><li>Streaming chat completion API<div class="small mute">Strong answers cover SSE vs WebSocket, stream termination signal, mid-stream errors, token usage reporting, cancellation.</div></li><li>Model weight distribution to thousands of GPUs<div class="small mute">Strong answers cover Peer-to-peer or tree broadcast, chunked checksums, local caching, rollout and rollback.</div></li><li>Chat conversation history storage<div class="small mute">Strong answers cover Per-user partitioning, long threads, search, retention and deletion.</div></li><li>Checkpointing for large training runs<div class="small mute">Strong answers cover Async checkpoint to object storage, sharded writes, restart time, storage cost.</div></li><li>Batch inference API (results within 24 hours)<div class="small mute">Strong answers cover Job queue, filling idle GPU capacity, partial results, file I/O, cost model.</div></li><li>Usage metering and billing for API tokens<div class="small mute">Strong answers cover High-volume event ingest, dedupe, aggregation windows, invoice correctness.</div></li><li>Model evaluation pipeline<div class="small mute">Strong answers cover Fan-out of eval jobs, caching model outputs, reproducibility, dashboards.</div></li><li>Content moderation pipeline<div class="small mute">Strong answers cover Sync vs async classification, human review queue, appeals, latency budget.</div></li><li>Token-based rate limiting for an LLM API<div class="small mute">Strong answers cover Separate limits for requests, input and output tokens and concurrency; reserve-then-refund or leased token batches; sticky routing.</div></li></ul></div>
+  <div><h2>Behavioural questions at Anthropic</h2><h3 style="font-size:17px;margin-top:14px">Failure or mistake</h3><ul class="qs"><li>What is the biggest professional regret you have?</li><li>Tell me about a time you had to admit you were wrong.</li></ul><h3 style="font-size:17px;margin-top:14px">Learning something fast</h3><ul class="qs"><li>What is the last technical thing you learned on your own?</li></ul><h3 style="font-size:17px;margin-top:14px">Simplifying or inventing</h3><ul class="qs"><li>Tell me about a time you simplified a complex system or process.</li></ul><h3 style="font-size:17px;margin-top:14px">Values tested, ethics</h3><ul class="qs"><li>Tell me about a time your values were tested at work.</li><li>Tell me about raising a concern that was unpopular.</li><li>Tell me about a time you changed your mind about something important.</li><li>Who do you respect but disagree with, and why?</li><li>What is your biggest critique of our mission or approach?</li><li>Tell me about a time you balanced user privacy or safety with a feature.</li></ul><h3 style="font-size:17px;margin-top:14px">Motivation, why this company</h3><ul class="qs"><li>Why this company?</li><li>How do you think about AI safety?</li><li>Why are you leaving your current role?</li><li>Introduce yourself.</li></ul>
+  <p class="small"><a href="../../behavioural/?practice">Practise them aloud with a timer</a></p></div>
+</div></section>
+</main>
+<footer class="band small mute"><div class="wrap"><a href="../../privacy/">Privacy</a> · <a href="https://github.com/AbhinavXT/loopwise/releases/latest">Get the Android app</a> · Company formats come from candidate reports, so confirm them with your recruiter.</div></footer>
+<div class="toast" id="toast" role="status"></div>
+<script src="../../app/platform.js"></script>
+<script src="../../common/lw.js"></script>
+<script>{const b=document.getElementById('focusBtn'),paint=()=>{const on=LW.focus()===b.dataset.co;b.textContent=on?'Your focus company ✓':'Make '+b.dataset.co+' my focus';b.setAttribute('aria-pressed',on)};
+b.onclick=()=>{LW.write('lw-focus-v1',LW.focus()===b.dataset.co?'':b.dataset.co);paint();LW.toast(LW.focus()?'Practice now leans towards '+LW.focus():'No focus company')};paint()}</script>
+<script src="../../app/extras.js" defer></script>
+</body>
+</html>

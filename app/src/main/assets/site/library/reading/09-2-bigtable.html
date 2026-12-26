@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bigtable in 10 minutes</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 9 · Data infrastructure</p><h1>Bigtable in 10 minutes</h1></header>
+<main class="band doc"><p>Bigtable (2006) is Google's distributed storage system for structured data at petabyte scale, used then by web indexing, Google Earth and Analytics. It is the ancestor of HBase and Cassandra's data model, and a textbook example of a range-partitioned, LSM-based store on top of a distributed file system.</p>
+<h2 id="data-model">Data model</h2>
+<p>A Bigtable is a <strong>sparse, distributed, persistent, multidimensional sorted map</strong>:</p>
+<p><code>(row key, column family:qualifier, timestamp) → value (uninterpreted bytes)</code></p>
+<ul>
+<li>Rows are kept in <strong>lexicographic order</strong> of row key. Reads and writes of a single row are atomic, but there are no multi-row transactions.</li>
+<li>Columns are grouped into <strong>column families</strong>, declared up front and few in number; qualifiers within a family are unlimited and can be created at any time.</li>
+<li>Each cell can hold <strong>multiple versions</strong> by timestamp, with garbage collection rules (keep the last N, or the last 7 days).</li>
+<li>The webtable example: row key is the URL with the host reversed (<code>com.cnn.www</code>) so pages of one domain sort together; a <code>contents:</code> family holds page versions; an <code>anchor:</code> family has one column per linking page.</li>
+</ul>
+<h2 id="tablets">Tablets</h2>
+<ul>
+<li>A table is split by row range into <strong>tablets</strong> (initially around 100–200 MB each), the unit of distribution and load balancing.</li>
+<li>One <strong>master</strong> assigns tablets to <strong>tablet servers</strong>, balances load and handles schema changes. Clients do not send data through it; most clients never talk to it.</li>
+<li>Tablet locations are found through a three-level hierarchy, like a B-tree: a file in <strong>Chubby</strong> (Google's Paxos-based lock service) points to the root tablet, which points to metadata tablets, which point to user tablets. Clients cache locations.</li>
+<li>Chubby also ensures there is one active master and tracks live tablet servers by their locks.</li>
+</ul>
+<h2 id="storage-an-lsm-tree-on-gfs">Storage: an LSM tree on GFS</h2>
+<ul>
+<li>Writes go to a <strong>commit log</strong> in GFS, then into an in-memory sorted <strong>memtable</strong>.</li>
+<li>Full memtables are written to GFS as immutable <strong>SSTables</strong> (minor compaction). Background merging compacts SSTables (merging and major compactions), dropping deleted data.</li>
+<li>Reads merge the memtable and SSTables; <strong>Bloom filters</strong> per SSTable avoid disk reads for absent rows, and block caches help.</li>
+<li>Locality groups let families that are read together be stored together, and optionally kept in memory; compression per locality group is very effective on similar pages.</li>
+</ul>
+<h2 id="design-choices-worth-naming">Design choices worth naming</h2>
+<ul>
+<li>Single-row atomicity only, which keeps the system simple and scalable; Google later added Percolator and Spanner for transactions.</li>
+<li>Durability and replication delegated to GFS; Bigtable itself stores no replicas.</li>
+<li>Clients design row keys to get locality and avoid hot spots: sequential keys such as timestamps concentrate writes on one tablet.</li>
+</ul>
+<h2 id="in-the-interview">In the interview</h2>
+<p>Use Bigtable-style wide-column design for time series, event data or per-entity histories: choose the row key to group what is read together and to spread writes, use column families for access groups, and timestamps for versions. Name its limits: no secondary indexes or cross-row transactions.</p><h2 id="sources">Sources and further reading</h2><ul><li><a href="https://static.googleusercontent.com/media/research.google.com/en//archive/bigtable-osdi06.pdf">Chang et al.: Bigtable, a distributed storage system for structured data (OSDI 2006)</a></li></ul><p class="note credit">Written for Loopwise in our own words. The facts, numbers and designs come from the sources above; read them for the full detail.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="reading/09-2-bigtable.html">Mark as read</button></div>
+<nav class="band pn"><a href="09-1-kafka.html"><span>Previous</span>Kafka in 10 minutes</a><a href="10-1-idempotency-keys.html"><span>Next</span>How idempotency keys work</a></nav>
+<script src="../../app/platform.js"></script>
+<script src="../../common/lw.js"></script>
+<script src="../../common/ai.js"></script>
+<script src="../lib.js"></script>
+<script src="../../app/extras.js" defer></script>
+</body></html>

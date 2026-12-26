@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The 45-minute answer: a delivery framework</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 1 · Framework and estimation</p><h1>The 45-minute answer: a delivery framework</h1></header>
+<main class="band doc"><p>Most failed system design interviews fail on time and order, not knowledge. The candidate draws boxes before agreeing what to build, or spends 25 minutes on one component and never reaches the parts the interviewer wanted to probe. A fixed running order fixes both. The one below is the shape most prep guides converge on; the minute marks are for a 45-minute round and stretch for 60.</p>
+<h2 id="1-functional-requirements-about-3-minutes">1. Functional requirements (about 3 minutes)</h2>
+<p>Ask what the system must do, then write down the <strong>three to five core features</strong> and say out loud which ones you are leaving out. "Users can shorten a URL, users are redirected from the short URL; analytics and custom domains are out of scope." The interviewer will correct you if you cut something they care about. That correction is cheap now and very expensive at minute 30.</p>
+<p>Phrase each as "users can …". Prefer the features that make the design interesting: for a chat app, delivery to offline users matters more than profile pictures.</p>
+<h2 id="2-non-functional-requirements-about-3-minutes">2. Non-functional requirements (about 3 minutes)</h2>
+<p>These decide the architecture, so make them specific and tied to this system:</p>
+<ul>
+<li><strong>Scale</strong>: daily active users, requests per second, read/write ratio, data size.</li>
+<li><strong>Latency</strong>: "redirects under 100 ms at p99", not "fast".</li>
+<li><strong>Consistency versus availability</strong>: which data must never be stale (a balance, a seat booking) and which can be eventually consistent (like counts, feeds).</li>
+<li><strong>Durability</strong>: what must never be lost.</li>
+<li>Anything unusual: bursty traffic, global users, privacy, cost limits.</li>
+</ul>
+<h2 id="3-estimates-only-where-they-change-a-decision-03-minutes">3. Estimates, only where they change a decision (0–3 minutes)</h2>
+<p>Do arithmetic when it decides something: whether data fits on one machine, whether you need a cache, how many servers a peak needs. Skip estimates that change nothing and say so ("storage is small enough that I won't shard for size"). Round hard: a day is about 100,000 seconds, a million requests a day is about 12 per second.</p>
+<h2 id="4-core-entities-and-api-about-5-minutes">4. Core entities and API (about 5 minutes)</h2>
+<p>List the nouns the system stores (User, Tweet, Follow) before any table design. Then write the external API: one endpoint per functional requirement, with the inputs and outputs. REST is the default; mention WebSockets or server-sent events where the client needs pushes, and gRPC for internal service calls. Take the user's identity from the auth token, never from the request body.</p>
+<h2 id="5-high-level-design-1015-minutes">5. High-level design (10–15 minutes)</h2>
+<p>Walk each API endpoint through the system, adding only the boxes that endpoint needs: client, load balancer or API gateway, services, database, cache, queue, blob store. Keep it simple and correct first; it should satisfy the functional requirements even if it would not scale. Name the database and the schema's key fields as you go.</p>
+<h2 id="6-deep-dives-1015-minutes">6. Deep dives (10–15 minutes)</h2>
+<p>Now return to the non-functional requirements and make the design meet them: scaling the hot path, removing single points of failure, handling a celebrity account, making payments exactly-once. At senior level you should pick the deep dives yourself; at junior level the interviewer will lead. For every choice, name the alternative and the cost of your choice. "Fan-out on write keeps reads fast but a user with 50 million followers would cost 50 million writes per post, so those accounts are pulled at read time instead."</p>
+<h2 id="habits-that-score">Habits that score</h2>
+<ul>
+<li>Say what you are doing and why, so the interviewer can follow and steer.</li>
+<li>Check in at the transitions: "Does this cover what you wanted, or should I go deeper on X?"</li>
+<li>Prefer boring, well-known components and say how they fail.</li>
+<li>Leave time at the end for bottlenecks, failure modes and what you would monitor.</li>
+<li>When the interviewer pushes back, treat it as a hint, not an attack.</li>
+</ul><h2 id="sources">Sources and further reading</h2><ul><li><a href="https://www.hellointerview.com/learn/system-design/in-a-hurry/delivery">Hello Interview: delivery framework</a></li><li><a href="https://interviewing.io/guides/system-design-interview">interviewing.io: a senior engineer&#x27;s guide to the system design interview</a></li></ul><p class="note credit">Written for Loopwise in our own words. The facts, numbers and designs come from the sources above; read them for the full detail.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="reading/01-1-delivery-framework.html">Mark as read</button></div>
+<nav class="band pn"><a href="01-2-latency-numbers.html"><span>Next</span>Latency numbers and estimation shortcuts</a></nav>
+<script src="../../app/platform.js"></script>
+<script src="../../common/lw.js"></script>
+<script src="../../common/ai.js"></script>
+<script src="../lib.js"></script>
+<script src="../../app/extras.js" defer></script>
+</body></html>

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scaling Memcache at Facebook in 10 minutes</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 6 · Case studies II: feeds, chat, search</p><h1>Scaling Memcache at Facebook in 10 minutes</h1></header>
+<main class="band doc"><p>The 2013 paper describes how Facebook ran memcached as a huge, shared, look-aside cache in front of MySQL, serving billions of requests per second and trillions of items. Its lessons apply to any design with a big cache tier. Read-heavy traffic was the norm: users read far more than they write.</p>
+<h2 id="basic-design-look-aside-cache">Basic design: look-aside cache</h2>
+<ul>
+<li><strong>Read</strong>: ask memcache; on a miss, read MySQL and set the value in memcache.</li>
+<li><strong>Write</strong>: update MySQL, then <strong>delete</strong> the key in memcache (not update it). Deletes are idempotent and avoid races where an older value overwrites a newer one.</li>
+<li>memcached itself knows nothing about the database; all the logic is in clients and helper services.</li>
+</ul>
+<h2 id="inside-a-cluster-latency-and-load">Inside a cluster: latency and load</h2>
+<ul>
+<li>A page load can need <strong>hundreds of keys</strong>. Clients build a dependency graph of keys and fetch in parallel batches.</li>
+<li>Reads (<code>get</code>) use <strong>UDP</strong> directly to memcached servers for lower overhead; a dropped packet is treated as a miss. Writes and deletes use <strong>TCP</strong> through a proxy, <strong>mcrouter</strong>.</li>
+<li>Clients use a <strong>sliding window</strong> to limit outstanding requests and avoid incast congestion, where many replies arrive at once and overflow switch buffers.</li>
+</ul>
+<h2 id="leases-two-problems-one-mechanism">Leases: two problems, one mechanism</h2>
+<p>On a miss, memcached gives the client a <strong>lease token</strong>, which it must present when it sets the value.</p>
+<ul>
+<li><strong>Stale sets</strong>: if the key is deleted while a client holds the lease, the lease is invalidated and the late set is refused, so an old value cannot overwrite a newer one.</li>
+<li><strong>Thundering herds</strong>: the server hands out a token for a key at most once every 10 seconds; other clients asking in that window are told to <strong>wait briefly and retry</strong>, by which time the value is usually there. This cut database load from hot-key misses dramatically.</li>
+</ul>
+<h2 id="pools-and-replication-within-a-cluster">Pools and replication within a cluster</h2>
+<ul>
+<li>Keys with different patterns go to different <strong>pools</strong>: a small pool for frequently accessed keys that are cheap to miss, a large one for expensive-to-recompute keys, so they don't evict each other.</li>
+<li>Very hot keys are <strong>replicated</strong> across servers in a pool, rather than split.</li>
+<li><strong>Gutter pool</strong>: when a memcached server fails, clients send its traffic to a small set of idle "Gutter" servers (about 1% of a cluster's memcached servers) with short TTLs, instead of rehashing onto healthy servers (which could cascade) or hammering the database.</li>
+</ul>
+<h2 id="regions-many-clusters-one-database-copy">Regions: many clusters, one database copy</h2>
+<ul>
+<li>A region has several front-end <strong>clusters</strong> (web servers plus memcache) sharing one storage cluster. Splitting into clusters limits the size of each cluster's all-to-all connections.</li>
+<li>Invalidations are driven by the <strong>database</strong>: a daemon called <strong>mcsqueal</strong> reads the MySQL commit log and sends deletes to all clusters in the region, batched through mcrouter. Driving deletes from the commit log means they are reliable and replayable.</li>
+<li>New clusters warm up by reading from an existing cluster's cache ("cold cluster warmup") instead of the database.</li>
+</ul>
+<h2 id="across-regions-consistency-with-replication-lag">Across regions: consistency with replication lag</h2>
+<ul>
+<li>One region holds the MySQL <strong>primary</strong>; others hold read replicas, replicated asynchronously.</li>
+<li>Writes from a non-primary region go to the primary. To avoid a user reading their own stale data, before writing the client sets a <strong>remote marker</strong> in the local region; reads that see the marker go to the primary region until replication catches up.</li>
+</ul>
+<h2 id="lessons-the-paper-draws">Lessons the paper draws</h2>
+<ul>
+<li>Separate cache and storage so each scales on its own.</li>
+<li>Keep the cache servers simple and put the intelligence in stateless clients.</li>
+<li>Making it easy to measure and to roll out changes gradually matters as much as the design.</li>
+<li>Slightly stale data is acceptable for most reads, but stale data that <em>persists</em> is not, hence leases and log-driven invalidation.</li>
+</ul>
+<h2 id="in-the-interview">In the interview</h2>
+<p>For any read-heavy design, mention: cache-aside with delete-on-write, leases or request coalescing for hot misses, invalidation driven by the database's change log, a gutter or fallback for failed cache nodes, and read-your-writes handling across regions.</p><h2 id="sources">Sources and further reading</h2><ul><li><a href="https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala">Nishtala et al.: Scaling Memcache at Facebook (NSDI 2013)</a></li></ul><p class="note credit">Written for Loopwise in our own words. The facts, numbers and designs come from the sources above; read them for the full detail.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="reading/06-1-memcache-facebook.html">Mark as read</button></div>
+<nav class="band pn"><a href="04-4-spanner.html"><span>Previous</span>Spanner in 10 minutes</a><a href="06-2-discord-messages.html"><span>Next</span>How Discord stores trillions of messages</a></nav>
+<script src="../../app/platform.js"></script>
+<script src="../../common/lw.js"></script>
+<script src="../../common/ai.js"></script>
+<script src="../lib.js"></script>
+<script src="../../app/extras.js" defer></script>
+</body></html>

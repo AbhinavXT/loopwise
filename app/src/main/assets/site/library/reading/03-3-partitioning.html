@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Partitioning (sharding) and secondary indexes</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 3 · Data: storage, replication, partitioning</p><h1>Partitioning (sharding) and secondary indexes</h1></header>
+<main class="band doc"><p>When data or write traffic outgrows one machine, split it into <strong>partitions</strong> (shards), each owned by one node or replica group. The aim is even spread: no node should hold much more data or traffic than the rest. An overloaded partition is a <strong>hot spot</strong>.</p>
+<h2 id="choosing-a-partition-key">Choosing a partition key</h2>
+<p>Everything follows from the key. A good key:</p>
+<ul>
+<li>has <strong>many distinct values</strong> spread evenly;</li>
+<li>matches the <strong>main query</strong>, so most requests touch one partition;</li>
+<li>does not concentrate <strong>current activity</strong> in one place.</li>
+</ul>
+<p>Example: chat messages partitioned by <code>conversation_id</code> keep each conversation's history on one shard, which suits "load the latest page of this chat". Partitioning by timestamp would send all of today's writes to one shard.</p>
+<h2 id="range-partitioning">Range partitioning</h2>
+<p>Each partition owns a continuous key range (A–F, G–M, …), as in Bigtable, HBase and the original MongoDB scheme. Range scans are efficient. Sequential keys, such as timestamps, create hot spots; fix that by prefixing the key (sensor ID, then time). Ranges split automatically when they grow too large.</p>
+<h2 id="hash-partitioning">Hash partitioning</h2>
+<p>Hash the key and assign hash ranges to partitions (Cassandra, DynamoDB). Spreads load well, but range queries on the key are lost. Cassandra's compromise is a compound primary key: hash the first part (partition key) and keep rows sorted by the rest (clustering columns) inside the partition.</p>
+<p><strong>Do not use <code>hash(key) mod N</code></strong>: when N changes, almost every key moves. Use <strong>consistent hashing</strong>, or a fixed large number of partitions (say 1,000) mapped to nodes, moving whole partitions when nodes join.</p>
+<h2 id="skew-and-celebrity-keys">Skew and celebrity keys</h2>
+<p>Even with hashing, one key can be hot: a celebrity's posts, a viral product. Options: split the hot key across several sub-keys (<code>key#0</code> … <code>key#9</code>) and combine on read; cache it aggressively; or handle such keys on a separate path. Mention this unprompted; interviewers like it.</p>
+<h2 id="secondary-indexes-on-partitioned-data">Secondary indexes on partitioned data</h2>
+<p>Queries by anything other than the partition key need an index:</p>
+<ul>
+<li><strong>Local (document-partitioned) index.</strong> Each partition indexes only its own rows. Writes are cheap and local; reads by the indexed field must ask <strong>every</strong> partition and merge (scatter-gather), which is slow at the tail.</li>
+<li><strong>Global (term-partitioned) index.</strong> The index itself is partitioned by the indexed value. Reads go to one place; writes must update an index partition elsewhere, usually asynchronously, so the index lags.</li>
+</ul>
+<h2 id="rebalancing-and-routing">Rebalancing and routing</h2>
+<ul>
+<li>Moving partitions should be gradual and throttled, and preferably triggered by an operator or controller, since automatic moves during a network blip can cause cascades.</li>
+<li>Requests are routed by a partition-aware client, a routing tier, or any node that forwards. The mapping lives in a coordination service such as ZooKeeper or etcd, or is gossiped between nodes.</li>
+</ul>
+<h2 id="costs-to-mention">Costs to mention</h2>
+<p>Sharding makes cross-shard transactions, joins and unique constraints hard; it adds operational work (rebalancing, backups per shard). Shard only when needed: first try a bigger machine, read replicas, caching and archiving old data.</p>
+<h2 id="in-the-interview">In the interview</h2>
+<p>"Shard by user ID with consistent hashing; every query in this design is per user, so each touches one shard. The one cross-user query, search, goes to Elasticsearch fed by change data capture."</p><h2 id="sources">Sources and further reading</h2><ul><li><a href="https://dataintensive.net/">Martin Kleppmann: Designing Data-Intensive Applications, chapter 6 (partitioning)</a></li><li><a href="https://www.hellointerview.com/learn/system-design/in-a-hurry/core-concepts">Hello Interview: core concepts (sharding, indexing, consistency)</a></li></ul><p class="note credit">Written for Loopwise in our own words. The facts, numbers and designs come from the sources above; read them for the full detail.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="reading/03-3-partitioning.html">Mark as read</button></div>
+<nav class="band pn"><a href="03-2-replication.html"><span>Previous</span>Replication: leaders, followers and quorums</a><a href="03-4-dynamo.html"><span>Next</span>Dynamo in 10 minutes</a></nav>
+<script src="../../app/platform.js"></script>
+<script src="../../common/lw.js"></script>
+<script src="../../common/ai.js"></script>
+<script src="../lib.js"></script>
+<script src="../../app/extras.js" defer></script>
+</body></html>

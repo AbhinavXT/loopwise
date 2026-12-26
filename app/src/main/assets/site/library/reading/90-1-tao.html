@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TAO: Facebook&#x27;s social graph store</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Papers and more</p><h1>TAO: Facebook&#x27;s social graph store</h1></header>
+<main class="band doc"><p>TAO (The Associations and Objects) is the system that served Facebook's social graph: users, posts, comments, likes, check-ins and the links between them. It replaced direct use of memcache in front of MySQL for graph data, with a data model and cache designed for <strong>reads at enormous scale</strong> (the paper reports a billion reads and millions of writes per second).</p>
+<h2 id="data-model-objects-and-associations">Data model: objects and associations</h2>
+<ul>
+<li><strong>Objects</strong> are typed nodes with an ID and key-value fields: a user, a post, a comment.</li>
+<li><strong>Associations</strong> are typed, directed edges <code>(id1, type, id2)</code> with a 32-bit time and a few fields: "user 1 <em>likes</em> post 7". Many have an inverse (<em>liked by</em>) kept up to date by TAO.</li>
+<li>The API is small: get or set objects; add or delete associations; <strong>association queries</strong> that return an object's edges of one type, newest first (<code>assoc_range</code>), the count (<code>assoc_count</code>), or check particular edges (<code>assoc_get</code>). The most common query is "the latest 50 edges of this type", which suits news feed and comment rendering.</li>
+</ul>
+<h2 id="storage">Storage</h2>
+<p>MySQL remains the durable store, sharded into many logical shards. An object's ID embeds its shard, and an association is stored on the shard of its source object (<code>id1</code>), so one object's edge lists are together.</p>
+<h2 id="two-tier-cache">Two-tier cache</h2>
+<ul>
+<li>Each region has many <strong>follower</strong> cache tiers, which serve clients. Each holds data for all shards, split across its servers.</li>
+<li>A <strong>leader</strong> tier sits between followers and MySQL. Each shard has one leader cache server; misses and writes from followers go to it, and it alone reads and writes MySQL. This shields the database from thundering herds and serialises writes per shard.</li>
+<li>Caches store <strong>association lists and counts</strong>, not just individual rows, so the common "latest N" query is answered from memory.</li>
+</ul>
+<h2 id="consistency-across-regions">Consistency across regions</h2>
+<ul>
+<li>One region holds the MySQL <strong>master</strong> for each shard; other regions hold replicas.</li>
+<li>Writes are sent to the shard's leader in the master region; the leader updates MySQL and sends invalidations and refills to the followers.</li>
+<li>Followers in other regions get updates asynchronously, through MySQL replication and the leader there. So TAO is <strong>eventually consistent</strong>, with read-after-write consistency for the writer's own follower tier in the common case.</li>
+<li>Hot objects are handled by followers spotting high request rates and caching them closer to clients.</li>
+</ul>
+<h2 id="why-it-matters">Why it matters</h2>
+<p>TAO shows how to design for one dominant access pattern (recent edges of a node) with a purpose-built API, a write-through cache organised in two tiers, and asynchronous multi-region replication. It is a good reference for social graph, "who liked this", and comment threading questions.</p><h2 id="sources">Sources and further reading</h2><ul><li><a href="https://www.usenix.org/conference/atc13/technical-sessions/presentation/bronson">Bronson et al.: TAO, Facebook&#x27;s distributed data store for the social graph (USENIX ATC 2013)</a></li></ul><p class="note credit">Written for Loopwise in our own words. The facts, numbers and designs come from the sources above; read them for the full detail.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="reading/90-1-tao.html">Mark as read</button></div>
+<nav class="band pn"><a href="12-1-slos-overload-cascades.html"><span>Previous</span>SLOs, overload and cascading failures</a><a href="91-1-foundationdb.html"><span>Next</span>FoundationDB in 10 minutes</a></nav>
+<script src="../../app/platform.js"></script>
+<script src="../../common/lw.js"></script>
+<script src="../../common/ai.js"></script>
+<script src="../lib.js"></script>
+<script src="../../app/extras.js" defer></script>
+</body></html>

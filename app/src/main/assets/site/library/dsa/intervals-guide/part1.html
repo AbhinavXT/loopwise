@@ -4,7 +4,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="../../lib.css"></head>
 <body>
-<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
 <header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Intervals</p><h1>Intervals — Part 1: Foundations</h1></header>
 <main class="band doc"><blockquote>
 <p><strong>The series so far:</strong> trees, linked lists, DP, graphs, arrays/sliding-window, binary search, heaps, backtracking, stacks, hashing, tries, greedy. This is intervals — a <em>data-shape</em> with its own toolkit. The greedy guide touched interval <em>selection</em>; this guide is the complete treatment: the overlap primitive, boundary semantics, and the four techniques that solve almost everything (merge, sweep line, difference array, heap/ordered-map). Two things cause 90% of interval bugs — the <strong>overlap test</strong> and the <strong>boundary semantics</strong> — so we nail those first.</p>
@@ -183,6 +183,9 @@ int overlapLen(int as, int ae, int bs, int be) {
 <p><strong>Part 2 — Core Techniques</strong> is the engine room: the overlap/intersect primitives, the sort-by-start-vs-end decision, the <strong>merge scan</strong>, the <strong>sweep line</strong> (the unifying tool), the <strong>difference array</strong>, the <strong>min-heap-of-end-times</strong> (meeting rooms), two-pointer <strong>interval intersection</strong>, and <strong>ordered-map booking</strong>. Parts 3–5 are applications — each leading with the semantics and the technique choice.</p></main>
 <div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/intervals-guide/part1.html">Mark as read</button></div>
 <nav class="band pn"><a href="../heaps_priority_queues/part7.html"><span>Previous</span>Heaps &amp; Priority Queues — Part 7: Recognition Training + CSES/CF Ladder</a><a href="part2.html"><span>Next</span>Intervals — Part 2: Core Techniques</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
 <script src="../../lib.js"></script>
 <script src="../../../app/extras.js" defer></script>
 </body></html>

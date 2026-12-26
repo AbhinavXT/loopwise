@@ -92,8 +92,8 @@ class AppTest {
 
     @Test fun mockPageLoadsItsDataAndTheAppTools() {
         launch(Intent(Intent.ACTION_VIEW, Uri.parse(MainActivity.HOME + "practice/mock/"))).use {
-            val ready = "!!window.LWMock && !!window.LWApp?.rec && !!document.getElementById('wbTool') && !!document.getElementById('aiSet')" +
-                " && Object.keys(LW_MOCK_TESTS).length === LW_BANK.dsa.drills.length && LW_MOCK.debug.length > 0 && document.querySelectorAll('.mode').length === 10"
+            val ready = "!!window.LWMock && !!window.LW?.rec && LW.P.name === 'android' && !!document.getElementById('wbTool') && !!document.getElementById('aiSet')" +
+                " && !!document.getElementById('mquiet') && Object.keys(LW_MOCK_TESTS).length > LW_BANK.dsa.drills.length && LW_MOCK.debug.length > 0 && document.querySelectorAll('.mode').length === 10"
             assertEquals("true", it.waitFor(ready, "true"))
         }
     }
@@ -127,15 +127,22 @@ class AppTest {
     @Test fun autoBackupKeepsLatestAndDailyCopies() {
         val json = JSONObject().put("app", "loopwise-auto").put("v", 2).put("saved", "test")
             .put("data", JSONObject().put("lw-test", "1")).toString()
-        AutoBackup.save(ctx, json)
         val daily = File(ctx.filesDir, "backups/${LocalDate.now()}.json")
-        repeat(40) { if (AutoBackup.latest(ctx) == json && daily.exists() && daily.readText() == json) return@repeat; Thread.sleep(100) }
-        assertEquals(json, AutoBackup.latest(ctx))
-        assertEquals(json, daily.readText())
+        // Pages opened by earlier tests can still save their own backup a moment later, so
+        // save again if one lands on top, until ours stays.
+        fun ours() = AutoBackup.latest(ctx) == json && daily.exists() && daily.readText() == json
+        var stayed = false
+        for (attempt in 0 until 5) {
+            AutoBackup.save(ctx, json)
+            repeat(40) { if (!ours()) Thread.sleep(100) }
+            Thread.sleep(1500)
+            if (ours()) { stayed = true; break }
+        }
+        assertTrue("backup and daily copy written", stayed)
         // Too big for a backup: refused rather than half-written.
         AutoBackup.save(ctx, "x".repeat(9 * 1024 * 1024))
         Thread.sleep(500)
-        assertEquals(json, AutoBackup.latest(ctx))
+        assertTrue("oversized backup refused", (AutoBackup.latest(ctx)?.length ?: 0) < 9 * 1024 * 1024)
         if (savedProgress != null) AutoBackup.save(ctx, savedProgress!!)
     }
 
@@ -147,7 +154,9 @@ class AppTest {
         val nm = ctx.getSystemService(android.app.NotificationManager::class.java)
         if (!nm.areNotificationsEnabled()) return   // nothing to check without the permission
         Reminders.showWeekly(ctx)
-        val n = nm.activeNotifications.firstOrNull { it.id == 3 }?.notification
+        // The system posts it a moment later, longer when other tests have just posted some.
+        var n: android.app.Notification? = null
+        for (i in 0 until 20) { n = nm.activeNotifications.firstOrNull { it.id == 3 }?.notification; if (n != null) break; Thread.sleep(150) }
         assertTrue("weekly notification shown", n != null)
         assertEquals("Your week: 4 study days of 7", n!!.extras.getString(android.app.Notification.EXTRA_TITLE))
         val text = n.extras.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT).toString()

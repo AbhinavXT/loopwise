@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Geospatial indexes: geohash, quadtrees, S2 and H3</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 8 · Case studies IV: location and contention</p><h1>Geospatial indexes: geohash, quadtrees, S2 and H3</h1></header>
+<main class="band doc"><p>"Find drivers near me", "restaurants within 2 km" and "friends nearby" all need the same thing: an index that answers <strong>which points are near this location</strong> without scanning all of them. A normal B-tree index on latitude and longitude does not work well, because it can only range-scan one dimension at a time.</p>
+<h2 id="geohash">Geohash</h2>
+<p>Divide the world into a grid recursively, alternating longitude and latitude bits, and encode a cell as a base-32 string. Each extra character makes the cell about 32 times smaller: 6 characters is roughly 1.2 km × 0.6 km, 8 characters is around 40 m × 20 m.</p>
+<ul>
+<li>Points in the same cell share a <strong>prefix</strong>, so a plain string index (or Redis sorted set) supports proximity search: look up the user's cell and its <strong>8 neighbours</strong>, since a nearby point can sit just across a cell edge.</li>
+<li>Simple and works in any database. Cells differ in size by latitude, and fixed cell sizes suit uniform density poorly.</li>
+<li>Redis's <code>GEOADD</code> / <code>GEOSEARCH</code> commands are built on geohash-encoded sorted sets.</li>
+</ul>
+<h2 id="quadtree">Quadtree</h2>
+<p>A tree in which each node covers a square region and splits into <strong>four children</strong> when it holds more than some number of points (say 100). Dense cities get deep, small cells; empty areas stay as large cells.</p>
+<ul>
+<li>Adapts to density, which geohash does not.</li>
+<li>Usually held <strong>in memory</strong> on location servers and rebuilt or updated as points move. Fine for businesses (which rarely move), costlier for constantly moving drivers.</li>
+</ul>
+<h2 id="s2-and-h3">S2 and H3</h2>
+<ul>
+<li><strong>S2</strong> (Google) projects the sphere onto a cube and orders cells along a Hilbert curve, so cell IDs that are close numerically are close on the map. Supports covering any region with a small set of cells. Used by Google Maps, Foursquare and others.</li>
+<li><strong>H3</strong> (Uber) uses <strong>hexagons</strong> at 16 resolutions. Every neighbour of a hexagon is at the same distance, which makes "rings" around a point and smoothing of demand data easy. Uber uses it for pricing and dispatch analysis.</li>
+</ul>
+<h2 id="databases-with-spatial-indexes">Databases with spatial indexes</h2>
+<p>PostgreSQL with <strong>PostGIS</strong> (R-tree via GiST indexes), MongoDB geospatial indexes and Elasticsearch geo queries all work for moderate write rates. They are often the right answer for businesses or listings that change rarely.</p>
+<h2 id="moving-objects-drivers-and-friends">Moving objects: drivers and friends</h2>
+<ul>
+<li>Drivers send locations every few seconds: millions of writes per minute. Keep current locations in an <strong>in-memory store</strong> keyed by cell (Redis with geohash, or a custom service partitioned by region), not in a disk database.</li>
+<li>Keep a TTL on each location so stale drivers drop out.</li>
+<li>Write location history asynchronously to a durable store for analytics.</li>
+<li>For "nearby friends", publish location updates to a channel per user and let friends' connections subscribe, filtering by distance.</li>
+</ul>
+<h2 id="in-the-interview">In the interview</h2>
+<p>Pick by workload: rarely changing places → PostGIS or geohash in the database, with a cache; constantly moving entities → in-memory geohash or quadtree cells, partitioned by region. Always mention neighbour cells at boundaries and density differences between cities and countryside.</p><h2 id="sources">Sources and further reading</h2><ul><li><a href="https://www.hellointerview.com/learn/system-design/problem-breakdowns/uber">Hello Interview: Uber problem breakdown</a></li><li><a href="https://www.uber.com/blog/h3/">Uber engineering: H3, Uber&#x27;s hexagonal hierarchical spatial index</a></li><li><a href="https://s2geometry.io/">Google: S2 Geometry library</a></li><li><a href="https://postgis.net/documentation/">PostGIS documentation</a></li></ul><p class="note credit">Written for Loopwise in our own words. The facts, numbers and designs come from the sources above; read them for the full detail.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="reading/08-1-geospatial-indexes.html">Mark as read</button></div>
+<nav class="band pn"><a href="07-2-video-delivery.html"><span>Previous</span>Video delivery: from upload to Netflix Open Connect</a><a href="08-2-ticketing-contention.html"><span>Next</span>Hot inventory: seat holds and contention</a></nav>
+<script src="../../app/platform.js"></script>
+<script src="../../common/lw.js"></script>
+<script src="../../common/ai.js"></script>
+<script src="../lib.js"></script>
+<script src="../../app/extras.js" defer></script>
+</body></html>

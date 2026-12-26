@@ -8,6 +8,23 @@
   const save = () => { try { localStorage.setItem(K, JSON.stringify(st)); } catch (e) {} };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const app = window.LoopwiseApp;
+  // Read aloud: Android's text-to-speech in the app, the browser's own speech elsewhere.
+  // Both report back through window.onLoopwiseSpeech(event, id).
+  const tts = app ? { speak: (t, id, r) => app.speak(t, id, r), stop: () => app.stopSpeaking() }
+    : window.speechSynthesis ? {
+      speak(t, id, r) {
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(t); u.rate = r; u.lang = 'en-US';
+        u.onend = () => window.onLoopwiseSpeech && window.onLoopwiseSpeech('done', id);
+        u.onerror = e => { if (!/interrupted|canceled/.test(e.error) && window.onLoopwiseSpeech) window.onLoopwiseSpeech('error', id); };
+        speechSynthesis.speak(u);
+      },
+      stop: () => speechSynthesis.cancel() } : null;
+  // Text size: the app's WebView zoom, or the page's own zoom in a browser.
+  const zoomGet = () => app ? app.getTextZoom() : (st.prefs.zoom || 100);
+  const zoomSet = v => { if (app) app.setTextZoom(v); else { st.prefs.zoom = v; save(); applyZoom(); } };
+  const applyZoom = () => { const d = document.querySelector('main.doc'); if (d && !app) d.style.zoom = (st.prefs.zoom || 100) / 100; };
+  applyZoom();
   document.documentElement.dataset.width = st.prefs.width || 'normal';
   const btn = document.getElementById('readbtn');
   if (btn) article(); else index();
@@ -22,10 +39,10 @@
 
     // Tools under the title: bookmark, notes, text size and width.
     document.querySelector('header.band').insertAdjacentHTML('beforeend',
-      `<div class="tools"><button type="button" id="markbtn"></button><button type="button" id="notesbtn">Notes</button><button type="button" id="aabtn" aria-expanded="false" aria-controls="aa">Aa</button>${app ? '<button type="button" id="listen" aria-pressed="false">Listen</button>' : ''}</div>
-      <div class="aa" id="aa" hidden>${app ? '<div>Text size <button type="button" data-z="-10" aria-label="Smaller text">A−</button><span id="zv"></span><button type="button" data-z="10" aria-label="Larger text">A+</button></div>' : ''}
+      `<div class="tools"><button type="button" id="markbtn"></button><button type="button" id="notesbtn">Notes</button><button type="button" id="aabtn" aria-expanded="false" aria-controls="aa">Aa</button>${tts ? '<button type="button" id="listen" aria-pressed="false">Listen</button>' : ''}</div>
+      <div class="aa" id="aa" hidden><div>Text size <button type="button" data-z="-10" aria-label="Smaller text">A−</button><span id="zv"></span><button type="button" data-z="10" aria-label="Larger text">A+</button></div>
       <div>Width <button type="button" data-w="narrow">Narrow</button><button type="button" data-w="normal">Normal</button><button type="button" data-w="wide">Wide</button></div>
-      ${app ? '<div>Listening speed <button type="button" data-r="0.8">0.8×</button><button type="button" data-r="1">1×</button><button type="button" data-r="1.25">1.25×</button><button type="button" data-r="1.5">1.5×</button></div>' : ''}</div>`);
+      ${tts ? '<div>Listening speed <button type="button" data-r="0.8">0.8×</button><button type="button" data-r="1">1×</button><button type="button" data-r="1.25">1.25×</button><button type="button" data-r="1.5">1.5×</button></div>' : ''}</div>`);
     const mark = document.getElementById('markbtn');
     const paintMark = () => { const m = !!st.marks[key]; mark.textContent = m ? '★ Bookmarked' : '☆ Bookmark'; mark.setAttribute('aria-pressed', m); };
     mark.onclick = () => { if (st.marks[key]) delete st.marks[key]; else st.marks[key] = { title, at: Date.now() }; save(); paintMark(); };
@@ -35,13 +52,13 @@
     const paintAa = () => {
       aa.querySelectorAll('[data-w]').forEach(b => b.setAttribute('aria-pressed', b.dataset.w === (st.prefs.width || 'normal')));
       aa.querySelectorAll('[data-r]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.r === (st.prefs.rate || 1)));
-      const zv = document.getElementById('zv'); if (zv) zv.textContent = app.getTextZoom() + '%';
+      const zv = document.getElementById('zv'); if (zv) zv.textContent = zoomGet() + '%';
     };
     aa.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.w) { st.prefs.width = b.dataset.w; document.documentElement.dataset.width = b.dataset.w; save(); }
       if (b.dataset.r) { st.prefs.rate = +b.dataset.r; save(); }
-      if (b.dataset.z) app.setTextZoom(Math.max(70, Math.min(200, app.getTextZoom() + +b.dataset.z)));
+      if (b.dataset.z) zoomSet(Math.max(70, Math.min(200, zoomGet() + +b.dataset.z)));
       setTimeout(paintAa, 50);
     });
     paintAa();
@@ -92,7 +109,7 @@
     doc.addEventListener('click', e => { const img = e.target.closest('img'); if (img && !img.closest('a')) zoom(img); });
 
     highlights(key, title, doc);
-    if (app) readAloud(doc);
+    if (tts) readAloud(doc);
   }
 
   // Highlights: select text, tap Highlight. Each is saved as its text with a little context
@@ -120,11 +137,25 @@
     list().forEach(apply);
     const btn = Object.assign(document.createElement('button'), { type: 'button', className: 'hlbtn', hidden: true });
     document.body.append(btn);
+    // Explain the selected passage with Claude, when the user has added a key.
+    const AI = window.LW && window.LW.AI, ai = () => AI && AI.configured();
+    const ex = Object.assign(document.createElement('button'), { type: 'button', className: 'hlbtn ex', hidden: true, textContent: 'Explain with Claude' });
+    const panel = Object.assign(document.createElement('div'), { className: 'expanel', hidden: true });
+    panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Explanation from Claude');
+    panel.innerHTML = '<div class="exhead"><b>Claude explains</b><button type="button" class="exclose" aria-label="Close">✕</button></div><div class="exbody"></div>';
+    document.body.append(ex, panel);
+    panel.querySelector('.exclose').onclick = () => { panel.hidden = true; };
+    ex.addEventListener('mousedown', e => e.preventDefault());
+    ex.onclick = () => {
+      const passage = getSelection().toString().trim().slice(0, 3000); if (!passage) return;
+      ex.hidden = btn.hidden = true; panel.hidden = false;
+      AI.explain(panel.querySelector('.exbody'), { topic: title, passage, kind: 'passage' });
+    };
     let pending = null;
     document.addEventListener('selectionchange', () => { clearTimeout(pending); pending = setTimeout(() => {
       const sel = getSelection(), r = sel.rangeCount && sel.getRangeAt(0);
-      if (!r || r.collapsed || !doc.contains(r.commonAncestorContainer) || sel.toString().trim().length < 3) { if (btn.dataset.mode === 'add') btn.hidden = true; return; }
-      btn.dataset.mode = 'add'; btn.textContent = 'Highlight'; btn.hidden = false;
+      if (!r || r.collapsed || !doc.contains(r.commonAncestorContainer) || sel.toString().trim().length < 3) { if (btn.dataset.mode === 'add') btn.hidden = true; ex.hidden = true; return; }
+      btn.dataset.mode = 'add'; btn.textContent = 'Highlight'; btn.hidden = false; ex.hidden = !ai();
     }, 250); });
     btn.addEventListener('mousedown', e => e.preventDefault());   // keep the selection
     btn.onclick = () => {
@@ -161,9 +192,9 @@
       mark();
       const r = blocks[i].getBoundingClientRect();
       if (r.top < 0 || r.bottom > innerHeight) blocks[i].scrollIntoView({ block: 'center', behavior: 'smooth' });
-      app.speak(blocks[i].innerText.replace(/\s+/g, ' ').trim(), 'lib-' + i, st.prefs.rate || 1);
+      tts.speak(blocks[i].innerText.replace(/\s+/g, ' ').trim(), 'lib-' + i, st.prefs.rate || 1);
     };
-    const stop = () => { on = false; app.stopSpeaking(); mark(); btn.textContent = 'Listen'; btn.setAttribute('aria-pressed', 'false'); };
+    const stop = () => { on = false; tts.stop(); mark(); btn.textContent = 'Listen'; btn.setAttribute('aria-pressed', 'false'); };
     window.onLoopwiseSpeech = (ev, id) => { if (!on || id !== 'lib-' + i) return; if (ev === 'done') next(); if (ev === 'error') stop(); };
     btn.onclick = () => {
       if (on) return stop();
@@ -171,7 +202,7 @@
       const first = blocks.findIndex(b => b.getBoundingClientRect().bottom > 80);
       i = (first < 0 ? 0 : first) - 1; next();
     };
-    addEventListener('pagehide', () => { if (on) app.stopSpeaking(); });
+    addEventListener('pagehide', () => { if (on) tts.stop(); });
   }
 
   function zoom(src) {

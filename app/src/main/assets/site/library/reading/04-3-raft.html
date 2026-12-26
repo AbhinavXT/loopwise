@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raft in 10 minutes</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 4 · Consistency, consensus, transactions</p><h1>Raft in 10 minutes</h1></header>
+<main class="band doc"><p>Raft is a consensus algorithm for keeping a <strong>replicated log</strong> identical on a cluster of servers, usually 3 or 5. Each server feeds the log, in order, into a state machine (a key-value store, say), so all servers end in the same state. It was designed by Diego Ongaro and John Ousterhout to be easier to understand than Paxos, and it powers etcd, Consul, CockroachDB, TiKV and many others.</p>
+<p>Raft splits the problem into three parts: <strong>leader election</strong>, <strong>log replication</strong> and <strong>safety</strong>.</p>
+<h2 id="roles-and-terms">Roles and terms</h2>
+<p>Each server is a <strong>follower</strong>, a <strong>candidate</strong> or the <strong>leader</strong>. Time is divided into numbered <strong>terms</strong>; each term begins with an election and has at most one leader. Terms act as a logical clock: a server that sees a higher term steps down to follower and adopts it, and messages with an older term are rejected.</p>
+<h2 id="leader-election">Leader election</h2>
+<ul>
+<li>The leader sends periodic heartbeats (empty <code>AppendEntries</code> messages).</li>
+<li>A follower that hears nothing for its <strong>election timeout</strong> (randomised, for example 150–300 ms) becomes a candidate: it increments the term, votes for itself and asks the others for votes (<code>RequestVote</code>).</li>
+<li>Each server votes for at most one candidate per term, first come first served, and only for a candidate whose log is <strong>at least as up to date</strong> as its own.</li>
+<li>A candidate with votes from a <strong>majority</strong> becomes leader. If votes split, the randomised timeouts make a quick re-election likely to succeed.</li>
+</ul>
+<h2 id="log-replication">Log replication</h2>
+<ul>
+<li>Clients send commands to the leader. It appends each to its log as an entry tagged with the current term, and sends it to followers with <code>AppendEntries</code>.</li>
+<li>Each message includes the index and term of the entry just before the new ones. A follower accepts only if it has that same entry; otherwise it rejects, and the leader steps back and retries with earlier entries until the logs match, then overwrites the follower's conflicting entries.</li>
+<li>Once an entry is stored on a <strong>majority</strong>, the leader marks it <strong>committed</strong>, applies it to its state machine and replies to the client. Followers learn the commit index from later messages and apply it too.</li>
+</ul>
+<p>This gives the <strong>log matching property</strong>: if two logs have an entry with the same index and term, they are identical up to that point.</p>
+<h2 id="safety">Safety</h2>
+<ul>
+<li><strong>Election restriction</strong>: a candidate cannot win without every committed entry, because committed entries are on a majority and voters refuse less up-to-date candidates. So a new leader always holds all committed entries.</li>
+<li>A leader only counts replicas for committing entries from <strong>its own term</strong>; earlier-term entries become committed indirectly. (The paper's figure 8 shows why counting old entries could lose them.)</li>
+<li>The leader never overwrites its own log; followers' logs are made to match the leader's.</li>
+</ul>
+<h2 id="practical-pieces">Practical pieces</h2>
+<ul>
+<li><strong>Cluster membership changes</strong>: changing the server set safely, by single-server changes or the paper's joint consensus.</li>
+<li><strong>Log compaction</strong>: periodic snapshots of the state machine so the log does not grow forever; slow followers are sent the snapshot.</li>
+<li><strong>Reads</strong>: to serve a linearizable read, the leader must confirm it is still leader (a heartbeat round to a majority, or a time-based lease).</li>
+<li><strong>Client retries</strong>: give commands unique IDs so a retried command is not applied twice.</li>
+</ul>
+<h2 id="numbers-and-trade-offs">Numbers and trade-offs</h2>
+<ul>
+<li>5 servers tolerate 2 failures; 3 tolerate 1. Writes need a majority round trip, so latency equals the median follower's, and cross-region clusters pay cross-region delay on every write.</li>
+<li>All writes go through one leader, so a Raft group's throughput is limited; large systems run <strong>many Raft groups</strong>, one per shard (Multi-Raft).</li>
+</ul>
+<h2 id="in-the-interview">In the interview</h2>
+<p>Explain in four sentences: one leader per term, elected by majority with randomised timeouts; the leader replicates log entries and commits when a majority has them; a candidate needs an up-to-date log to win, so committed entries are never lost; scale by sharding into many groups.</p><h2 id="sources">Sources and further reading</h2><ul><li><a href="https://raft.github.io/raft.pdf">Diego Ongaro and John Ousterhout: In Search of an Understandable Consensus Algorithm (extended version)</a></li><li><a href="https://raft.github.io/">raft.github.io: the Raft site, with the interactive visualisation</a></li><li><a href="https://thesecretlivesofdata.com/raft/">The Secret Lives of Data: Raft, animated</a></li><li><a href="https://pdos.csail.mit.edu/6.824/">MIT 6.5840 (6.824): Raft lectures and labs</a></li></ul><p class="note credit">Written for Loopwise in our own words. The facts, numbers and designs come from the sources above; read them for the full detail.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="reading/04-3-raft.html">Mark as read</button></div>
+<nav class="band pn"><a href="04-2-consistency-consensus.html"><span>Previous</span>Consistency models, CAP and consensus</a><a href="04-4-spanner.html"><span>Next</span>Spanner in 10 minutes</a></nav>
+<script src="../../app/platform.js"></script>
+<script src="../../common/lw.js"></script>
+<script src="../../common/ai.js"></script>
+<script src="../lib.js"></script>
+<script src="../../app/extras.js" defer></script>
+</body></html>

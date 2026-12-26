@@ -13,6 +13,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -41,6 +42,11 @@ object Reminders {
     private const val REQUEST_WEEKLY = 9
     private const val NOTIFICATION_ID = 1
     private const val WEEKLY_ID = 3
+    const val ACTION_EVENING = "com.abhinavxt.loopwise.EVENING"
+    private const val REQUEST_EVENING = 15
+    private const val EVENING_ID = 4
+    private const val EVENING_HOUR = 20
+    private const val EVENING_MINUTE = 30
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -58,11 +64,24 @@ object Reminders {
         val am = ctx.getSystemService(AlarmManager::class.java)
         am.cancel(alarmIntent(ctx, ACTION_SHOW, REQUEST))
         am.cancel(alarmIntent(ctx, ACTION_SHOW, REQUEST_SNOOZE))
+        am.cancel(alarmIntent(ctx, ACTION_EVENING, REQUEST_EVENING))
     }
 
     fun saveStats(ctx: Context, json: String) {
         prefs(ctx).edit().putString("stats", json).apply()
         LoopwiseWidget.refresh(ctx)
+        CardWidget.refresh(ctx)
+    }
+
+    /** The next due flashcards, as plain text, for the card widget: [{id, deck, f, b}]. */
+    fun widgetCards(ctx: Context): JSONArray = stats(ctx).optJSONArray("cards") ?: JSONArray()
+
+    /** In the last 14 days before an interview, a mock round every other day: is one due today? */
+    internal fun mockDue(ctx: Context, today: LocalDate = LocalDate.now()): Boolean {
+        val next = nextInterview(ctx) ?: return false
+        if (next.days > 14) return false
+        val last = stats(ctx).optString("lastMock").takeIf { it.isNotEmpty() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        return last == null || last.isBefore(today.minusDays(1))
     }
 
     private fun stats(ctx: Context): JSONObject =
@@ -112,6 +131,56 @@ object Reminders {
         ctx.getSystemService(AlarmManager::class.java).setInexactRepeating(
             AlarmManager.RTC_WAKEUP, next.timeInMillis, AlarmManager.INTERVAL_DAY, alarmIntent(ctx, ACTION_SHOW, REQUEST),
         )
+        scheduleEvening(ctx, t[0] * 60 + t[1])
+    }
+
+    /**
+     * The evening streak nudge, at 20:30, when the daily reminder is on and set earlier in
+     * the day. It shows only if there is a streak and nothing was studied yet today.
+     */
+    private fun scheduleEvening(ctx: Context, reminderMinute: Int) {
+        val am = ctx.getSystemService(AlarmManager::class.java)
+        val pi = alarmIntent(ctx, ACTION_EVENING, REQUEST_EVENING)
+        if (reminderMinute >= EVENING_HOUR * 60 + EVENING_MINUTE - 60) { am.cancel(pi); return }
+        val next = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, EVENING_HOUR); set(Calendar.MINUTE, EVENING_MINUTE); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1)
+        }
+        am.setInexactRepeating(AlarmManager.RTC_WAKEUP, next.timeInMillis, AlarmManager.INTERVAL_DAY, pi)
+    }
+
+    /** Text for the evening nudge, or null when there is nothing to save. */
+    internal fun eveningText(ctx: Context, today: LocalDate = LocalDate.now()): Pair<String, String>? {
+        val s = stats(ctx)
+        val last = s.optString("lastActive").takeIf { it.isNotEmpty() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return null
+        if (last != today.minusDays(1)) return null   // studied today already, or the streak is gone
+        val streak = s.optInt("streak")
+        if (streak < 2) return null
+        val (cards, resolves, _, _) = dueToday(ctx)
+        val quick = when {
+            cards > 0 -> "Five flashcards are enough to keep it."
+            resolves > 0 -> "One re-solve is enough to keep it."
+            else -> "One flashcard or one problem is enough to keep it."
+        }
+        return "Your $streak-day streak ends at midnight" to quick
+    }
+
+    fun showEvening(ctx: Context) {
+        if (time(ctx).isEmpty()) return
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return
+        val (title, text) = eveningText(ctx) ?: return
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Daily study reminder", NotificationManager.IMPORTANCE_DEFAULT))
+        val n = NotificationCompat.Builder(ctx, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_loop)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setContentIntent(openPage(ctx, "practice/", 16))
+            .setAutoCancel(true)
+            .build()
+        NotificationManagerCompat.from(ctx).notify(EVENING_ID, n)
     }
 
     /** Version 1.1 armed the alarm with an intent without an action; drop it so it can't fire twice. */
@@ -181,7 +250,7 @@ object Reminders {
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-            .setContentIntent(openPage(ctx, "app/stats/", 14))
+            .setContentIntent(openPage(ctx, "practice/stats/", 14))
             .setAutoCancel(true)
             .build()
         NotificationManagerCompat.from(ctx).notify(WEEKLY_ID, n)
@@ -209,6 +278,47 @@ object Reminders {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
+    /**
+     * The daily reminder: title, text and the page a tap opens. It names what is due,
+     * counts down in the last two weeks before an interview (with the mock round when one
+     * is due), and suggests the weakest pattern when nothing is due.
+     */
+    internal fun daily(ctx: Context): Triple<String, String, String> {
+        val (cards, resolves, streak, known) = dueToday(ctx)
+        val next = nextInterview(ctx)
+        val stretch = next != null && next.days <= 14
+        val mock = mockDue(ctx)
+        val parts = buildList {
+            if (mock) add("a mock round")
+            if (resolves > 0) add("$resolves re-solve${if (resolves == 1) "" else "s"}")
+            if (cards > 0) add("$cards flashcard${if (cards == 1) "" else "s"}")
+        }
+        val title = when {
+            next != null && stretch && next.days == 0L -> "Interview day: ${next.name}"
+            next != null && stretch -> "${next.days} day${if (next.days == 1L) "" else "s"} to ${next.name}"
+            streak > 0 -> "Keep your $streak-day streak going"
+            else -> "Time for today's interview prep"
+        }
+        val weakest = stats(ctx).optJSONObject("week")?.optString("weakest").orEmpty()
+        val list = when (parts.size) { 0 -> ""; 1 -> parts[0]; else -> parts.dropLast(1).joinToString(", ") + " and " + parts.last() }
+        val text = when {
+            next != null && stretch && next.days == 0L -> "Good luck. Skim your stories and numbers; no new problems today."
+            parts.isNotEmpty() -> "Today: $list."
+            stretch -> "Nothing due. Review your stories and run through your numbers."
+            known && weakest.isNotEmpty() -> "Nothing due. Try a new $weakest problem: it's your weakest pattern."
+            known -> "Nothing due. A new problem or a mock round is a good use of today."
+            else -> "Open Loopwise for this week's plan."
+        }
+        // Tapping goes straight to the work that is due.
+        val target = when {
+            mock -> "practice/mock/"
+            resolves > 0 -> "practice/log/"
+            cards > 0 -> "practice/"
+            else -> ""
+        }
+        return Triple(title, text, target)
+    }
+
     fun show(ctx: Context) {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -216,23 +326,8 @@ object Reminders {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Daily study reminder", NotificationManager.IMPORTANCE_DEFAULT))
 
-        val (cards, resolves, streak, known) = dueToday(ctx)
-        val parts = buildList {
-            if (cards > 0) add("$cards flashcard${if (cards == 1) "" else "s"}")
-            if (resolves > 0) add("$resolves re-solve${if (resolves == 1) "" else "s"}")
-        }
-        val title = if (streak > 0) "Keep your $streak-day streak going" else "Time for today's interview prep"
-        val text = when {
-            parts.isNotEmpty() -> parts.joinToString(" and ") + " due today."
-            known -> "Nothing due. A new problem or a mock round is a good use of today."
-            else -> "Open Loopwise for this week's plan."
-        }
-        // Tapping goes straight to the work that is due.
-        val target = when {
-            cards > 0 -> "practice/"
-            resolves > 0 -> "practice/log/"
-            else -> ""
-        }
+        val (title, text, target) = daily(ctx)
+        val (cards, resolves, _, _) = dueToday(ctx)
 
         val b = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_loop)
@@ -240,6 +335,8 @@ object Reminders {
             .setContentText(text)
             .setContentIntent(openPage(ctx, target, 10))
             .setAutoCancel(true)
+        b.setStyle(NotificationCompat.BigTextStyle().bigText(text))
+        if (mockDue(ctx)) b.addAction(0, "Mock round", openPage(ctx, "practice/mock/", 17))
         if (cards > 0) b.addAction(0, "Review cards", openPage(ctx, "practice/", 11))
         if (resolves > 0) b.addAction(0, "Re-solve", openPage(ctx, "practice/log/", 12))
         b.addAction(
@@ -257,6 +354,7 @@ class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         when (intent.action) {
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> Reminders.schedule(ctx)
+            Reminders.ACTION_EVENING -> Reminders.showEvening(ctx)
             Reminders.ACTION_SNOOZE -> Reminders.snooze(ctx)
             Reminders.ACTION_WEEKLY -> { Reminders.showWeekly(ctx); Reminders.scheduleWeekly(ctx) }
             else -> Reminders.show(ctx)

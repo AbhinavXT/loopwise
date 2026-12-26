@@ -4,7 +4,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="../../lib.css"></head>
 <body>
-<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
 <header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Graphs</p><h1>Graph Algorithms Mastery Guide — Part 2: Core Traversals</h1></header>
 <main class="band doc"><h2 id="introduction-why-traversals-are-everything">Introduction: Why Traversals Are Everything</h2>
 <p>There are exactly two ways to walk a graph: <strong>breadth-first (BFS)</strong> and <strong>depth-first (DFS)</strong>. Nearly every graph algorithm is one of these two with extra bookkeeping bolted on. Topological sort is DFS (or BFS) tracking in-degrees. Dijkstra is BFS with a priority queue. Connected components, cycle detection, bipartite checking, flood fill — all traversals. Master BFS and DFS until your hands type them without thought, and the rest of this guide becomes recombination.</p>
@@ -277,6 +277,9 @@ int bfsGrid(vector&lt;vector&lt;int&gt;&gt;&amp; grid, int sr, int sc) {
 <p>Part 3 is your first problem bank: easy problems that are direct applications of BFS and DFS — counting and measuring islands, flood fill, cloning a graph, surrounded regions, perimeter calculations, and reachability. Each cements the traversal templates and the "spot the graph" modeling skill on grids and small explicit graphs, building the pattern recognition you'll lean on for the heavier algorithms in Parts 4 and 5.</p></main>
 <div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/graphs/part2.html">Mark as read</button></div>
 <nav class="band pn"><a href="part1.html"><span>Previous</span>Graph Algorithms Mastery Guide — Part 1: Foundations</a><a href="part3.html"><span>Next</span>Graph Algorithms Mastery Guide — Part 3: Easy Problems</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
 <script src="../../lib.js"></script>
 <script src="../../../app/extras.js" defer></script>
 </body></html>

@@ -1,10 +1,13 @@
 // Loopwise app only: features that need the Android app around the pages.
 // sync-site.sh copies scripts/app-site/ to assets/site/app/ and loads this on every page.
 //
-// This file: automatic backup and restore, sync between devices, the numbers for the
-// reminder, widget and weekly summary, "Share to Loopwise", and loading the page modules:
-//   home.js      home page: backup and sync settings, interviews, focus company, today's plan
-//   practice.js  flashcards, mock interview and behavioural practice tools
+// The website's shared code does most of the work through platform.js (recording,
+// transcripts, read aloud, Claude, the calendar...). This file: automatic backup and
+// restore, sync between devices, the numbers for the reminder, widgets and weekly
+// summary, grades made on the card widget, "Share to Loopwise", and the page modules:
+//   home.js   home page: backup and sync settings, weekly summary, interviews from the calendar
+//   log.js    problem log: import from LeetCode
+//   mock.js   mock interview: Do Not Disturb during rounds
 // Shared helpers are on window.LWApp for those modules.
 (() => {
   const app = window.LoopwiseApp;
@@ -152,10 +155,26 @@
     sessionStorage.setItem('lw-restored', `Synced progress from ${[...from].join(', ')}`);
     location.reload();
   }
-  window.onLoopwiseResume = () => { if (!timer) syncNow(); };
+  // Back from another app (the widget, say): pick up other devices' progress and widget grades.
+  window.onLoopwiseResume = () => { if (!timer) syncNow(); takeWidgetGrades().then(sendStats); };
   syncNow();
 
-  // ---- numbers for the reminder, widget and weekly summary -------------------------------
+  // ---- grades made on the card widget ---------------------------------------------------
+  // Applied as if made in the app, on the day they were made, once the decks are loaded.
+  async function takeWidgetGrades() {
+    const LW = window.LW;
+    if (!LW || !app.takeCardGrades) return;
+    let grades = [];
+    try { grades = JSON.parse(app.takeCardGrades()); } catch (e) {}
+    if (!grades.length) return;
+    await ensureDecks();
+    const byId = new Map(LW.decks().flatMap(d => d.cards).map(c => [c.id, c]));
+    let n = 0;
+    grades.forEach(g => { const c = byId.get(g.id); if (c) { LW.schedule(c, g.g, g.at ? new Date(g.at + 'T12:00') : new Date()); n++; } });
+    if (n) toast(`${n} card${n === 1 ? '' : 's'} reviewed on the widget`);
+  }
+
+  // ---- numbers for the reminder, widgets and weekly summary -------------------------------
   // For each of the next 8 days: cards and re-solves due if nothing is done before then.
   // Course pages load lw.js without the flashcard data: fetch it first, or every deck
   // would look empty and the widget would show 0 cards.
@@ -198,16 +217,16 @@
         weakest: weakest ? PAT[weakest.id] || weakest.id : '',
         next: stretch ? 'final stretch. Re-solves and mock rounds, no new topics.' : weakest ? `more ${PAT[weakest.id] || weakest.id} problems, and a mock round.` : 'log every problem you try, so the plan can find your weak spots.',
       };
-      app.updateStats(JSON.stringify({ v: 2, streak: LW.streak().days, lastActive, days, week, next: next ? { name: next.name, date: next.date } : null }));
+      // The card widget: the next cards to review, as plain text.
+      const deckName = Object.fromEntries(LW.decks().map(d => [d.id, d.name]));
+      const plain = (h, max) => { const t = LW.strip(String(h).replace(/<br\s*\/?>|<\/(p|li|div)>/gi, '\n')).replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/[ \t]+/g, ' ').replace(/\n\s*/g, '\n').trim(); return t.length > max ? t.slice(0, max - 1) + '…' : t; };
+      const cards = q.list.slice(0, 15).map(c => ({ id: c.id, deck: (deckName[c.deck] || '').replace(/\s*\(.*\)$/, ''), f: plain(c.f, 220), b: plain(c.b, 420) }));
+      const lastMock = LW.read('lw-mock-v1', []).map(m => m.date).sort().pop() || '';
+      app.updateStats(JSON.stringify({ v: 3, streak: LW.streak().days, lastActive, lastMock, days, week, cards, next: next ? { name: next.name, date: next.date } : null }));
     } catch (e) {}
   }
-  sendStats();
-  addEventListener('pageshow', sendStats);
-
-  // ---- practice pages: Stats tab -----------------------------------------------------
-  if (page.startsWith('practice/')) {
-    document.querySelector('.subnav')?.insertAdjacentHTML('beforeend', `<a href="${ROOT}app/stats/">Stats</a>`);
-  }
+  takeWidgetGrades().then(sendStats);
+  addEventListener('pageshow', () => takeWidgetGrades().then(sendStats));
 
   // ---- problem log: "Share to Loopwise" (and "Log it" from today's plan) ---------------
   if (page === 'practice/log/' && params.get('add')) {
@@ -234,5 +253,6 @@
 
   // ---- page modules ------------------------------------------------------------------
   if (page === '') script('app/home.js');
-  if (['practice/', 'practice/mock/', 'behavioural/'].includes(page)) script('app/practice.js');
+  if (page === 'practice/log/') script('app/log.js');
+  if (page === 'practice/mock/') script('app/mock.js');
 })();

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PagedAttention and vLLM in 10 minutes</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 11 · AI infrastructure</p><h1>PagedAttention and vLLM in 10 minutes</h1></header>
+<main class="band doc"><p>Serving a large language model is limited less by arithmetic than by <strong>GPU memory for the KV cache</strong>. The vLLM paper (2023) showed that existing servers wasted most of that memory, and that managing it like an operating system manages virtual memory, in fixed-size pages, raises throughput several times over.</p>
+<h2 id="why-the-kv-cache-matters">Why the KV cache matters</h2>
+<ul>
+<li>Generating text happens one token at a time. To avoid recomputing attention over the whole prompt each step, the model stores each past token's <strong>key and value vectors</strong> for every layer: the <strong>KV cache</strong>.</li>
+<li>It is large. Per token, it is roughly 2 (K and V) × layers × hidden size × bytes per value. For a 13-billion-parameter model in 16-bit precision that is about <strong>0.8 MB per token</strong>, so one 2,000-token sequence needs over a gigabyte.</li>
+<li>It grows as the output grows, and you don't know in advance how long the output will be.</li>
+<li>How many requests you can batch together, and therefore throughput, is set by how many KV caches fit in memory.</li>
+</ul>
+<h2 id="the-waste-in-earlier-systems">The waste in earlier systems</h2>
+<p>Earlier servers reserved one <strong>contiguous</strong> chunk per request, sized for the maximum possible length. That caused:</p>
+<ul>
+<li><strong>Reservation waste</strong>: space held for tokens not yet (or never) generated;</li>
+<li><strong>Internal fragmentation</strong>: the unused tail of each chunk;</li>
+<li><strong>External fragmentation</strong>: gaps between chunks too small to use.</li>
+</ul>
+<p>The paper measured that only around 20–40% of KV cache memory held actual token states in those systems.</p>
+<h2 id="pagedattention">PagedAttention</h2>
+<ul>
+<li>Split each sequence's KV cache into <strong>blocks</strong> of a fixed number of tokens (for example 16).</li>
+<li>Blocks can live <strong>anywhere</strong> in GPU memory. A per-sequence <strong>block table</strong> maps logical blocks to physical blocks, like a page table.</li>
+<li>Allocate a new block only when the previous one is full, so waste is at most one partly filled block per sequence (under 4% in the paper).</li>
+<li>A custom attention kernel reads keys and values block by block through the block table.</li>
+</ul>
+<h2 id="sharing-memory">Sharing memory</h2>
+<p>Because blocks are indirect, sequences can share them:</p>
+<ul>
+<li><strong>Parallel sampling and beam search</strong>: several outputs from one prompt share the prompt's blocks; a shared block is copied only when one sequence writes to it (<strong>copy-on-write</strong>, with reference counts).</li>
+<li><strong>Prefix caching</strong>: requests with the same system prompt or few-shot examples reuse the cached blocks for that prefix. vLLM identifies full blocks by a hash of their tokens plus everything before them, and evicts unused blocks LRU-style.</li>
+</ul>
+<h2 id="scheduling-and-preemption">Scheduling and preemption</h2>
+<p>When memory runs out, vLLM <strong>preempts</strong> some sequences: it either swaps their blocks to CPU memory or drops them and recomputes later (recomputation is often cheaper for short sequences). It schedules first-come first-served and preempts the newest requests first.</p>
+<h2 id="results">Results</h2>
+<p>The paper reported <strong>2–4 times higher throughput</strong> than the best prior systems (FasterTransformer, Orca) at the same latency, with bigger gains for long sequences, large models and sampling methods that share prefixes.</p>
+<h2 id="in-the-interview">In the interview</h2>
+<p>For an inference-serving design: memory, not compute, limits batch size; paged KV cache with block tables removes fragmentation; prefix caching for shared system prompts; continuous batching (see the next note) to keep the GPU busy; and preemption by swap or recompute when memory is tight. Mention that the scheduler must estimate memory per request from prompt length and max tokens.</p><h2 id="sources">Sources and further reading</h2><ul><li><a href="https://arxiv.org/abs/2309.06180">Kwon et al.: Efficient memory management for large language model serving with PagedAttention (SOSP 2023)</a></li><li><a href="../mirror/vllm/paged-attention.html">vLLM docs: PagedAttention design (mirrored in this library)</a></li><li><a href="../mirror/vllm/prefix-caching.html">vLLM docs: automatic prefix caching (mirrored in this library)</a></li><li><a href="https://docs.vllm.ai/">vLLM documentation</a></li></ul><p class="note credit">Written for Loopwise in our own words. The facts, numbers and designs come from the sources above; read them for the full detail.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="reading/11-1-paged-attention.html">Mark as read</button></div>
+<nav class="band pn"><a href="10-3-api-design.html"><span>Previous</span>API design conventions: resources, pagination, errors, versioning</a><a href="11-2-continuous-batching.html"><span>Next</span>Continuous batching: Orca and why static batching wastes GPUs</a></nav>
+<script src="../../app/platform.js"></script>
+<script src="../../common/lw.js"></script>
+<script src="../../common/ai.js"></script>
+<script src="../lib.js"></script>
+<script src="../../app/extras.js" defer></script>
+</body></html>

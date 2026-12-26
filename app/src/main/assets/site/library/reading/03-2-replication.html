@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Replication: leaders, followers and quorums</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 3 · Data: storage, replication, partitioning</p><h1>Replication: leaders, followers and quorums</h1></header>
+<main class="band doc"><p>Replication keeps copies of the same data on several machines, for <strong>availability</strong> (survive a node failure), <strong>read scaling</strong>, and <strong>latency</strong> (a copy near the user). The hard part is changes: every copy must eventually see every write, and you must decide what readers see in between.</p>
+<h2 id="single-leader">Single leader</h2>
+<p>One node (the leader) accepts writes and streams changes to followers, which serve reads. Used by PostgreSQL, MySQL, MongoDB and most relational databases.</p>
+<ul>
+<li><strong>Synchronous</strong> replication waits for a follower to confirm before the write succeeds. No data loss if the leader dies, but one slow follower stalls writes. A common compromise: one synchronous follower, the rest asynchronous ("semi-synchronous").</li>
+<li><strong>Asynchronous</strong> replication confirms immediately. Fast, but writes not yet replicated are <strong>lost</strong> if the leader fails.</li>
+<li><strong>Failover</strong>: detect the dead leader (usually by timeout), choose a new one (the most up-to-date follower, or by consensus), and redirect clients. Dangers: lost async writes, and <strong>split brain</strong> if two nodes both think they lead. Fencing tokens or consensus prevent split brain.</li>
+</ul>
+<h2 id="replication-lag-and-what-readers-see">Replication lag and what readers see</h2>
+<p>Followers trail the leader, from milliseconds to seconds under load. That breaks some expectations, each with a known fix:</p>
+<ul>
+<li><strong>Read your own writes</strong>: after a user updates their profile, read it from the leader (or a follower known to be caught up) for a short while.</li>
+<li><strong>Monotonic reads</strong>: a user should not see data go backwards by hitting a more-lagged follower; pin each user to one replica.</li>
+<li><strong>Consistent prefix reads</strong>: an answer should not appear before its question; keep causally related writes in the same partition.</li>
+</ul>
+<h2 id="multi-leader">Multi-leader</h2>
+<p>Several nodes accept writes, usually one per datacenter, and replicate to each other. Writes are local and fast, and each datacenter survives the others' failure. The cost is <strong>write conflicts</strong>: two leaders change the same record. Resolve with last-write-wins (simple but silently loses data), merging (for example, CRDTs for counters and sets), or application logic. Also the model behind offline-first apps and collaborative editing.</p>
+<h2 id="leaderless-dynamo-style">Leaderless (Dynamo style)</h2>
+<p>Any replica accepts reads and writes (Cassandra, Riak, DynamoDB's ancestor). With <strong>N</strong> replicas, a write waits for <strong>W</strong> confirmations and a read queries <strong>R</strong> replicas.</p>
+<ul>
+<li>If <strong>W + R &gt; N</strong>, every read overlaps at least one replica with the latest write. Typical: N = 3, W = 2, R = 2.</li>
+<li>Lower W or R for speed and availability, at the cost of possibly stale reads.</li>
+<li>Stale replicas are fixed by <strong>read repair</strong> (the reader writes back the newest value) and <strong>anti-entropy</strong> (background comparison, often with Merkle trees).</li>
+<li><strong>Sloppy quorums and hinted handoff</strong>: if home replicas are unreachable, write to others temporarily and hand the data back later. Higher availability, weaker guarantees.</li>
+<li>Concurrent writes are detected with <strong>version vectors</strong>; conflicts are resolved by last-write-wins or by the application.</li>
+</ul>
+<p>Quorums do not give linearizability on their own: edge cases with concurrent writes and failures remain.</p>
+<h2 id="in-the-interview">In the interview</h2>
+<p>State the replication mode and what a failure costs: "asynchronous replicas, so a leader crash can lose under a second of writes, which is acceptable for likes but not payments; the ledger uses synchronous replication to a second zone."</p><h2 id="sources">Sources and further reading</h2><ul><li><a href="https://dataintensive.net/">Martin Kleppmann: Designing Data-Intensive Applications, chapter 5 (replication)</a></li><li><a href="https://www.youtube.com/results?search_query=Martin+Kleppmann+distributed+systems+lecture+series">Martin Kleppmann: distributed systems lecture series (Cambridge)</a></li></ul><p class="note credit">Written for Loopwise in our own words. The facts, numbers and designs come from the sources above; read them for the full detail.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="reading/03-2-replication.html">Mark as read</button></div>
+<nav class="band pn"><a href="03-1-storage-engines.html"><span>Previous</span>Storage engines: B-trees and LSM trees</a><a href="03-3-partitioning.html"><span>Next</span>Partitioning (sharding) and secondary indexes</a></nav>
+<script src="../../app/platform.js"></script>
+<script src="../../common/lw.js"></script>
+<script src="../../common/ai.js"></script>
+<script src="../lib.js"></script>
+<script src="../../app/extras.js" defer></script>
+</body></html>

@@ -6,16 +6,25 @@ it works offline.
 
 - Pages are served from `https://appassets.androidplatform.net/site/` with
   `WebViewAssetLoader`, so `localStorage` (your ticks and stories) persists.
-- A **Library** (app only) holds the 28 system design chapter notes with diagrams, the
-  system design primer and its worked designs, and the DSA guides and checklists,
-  readable offline. Course references such as "Notes ch. 4" or "binary_search, Part 2"
-  become links into it (`scripts/app-links.js`).
+- A **Library** holds the 28 system design chapter notes with diagrams, the system
+  design primer and its worked designs, our notes on the course's weekly papers and
+  blogs, open-licensed references (Google SRE book chapters, Karan Pratap Singh's
+  course, Kafka, vLLM and Triton docs), and the DSA guides and checklists, readable
+  offline. Course references such as "Notes ch. 4" or "binary_search, Part 2" become
+  links into it (`scripts/app-links.js`). The public website publishes everything but
+  the chapter notes (`build-library.py --site`); the chapter notes, which summarise Alex
+  Xu's books, stay in the app only.
 - Links to other sites open in an in-app browser tab (Chrome Custom Tabs); YouTube
   links open in the YouTube app if it is installed. Back walks page history first.
 - Pages call `window.LoopwiseApp.saveFile` / `copyText` for backups and copying;
   restoring uses the system file picker.
-- App-only features that the public website doesn't have live in `scripts/app-site/`
-  (copied to `assets/site/app/`): `extras.js`, loaded on every page, and the stats page.
+- The pages call phone features through `window.LW_PLATFORM`, which
+  `scripts/app-site/platform.js` sets before `common/lw.js` loads: saving and sharing
+  files, speech, on-device transcripts, recordings, the calendar, mock-round state and
+  Claude. On the website the same calls fall back to browser features.
+- App-only additions live in `scripts/app-site/` (copied to `assets/site/app/`):
+  `platform.js`, `extras.js` on every page, and `home.js`, `log.js` and `mock.js` for
+  those pages.
 
 ## Update the bundled site
 
@@ -27,18 +36,24 @@ scripts/sync-site.sh            # copies the site and rebuilds the library (scri
 The sync script also makes the Google Fonts stylesheet non-blocking; without that,
 pages stay blank until the font request times out when the phone is offline. (The
 `load` event still waits for that request, so app scripts must not wait for `load`.)
-It also copies `scripts/app-site/` to `assets/site/app/`, adds `app/extras.js` to every
-page and `library/cards.js` after each `data/cards.js`. Edit those sources, not the
-copies under `assets/site/`.
+It also copies `scripts/app-site/` to `assets/site/app/`, adds `app/platform.js` before
+`common/lw.js` and `app/extras.js` before `</body>` on every page (and fails if a page is
+missing `platform.js`). Edit those sources, not the copies under `assets/site/`.
 
 The library is built from `~/abh/codehall/learn/sysdesign` (system-design-notes,
-system-design-primer, dsa/patterns); it needs Python's `markdown` package and
-ImageMagick (`magick`) to convert images to WebP. It is not part of the public website.
+system-design-primer, dsa/patterns, reading); it needs Python's `markdown` package and
+ImageMagick (`magick`) to convert images to WebP. `reading/notes/` holds our own notes on
+the course's reading, each listing its sources in front matter; `reading/mirrors/` holds
+open-licensed docs, downloaded again with `scripts/fetch-reading.py` (credits and licences
+are in `MIRRORS` and `MIRROR_CREDITS` in `build-library.py`). For the website, run
+`python3 scripts/build-library.py --site <interview-prep>` (it writes `<interview-prep>/library`),
+then `node scripts/build-site.mjs` in the interview-prep repo.
 
 ## Release APK
 
 ```sh
-./gradlew assembleRelease && cp app/build/outputs/apk/release/app-release.apk dist/Loopwise-1.0.apk
+./gradlew assembleRelease   # app/build/outputs/apk/release/app-release.apk
+./gradlew bundleRelease     # app/build/outputs/bundle/release/app-release.aab, for Google Play
 ```
 
 Release builds are shrunk with R8 (about 16 MB). Locally they are signed with the debug
@@ -47,8 +62,9 @@ key; with `LOOPWISE_KEYSTORE_FILE`, `LOOPWISE_KEYSTORE_PASSWORD`, `LOOPWISE_KEY_
 
 ## GitHub releases
 
-`.github/workflows/release.yml` builds a signed APK when a tag like `v1.1` is pushed and
-attaches it to a GitHub release. The tag must match `versionName` in `app/build.gradle.kts`.
+`.github/workflows/release.yml` runs the tests (`tests.yml`) when a tag like `v1.1` is
+pushed, then builds a signed APK and a Play bundle (`.aab`) and attaches both to a GitHub
+release. If the tests fail, nothing is released. The tag must match `versionName` in `app/build.gradle.kts`.
 It needs four repository secrets:
 
 | Secret | Value |
@@ -64,7 +80,7 @@ To release: bump `versionCode` and `versionName`, commit, then
 ## Version 1.1
 
 - Practice tools from the website (flashcards, mock interviews, problem log) and the home page's Today panel, all offline.
-- Library: "Mark as read", read counts per group, "Continue reading", and full-text search across all 164 pages (`library/search.js`, loaded on first search).
+- Library: "Mark as read", read counts per group, "Continue reading", and full-text search across all 205 pages (`library/search.js`, loaded on first search).
 - Daily reminder: set on the home page; the notification says how many cards and re-solves are due. `Reminders.kt` uses an inexact daily alarm (no exact-alarm permission), re-armed on boot, app update and app start.
 
 ## Version 1.2
@@ -153,12 +169,50 @@ The SDK adds under 1 MB to the release APK (18.3 MB, from 17.5 MB). `app/proguar
 (referenced by OpenTelemetry); the SDK's GraalVM config is excluded, and code is stored
 compressed in the APK.
 
+## Version 1.4
+
+Shared with the website (the pages live in the interview-prep repo; see its README):
+today's plan and interview countdown, the stats page, company pages, search across the
+courses, the whiteboard and recorder on the mock page, more coding problems with test
+runs, explanations and new practice from Claude, and installing the site for offline use.
+In the app:
+
+- **Voice mock interview:** Claude, or the built-in question, is read aloud; your answer
+  is transcribed live on the phone (`LiveTranscriber.kt`, on-device speech recognition fed
+  from the page's microphone stream), and spoken follow-ups react to what you said.
+- **LeetCode import** (problem log): enter a LeetCode username and the app reads its 20
+  most recent accepted submissions from LeetCode's public API (`LeetCode.kt`). Pick the
+  ones to add; the pattern is pre-picked when the course lists the problem, and re-solves
+  are scheduled as for problems you log by hand.
+- **Calendar:** "Find interviews in my calendar" on the home page reads the next 180 days
+  of events (with permission) for titles that look like interviews (`Calendars.kt`);
+  mock rounds and re-solve sessions can be added to the calendar app.
+- **Do Not Disturb during a round** (`QuietRounds.kt`): with access granted, notifications
+  are silenced while the timer runs, and your previous setting comes back on pause, at the
+  end, or if the app is closed.
+- **Flashcard widget** (`CardWidget.kt`): flip and grade the next due card on the home
+  screen. Grades are applied the next time the app opens.
+- **Smarter reminders:** the daily reminder says what is due (cards, re-solves, a mock
+  round in the final stretch) and opens the page for it. With the daily reminder on (set
+  before 19:30), a nudge at 20:30 warns that a streak of 2+ days ends at midnight, only on
+  days you haven't studied yet.
+- **Share a round:** a finished mock round becomes an image (score, pacing, feedback,
+  sketch) for the share sheet.
+- **Explain with Claude** on flashcards and on selected text in the Library, and a
+  **Highlights** deck made from your Library highlights.
+- Play installs: the GitHub update check is off when Google Play installed the app, as
+  Play requires. See [docs/play-store.md](docs/play-store.md) for publishing.
+
 ## Tests
 
 - `./gradlew testDebugUnitTest`: version comparison for the update check.
 - Instrumented tests (`app/src/androidTest`): deep links, sharing a LeetCode link, the app
   scripts loading, the mock page and its data, the transcriber's talking time and silences,
-  automatic backup files, widget numbers and the weekly summary.
+  automatic backup files, widget numbers, the weekly summary (`AppTest`), and the daily and
+  evening reminder text, the flashcard widget and its grades reaching the pages, LeetCode
+  parsing and the Claude request (`FeaturesTest`).
+- `.github/workflows/tests.yml` runs both on an emulator on every push to `main`, on pull
+  requests, and before every release.
   `./gradlew connectedDebugAndroidTest` **uninstalls the app afterwards, deleting its
   progress**, so don't run it on a phone you use. To keep the app installed:
 

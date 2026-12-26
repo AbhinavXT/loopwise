@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Key technologies: what to reach for, and when</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 2 · Building blocks: traffic, caching, queues</p><h1>Key technologies: what to reach for, and when</h1></header>
+<main class="band doc"><p>Interviewers do not want a survey of every product. They want you to pick a sensible, well-known tool for each job and know how it behaves under load and failure. Learn one tool per category well enough to explain its internals and limits.</p>
+<h2 id="relational-database-postgresql-mysql">Relational database (PostgreSQL, MySQL)</h2>
+<p>The default for most systems. Strengths: transactions across rows and tables, joins, secondary indexes, constraints, mature tooling. A single node handles thousands of writes and tens of thousands of reads per second; read replicas scale reads. Choose it when the data is relational and correctness matters: users, orders, payments, bookings. Its limits: write throughput and storage on one primary; scaling past that means sharding, which you then manage yourself.</p>
+<h2 id="key-value-and-wide-column-stores-dynamodb-cassandra">Key-value and wide-column stores (DynamoDB, Cassandra)</h2>
+<p>Choose them for very high write rates, simple access by key, and easy horizontal scaling: chat messages, events, time series, sessions. You design tables around queries, using a <strong>partition key</strong> (which node holds the row) and a <strong>sort key</strong> (order within the partition). Joins and ad hoc queries are poor; secondary indexes exist but cost extra. Cassandra is leaderless with tunable consistency; DynamoDB is managed and offers optional strongly consistent reads and transactions.</p>
+<h2 id="in-memory-cache-redis-memcached">In-memory cache (Redis, Memcached)</h2>
+<p>Sub-millisecond reads for hot data, sessions, counters, leaderboards (Redis sorted sets), rate-limit buckets, distributed locks with expiry, and simple queues or pub/sub. Memory is expensive and volatile, so it sits in front of a durable store. Know the cache-aside pattern, TTLs, eviction (LRU), and the thundering-herd problem when a hot key expires.</p>
+<h2 id="search-index-elasticsearch-opensearch">Search index (Elasticsearch, OpenSearch)</h2>
+<p>Full-text search, fuzzy matching, faceting and geo queries using inverted indexes. It is not the source of truth: write to the main database, then feed the index through change data capture or a queue, and accept that search lags by seconds.</p>
+<h2 id="blob-storage-amazon-s3-google-cloud-storage">Blob storage (Amazon S3, Google Cloud Storage)</h2>
+<p>Store large files: images, video, backups, logs. Cheap, very durable, effectively unlimited. Keep metadata in a database and the bytes in the blob store. Clients upload and download directly with <strong>presigned URLs</strong>, so file traffic bypasses your servers; large files use multipart upload.</p>
+<h2 id="cdn-cloudfront-cloudflare-akamai">CDN (CloudFront, Cloudflare, Akamai)</h2>
+<p>Caches static and media content at edge locations near users, cutting latency and origin load. Use it for images, video segments, scripts and cacheable API responses. Know cache keys, TTLs and invalidation.</p>
+<h2 id="message-queue-and-event-log-kafka-sqs-rabbitmq">Message queue and event log (Kafka, SQS, RabbitMQ)</h2>
+<p>Decouple producers from consumers, absorb bursts, and retry failed work. Kafka is a partitioned, replicated append-only log: ordered within a partition, retained for days, replayable, with consumer groups sharing partitions. SQS-style queues delete a message once processed and have visibility timeouts. Delivery is normally at least once, so consumers must be idempotent.</p>
+<h2 id="stream-processing-flink-kafka-streams-spark-streaming">Stream processing (Flink, Kafka Streams, Spark Streaming)</h2>
+<p>Continuous aggregation over event streams: windowed counts, top-K, joins of streams. Know windows (tumbling, sliding), event time versus processing time, watermarks for late events, and checkpointing for exactly-once state.</p>
+<h2 id="coordination-zookeeper-etcd">Coordination (ZooKeeper, etcd)</h2>
+<p>Small, strongly consistent stores built on consensus. Used for leader election, configuration, service discovery and locks. Never put bulk data in them.</p>
+<h2 id="api-gateway-and-load-balancer">API gateway and load balancer</h2>
+<p>The gateway handles authentication, rate limiting, routing and TLS at the edge. Load balancers spread traffic: layer 4 (TCP, fast, unaware of content) or layer 7 (HTTP, can route by path or header). Mention health checks and how a dead node is removed.</p>
+<h2 id="how-to-use-this-in-an-interview">How to use this in an interview</h2>
+<p>Name the specific tool, say why it fits this access pattern, and say its main weakness. "Messages go in Cassandra, partitioned by conversation and sorted by time, because writes dominate and every read is the latest page of one conversation."</p><h2 id="sources">Sources and further reading</h2><ul><li><a href="https://www.hellointerview.com/learn/system-design/in-a-hurry/key-technologies">Hello Interview: key technologies</a></li><li><a href="../primer/index.html">The System Design Primer (in this library)</a></li></ul><p class="note credit">Written for Loopwise in our own words. The facts, numbers and designs come from the sources above; read them for the full detail.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="reading/02-1-key-technologies.html">Mark as read</button></div>
+<nav class="band pn"><a href="01-2-latency-numbers.html"><span>Previous</span>Latency numbers and estimation shortcuts</a><a href="02-2-caching-load-balancing-cdn.html"><span>Next</span>Caching, load balancing and CDNs</a></nav>
+<script src="../../app/platform.js"></script>
+<script src="../../common/lw.js"></script>
+<script src="../../common/ai.js"></script>
+<script src="../lib.js"></script>
+<script src="../../app/extras.js" defer></script>
+</body></html>

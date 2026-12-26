@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rate limiters: the four kinds and the algorithms</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 2 · Building blocks: traffic, caching, queues</p><h1>Rate limiters: the four kinds and the algorithms</h1></header>
+<main class="band doc"><p>A rate limiter protects a service from too much traffic, whether from a buggy client in a loop, a scraper, or a real surge. Stripe's engineering post on the subject makes a useful distinction: <strong>rate limiters</strong> decide per user, while <strong>load shedders</strong> decide for the whole service based on its current health.</p>
+<h2 id="four-limiters-worth-having-stripes-set">Four limiters worth having (Stripe's set)</h2>
+<ol>
+<li><strong>Request rate limiter.</strong> Each user gets N requests per second, with some burst allowance. This is the one everyone means by "rate limiter", and it rejects the most traffic.</li>
+<li><strong>Concurrent requests limiter.</strong> Each user may have at most N requests <em>in flight</em>. It protects expensive endpoints from many slow, parallel calls, which a per-second limit alone would allow.</li>
+<li><strong>Fleet usage load shedder.</strong> Keep a share of capacity (Stripe describes reserving it) for critical requests, such as creating charges, and reject non-critical traffic once the rest is used.</li>
+<li><strong>Worker utilisation load shedder.</strong> When workers are saturated, shed the least important traffic classes first (test-mode traffic, then other non-critical requests), and bring them back gradually as load falls.</li>
+</ol>
+<p>Return <strong>HTTP 429</strong> with a <code>Retry-After</code> header for rate limits and 503 for shedding, so well-behaved clients back off.</p>
+<h2 id="algorithms">Algorithms</h2>
+<ul>
+<li><strong>Token bucket.</strong> A bucket holds up to B tokens and refills at R per second. Each request takes a token or is rejected. Allows bursts up to B and an average of R. Needs only two numbers per key (tokens, last refill time). The usual choice, and the one Stripe describes.</li>
+<li><strong>Leaky bucket.</strong> Requests enter a queue that drains at a fixed rate. Smooths output completely; bursts wait or are dropped.</li>
+<li><strong>Fixed window counter.</strong> Count requests per key per minute. Cheap, but a burst at the boundary can let through twice the limit in a short span.</li>
+<li><strong>Sliding window log.</strong> Store a timestamp per request and count those in the last window. Exact, but memory grows with traffic.</li>
+<li><strong>Sliding window counter.</strong> Weight the previous window's count by how much of it overlaps the current window, plus the current count. Nearly exact with two counters per key; Cloudflare uses this approach.</li>
+</ul>
+<h2 id="making-it-distributed">Making it distributed</h2>
+<ul>
+<li>Keep counters in a shared fast store, usually <strong>Redis</strong>, keyed by user (or API key, or IP) and endpoint.</li>
+<li>The read-modify-write must be atomic: use a Lua script or <code>INCR</code> with expiry, otherwise two servers both read "9 of 10" and both allow.</li>
+<li>Put the limiter in the API gateway or as middleware, before expensive work.</li>
+<li>Decide what happens if Redis is down. Usually <strong>fail open</strong> (allow traffic) so the limiter does not take the whole API down; Stripe's post makes the same recommendation.</li>
+<li>For very high scale, keep approximate local counters on each server and sync them periodically, accepting a little overshoot.</li>
+<li>Roll limiters out in a "log only" mode first to see who would be blocked.</li>
+</ul>
+<h2 id="in-the-interview">In the interview</h2>
+<p>Clarify: limit per user, per IP or per API key? Hard or soft limits? What should a limited client see? Then pick token bucket in Redis, show the atomic update, cover Redis failure, and mention load shedding as the second line of defence.</p><h2 id="sources">Sources and further reading</h2><ul><li><a href="https://stripe.com/blog/rate-limiters">Stripe: scaling your API with rate limiters</a></li><li><a href="https://blog.cloudflare.com/counting-things-a-lot-of-different-things/">Cloudflare: how we built rate limiting capable of scaling to millions of domains</a></li></ul><p class="note credit">Written for Loopwise in our own words. The facts, numbers and designs come from the sources above; read them for the full detail.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="reading/02-3-rate-limiters.html">Mark as read</button></div>
+<nav class="band pn"><a href="02-2-caching-load-balancing-cdn.html"><span>Previous</span>Caching, load balancing and CDNs</a><a href="03-1-storage-engines.html"><span>Next</span>Storage engines: B-trees and LSM trees</a></nav>
+<script src="../../app/platform.js"></script>
+<script src="../../common/lw.js"></script>
+<script src="../../common/ai.js"></script>
+<script src="../lib.js"></script>
+<script src="../../app/extras.js" defer></script>
+</body></html>

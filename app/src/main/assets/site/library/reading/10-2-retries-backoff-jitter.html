@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Timeouts, retries, backoff and jitter</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 10 · Money and correctness</p><h1>Timeouts, retries, backoff and jitter</h1></header>
+<main class="band doc"><p>Every call to another service can fail or hang. Three tools deal with that, and each, used carelessly, can make an outage worse.</p>
+<h2 id="timeouts">Timeouts</h2>
+<p>A call without a timeout can hold a thread, connection or memory forever, and enough stuck calls exhaust the caller's resources. Every network call needs one.</p>
+<ul>
+<li><strong>Choose from measured latency</strong>: AWS's practice is to pick an acceptable false-timeout rate (for example 0.1%) and set the timeout at that percentile of the dependency's latency (p99.9), with some padding.</li>
+<li>Too short and you time out healthy-but-slow requests, which then get retried and add load. Too long and resources pile up during a slowdown.</li>
+<li><strong>Propagate deadlines</strong>: if the user's request has 2 seconds left, downstream calls should know and give up when it expires, instead of working on a request nobody is waiting for (gRPC deadlines do this).</li>
+</ul>
+<h2 id="retries">Retries</h2>
+<p>Many failures are brief (a dropped packet, a restarting instance), so retrying helps. But retries <strong>multiply load</strong> at exactly the moment a service is struggling.</p>
+<ul>
+<li>Retry only <strong>idempotent</strong> operations, or use idempotency keys.</li>
+<li>Retry only errors that might succeed next time: timeouts, connection errors, 503, 429. Not validation errors.</li>
+<li><strong>Cap attempts</strong> (for example 3), and limit retries overall: AWS's SDKs use a local <strong>token bucket</strong> for retries, so a client retries freely while tokens last and then only at a fixed rate. A retry budget (retries may add at most, say, 10% to request volume) does the same job.</li>
+<li><strong>Retry at one layer only.</strong> If each of 5 layers retries 3 times, one failing request at the bottom becomes 3^5 = 243 attempts. AWS's article uses exactly this example (243 times the load) and, for low-cost operations, recommends retrying at a single point in the stack.</li>
+</ul>
+<h2 id="exponential-backoff">Exponential backoff</h2>
+<p>Wait longer after each failure: <code>delay = min(cap, base × 2^attempt)</code>. That gives the dependency time to recover. Clients that wait the same amounts still retry <strong>in synchronised waves</strong>, though.</p>
+<h2 id="jitter">Jitter</h2>
+<p>Add randomness so retries spread out. The AWS Architecture Blog simulated several schemes:</p>
+<ul>
+<li><strong>Full jitter</strong>: <code>sleep = random(0, min(cap, base × 2^attempt))</code>. Spreads retries well; the post found it used the least total work among those compared.</li>
+<li><strong>Equal jitter</strong>: half the backoff fixed, half random.</li>
+<li><strong>Decorrelated jitter</strong>: <code>sleep = min(cap, random(base, previous_sleep × 3))</code>.</li>
+</ul>
+<p>Any jitter beats none. Also add jitter to <strong>scheduled work</strong> (cron jobs, cache expiries, client polling) so it does not all fire at the top of the minute.</p>
+<h2 id="circuit-breakers-and-load-shedding">Circuit breakers and load shedding</h2>
+<ul>
+<li>A <strong>circuit breaker</strong> stops calling a dependency that is failing (open state), fails fast, and periodically lets a test request through (half-open) to see if it has recovered.</li>
+<li>On the server side, <strong>load shedding</strong> rejects excess requests early and cheaply, instead of queuing them until they all time out. The SRE book's cascading-failures chapter explains how queues and retries turn an overload into a collapse.</li>
+</ul>
+<h2 id="in-the-interview">In the interview</h2>
+<p>When a design calls another service, say: timeout from measured p99.9; retries only for idempotent calls, capped, with exponential backoff and full jitter, at one layer; a retry budget or circuit breaker so retries can't overwhelm a struggling dependency; and load shedding on the server.</p><h2 id="sources">Sources and further reading</h2><ul><li><a href="https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/">AWS Builders&#x27; Library: timeouts, retries and backoff with jitter</a></li><li><a href="https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/">AWS Architecture Blog: exponential backoff and jitter</a></li><li><a href="../mirror/sre/addressing-cascading-failures.html">Google SRE book, chapter 22: addressing cascading failures (mirrored in this library)</a></li></ul><p class="note credit">Written for Loopwise in our own words. The facts, numbers and designs come from the sources above; read them for the full detail.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="reading/10-2-retries-backoff-jitter.html">Mark as read</button></div>
+<nav class="band pn"><a href="10-1-idempotency-keys.html"><span>Previous</span>How idempotency keys work</a><a href="10-3-api-design.html"><span>Next</span>API design conventions: resources, pagination, errors, versioning</a></nav>
+<script src="../../app/platform.js"></script>
+<script src="../../common/lw.js"></script>
+<script src="../../common/ai.js"></script>
+<script src="../lib.js"></script>
+<script src="../../app/extras.js" defer></script>
+</body></html>

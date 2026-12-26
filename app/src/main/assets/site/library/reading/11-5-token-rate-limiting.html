@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rate limiting an LLM API by tokens</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 11 · AI infrastructure</p><h1>Rate limiting an LLM API by tokens</h1></header>
+<main class="band doc"><p>An LLM API is costly per <strong>token</strong>, not per request: one request can be 20 tokens or 200,000. So "N requests per minute" protects nothing on its own. AI-lab interviews ask for a limiter that understands tokens, and the design has some twists that ordinary rate limiting does not.</p>
+<h2 id="what-to-limit">What to limit</h2>
+<p>Providers typically combine several limits per organisation, model and time window:</p>
+<ul>
+<li><strong>Requests per minute (RPM)</strong>, against floods of small calls;</li>
+<li><strong>Input tokens per minute</strong> and <strong>output tokens per minute</strong> (or combined tokens), the real cost driver;</li>
+<li><strong>Concurrent requests</strong>, since a long generation holds GPU memory for seconds or minutes;</li>
+<li>Daily or monthly <strong>spend</strong> limits for billing.</li>
+</ul>
+<h2 id="the-twist-output-tokens-are-unknown-up-front">The twist: output tokens are unknown up front</h2>
+<p>When a request arrives you know the prompt length (count it with the model's tokenizer), but not how many tokens will be generated.</p>
+<ol>
+<li><strong>Reserve</strong> on admission: input tokens plus the request's <code>max_tokens</code> (or an estimate, if <code>max_tokens</code> is unset).</li>
+<li><strong>Reconcile</strong> when the response finishes: refund the unused part, or charge the overage.</li>
+<li>For <strong>streaming</strong>, consume tokens as they are generated, and stop generation if the account runs out mid-stream.</li>
+</ol>
+<p>Reserving the worst case is safe but rejects too much; reserving an estimate admits more but can overshoot. A common middle ground is reserving <code>max_tokens</code> capped at a sensible default.</p>
+<h2 id="algorithm-and-storage">Algorithm and storage</h2>
+<ul>
+<li><strong>Token bucket per key</strong> (organisation × model × limit type) where the bucket counts LLM tokens: capacity equals the per-minute limit, refilling continuously. A request takes "cost" tokens instead of 1.</li>
+<li>Keep buckets in <strong>Redis</strong>, with the check-and-deduct done atomically in a Lua script.</li>
+<li>At high scale, keep local approximate buckets on each gateway node and sync to Redis periodically, accepting small overshoot, or shard keys across Redis nodes.</li>
+</ul>
+<h2 id="where-it-sits">Where it sits</h2>
+<ul>
+<li>In the <strong>API gateway</strong>, before the request reaches the scheduler, so rejected requests cost nothing.</li>
+<li>Return <strong>429</strong> with headers stating limits, remaining amounts and reset times, plus <code>Retry-After</code>.</li>
+<li>Behind it, a <strong>load shedder</strong> protects the GPU fleet as a whole, prioritising paid and interactive traffic over batch and free tiers.</li>
+<li>Optionally <strong>queue</strong> instead of reject for batch jobs, with a deadline.</li>
+</ul>
+<h2 id="fairness">Fairness</h2>
+<p>A per-key limit stops one customer from using everyone's capacity, but GPU capacity also changes with load. Combine per-tenant limits with <strong>weighted fair queuing</strong> in the scheduler, so tenants share capacity in proportion to their tier when the fleet is busy.</p>
+<h2 id="in-the-interview">In the interview</h2>
+<p>Count input tokens at the gateway; reserve input plus <code>max_tokens</code> from a Redis token bucket per org and model; reconcile after completion or per streamed chunk; separate RPM, TPM and concurrency limits; 429 with headers; fleet-level load shedding and fair queuing behind it; fail open with local limits if Redis is down.</p><h2 id="sources">Sources and further reading</h2><ul><li><a href="https://leetcode.com/discuss/post/8656636/rate-limiting-an-llm-api-in-a-design-rou-fczb/">LeetCode Discuss: rate limiting an LLM API in a design round, and the replies</a></li><li><a href="https://stripe.com/blog/rate-limiters">Stripe: scaling your API with rate limiters</a></li><li><a href="02-3-rate-limiters.html">Rate limiters (week 2 note in this library)</a></li></ul><p class="note credit">Written for Loopwise in our own words. The facts, numbers and designs come from the sources above; read them for the full detail.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="reading/11-5-token-rate-limiting.html">Mark as read</button></div>
+<nav class="band pn"><a href="11-4-kubernetes-7500-nodes.html"><span>Previous</span>OpenAI: scaling Kubernetes to 7,500 nodes</a><a href="12-1-slos-overload-cascades.html"><span>Next</span>SLOs, overload and cascading failures</a></nav>
+<script src="../../app/platform.js"></script>
+<script src="../../common/lw.js"></script>
+<script src="../../common/ai.js"></script>
+<script src="../lib.js"></script>
+<script src="../../app/extras.js" defer></script>
+</body></html>

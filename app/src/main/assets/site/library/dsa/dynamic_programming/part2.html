@@ -4,7 +4,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="../../lib.css"></head>
 <body>
-<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
 <header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Dynamic programming</p><h1>Dynamic Programming Mastery Guide — Part 2: Core Patterns &amp; 1D Linear DP</h1></header>
 <main class="band doc"><h2 id="introduction-why-linear-dp-is-everything">Introduction: Why Linear DP Is Everything</h2>
 <p>Almost every DP intuition you'll ever need is visible in one dimension. Grid DP is linear DP with two indices. Knapsack is linear DP with a capacity axis. String DP is linear DP over two sequences. If you internalize the <em>method</em> here — the five-step framework executed cleanly, then collapsed in space — the higher-dimensional patterns in Parts 3–5 become mechanical.</p>
@@ -275,6 +275,9 @@ bool wordBreak(string s, vector&lt;string&gt;&amp; wordDict) {
 <p>Part 3 is your first broad problem bank: foundational problems grouped by pattern — more linear DP, plus the entry into <strong>2D grid DP</strong> (unique paths, minimum path sum, triangle) where the same five steps now run over two indices and an entire previous row. We'll establish grid traversal order, boundary initialization, and the row-rolling space trick — the bridge from one dimension to two.</p></main>
 <div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/dynamic_programming/part2.html">Mark as read</button></div>
 <nav class="band pn"><a href="part1.html"><span>Previous</span>Dynamic Programming Mastery Guide — Part 1: Foundations</a><a href="part3.html"><span>Next</span>Dynamic Programming Mastery Guide — Part 3: Easy Problems</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
 <script src="../../lib.js"></script>
 <script src="../../../app/extras.js" defer></script>
 </body></html>

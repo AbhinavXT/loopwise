@@ -13,10 +13,12 @@ import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.util.Base64
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -43,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.webkit.WebViewAssetLoader
 import org.json.JSONObject
 
@@ -113,6 +116,25 @@ class MainActivity : ComponentActivity() {
         }
 
     // Automatic backup: an optional folder that keeps a copy outside the app.
+    private val calendarPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) findInterviews()
+            else js("onLoopwiseCalendar", JSONObject.quote("{\"error\":\"Loopwise needs access to your calendar to find interviews in it.\"}"))
+        }
+
+    /** Reads interviews from the calendar on a background thread; answers with window.onLoopwiseCalendar(json). */
+    private fun findInterviews() {
+        Thread {
+            val out = runCatching { JSONObject().put("events", Calendars.interviews(this)) }
+                .getOrElse { JSONObject().put("error", "Could not read your calendar.") }
+            js("onLoopwiseCalendar", JSONObject.quote(out.toString()))
+        }.start()
+    }
+
+    // Do Not Disturb during rounds: Android's settings screen grants the access; the switch
+    // turns on when the user comes back having allowed it.
+    private var pendingQuiet = false
+
     private val pickFolder =
         registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
             if (uri == null) return@registerForActivityResult
@@ -169,6 +191,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Reminders.schedule(this) // re-arm after a force stop, which clears alarms
+        if (savedInstanceState == null) QuietRounds.end(this) // a round cut short last time: give back the phone's setting
         enableEdgeToEdge()
         val webState = savedInstanceState?.getBundle(KEY_WEB_STATE)
         // A shortcut, notification or share names a page; otherwise open the home page.
@@ -219,6 +242,11 @@ class MainActivity : ComponentActivity() {
     /** The pages check for other devices' progress (sync) whenever the app comes back. */
     override fun onResume() {
         super.onResume()
+        if (pendingQuiet) {
+            pendingQuiet = false
+            if (QuietRounds.allowed(this)) QuietRounds.setWanted(this, true)
+            js("onLoopwiseQuiet")
+        }
         webView?.evaluateJavascript("window.onLoopwiseResume && window.onLoopwiseResume()", null)
     }
 
@@ -265,6 +293,14 @@ class MainActivity : ComponentActivity() {
             addJavascriptInterface(Bridge(), "LoopwiseApp")
 
             webViewClient = object : WebViewClient() {
+                // Android stopped the page's renderer, usually to free memory. This WebView
+                // can't be used again; rebuilding the activity makes a new one and restores
+                // the page history (onSaveInstanceState). Returning true keeps the app alive.
+                override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                    if (view === webView && !isFinishing) recreate()
+                    return true
+                }
+
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
                     loader.shouldInterceptRequest(request.url)
 
@@ -512,6 +548,8 @@ class MainActivity : ComponentActivity() {
             if (running) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             lastMockState = json
+            val paused = runCatching { JSONObject(json).optBoolean("paused") }.getOrDefault(false)
+            if (running && !paused) QuietRounds.begin(this@MainActivity) else QuietRounds.end(this@MainActivity)
             if (running && needsNotifyPermission()) {
                 val prefs = settings()
                 if (!prefs.getBoolean("askedMockNotify", false)) {
@@ -568,10 +606,115 @@ class MainActivity : ComponentActivity() {
             js("onLoopwiseAI", JSONObject.quote(id), ok.toString(), JSONObject.quote(text))
         }
 
+        // ---- live transcript (on-device speech recognition of the page's audio) ----
+
+        @JavascriptInterface
+        fun liveAvailable(): Boolean = LiveTranscriber.available(this@MainActivity)
+
+        /** Results arrive as window.onLoopwiseLive(id, json): {final, partial} or {error}. */
+        @JavascriptInterface
+        fun liveStart(id: String): Boolean {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !LiveTranscriber.available(this@MainActivity)) return false
+            runOnUiThread {
+                val ok = LiveTranscriber.start(this@MainActivity, id) { json -> js("onLoopwiseLive", JSONObject.quote(id), JSONObject.quote(json)) }
+                if (!ok) js("onLoopwiseLive", JSONObject.quote(id), JSONObject.quote("{\"error\":\"The live transcript could not start.\"}"))
+            }
+            return true
+        }
+
+        /** 16 kHz mono 16-bit little-endian PCM, base64. */
+        @JavascriptInterface
+        fun liveFeed(id: String, base64: String): Boolean {
+            val pcm = runCatching { Base64.decode(base64, Base64.DEFAULT) }.getOrNull() ?: return false
+            return LiveTranscriber.feed(id, pcm)
+        }
+
+        @JavascriptInterface
+        fun liveStop(id: String) = runOnUiThread { LiveTranscriber.stop(id) }
+
+        // ---- sharing, calendar ----
+
+        /** The share sheet with a PNG (a scored mock round). */
+        @JavascriptInterface
+        fun shareImage(name: String, base64: String, text: String) {
+            val bytes = runCatching { Base64.decode(base64, Base64.DEFAULT) }.getOrNull() ?: return
+            runOnUiThread {
+                runCatching {
+                    val dir = java.io.File(cacheDir, "shared").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
+                    val f = java.io.File(dir, name.replace(Regex("[^\\w .-]+"), "").take(80).ifBlank { "Loopwise.png" })
+                    f.writeBytes(bytes)
+                    val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.files", f)
+                    val send = Intent(Intent.ACTION_SEND).setType("image/png")
+                        .putExtra(Intent.EXTRA_STREAM, uri)
+                        .putExtra(Intent.EXTRA_TEXT, text)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    send.clipData = ClipData.newRawUri(null, uri)
+                    startActivity(Intent.createChooser(send, "Share your round"))
+                }.onFailure { toast("Could not share the image") }
+            }
+        }
+
+        /** {title, start (epoch ms), mins, details, allDay}: opens the calendar app's new-event screen. */
+        @JavascriptInterface
+        fun addToCalendar(json: String) = runOnUiThread {
+            try {
+                startActivity(Calendars.insertIntent(json))
+            } catch (e: ActivityNotFoundException) {
+                toast("No calendar app on this phone")
+            } catch (e: Exception) {
+                toast("Could not open the calendar")
+            }
+        }
+
+        /** Answers with window.onLoopwiseCalendar(json): {events: [{title, date, time}]} or {error}. */
+        @JavascriptInterface
+        fun findCalendarInterviews() = runOnUiThread {
+            if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED) findInterviews()
+            else calendarPermission.launch(Manifest.permission.READ_CALENDAR)
+        }
+
+        // ---- problem log: LeetCode import ----
+
+        /** Answers with window.onLoopwiseLeetCode(ok, text): text is a JSON array of {title, slug, at}, or a message. */
+        @JavascriptInterface
+        fun leetcodeRecent(username: String) = LeetCode.recent(username) { ok, text ->
+            js("onLoopwiseLeetCode", ok.toString(), JSONObject.quote(text))
+        }
+
+        // ---- mock rounds: Do Not Disturb ----
+
+        @JavascriptInterface
+        fun quietState(): String = JSONObject()
+            .put("on", QuietRounds.wanted(this@MainActivity) && QuietRounds.allowed(this@MainActivity))
+            .put("allowed", QuietRounds.allowed(this@MainActivity))
+            .toString()
+
+        @JavascriptInterface
+        fun setQuiet(on: Boolean) = runOnUiThread {
+            if (on && !QuietRounds.allowed(this@MainActivity)) {
+                pendingQuiet = true
+                toast("Allow Loopwise to change Do Not Disturb, then come back")
+                runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
+                    .onFailure { pendingQuiet = false; toast("This phone has no Do Not Disturb settings for apps") }
+                return@runOnUiThread
+            }
+            QuietRounds.setWanted(this@MainActivity, on)
+        }
+
+        // ---- flashcard widget ----
+
+        /** Grades made on the card widget since the last call: [{id, g, at}]. */
+        @JavascriptInterface
+        fun takeCardGrades(): String = CardWidget.takeGrades(this@MainActivity)
+
         // ---- updates ----
 
         @JavascriptInterface
         fun appVersion(): String = UpdateCheck.currentVersion(this@MainActivity)
+
+        /** False for Play installs, which Play updates; the page then hides "Check for updates". */
+        @JavascriptInterface
+        fun updatesFromGitHub(): Boolean = !UpdateCheck.fromPlay(this@MainActivity)
 
         @JavascriptInterface
         fun checkForUpdates() = UpdateCheck.check(this@MainActivity, manual = true) { r, failed ->
@@ -591,7 +734,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        if (isFinishing) MockTimer.stop(this)
+        if (isFinishing) { MockTimer.stop(this); QuietRounds.end(this) }
         pendingMic?.deny()
         pendingMic = null
         speech?.shutdown()

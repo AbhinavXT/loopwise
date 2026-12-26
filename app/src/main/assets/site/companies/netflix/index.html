@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preparing for Netflix: interview loop and questions</title>
+<!-- site-meta: scripts/build-site.mjs -->
+<link rel="canonical" href="https://loopwise-prep.vercel.app/companies/netflix/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Loopwise interview prep">
+<meta property="og:title" content="Preparing for Netflix: interview loop and questions"><meta property="og:description" content="How Netflix&#39;s software engineering interview loop works: coding, system design and behavioural rounds, what they value, questions reported there, and a mock round set up for Netflix.">
+<meta property="og:url" content="https://loopwise-prep.vercel.app/companies/netflix/"><meta property="og:image" content="https://loopwise-prep.vercel.app/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#111111"><link rel="icon" href="../../icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../../icons/icon-180.png"><link rel="manifest" href="../../manifest.webmanifest">
+<!-- /site-meta -->
+<meta name="description" content="How Netflix&#39;s software engineering interview loop works: coding, system design and behavioural rounds, what they value, questions reported there, and a mock round set up for Netflix.">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../common/lw.css">
+<style>.lead{font-size:18px;max-width:62ch}.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:24px}
+.box{border:2px solid var(--line);padding:16px 18px;background:var(--bg)}.box h3{margin:0 0 6px}.box p{margin:6px 0}
+ul.qs{padding-left:20px;margin:6px 0}ul.qs li{margin:4px 0}.cos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:2px;background:var(--line);border:2px solid var(--line)}
+.cos a{background:var(--bg);padding:16px;text-decoration:none;display:flex;flex-direction:column;gap:4px}.cos a b{font-size:22px;font-weight:500}.cos a span{font-size:14px;color:var(--mute)}
+.cos a:hover b,.cos a:focus-visible b{text-decoration:underline}</style>
+</head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../../library/">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<header class="band soft"><div class="wrap">
+  <p class="small mute" style="margin:0 0 8px"><a href="../">Company guides</a></p>
+  <h1>Preparing for Netflix</h1>
+  <p class="lead mute">The loop, what Netflix looks for, and the questions candidates report, from the three courses in one place.</p>
+  <div class="acts"><a class="btn pri" href="../../practice/mock/?co=Netflix&mode=loop" style="text-decoration:none">Run a full mock loop for Netflix</a>
+   <a class="btn" href="../../practice/mock/?co=Netflix&mode=design" style="text-decoration:none">Design round</a>
+   <a class="btn" href="../../practice/mock/?co=Netflix&mode=behavioural" style="text-decoration:none">Behavioural round</a>
+   <button class="btn y" type="button" id="focusBtn" data-co="Netflix">Make Netflix my focus</button></div>
+  <p class="small mute" id="focusNote" style="margin-top:8px">Your focus company tilts practice towards Netflix: behavioural questions, mock rounds and today's design question. Add your interview date on the <a href="../../">home page</a> for a countdown.</p>
+</div></header>
+<main>
+<section class="band"><div class="wrap grid2">
+  <div class="box"><h3>Coding rounds</h3><p>Varies by team: CodeSignal or CoderPad, sometimes domain-relevant challenges rather than puzzles.</p><p><b>Prepare:</b> Medium–Hard arrays, graphs, DP; culture memo for every round.</p><p class="small"><a href="../../dsa/#companies">More in the DSA course</a></p></div>
+  <div class="box"><h3>System design</h3><p>Mostly senior hiring. Interviewers reportedly build questions around their team’s actual work.</p><p><b>What they reward:</b> Resilience, operating at scale, independent judgment. The culture memo matters in every round.</p><p><b>Prepare:</b> Netflix TechBlog posts for your team’s area; chaos engineering and circuit breakers.</p><p class="small"><a href="../../system-design/#companies">More in the system design course</a></p></div>
+  <div class="box"><h3>Behavioural</h3><p>Culture fit is weighted in every round, not one session; mostly senior hires.</p><p><b>Prepare:</b> Stories of independent judgment, giving and receiving candid feedback, and making a decision with context rather than permission. Read the memo and form opinions.</p><p class="small"><a href="../../behavioural/#companies">More in the behavioural course</a> · <a href="https://jobs.netflix.com/culture">Source</a></p></div>
+  <div class="box"><h3>What Netflix values</h3><p>The Netflix culture memo: high performance, candour, freedom and responsibility, context not control, and the &quot;keeper test&quot; for talent.</p></div>
+</div></section>
+<section class="band soft"><div class="wrap grid2">
+  <div><h2>Design questions reported at Netflix</h2><ul class="qs"><li>Video streaming service</li><li>Recommendation serving<div class="small mute">Strong answers cover Candidate generation then ranking, feature store, offline training vs online serving, latency budget.</div></li><li>Metrics and alerting</li><li>Feature flags and rollout</li><li>YouTube / video upload and playback<div class="small mute">Strong answers cover Resumable upload, transcoding DAG, adaptive bitrate, CDN, metadata store.</div></li><li>Netflix streaming and CDN<div class="small mute">Strong answers cover Open Connect-style edge caches, pre-positioning content, playback session, failover.</div></li><li>Distributed message queue<div class="small mute">Strong answers cover Partitions, consumer groups, replication and ISR, delivery semantics, retention.</div></li><li>Metrics monitoring and alerting<div class="small mute">Strong answers cover Time-series storage, downsampling, pull vs push, alert dedupe, cardinality.</div></li><li>Feature flags and config rollout<div class="small mute">Strong answers cover Low-latency evaluation via SDK cache, gradual rollout, kill switch, audit.</div></li><li>Distributed job scheduler / cron<div class="small mute">Strong answers cover Leader election, at-least-once execution, idempotent jobs, time zones.</div></li><li>Centralized logging pipeline<div class="small mute">Strong answers cover Agents, buffering, indexing vs cold storage, sampling, query.</div></li><li>Ranking and recommendation ML architecture<div class="small mute">Strong answers cover Candidate retrieval, feature store, ranking model serving, feedback logging, online/offline consistency.</div></li></ul></div>
+  <div><h2>Behavioural questions at Netflix</h2><h3 style="font-size:17px;margin-top:14px">Ownership beyond your role</h3><ul class="qs"><li>Tell me about a time you noticed a problem nobody owned. What did you do?</li><li>Tell me about a time you took ownership of an incident.</li></ul><h3 style="font-size:17px;margin-top:14px">Conflict and disagreement</h3><ul class="qs"><li>Tell me about a conflict with your manager.</li></ul><h3 style="font-size:17px;margin-top:14px">Failure or mistake</h3><ul class="qs"><li>Tell me about a time you failed.</li><li>What is the biggest professional regret you have?</li><li>Tell me about a time you had to admit you were wrong.</li></ul><h3 style="font-size:17px;margin-top:14px">Ambiguity</h3><ul class="qs"><li>Describe a time you had to make a decision without enough data.</li></ul><h3 style="font-size:17px;margin-top:14px">Influence without authority</h3><ul class="qs"><li>Tell me about a time you influenced a senior person or leader.</li></ul><h3 style="font-size:17px;margin-top:14px">Customer or user focus</h3><ul class="qs"><li>When did you push back on a feature because it was wrong for users?</li></ul><h3 style="font-size:17px;margin-top:14px">Feedback given or received</h3><ul class="qs"><li>Tell me about critical feedback you received. What did you change?</li><li>Tell me about a time you gave hard feedback to a peer.</li><li>Describe a time you had to deliver bad news.</li></ul><h3 style="font-size:17px;margin-top:14px">Disagree and commit</h3><ul class="qs"><li>Tell me about a time you were right but the team went another way.</li></ul><h3 style="font-size:17px;margin-top:14px">Prioritising and trade-offs</h3><ul class="qs"><li>How do you decide what to work on when everything is urgent?</li></ul><h3 style="font-size:17px;margin-top:14px">Data-driven decision</h3><ul class="qs"><li>Describe a time the data contradicted your intuition.</li></ul><h3 style="font-size:17px;margin-top:14px">Leading a project across teams</h3><ul class="qs"><li>Tell me about a time you set the technical direction for a project.</li></ul><h3 style="font-size:17px;margin-top:14px">Values tested, ethics</h3><ul class="qs"><li>Tell me about raising a concern that was unpopular.</li></ul><h3 style="font-size:17px;margin-top:14px">Motivation, why this company</h3><ul class="qs"><li>Why this company?</li><li>Why are you leaving your current role?</li><li>Introduce yourself.</li></ul><h3 style="font-size:17px;margin-top:14px">Raising the quality bar</h3><ul class="qs"><li>Tell me about the work you&#39;re most proud of.</li></ul><h3 style="font-size:17px;margin-top:14px">Mentoring and growing others</h3><ul class="qs"><li>Tell me about a time you made someone else successful.</li></ul><h3 style="font-size:17px;margin-top:14px">Simplifying or inventing</h3><ul class="qs"><li>Tell me about a time you challenged the status quo.</li></ul>
+  <p class="small"><a href="../../behavioural/?practice">Practise them aloud with a timer</a></p></div>
+</div></section>
+</main>
+<footer class="band small mute"><div class="wrap"><a href="../../privacy/">Privacy</a> · <a href="https://github.com/AbhinavXT/loopwise/releases/latest">Get the Android app</a> · Company formats come from candidate reports, so confirm them with your recruiter.</div></footer>
+<div class="toast" id="toast" role="status"></div>
+<script src="../../app/platform.js"></script>
+<script src="../../common/lw.js"></script>
+<script>{const b=document.getElementById('focusBtn'),paint=()=>{const on=LW.focus()===b.dataset.co;b.textContent=on?'Your focus company ✓':'Make '+b.dataset.co+' my focus';b.setAttribute('aria-pressed',on)};
+b.onclick=()=>{LW.write('lw-focus-v1',LW.focus()===b.dataset.co?'':b.dataset.co);paint();LW.toast(LW.focus()?'Practice now leans towards '+LW.focus():'No focus company')};paint()}</script>
+<script src="../../app/extras.js" defer></script>
+</body>
+</html>

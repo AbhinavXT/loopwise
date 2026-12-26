@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture Overview</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / Open-licensed references / vLLM</p><h1>Architecture Overview</h1></header>
+<main class="band doc"><p>This document provides an overview of the vLLM architecture.</p>
+<div class="toc">
+<ul>
+<li><a href="#entrypoints">Entrypoints</a><ul>
+<li><a href="#llm-class">LLM Class</a></li>
+<li><a href="#online-serving">Online Serving</a></li>
+</ul>
+</li>
+<li><a href="#v1-process-architecture">V1 Process Architecture</a><ul>
+<li><a href="#api-server-process">API Server Process</a></li>
+<li><a href="#engine-core-process">Engine Core Process</a></li>
+<li><a href="#gpu-worker-processes">GPU Worker Processes</a></li>
+<li><a href="#dp-coordinator-process-conditional">DP Coordinator Process (conditional)</a></li>
+<li><a href="#process-count-summary">Process Count Summary</a></li>
+</ul>
+</li>
+<li><a href="#scheduler">Scheduler</a><ul>
+<li><a href="#scheduling-policies">Scheduling Policies</a></li>
+<li><a href="#preemption">Preemption</a></li>
+<li><a href="#async-scheduling">Async Scheduling</a></li>
+</ul>
+</li>
+<li><a href="#llm-engine">LLM Engine</a><ul>
+<li><a href="#llmengine">LLMEngine</a></li>
+<li><a href="#asyncllmengine">AsyncLLMEngine</a></li>
+</ul>
+</li>
+<li><a href="#worker">Worker</a></li>
+<li><a href="#model-runner">Model Runner</a></li>
+<li><a href="#model">Model</a></li>
+<li><a href="#class-hierarchy">Class Hierarchy</a></li>
+</ul>
+</div>
+<h2 id="entrypoints">Entrypoints</h2>
+<p>vLLM provides a number of entrypoints for interacting with the system. The
+following diagram shows the relationship between them.</p>
+<p><img loading="lazy" alt="Entrypoints Diagram" src="../../img/reading/mirrors/vllm/assets/design/arch_overview/entrypoints-excalidraw.webp"></p>
+<h3 id="llm-class">LLM Class</h3>
+<p>The LLM class provides the primary Python interface for doing offline inference,
+which is interacting with a model without using a separate model inference
+server.</p>
+<p>Here is a sample of <code>LLM</code> class usage:</p>
+<p>??? code</p>
+<pre><code>```python
+from vllm import LLM, SamplingParams
+
+# Define a list of input prompts
+prompts = [
+    "Hello, my name is",
+    "The capital of France is",
+    "The largest ocean is",
+]
+
+# Define sampling parameters
+sampling_params = SamplingParams(temperature=0.8, top_p=0.95)
+
+# Initialize the LLM engine with the OPT-125M model
+llm = LLM(model="facebook/opt-125m")
+
+# Generate outputs for the input prompts
+outputs = llm.generate(prompts, sampling_params)
+
+# Print the generated outputs
+for output in outputs:
+    prompt = output.prompt
+    generated_text = output.outputs[0].text
+    print(f"Prompt: {prompt!r}, Generated text: {generated_text!r}")
+```
+</code></pre>
+<p>More API details can be found in the Offline Inference section of the API docs.</p>
+<p>The code for the <code>LLM</code> class can be found in vllm/entrypoints/llm.py.</p>
+<h3 id="online-serving">Online Serving</h3>
+<p>The second primary interface to vLLM is via its online server.
+This server can be started using the <code>vllm serve</code> command.</p>
+<pre><code class="language-bash">vllm serve &lt;model&gt;
+</code></pre>
+<p>The code for the <code>vllm</code> CLI can be found in vllm/entrypoints/cli/main.py.</p>
+<p>More details on the API server can be found in the Online Serving document.</p>
+<h2 id="v1-process-architecture">V1 Process Architecture</h2>
+<p>vLLM V1 uses a multi-process architecture to separate concerns and maximize throughput. Understanding this architecture is important for properly sizing CPU resources in your deployment. The key processes are:</p>
+<h3 id="api-server-process">API Server Process</h3>
+<p>The API server process handles HTTP requests (e.g., the OpenAI-compatible API), performs input processing (tokenization, multi-modal data loading), and streams results back to clients. It communicates with the engine core process(es) via ZMQ sockets.</p>
+<p>By default, there is <strong>1 API server process</strong>, but when data parallelism is used, the API server count automatically scales to match the data parallel size. This can also be manually configured with the <code>--api-server-count</code> flag. Each API server connects to <strong>all</strong> engine cores via ZMQ in a many-to-many topology, enabling any API server to route requests to any engine core. Each API server process uses multiple CPU threads for media loading (controlled by <code>VLLM_MEDIA_LOADING_THREAD_COUNT</code>, default 8).</p>
+<p>The code can be found in vllm/entrypoints/launchers/api_server and vllm/v1/utils.py.</p>
+<h3 id="engine-core-process">Engine Core Process</h3>
+<p>The engine core process runs the scheduler, manages KV cache, and coordinates model execution across GPU workers. It runs a busy loop that continuously schedules requests and dispatches work to the GPU workers.</p>
+<p>There is <strong>1 engine core process per data parallel rank</strong>. For example, with <code>--data-parallel-size 4</code>, there are 4 engine core processes.</p>
+<p>The code can be found in vllm/v1/engine/core.py and vllm/v1/engine/utils.py.</p>
+<h3 id="gpu-worker-processes">GPU Worker Processes</h3>
+<p>Each GPU is managed by a dedicated worker process. The worker process loads model weights, executes forward passes, and manages GPU memory. Workers communicate with the engine core process that owns them.</p>
+<p>There is <strong>1 worker process per GPU</strong>. Each engine core manages <code>PP × PCP × TP</code> GPU workers, where PP, PCP, and TP denote the pipeline parallel, prefill context parallel, and tensor parallel sizes.</p>
+<p>The code can be found in vllm/v1/executor/multiproc_executor.py and vllm/v1/worker/gpu_worker.py.</p>
+<h3 id="dp-coordinator-process-conditional">DP Coordinator Process (conditional)</h3>
+<p>When using data parallelism (<code>--data-parallel-size &gt; 1</code>), an additional coordinator process manages load balancing across DP ranks and coordinates synchronized forward passes for MoE models.</p>
+<p>There is <strong>1 DP coordinator process</strong> (only when data parallelism is enabled).</p>
+<p>The code can be found in vllm/v1/engine/coordinator.py.</p>
+<h3 id="process-count-summary">Process Count Summary</h3>
+<p>The table shows the process counts for a deployment with <code>N</code> GPUs, <code>DP</code> data parallel replicas, and <code>A</code> API servers.</p>
+<table>
+<thead>
+<tr>
+<th>Process Type</th>
+<th>Count</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>API Server</td>
+<td><code>A</code> (default <code>DP</code>)</td>
+<td>Handles HTTP requests and input processing</td>
+</tr>
+<tr>
+<td>Engine Core</td>
+<td><code>DP</code> (default 1)</td>
+<td>Scheduler and KV cache management</td>
+</tr>
+<tr>
+<td>GPU Worker</td>
+<td><code>N</code> (= <code>DP × PP × PCP × TP</code>)</td>
+<td>One per GPU, executes model forward passes</td>
+</tr>
+<tr>
+<td>DP Coordinator</td>
+<td>1 if <code>DP &gt; 1</code>, else 0</td>
+<td>Load balancing across DP ranks</td>
+</tr>
+<tr>
+<td><strong>Total</strong></td>
+<td><strong><code>A + DP + N</code> (+ 1 if DP &gt; 1)</strong></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>For example, a typical single-node deployment with 4 GPUs (<code>vllm serve -tp=4</code>) has:</p>
+<ul>
+<li>1 API server + 1 engine core + 4 GPU workers = <strong>6 processes</strong></li>
+</ul>
+<p><img loading="lazy" alt="V1 Process Architecture - TP=4" src="../../img/reading/mirrors/vllm/assets/design/arch_overview/v1-process-architecture-tp4.webp"></p>
+<p>A data parallel deployment with 8 GPUs (<code>vllm serve -tp=2 -dp=4</code>) has:</p>
+<ul>
+<li>4 API servers + 4 engine cores + 8 GPU workers + 1 DP coordinator = <strong>17 processes</strong></li>
+</ul>
+<p><img loading="lazy" alt="V1 Process Architecture - TP=2, DP=4" src="../../img/reading/mirrors/vllm/assets/design/arch_overview/v1-process-architecture-tp2-dp4.webp"></p>
+<p>For CPU resource sizing recommendations, see
+CPU Resources for GPU Deployments.</p>
+<h2 id="scheduler">Scheduler</h2>
+<p>The scheduler runs inside the <strong>Engine Core Process</strong> and decides which
+requests execute each step. The code can be found in
+vllm/v1/core/sched/scheduler.py.</p>
+<p>The scheduler is <strong>token-budget-based</strong>: each step, it fills a budget of
+<code>max_num_batched_tokens</code> across both running and waiting requests. There are no
+separate prefill and decode phases. Each request tracks how many of its tokens
+have been computed, and the scheduler assigns it tokens to close the gap. This
+single loop handles chunked prefill, prefix caching and speculative decoding.</p>
+<h3 id="scheduling-policies">Scheduling Policies</h3>
+<p>Two policies are supported via <code>--scheduling-policy</code>:</p>
+<ul>
+<li><strong>FCFS</strong> (default): requests are scheduled first-come, first-served. When
+    the KV cache is exhausted, the last-admitted running request is preempted.</li>
+<li><strong>Priority</strong>: requests carry an integer <code>priority</code> field. When the KV cache
+    is exhausted, the running request with the lowest priority (highest
+    <code>priority</code> value, then latest arrival time) is preempted.</li>
+</ul>
+<h3 id="preemption">Preemption</h3>
+<p>When a request cannot be allocated new KV cache blocks, the scheduler
+<strong>preempts</strong> running requests, chosen by the scheduling policy, until enough
+blocks are free:</p>
+<ol>
+<li>The preempted request's KV cache blocks are freed.</li>
+<li>Its progress is reset and it returns to the waiting queue. Under FCFS it
+    goes to the front of the queue; under Priority it is reinserted by
+    <code>(priority, arrival_time)</code>.</li>
+<li>When re-admitted, it is recomputed rather than swapped back from CPU
+    memory. Prefix caching or a KV connector can restore part of its progress
+    immediately.</li>
+</ol>
+<p>For how to reduce preemption, see
+Preemption.</p>
+<h3 id="async-scheduling">Async Scheduling</h3>
+<p>With async scheduling,
+vllm/v1/core/sched/async_scheduler.py
+overlaps CPU scheduling with GPU execution: while the GPU executes step <em>N</em>,
+the CPU schedules step <em>N+1</em>, using placeholders for the tokens that step <em>N</em>
+will produce.</p>
+<p>If a request is preempted while it still has output in flight, that output is
+normally still delivered when it arrives. It is dropped instead when delivering
+it would be invalid, for example when <code>reset_prefix_cache</code> preempts and resumes
+requests within the same step.</p>
+<h2 id="llm-engine">LLM Engine</h2>
+<p>The <code>LLMEngine</code> and <code>AsyncLLMEngine</code> classes are central to the functioning of
+the vLLM system, handling model inference and asynchronous request processing.</p>
+<p><img loading="lazy" alt="LLMEngine Diagram" src="../../img/reading/mirrors/vllm/assets/design/arch_overview/llm-engine-excalidraw.webp"></p>
+<h3 id="llmengine">LLMEngine</h3>
+<p>The <code>LLMEngine</code> class is the core component of the vLLM engine. It is
+responsible for receiving requests from clients and generating outputs from the
+model. The <code>LLMEngine</code> includes input processing, model execution (possibly
+distributed across multiple hosts and/or GPUs), scheduling, and output
+processing.</p>
+<ul>
+<li><strong>Input Processing</strong>: Handles tokenization of input text using the specified
+  tokenizer.</li>
+<li><strong>Scheduling</strong>: Chooses which requests are processed in each step.</li>
+<li><strong>Model Execution</strong>: Manages the execution of the language model, including
+  distributed execution across multiple GPUs.</li>
+<li><strong>Output Processing</strong>: Processes the outputs generated by the model, decoding the
+  token IDs from a language model into human-readable text.</li>
+</ul>
+<p>The code for <code>LLMEngine</code> can be found in vllm/engine/llm_engine.py.</p>
+<h3 id="asyncllmengine">AsyncLLMEngine</h3>
+<p>The <code>AsyncLLMEngine</code> class is an asynchronous wrapper for the <code>LLMEngine</code> class.
+It uses <code>asyncio</code> to create a background loop that continuously processes
+incoming requests. The <code>AsyncLLMEngine</code> is designed for online serving, where it
+can handle multiple concurrent requests and stream outputs to clients.</p>
+<p>The OpenAI-compatible API server uses the <code>AsyncLLMEngine</code>. There is also a demo
+API server that serves as a simpler example in examples/applications/api_server/server.py.</p>
+<p>The code for <code>AsyncLLMEngine</code> can be found in vllm/engine/async_llm_engine.py.</p>
+<h2 id="worker">Worker</h2>
+<p>A worker is a process that runs the model inference. vLLM follows the common
+practice of using one process to control one accelerator device, such as GPUs.
+For example, if we use tensor parallelism of size 2 and pipeline parallelism of
+size 2, we will have 4 workers in total. Workers are identified by their
+<code>rank</code> and <code>local_rank</code>. <code>rank</code> is used for global orchestration, while
+<code>local_rank</code> is mainly used for assigning the accelerator device and accessing
+local resources such as the file system and shared memory.</p>
+<h2 id="model-runner">Model Runner</h2>
+<p>Every worker has one model runner object, responsible for loading and running
+the model. Much of the model execution logic resides here, such as preparing
+input tensors and capturing cudagraphs.</p>
+<h2 id="model">Model</h2>
+<p>Every model runner object has one model object, which is the actual
+<code>torch.nn.Module</code> instance. See huggingface_integration for how various
+configurations affect the class we ultimately get.</p>
+<h2 id="class-hierarchy">Class Hierarchy</h2>
+<p>The following figure shows the class hierarchy of vLLM:</p>
+<p><img loading="lazy" alt="Class Hierarchy" src="../../img/reading/mirrors/vllm/assets/design/hierarchy.webp"></p>
+<p>There are several important design choices behind this class hierarchy:</p>
+<p>1. <strong>Extensibility</strong>: All classes in the hierarchy accept a configuration object
+containing all the necessary information. The <a href="https://github.com/vllm-project/vllm/blob/d1c6799b8870e513bf4f2305cbf6cda9fc3d773b/vllm/config.py#L2036">VllmConfig</a>
+class is the main configuration object that is passed around. The class
+hierarchy is quite deep, and every class needs to read the configuration it is
+interested in. By encapsulating all configurations in one object, we can easily
+pass the configuration object around and access the configuration we need.
+Suppose we want to add a new feature (this is often the case given how fast the
+field of LLM inference is evolving) that only touches the model runner. We will
+have to add a new configuration option in the <code>VllmConfig</code> class. Since we pass
+the whole config object around, we only need to add the configuration option to
+the <code>VllmConfig</code> class, and the model runner can access it directly. We don't
+need to change the constructor of the engine, worker, or model class to pass the
+new configuration option.</p>
+<p>2. <strong>Uniformity</strong>: The model runner needs a unified interface to create and
+initialize the model. vLLM supports more than 50 types of popular open-source
+models. Each model has its own initialization logic. If the constructor
+signature varies with models, the model runner does not know how to call the
+constructor accordingly, without complicated and error-prone inspection logic.
+By making the constructor of the model class uniform, the model runner can
+easily create and initialize the model without knowing the specific model type.
+This is also useful for composing models. Vision-language models often consist
+of a vision model and a language model. By making the constructor uniform, we
+can easily create a vision model and a language model and compose them into a
+vision-language model.</p>
+<blockquote>
+<p><strong>Note</strong></p>
+<p>To support this change, all vLLM models' signatures have been updated to:</p>
+<pre><code class="language-python">def __init__(self, *, vllm_config: VllmConfig, prefix: str = &quot;&quot;):
+</code></pre>
+<p>To avoid accidentally passing incorrect arguments, the constructor is now keyword-only. This ensures that the constructor will raise an error if old configurations are passed. vLLM developers have already made this change for all models within vLLM. For out-of-tree registered models, developers need to update their models, for example by adding shim code to adapt the old constructor signature to the new one:</p>
+<p>??? code</p>
+<pre><code>```python
+class MyOldModel(nn.Module):
+    def __init__(
+        self,
+        config,
+        cache_config: Optional[CacheConfig] = None,
+        quant_config: Optional[QuantizationConfig] = None,
+        lora_config: Optional[LoRAConfig] = None,
+        prefix: str = "",
+    ) -&gt; None:
+        ...
+
+from vllm.config import VllmConfig
+class MyNewModel(MyOldModel):
+    def __init__(self, *, vllm_config: VllmConfig, prefix: str = ""):
+        config = vllm_config.model_config.hf_config
+        cache_config = vllm_config.cache_config
+        quant_config = vllm_config.quant_config
+        lora_config = vllm_config.lora_config
+        super().__init__(config, cache_config, quant_config, lora_config, prefix)
+
+from packaging import version
+if version.parse(__version__) &gt;= version.parse("0.6.4"):
+    MyModel = MyNewModel
+else:
+    MyModel = MyOldModel
+```
+</code></pre>
+<p>This way, the model can work with both old and new versions of vLLM.</p>
+</blockquote>
+<p>3. <strong>Sharding and Quantization at Initialization</strong>: Certain features require
+changing the model weights. For example, tensor parallelism needs to shard the
+model weights, and quantization needs to quantize the model weights. There are
+two possible ways to implement this feature. One way is to change the model
+weights after the model is initialized. The other way is to change the model
+weights during the model initialization. vLLM chooses the latter. The first
+approach is not scalable to large models. Suppose we want to run a 405B model
+(with roughly 810GB weights) with 16 H100 80GB GPUs. Ideally, every GPU should
+only load 50GB weights. If we change the model weights after the model is
+initialized, we need to load the full 810GB weights to every GPU and then shard
+the weights, leading to a huge memory overhead. Instead, if we shard the weights
+during the model initialization, every layer will only create a shard of the
+weights it needs, leading to a much smaller memory overhead. The same idea
+applies to quantization. Note that we also add an additional argument <code>prefix</code>
+to the model's constructor so that the model can initialize itself differently
+based on the prefix. This is useful for non-uniform quantization, where
+different parts of the model are quantized differently. The <code>prefix</code> is
+usually an empty string for the top-level model and a string like <code>"vision"</code>
+or <code>"language"</code> for the sub-models. In general, it matches the name of the
+module's state dict in the checkpoint file.</p>
+<p>One disadvantage of this design is that it is hard to write unit tests for
+individual components in vLLM because every component needs to be initialized by
+a complete config object. We solve this problem by providing a default
+initialization function that creates a default config object with all fields set
+to <code>None</code>. If the component we want to test only cares about a few fields in
+the config object, we can create a default config object and set the fields we
+care about. This way, we can test the component in isolation. Note that many
+tests in vLLM are end-to-end tests that test the whole system, so this is not a
+big problem.</p>
+<p>In summary, the complete config object <code>VllmConfig</code> can be treated as an
+engine-level global state that is shared among all vLLM classes.</p><p class="note credit">From the <a href="https://github.com/vllm-project/vllm/tree/main/docs/design">vLLM design documentation</a>, copyright the vLLM contributors, licensed under the <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a>. Changed: converted to this page, notes restyled, images resized.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="mirror/vllm/architecture.html">Mark as read</button></div>
+<nav class="band pn"><a href="prefix-caching.html"><span>Previous</span>Automatic Prefix Caching</a><a href="../triton/batchers.html"><span>Next</span>Batchers</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

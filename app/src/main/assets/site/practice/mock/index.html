@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Practice: mock interview</title>
+<!-- site-meta: scripts/build-site.mjs -->
+<link rel="canonical" href="https://loopwise-prep.vercel.app/practice/mock/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Loopwise interview prep">
+<meta property="og:title" content="Practice: mock interview"><meta property="og:description" content="Free interview prep for software engineers: system design, DSA and behavioural courses, flashcards, mock interviews with an AI interviewer, and a problem log, on one 16-week plan.">
+<meta property="og:url" content="https://loopwise-prep.vercel.app/practice/mock/"><meta property="og:image" content="https://loopwise-prep.vercel.app/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#111111"><link rel="icon" href="../../icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../../icons/icon-180.png"><link rel="manifest" href="../../manifest.webmanifest">
+<!-- /site-meta -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="../../common/lw.css">
@@ -56,13 +64,13 @@
 </style>
 </head>
 <body>
-<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../../library/">Library</a><a href="../" aria-current="page">Practice</a></div>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../../library/">Library</a><a href="../" aria-current="page">Practice</a><a href="../../search/">Search</a></div>
 
 <header class="band">
  <div class="wrap">
   <h1>Mock interview</h1>
   <p class="mute">Run a timed round with the same phases a real interviewer expects. Talk out loud, use paper or a whiteboard, and record yourself. The interviewer interrupts with follow-ups, hints cost points, and the history shows what you keep missing and where your time goes.</p>
-  <nav class="subnav" aria-label="Practice tools"><a href="../">Flashcards</a><a href="./" aria-current="page">Mock interview</a><a href="../log/">Problem log</a></nav>
+  <nav class="subnav" aria-label="Practice tools"><a href="../">Flashcards</a><a href="./" aria-current="page">Mock interview</a><a href="../log/">Problem log</a><a href="../stats/">Stats</a></nav>
  </div>
 </header>
 
@@ -135,10 +143,19 @@
 <script src="../../data/bank.js"></script>
 <script src="../../data/mock.js"></script>
 <script src="../../data/mock-tests.js"></script>
+<script src="../../data/mock-extra.js"></script>
+<script src="../../app/platform.js"></script>
 <script src="../../common/lw.js"></script>
+<script src="../../common/ai.js"></script>
+<script src="../../common/practice-tools.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id),{esc}=LW,B=LW_BANK,M=window.LW_MOCK,TESTS=window.LW_MOCK_TESTS||{},KEY='lw-mock-v1';
+// The question pool: the course's drills, the extra problems, then any Claude wrote for you
+// (common/mock-tools.js), with their tests at the same positions.
+const GEN=LW.read('lw-gen-v1',{drills:[],design:[]}),DRILLS=[...B.dsa.drills,...(window.LW_EXTRA_DRILLS||[]),...(GEN.drills||[])];
+DRILLS.forEach((d,i)=>{if(d.test&&!TESTS[i])TESTS[i]=d.test});
+B.design.questions.push(...(GEN.design||[]).filter(q=>!B.design.questions.some(x=>x.name===q.name)));
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const patName=Object.fromEntries(B.dsa.patterns.map(p=>[p.id,p.name])),patWhen=Object.fromEntries(B.dsa.patterns.map(p=>[p.id,p.when]));
@@ -223,9 +240,10 @@ function patternWeakness(){
  return id=>{const s=by[id];return s?1-s.ok/s.n:.6};   // untried patterns rank above ones you're good at
 }
 function chooseCoding(weak){
- const recent=recentKeys(),idx=[...B.dsa.drills.keys()].filter(i=>!recent.has('c'+i)),pool=idx.length?idx:[...B.dsa.drills.keys()];
+ const recent=recentKeys(),idx=[...DRILLS.keys()].filter(i=>!recent.has('c'+i)),pool=idx.length?idx:[...DRILLS.keys()];
  if(!weak)return pick(pool);
- const w=patternWeakness();return pool.map(i=>[i,w(B.dsa.drills[i].pattern)+Math.random()*.25]).sort((a,b)=>b[1]-a[1])[0][0];
+ const done=new Set(hist().flatMap(h=>h.keys||[])),mine=pool.filter(i=>DRILLS[i].gen&&!done.has('c'+i));if(mine.length)return mine[0];   // Claude's problems for you, first
+ const w=patternWeakness();return pool.map(i=>[i,w(DRILLS[i].pattern)+Math.random()*.25]).sort((a,b)=>b[1]-a[1])[0][0];
 }
 function freshFirst(list,key,weak){   // never done, then least recently done
  if(!weak)return pick(list);const ever=everKeys();
@@ -299,7 +317,7 @@ function tick(){if(!run)return;const t=now();
 }
 function paintPrompt(){
  const p=run.phases[run.i],it=run.items,sec=sectionOf(p);let meta='',q='',more='';
- if(sec==='coding'){const d=B.dsa.drills[it.coding],t=TESTS[it.coding];meta='Coding problem';q=esc(d.prompt);
+ if(sec==='coding'){const d=DRILLS[it.coding],t=TESTS[it.coding];meta='Coding problem';q=esc(d.prompt);
   if(t)more=`<div class="spec">To run the tests, write JavaScript: <code>${esc(t.sig)}</code>. ${esc(t.spec)}</div>`}
  else if(sec==='design'){meta=`Design question · ${esc(it.design.level)} · asked at ${esc(it.design.companies.join(', '))}`;q='Design: '+esc(it.design.name)}
  else if(sec==='beh'){const list=it.beh;
@@ -323,7 +341,7 @@ $('next').onclick=()=>{if(!run||run.i>=run.phases.length-1)return;goPhase(run.i+
 // ---- follow-ups ----
 function followupPool(){
  const p=run.phases[run.i],sec=sectionOf(p),it=run.items,F=M.followups;
- if(sec==='coding'){const pat=B.dsa.drills[it.coding].pattern,own=F.byPattern[pat]||[];return[...own,...own,...F.coding]}
+ if(sec==='coding'){const pat=DRILLS[it.coding].pattern,own=F.byPattern[pat]||[];return[...own,...own,...F.coding]}
  if(sec==='design'){const t=F.designByTopic.filter(([re])=>new RegExp(re,'i').test(it.design.name+' '+it.design.focus)).flatMap(x=>x[1]);return[...t,...t,...F.design]}
  if(sec==='beh')return F.behavioural;
  if(sec==='estimation')return F.estimation;
@@ -353,7 +371,7 @@ $('fuBtn').onclick=()=>askFollowup(false);
 // ---- hints: each one costs a point ----
 function hintLadder(){
  const p=run.phases[run.i],sec=sectionOf(p),it=run.items;
- if(sec==='coding'){const d=B.dsa.drills[it.coding];return['Look at the clues in the wording. This kind of problem: '+patWhen[d.pattern],'Try '+patName[d.pattern]+'.',d.why]}
+ if(sec==='coding'){const d=DRILLS[it.coding];return['Look at the clues in the wording. This kind of problem: '+patWhen[d.pattern],'Try '+patName[d.pattern]+'.',d.why]}
  if(sec==='design')return['Start from the requirement that is hardest at scale, and design around it.','Strong answers cover: '+it.design.focus+'.'];
  if(sec==='beh')return['One line of stakes, then what you did (say "I"), a number, the lesson. Pick a story from your bank that has a number in it.'];
  if(sec==='estimation'){const k=it.est[Math.min(run.i,it.est.length-1)];return['Write the daily count, divide by 10⁵ seconds a day, multiply by 2 to 3 for peak.','Reference answer: '+B.design.estimation[k][1].replace(/<[^>]+>/g,'')]}
@@ -376,7 +394,7 @@ $('hintBtn').onclick=giveHint;
 // ---- interviewer view ----
 function answerKey(){
  const it=run.items,out=[];
- if(it.coding!=null){const d=B.dsa.drills[it.coding];out.push(`<b>Coding:</b> the pattern is <b>${esc(patName[d.pattern]||d.pattern)}</b>. ${esc(d.why)}${d.trap?` <span class="trap">Trap: ${esc(d.trap)}</span>`:''}`)}
+ if(it.coding!=null){const d=DRILLS[it.coding];out.push(`<b>Coding:</b> the pattern is <b>${esc(patName[d.pattern]||d.pattern)}</b>. ${esc(d.why)}${d.trap?` <span class="trap">Trap: ${esc(d.trap)}</span>`:''}`)}
  if(it.design)out.push(`<b>${esc(it.design.name)}:</b> strong answers cover ${esc(it.design.focus)}.`);
  (it.est||[]).forEach((k,n)=>out.push(`<b>Estimation ${n+1}:</b> ${B.design.estimation[k][1]}`));
  (it.dd||[]).forEach((k,n)=>out.push(`<b>Deep dive ${n+1}:</b> ${esc(B.design.deepDives[k][1])}`));
@@ -461,13 +479,13 @@ function phaseTimes(){return run.phases.map((p,i)=>{const a=run.marks[i],b=run.m
 function paceTable(ph){const done=ph.filter(p=>p.act!=null);if(!done.length)return'';
  return `<h3 style="margin-top:18px">Pacing</h3><table class="pace"><thead><tr><th>Phase</th><th>Planned</th><th>Took</th></tr></thead><tbody>${ph.map(p=>`<tr><td>${esc(p.n)}</td><td class="n">${p.plan} min</td><td class="n${p.act!=null&&p.act>p.plan*1.25?' over':''}">${p.act==null?'–':p.act+' min'}</td></tr>`).join('')}</tbody></table>`}
 $('saveR').onclick=()=>{const MO=MODES[run.mode],ticks=[...$('rub').querySelectorAll('input:checked')].map(x=>+x.dataset.r),raw=ticks.length,score=Math.max(0,raw-run.hints.length);
- const it=run.items,q=[it.coding!=null&&('Coding: '+B.dsa.drills[it.coding].prompt.slice(0,70)+'…'),it.design&&('Design: '+it.design.name),it.beh&&(it.beh.length===1?'Behavioural: '+it.beh[0].q:`Behavioural: ${it.beh.length} questions`),
+ const it=run.items,q=[it.coding!=null&&('Coding: '+DRILLS[it.coding].prompt.slice(0,70)+'…'),it.design&&('Design: '+it.design.name),it.beh&&(it.beh.length===1?'Behavioural: '+it.beh[0].q:`Behavioural: ${it.beh.length} questions`),
   it.est&&`Estimation: ${it.est.length} questions`,it.dd&&'Deep dive: '+B.design.deepDives[it.dd[0]][0].slice(0,60)+'…',it.debug!=null&&'Debugging: '+M.debug[it.debug].title,it.ood!=null&&'Low-level design: '+M.ood[it.ood].name,it.prac!=null&&'Practical: '+B.dsa.exercises[it.prac].name].filter(Boolean).join(' · ');
  const low=score/MO.rubric.length<.6;
  const h=hist();
  if(run.againOf){const old=h.find(x=>x.id===run.againOf);if(old)old.again=null}
  const entry={id:Date.now(),date:LW.iso(),mode:run.mode,company:run.co,q,score,of:MO.rubric.length,raw,hints:run.hints.length,ticks,mins:Math.round(run.elapsed/60),notes:$('notes').value.trim(),
-  phases:phaseTimes(),keys:itemKeys(it),items:saveItems(it),pattern:it.coding!=null?B.dsa.drills[it.coding].pattern:undefined,again:low?LW.iso(LW.addDays(new Date(),3)):null,
+  phases:phaseTimes(),keys:itemKeys(it),items:saveItems(it),pattern:it.coding!=null?DRILLS[it.coding].pattern:undefined,again:low?LW.iso(LW.addDays(new Date(),3)):null,
   followups:run.fus.length,tests:run.tests||undefined,interviewer:run.iv||undefined};
  h.unshift(entry);LW.write(KEY,h);LW.markActive();emit('saved',{entry});
  run=null;$('scoreSec').hidden=true;$('setup').hidden=false;drawHist();drawAgain();toast(low?'Saved. This one comes back in 3 days.':'Saved to history');$('setup').scrollIntoView({behavior:'smooth'})};
@@ -505,6 +523,7 @@ window.LWMock={
 setMode(mode);drawHist();
 }
 </script>
+<script src="../../common/mock-tools.js"></script>
 <script src="../../app/extras.js" defer></script>
 </body>
 </html>

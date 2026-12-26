@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Continuous batching: Orca and why static batching wastes GPUs</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 11 · AI infrastructure</p><h1>Continuous batching: Orca and why static batching wastes GPUs</h1></header>
+<main class="band doc"><p>GPUs are efficient only when they process many inputs at once, so servers <strong>batch</strong> requests. For text generation, how you batch matters a lot, because requests produce outputs of very different lengths.</p>
+<h2 id="static-request-level-batching">Static (request-level) batching</h2>
+<p>Collect N requests, run them together until <strong>all</strong> have finished, then take the next batch.</p>
+<ul>
+<li>A request that finishes after 10 tokens waits, its slot idle, while another in the batch generates 500.</li>
+<li>New requests wait for the whole batch to finish, adding queueing delay.</li>
+<li>Requests are padded to the same length, wasting compute.</li>
+</ul>
+<p>This is fine for fixed-size work like image classification, which is what classic <strong>dynamic batching</strong> in servers such as Triton was built for: wait a few milliseconds to gather a batch, then run it once.</p>
+<h2 id="continuous-iteration-level-batching">Continuous (iteration-level) batching</h2>
+<p>The Orca paper (OSDI 2022) proposed <strong>iteration-level scheduling</strong>: the scheduler decides the batch <strong>at every decoding step</strong>.</p>
+<ul>
+<li>When a sequence finishes, it leaves the batch immediately and its result returns to the client.</li>
+<li>A waiting request joins the batch at the next step.</li>
+<li>So the GPU always runs close to a full batch, and short requests do not wait for long ones.</li>
+</ul>
+<p>The obstacle is that requests in a batch are at different positions and lengths. Orca's second idea, <strong>selective batching</strong>, batches the operations where shapes don't matter (the big matrix multiplications, which dominate compute) across all requests, and runs attention separately per request.</p>
+<h2 id="prefill-and-decode">Prefill and decode</h2>
+<p>Each request has two phases:</p>
+<ul>
+<li><strong>Prefill</strong>: process the whole prompt in one pass. Compute-heavy, parallel; determines <strong>time to first token (TTFT)</strong>.</li>
+<li><strong>Decode</strong>: generate one token per step. Memory-bandwidth-heavy; determines <strong>time per output token (TPOT)</strong> or inter-token latency.</li>
+</ul>
+<p>A large prefill joining a batch delays every decoding sequence for that step. Remedies include <strong>chunked prefill</strong> (split long prompts across several steps) and <strong>disaggregated serving</strong> (separate GPU pools for prefill and decode, sending the KV cache between them, as in NVIDIA Dynamo and similar systems).</p>
+<h2 id="what-it-buys">What it buys</h2>
+<p>Anyscale's 2023 benchmark of serving systems reported up to <strong>23 times</strong> higher throughput for continuous batching with vLLM's memory management, compared with naive static batching, while also lowering median latency. Exact numbers depend on model, hardware and output length variance; the bigger the variance in output lengths, the bigger the gain.</p>
+<h2 id="the-trade-off">The trade-off</h2>
+<p>Larger batches raise throughput (tokens per second per GPU) but slow each step, increasing per-token latency. Serving systems cap the batch by <strong>tokens per step</strong> and by KV cache memory, and tune for a latency target.</p>
+<h2 id="in-the-interview">In the interview</h2>
+<p>For "design an inference batching system": queue requests; a scheduler that adds and removes sequences every step (continuous batching); admission limited by KV cache memory (paged); separate prefill and decode handling; streaming tokens back to clients; metrics on TTFT, TPOT, queue time and GPU utilisation; and per-tenant fairness, since one user's long prompts can starve others.</p><h2 id="sources">Sources and further reading</h2><ul><li><a href="https://www.usenix.org/conference/osdi22/presentation/yu">Yu et al.: Orca, a distributed serving system for transformer-based generative models (OSDI 2022)</a></li><li><a href="https://www.anyscale.com/blog/continuous-batching-llm-inference">Anyscale: how continuous batching enables 23x throughput in LLM inference while reducing p50 latency</a></li><li><a href="../mirror/triton/batchers.html">NVIDIA Triton Inference Server: batchers (mirrored in this library)</a></li></ul><p class="note credit">Written for Loopwise in our own words. The facts, numbers and designs come from the sources above; read them for the full detail.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="reading/11-2-continuous-batching.html">Mark as read</button></div>
+<nav class="band pn"><a href="11-1-paged-attention.html"><span>Previous</span>PagedAttention and vLLM in 10 minutes</a><a href="11-3-model-serving.html"><span>Next</span>Model serving: what an inference server does</a></nav>
+<script src="../../app/platform.js"></script>
+<script src="../../common/lw.js"></script>
+<script src="../../common/ai.js"></script>
+<script src="../lib.js"></script>
+<script src="../../app/extras.js" defer></script>
+</body></html>

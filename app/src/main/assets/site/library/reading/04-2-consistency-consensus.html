@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Consistency models, CAP and consensus</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 4 · Consistency, consensus, transactions</p><h1>Consistency models, CAP and consensus</h1></header>
+<main class="band doc"><p>Staff-level and AI-lab interviewers listen for precise vocabulary here. "Strongly consistent" means little until you say which guarantee you mean.</p>
+<h2 id="consistency-models-strongest-first">Consistency models, strongest first</h2>
+<ul>
+<li><strong>Linearizability</strong> (atomic consistency): the system behaves as if there were one copy of the data and every operation took effect at a single instant between its start and end. Once any client sees a write, every later read sees it too. Needed for locks, leader election, unique usernames, and "don't sell the same seat twice".</li>
+<li><strong>Sequential consistency</strong>: all clients see operations in the same order, consistent with each client's own order, but that order need not match real time.</li>
+<li><strong>Causal consistency</strong>: operations that are causally related (a reply after the message it answers) are seen in that order by everyone; unrelated operations may be seen in different orders. The strongest model that remains available during network partitions.</li>
+<li><strong>Session guarantees</strong>: read your writes, monotonic reads, monotonic writes, writes follow reads. Cheap and often enough for user-facing apps.</li>
+<li><strong>Eventual consistency</strong>: if writes stop, replicas converge. Says nothing about what you read meanwhile.</li>
+</ul>
+<p>Note the clash of terms: the "C" in ACID (invariants) is unrelated to the "C" in CAP (linearizability).</p>
+<h2 id="cap-stated-correctly">CAP, stated correctly</h2>
+<p>During a <strong>network partition</strong>, a system must choose between <strong>consistency</strong> (linearizability: refuse some requests) and <strong>availability</strong> (every non-failed node answers, possibly with stale data). Partitions are not optional, so the real choice is what to do when one happens. CAP says nothing about latency or about normal operation.</p>
+<p><strong>PACELC</strong> fills the gap: if there is a Partition, choose Availability or Consistency; Else, choose Latency or Consistency. DynamoDB and Cassandra default to PA/EL; Spanner and etcd are PC/EC.</p>
+<h2 id="consensus">Consensus</h2>
+<p>Consensus is getting several nodes to agree on a value (or a sequence of values, a replicated log) even if some crash. It underlies leader election, linearizable storage, distributed locks and atomic commit. Properties: agreement, validity (only proposed values are chosen), termination (as long as a majority is alive and connected).</p>
+<ul>
+<li>It needs a <strong>majority (quorum)</strong>: with 2f + 1 nodes, it tolerates f failures. So use 3 or 5 nodes, not 4.</li>
+<li>The FLP result shows no deterministic algorithm can guarantee termination in a fully asynchronous network with even one crash; practical systems use timeouts to make progress.</li>
+<li>Algorithms: <strong>Paxos</strong> (and Multi-Paxos), <strong>Raft</strong> (designed to be understandable), <strong>Zab</strong> (ZooKeeper), Viewstamped Replication.</li>
+<li>Use it via a service: <strong>etcd</strong>, <strong>ZooKeeper</strong>, <strong>Consul</strong>, or a database built on it (Spanner, CockroachDB, FoundationDB).</li>
+</ul>
+<h2 id="distributed-transactions-two-phase-commit">Distributed transactions: two-phase commit</h2>
+<p>2PC makes one transaction atomic across several databases or shards:</p>
+<ol>
+<li><strong>Prepare</strong>: the coordinator asks every participant to promise it can commit; each writes its changes durably and votes yes or no.</li>
+<li><strong>Commit</strong>: if all vote yes, the coordinator logs the decision and tells everyone to commit; otherwise to abort.</li>
+</ol>
+<p>The weakness: if the coordinator crashes after participants vote yes, they are <strong>stuck holding locks</strong> until it recovers. Modern systems run the coordinator's state on a consensus group (Spanner) to avoid this. Alternatives in microservices: <strong>sagas</strong> (local transactions with compensating actions) and the <strong>outbox pattern</strong> with idempotent consumers.</p>
+<h2 id="fencing-and-leases">Fencing and leases</h2>
+<p>A leader holding a <strong>lease</strong> can pause (GC, network delay) and wake up believing it still leads. Protect storage with a <strong>fencing token</strong>: a number that increases with each new lease, which storage checks so that writes from the old leader are rejected.</p>
+<h2 id="in-the-interview">In the interview</h2>
+<p>Say what needs linearizability and what does not: "seat reservation goes through a single-leader, consensus-replicated store so two buyers can't both succeed; the seat map shown to browsers is cached and may be seconds stale."</p><h2 id="sources">Sources and further reading</h2><ul><li><a href="https://dataintensive.net/">Martin Kleppmann: Designing Data-Intensive Applications, chapter 9 (consistency and consensus)</a></li><li><a href="https://pdos.csail.mit.edu/6.824/">MIT 6.5840 (6.824) Distributed Systems: lectures on linearizability and fault tolerance</a></li><li><a href="https://jepsen.io/consistency">Kyle Kingsbury (Jepsen): consistency models</a></li><li><a href="https://www.cs.umd.edu/~abadi/papers/abadi-pacelc.pdf">Daniel Abadi: Consistency tradeoffs in modern distributed database system design (PACELC)</a></li></ul><p class="note credit">Written for Loopwise in our own words. The facts, numbers and designs come from the sources above; read them for the full detail.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="reading/04-2-consistency-consensus.html">Mark as read</button></div>
+<nav class="band pn"><a href="04-1-transactions-isolation.html"><span>Previous</span>Transactions and isolation levels</a><a href="04-3-raft.html"><span>Next</span>Raft in 10 minutes</a></nav>
+<script src="../../app/platform.js"></script>
+<script src="../../common/lw.js"></script>
+<script src="../../common/ai.js"></script>
+<script src="../lib.js"></script>
+<script src="../../app/extras.js" defer></script>
+</body></html>

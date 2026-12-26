@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preparing for NVIDIA: interview loop and questions</title>
+<!-- site-meta: scripts/build-site.mjs -->
+<link rel="canonical" href="https://loopwise-prep.vercel.app/companies/nvidia/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Loopwise interview prep">
+<meta property="og:title" content="Preparing for NVIDIA: interview loop and questions"><meta property="og:description" content="How NVIDIA&#39;s software engineering interview loop works: coding, system design and behavioural rounds, what they value, questions reported there, and a mock round set up for NVIDIA.">
+<meta property="og:url" content="https://loopwise-prep.vercel.app/companies/nvidia/"><meta property="og:image" content="https://loopwise-prep.vercel.app/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#111111"><link rel="icon" href="../../icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../../icons/icon-180.png"><link rel="manifest" href="../../manifest.webmanifest">
+<!-- /site-meta -->
+<meta name="description" content="How NVIDIA&#39;s software engineering interview loop works: coding, system design and behavioural rounds, what they value, questions reported there, and a mock round set up for NVIDIA.">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../common/lw.css">
+<style>.lead{font-size:18px;max-width:62ch}.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:24px}
+.box{border:2px solid var(--line);padding:16px 18px;background:var(--bg)}.box h3{margin:0 0 6px}.box p{margin:6px 0}
+ul.qs{padding-left:20px;margin:6px 0}ul.qs li{margin:4px 0}.cos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:2px;background:var(--line);border:2px solid var(--line)}
+.cos a{background:var(--bg);padding:16px;text-decoration:none;display:flex;flex-direction:column;gap:4px}.cos a b{font-size:22px;font-weight:500}.cos a span{font-size:14px;color:var(--mute)}
+.cos a:hover b,.cos a:focus-visible b{text-decoration:underline}</style>
+</head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../../library/">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<header class="band soft"><div class="wrap">
+  <p class="small mute" style="margin:0 0 8px"><a href="../">Company guides</a></p>
+  <h1>Preparing for NVIDIA</h1>
+  <p class="lead mute">The loop, what NVIDIA looks for, and the questions candidates report, from the three courses in one place.</p>
+  <div class="acts"><a class="btn pri" href="../../practice/mock/?co=NVIDIA&mode=loop" style="text-decoration:none">Run a full mock loop for NVIDIA</a>
+   <a class="btn" href="../../practice/mock/?co=NVIDIA&mode=design" style="text-decoration:none">Design round</a>
+   <a class="btn" href="../../practice/mock/?co=NVIDIA&mode=behavioural" style="text-decoration:none">Behavioural round</a>
+   <button class="btn y" type="button" id="focusBtn" data-co="NVIDIA">Make NVIDIA my focus</button></div>
+  <p class="small mute" id="focusNote" style="margin-top:8px">Your focus company tilts practice towards NVIDIA: behavioural questions, mock rounds and today's design question. Add your interview date on the <a href="../../">home page</a> for a countdown.</p>
+</div></header>
+<main>
+<section class="band"><div class="wrap grid2">
+  <div class="box"><h3>Coding rounds</h3><p>Team-specific: Python parsing screen; C/C++ without the STL (strings, a hand-built hashmap); architecture talk about the team&#39;s project.</p><p><b>Prepare:</b> Hash map without the STL; string handling in C; your NVIDIA company list.</p><p class="small"><a href="../../dsa/#companies">More in the DSA course</a></p></div>
+  <div class="box"><h3>System design</h3><p>Highly team-specific. A Feb 2026 senior loop (LeetCode): Python parsing screen, hiring manager, C/C++ coding without the STL (including a hand-built hashmap), and a “system architecture” round about the team’s own project.</p><p><b>What they reward:</b> Performance, GPU and networking awareness, C++ and systems fundamentals.</p><p><b>Prepare:</b> Triton and NVIDIA Dynamo docs, NCCL basics (all-reduce), and the team’s public talks from GTC.</p><p class="small"><a href="../../system-design/#companies">More in the system design course</a></p></div>
+  <div class="box"><h3>Behavioural</h3><p>Hiring-manager round on past projects and behaviour; highly team-specific.</p><p><b>Prepare:</b> Deep technical ownership told as a story: what you built, what went wrong, how you debugged it. Intellectual honesty about what you don&#39;t know.</p><p class="small"><a href="../../behavioural/#companies">More in the behavioural course</a> · <a href="https://www.nvidia.com/en-us/about-nvidia/careers/">Source</a></p></div>
+  <div class="box"><h3>What NVIDIA values</h3><p>NVIDIA describes its culture around innovation, intellectual honesty, speed and agility, excellence, and one team.</p></div>
+</div></section>
+<section class="band soft"><div class="wrap grid2">
+  <div><h2>Design questions reported at NVIDIA</h2><ul class="qs"><li>GPU cluster scheduler<div class="small mute">Strong answers cover Gang scheduling, topology-aware placement, preemption and quotas, failure handling.</div></li><li>Inference serving platform</li><li>Fleet telemetry ingestion</li><li>Checkpointing for distributed training</li><li>Model weight distribution to thousands of GPUs<div class="small mute">Strong answers cover Peer-to-peer or tree broadcast, chunked checksums, local caching, rollout and rollback.</div></li><li>Checkpointing for large training runs<div class="small mute">Strong answers cover Async checkpoint to object storage, sharded writes, restart time, storage cost.</div></li><li>GPU fleet telemetry ingestion<div class="small mute">Strong answers cover High-cardinality metrics, edge aggregation, anomaly detection, retention tiers.</div></li></ul></div>
+  <div><h2>Behavioural questions at NVIDIA</h2><h3 style="font-size:17px;margin-top:14px">Failure or mistake</h3><ul class="qs"><li>Describe a mistake you made that affected users or production.</li></ul><h3 style="font-size:17px;margin-top:14px">Delivering under pressure</h3><ul class="qs"><li>Tell me about the most difficult project you&#39;ve delivered.</li></ul><h3 style="font-size:17px;margin-top:14px">Raising the quality bar</h3><ul class="qs"><li>How do you make sure your code is reliable in production?</li><li>Tell me about the work you&#39;re most proud of.</li></ul><h3 style="font-size:17px;margin-top:14px">Learning something fast</h3><ul class="qs"><li>What is the last technical thing you learned on your own?</li><li>Tell me about a time you had to understand a system you didn&#39;t build.</li><li>How do you approach a problem you have never seen before?</li></ul><h3 style="font-size:17px;margin-top:14px">Data-driven decision</h3><ul class="qs"><li>Tell me about a time you dug into details to find a root cause.</li><li>What is the hardest bug you&#39;ve debugged?</li></ul><h3 style="font-size:17px;margin-top:14px">Simplifying or inventing</h3><ul class="qs"><li>Tell me about the most innovative thing you&#39;ve built.</li></ul><h3 style="font-size:17px;margin-top:14px">Motivation, why this company</h3><ul class="qs"><li>Why this company?</li><li>Why are you leaving your current role?</li><li>Introduce yourself.</li></ul><h3 style="font-size:17px;margin-top:14px">Ownership beyond your role</h3><ul class="qs"><li>Tell me about a time you had to work with very limited resources.</li></ul>
+  <p class="small"><a href="../../behavioural/?practice">Practise them aloud with a timer</a></p></div>
+</div></section>
+</main>
+<footer class="band small mute"><div class="wrap"><a href="../../privacy/">Privacy</a> · <a href="https://github.com/AbhinavXT/loopwise/releases/latest">Get the Android app</a> · Company formats come from candidate reports, so confirm them with your recruiter.</div></footer>
+<div class="toast" id="toast" role="status"></div>
+<script src="../../app/platform.js"></script>
+<script src="../../common/lw.js"></script>
+<script>{const b=document.getElementById('focusBtn'),paint=()=>{const on=LW.focus()===b.dataset.co;b.textContent=on?'Your focus company ✓':'Make '+b.dataset.co+' my focus';b.setAttribute('aria-pressed',on)};
+b.onclick=()=>{LW.write('lw-focus-v1',LW.focus()===b.dataset.co?'':b.dataset.co);paint();LW.toast(LW.focus()?'Practice now leans towards '+LW.focus():'No focus company')};paint()}</script>
+<script src="../../app/extras.js" defer></script>
+</body>
+</html>

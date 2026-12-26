@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dynamo in 10 minutes</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 3 · Data: storage, replication, partitioning</p><h1>Dynamo in 10 minutes</h1></header>
+<main class="band doc"><p>Dynamo is the key-value store Amazon built around 2004–2007 for services like the shopping cart, where <strong>being able to write is worth more than strict consistency</strong>: a customer should always be able to add an item, even during failures. The paper combined known techniques into one production system and inspired Cassandra, Riak and Voldemort. (Amazon's DynamoDB service took the name and ideas but is a different design.)</p>
+<h2 id="goals">Goals</h2>
+<ul>
+<li>Always writable; tolerate node and datacenter failures.</li>
+<li>Simple interface: <code>get(key)</code> and <code>put(key, context, value)</code> on small binary objects.</li>
+<li>Predictable latency at the <strong>99.9th percentile</strong>, not just on average, because a page calls many services.</li>
+<li>Incremental scaling with no central coordinator; every node has the same role.</li>
+</ul>
+<h2 id="partitioning-consistent-hashing-with-virtual-nodes">Partitioning: consistent hashing with virtual nodes</h2>
+<p>Keys are hashed (MD5) onto a ring. Each physical node owns many <strong>virtual nodes</strong> at different ring positions, which spreads load evenly, lets bigger machines take more virtual nodes, and spreads the load of a failed node across many others.</p>
+<h2 id="replication-preference-lists">Replication: preference lists</h2>
+<p>Each key is stored on <strong>N</strong> nodes: the first node clockwise from the key's position and the next N−1 distinct physical nodes. That list is the key's <em>preference list</em>.</p>
+<h2 id="quorums-n-r-w">Quorums: N, R, W</h2>
+<p>A read waits for R replies, a write for W confirmations. With R + W &gt; N, reads and writes overlap. A common setting was <strong>(N, R, W) = (3, 2, 2)</strong>; services could tune it, for example W = 1 for maximum write availability.</p>
+<h2 id="versioning-and-conflicts-vector-clocks">Versioning and conflicts: vector clocks</h2>
+<p>Dynamo allows concurrent writes to the same key during failures, so it keeps <strong>multiple versions</strong>. Each version carries a <strong>vector clock</strong> (a list of node–counter pairs). If one clock descends from another, the older version is discarded. If neither does, they are concurrent, and a read returns <strong>both</strong>, leaving the application to reconcile. The shopping cart merges them by union; the known cost is that a deleted item can reappear.</p>
+<h2 id="handling-failures">Handling failures</h2>
+<ul>
+<li><strong>Sloppy quorum and hinted handoff.</strong> If a preferred node is unreachable, the write goes to the next healthy node with a hint naming the intended owner; it is handed back when the owner recovers. Writes keep succeeding through temporary failures.</li>
+<li><strong>Anti-entropy with Merkle trees.</strong> Replicas compare hash trees of their key ranges and exchange only the branches that differ, which repairs permanent divergence cheaply.</li>
+<li><strong>Gossip membership.</strong> Nodes exchange membership and failure information by gossip; adding or removing a node is an explicit administrative action, to avoid flapping.</li>
+</ul>
+<h2 id="lessons-worth-quoting">Lessons worth quoting</h2>
+<ul>
+<li>Measure and design for the tail: the 99.9th percentile drove many choices.</li>
+<li>Push conflict resolution to the application when it knows the merge rule.</li>
+<li>Decentralised, symmetric designs are easier to operate at scale, but eventual consistency moves complexity to the client.</li>
+</ul>
+<h2 id="in-the-interview">In the interview</h2>
+<p>When asked for a highly available key-value store, the Dynamo recipe is the expected answer: consistent hashing with virtual nodes, N/R/W quorums, hinted handoff, read repair and Merkle-tree anti-entropy, versioning for conflicts, gossip for membership. Then say which parts you would change for stronger consistency (a consensus-based design such as Spanner or etcd).</p><h2 id="sources">Sources and further reading</h2><ul><li><a href="https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf">DeCandia et al.: Dynamo, Amazon&#x27;s highly available key-value store (SOSP 2007)</a></li><li><a href="https://www.allthingsdistributed.com/2007/10/amazons_dynamo.html">Werner Vogels: Amazon&#x27;s Dynamo (All Things Distributed)</a></li></ul><p class="note credit">Written for Loopwise in our own words. The facts, numbers and designs come from the sources above; read them for the full detail.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="reading/03-4-dynamo.html">Mark as read</button></div>
+<nav class="band pn"><a href="03-3-partitioning.html"><span>Previous</span>Partitioning (sharding) and secondary indexes</a><a href="04-1-transactions-isolation.html"><span>Next</span>Transactions and isolation levels</a></nav>
+<script src="../../app/platform.js"></script>
+<script src="../../common/lw.js"></script>
+<script src="../../common/ai.js"></script>
+<script src="../lib.js"></script>
+<script src="../../app/extras.js" defer></script>
+</body></html>

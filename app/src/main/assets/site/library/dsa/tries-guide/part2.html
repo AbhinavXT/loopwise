@@ -4,7 +4,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="../../lib.css"></head>
 <body>
-<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
 <header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Tries</p><h1>Tries (Prefix Trees) — Part 2: Core Techniques</h1></header>
 <main class="band doc"><blockquote>
 <p>The engine room. Six things to master: <strong>(1)</strong> the node + insert/search/startsWith templates, <strong>(2)</strong> DFS over a trie (collect / count / lexicographic), <strong>(3)</strong> deletion with pruning, <strong>(4)</strong> wildcard matching, <strong>(5)</strong> storing payloads at nodes (trie-as-map), <strong>(6)</strong> the binary trie for XOR. Learn these and Parts 3–5 are applications.</p>
@@ -193,6 +193,9 @@ int maxXor(BitNode* root, int x) {             // best XOR of x with any inserte
 <p><strong>Part 3 — Easy</strong> drills the templates: Implement Trie (I and II), Longest Common Prefix, Map Sum Pairs, Replace Words, Longest Word in Dictionary. <strong>Part 4 — Medium</strong> is the interview core: wildcard search (Add and Search Words), the trie + grid-backtracking crown jewel (Word Search II), autocomplete (Search Suggestions), and the binary trie (Maximum XOR). <strong>Part 5 — Hard</strong> layers tries with DP and reversed/suffix tricks (Concatenated Words, Palindrome Pairs, Stream of Characters) and surveys compressed tries and Aho-Corasick.</p></main>
 <div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/tries-guide/part2.html">Mark as read</button></div>
 <nav class="band pn"><a href="part1.html"><span>Previous</span>Tries (Prefix Trees) — Part 1: Foundations</a><a href="part3.html"><span>Next</span>Tries (Prefix Trees) — Part 3: Easy Problems</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
 <script src="../../lib.js"></script>
 <script src="../../../app/extras.js" defer></script>
 </body></html>

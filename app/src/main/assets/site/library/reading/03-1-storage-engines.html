@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Storage engines: B-trees and LSM trees</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 3 · Data: storage, replication, partitioning</p><h1>Storage engines: B-trees and LSM trees</h1></header>
+<main class="band doc"><p>"Which database?" often comes down to which storage engine suits the workload. Two families dominate: <strong>B-trees</strong>, used by PostgreSQL, MySQL (InnoDB) and most relational databases, and <strong>log-structured merge trees (LSM trees)</strong>, used by Cassandra, RocksDB, LevelDB, HBase and ScyllaDB.</p>
+<h2 id="b-trees">B-trees</h2>
+<p>Data lives in fixed-size pages (often 4–16 KB) arranged as a balanced tree. Each internal page holds keys and pointers to child pages; leaves hold the rows or pointers to them. A lookup walks from root to leaf: with a branching factor of several hundred, four levels can address terabytes.</p>
+<ul>
+<li><strong>Writes update pages in place.</strong> To survive a crash midway through, every change is first appended to a <strong>write-ahead log (WAL)</strong>, which is replayed on restart.</li>
+<li><strong>Reads are predictable</strong>: one path down the tree.</li>
+<li><strong>Costs</strong>: a small change rewrites a whole page (write amplification), and random writes mean random I/O. Pages become fragmented over time.</li>
+<li>Good for <strong>read-heavy</strong> workloads, range scans and transactions; locks or MVCC sit naturally on top.</li>
+</ul>
+<h2 id="lsm-trees">LSM trees</h2>
+<p>Writes never modify files in place:</p>
+<ol>
+<li>A write is appended to a commit log (for durability) and inserted into an in-memory sorted structure, the <strong>memtable</strong>.</li>
+<li>When the memtable is full, it is written to disk as an immutable sorted file, an <strong>SSTable</strong>.</li>
+<li>A read checks the memtable, then SSTables from newest to oldest. <strong>Bloom filters</strong> tell the engine which SSTables certainly do not contain the key, which saves most disk reads.</li>
+<li>In the background, <strong>compaction</strong> merges SSTables, drops overwritten values and deletion markers (tombstones), and keeps the number of files bounded. Strategies: <em>size-tiered</em> (merge files of similar size; better for writes) and <em>leveled</em> (fixed-size files in levels; better for reads and space).</li>
+</ol>
+<ul>
+<li><strong>Writes are sequential and fast</strong>, so LSM engines handle very high write rates.</li>
+<li><strong>Reads can touch several files</strong>, and compaction uses disk bandwidth in the background, which can cause latency spikes.</li>
+<li>Deletes are writes (tombstones) and space is reclaimed only after compaction.</li>
+</ul>
+<h2 id="comparing-them">Comparing them</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>B-tree</th>
+<th>LSM tree</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Write throughput</td>
+<td>Moderate, random I/O</td>
+<td>High, sequential I/O</td>
+</tr>
+<tr>
+<td>Read latency</td>
+<td>Predictable</td>
+<td>Variable, helped by Bloom filters and caches</td>
+</tr>
+<tr>
+<td>Write amplification</td>
+<td>Whole pages per change</td>
+<td>Rewrites during compaction</td>
+</tr>
+<tr>
+<td>Space</td>
+<td>Fragmentation</td>
+<td>Better compression, but old versions until compaction</td>
+</tr>
+<tr>
+<td>Typical use</td>
+<td>OLTP, transactions, range queries</td>
+<td>Event logs, messages, time series, metrics</td>
+</tr>
+</tbody>
+</table>
+<h2 id="related-ideas">Related ideas</h2>
+<ul>
+<li><strong>Indexes</strong> speed reads and slow writes: every index is another structure to update.</li>
+<li><strong>Clustered index</strong>: the rows stored in the index itself (InnoDB primary key). <strong>Covering index</strong>: includes all columns a query needs, so no extra lookup.</li>
+<li><strong>Column stores</strong> (for analytics) store each column together, compress very well and scan fast, but are slow for single-row writes.</li>
+</ul>
+<h2 id="in-the-interview">In the interview</h2>
+<p>Tie the choice to the access pattern: "chat messages are append-heavy and read by recency within a conversation, so an LSM-based wide-column store fits; account balances need transactions, so they stay in PostgreSQL."</p><h2 id="sources">Sources and further reading</h2><ul><li><a href="https://dataintensive.net/">Martin Kleppmann: Designing Data-Intensive Applications, chapter 3 (storage and retrieval)</a></li><li><a href="https://www.cs.umb.edu/~poneil/lsmtree.pdf">O&#x27;Neil et al.: The Log-Structured Merge-Tree (1996)</a></li></ul><p class="note credit">Written for Loopwise in our own words. The facts, numbers and designs come from the sources above; read them for the full detail.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="reading/03-1-storage-engines.html">Mark as read</button></div>
+<nav class="band pn"><a href="02-3-rate-limiters.html"><span>Previous</span>Rate limiters: the four kinds and the algorithms</a><a href="03-2-replication.html"><span>Next</span>Replication: leaders, followers and quorums</a></nav>
+<script src="../../app/platform.js"></script>
+<script src="../../common/lw.js"></script>
+<script src="../../common/ai.js"></script>
+<script src="../lib.js"></script>
+<script src="../../app/extras.js" defer></script>
+</body></html>

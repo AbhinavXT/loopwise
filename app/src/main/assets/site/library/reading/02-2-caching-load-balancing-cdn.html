@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caching, load balancing and CDNs</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 2 · Building blocks: traffic, caching, queues</p><h1>Caching, load balancing and CDNs</h1></header>
+<main class="band doc"><p>These three parts appear in almost every design. For each, know where it sits, which strategy to choose, and how it fails.</p>
+<h2 id="caching-strategies">Caching strategies</h2>
+<ul>
+<li><strong>Cache-aside (lazy loading).</strong> The application reads the cache; on a miss it reads the database and writes the result into the cache with a TTL. Simple, and only requested data is cached. A miss costs three trips, and data can be stale until the TTL expires or the entry is deleted on write. This is the default answer.</li>
+<li><strong>Read-through.</strong> The cache itself loads from the database on a miss. Same behaviour as cache-aside, but the logic lives in the cache layer.</li>
+<li><strong>Write-through.</strong> Every write goes to the cache and the database together. The cache is never stale for written keys, but writes are slower and the cache fills with data that may never be read.</li>
+<li><strong>Write-behind (write-back).</strong> Writes go to the cache and are flushed to the database later in batches. Fast writes and absorbs bursts, but a cache crash loses unflushed writes. Use only where some loss is acceptable (counters, analytics).</li>
+<li><strong>Write-around.</strong> Writes go straight to the database and the cache fills on read. Good when written data is rarely read soon.</li>
+</ul>
+<h2 id="keeping-the-cache-correct">Keeping the cache correct</h2>
+<ul>
+<li><strong>Invalidate on write</strong>: update the database, then delete the cache key (deleting is safer than updating, which can race with a concurrent reader writing an older value).</li>
+<li><strong>TTLs</strong> bound staleness even when an invalidation is lost. Add random jitter so many keys do not expire at once.</li>
+<li><strong>Thundering herd (cache stampede)</strong>: a hot key expires and thousands of requests hit the database together. Fixes: let one request rebuild while others wait or get the stale value (request coalescing or a short lock), or refresh hot keys before they expire.</li>
+<li><strong>Hot keys</strong>: one key gets so much traffic it overloads one cache node. Replicate it to several nodes or keep a small local in-process cache in front.</li>
+<li><strong>Eviction</strong>: LRU is the usual default; LFU suits stable popularity.</li>
+<li>Cache what is <strong>expensive and read often</strong>. Measure the hit rate; a cache below about 80% hits often is not earning its keep.</li>
+</ul>
+<h2 id="load-balancing">Load balancing</h2>
+<p>A load balancer spreads requests across healthy servers and removes failed ones using <strong>health checks</strong>.</p>
+<ul>
+<li><strong>Layer 4</strong> balancers route TCP or UDP connections by address and port. Very fast, but cannot see URLs or headers.</li>
+<li><strong>Layer 7</strong> balancers terminate HTTP and can route by path, host, header or cookie, retry, and do TLS termination.</li>
+</ul>
+<p>Algorithms:</p>
+<ul>
+<li><strong>Round robin</strong> (weighted, if servers differ): simple, fine when requests cost about the same.</li>
+<li><strong>Least connections</strong> or <strong>least outstanding requests</strong>: better when request cost varies.</li>
+<li><strong>Power of two choices</strong>: pick two servers at random and send to the less loaded. Nearly as good as checking all servers, with far less coordination.</li>
+<li><strong>Consistent hashing</strong> on a key (user ID, session): the same key keeps reaching the same server, which helps caches and stateful connections, and few keys move when servers change.</li>
+</ul>
+<p>The load balancer itself must not be a single point of failure: run a pair (active-passive with a floating IP) or use DNS or anycast across many.</p>
+<h2 id="cdns">CDNs</h2>
+<p>A CDN caches content at points of presence close to users. The first request in a region goes to your origin; later requests are served from the edge.</p>
+<ul>
+<li><strong>Pull CDN</strong>: the edge fetches from the origin on a miss. Easy; the default.</li>
+<li><strong>Push CDN</strong>: you upload content ahead of time. Suits large files that change rarely.</li>
+<li>Control freshness with <code>Cache-Control</code> headers and TTLs. To change content quickly, use <strong>versioned file names</strong> (<code>app.3f2a.js</code>) instead of waiting for invalidation.</li>
+<li>CDNs also absorb traffic spikes and attacks, and terminate TLS near the user, which removes round trips.</li>
+</ul>
+<h2 id="in-the-interview">In the interview</h2>
+<p>Say what you cache, where, with which strategy and TTL, and what happens on a miss storm. For a CDN, say what is cacheable and how you invalidate. For load balancers, name the algorithm and how health checks remove a bad node.</p><h2 id="sources">Sources and further reading</h2><ul><li><a href="https://www.youtube.com/@ByteByteGo">ByteByteGo (YouTube): caching strategies, load balancing algorithms, CDNs</a></li><li><a href="../primer/index.html">The System Design Primer: cache, load balancer and CDN sections (in this library)</a></li><li><a href="https://aws.amazon.com/caching/best-practices/">AWS: caching best practices</a></li></ul><p class="note credit">Written for Loopwise in our own words. The facts, numbers and designs come from the sources above; read them for the full detail.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="reading/02-2-caching-load-balancing-cdn.html">Mark as read</button></div>
+<nav class="band pn"><a href="02-1-key-technologies.html"><span>Previous</span>Key technologies: what to reach for, and when</a><a href="02-3-rate-limiters.html"><span>Next</span>Rate limiters: the four kinds and the algorithms</a></nav>
+<script src="../../app/platform.js"></script>
+<script src="../../common/lw.js"></script>
+<script src="../../common/ai.js"></script>
+<script src="../lib.js"></script>
+<script src="../../app/extras.js" defer></script>
+</body></html>

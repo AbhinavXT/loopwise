@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spanner in 10 minutes</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 4 · Consistency, consensus, transactions</p><h1>Spanner in 10 minutes</h1></header>
+<main class="band doc"><p>Spanner is Google's globally distributed database. Its headline result: <strong>externally consistent (linearizable) transactions across datacenters worldwide</strong>, with SQL-like schemas, by using clocks with known error bounds. It replaced a sharded MySQL setup for Google's ad system (F1) and is sold as Cloud Spanner.</p>
+<h2 id="data-layout">Data layout</h2>
+<ul>
+<li>Data is split into <strong>tablets</strong> (later "splits") of key ranges, spread over thousands of servers in many zones.</li>
+<li>Each split is replicated across zones or regions by its own <strong>Paxos group</strong>; one replica is the Paxos <strong>leader</strong> (with a lease, around 10 seconds), which handles writes.</li>
+<li>Tables can be <strong>interleaved</strong>: child rows (a user's albums) stored next to the parent row, so related data shares a split and most transactions stay inside one Paxos group.</li>
+</ul>
+<h2 id="truetime">TrueTime</h2>
+<p>The key idea. TrueTime's API returns an <strong>interval</strong> <code>[earliest, latest]</code> guaranteed to contain the true current time. Google builds it from <strong>GPS receivers and atomic clocks</strong> in every datacenter; the uncertainty ε was typically <strong>1–7 ms</strong> in the paper.</p>
+<h2 id="commit-wait">Commit wait</h2>
+<p>When a transaction commits, its leader picks a timestamp <em>s</em> no earlier than <code>TT.now().latest</code>, then <strong>waits until <code>TT.now().earliest &gt; s</code></strong> before making the result visible. After the wait, <em>s</em> is definitely in the past everywhere. So if transaction T2 starts after T1 commits (in real time), T2 gets a larger timestamp: commit order matches real-time order. The cost is about 2ε of waiting per write transaction, which is why tight clock bounds matter.</p>
+<h2 id="transactions">Transactions</h2>
+<ul>
+<li><strong>Read-write transactions</strong> use two-phase locking at the Paxos leaders. If they touch several groups, one group's leader coordinates <strong>two-phase commit</strong>, and since every participant and coordinator is itself a Paxos group, a crashed coordinator does not block the others.</li>
+<li><strong>Read-only transactions</strong> pick a timestamp and read a consistent snapshot from any sufficiently up-to-date replica, <strong>without locks</strong>. That is why reads scale.</li>
+<li><strong>Snapshot reads</strong> at a past timestamp are also lock-free.</li>
+<li>Data is versioned by timestamp (MVCC), and old versions are garbage collected.</li>
+</ul>
+<h2 id="where-it-sits-on-cap">Where it sits on CAP</h2>
+<p>Spanner is a CP system: during a partition, the minority side cannot commit writes. Eric Brewer's 2017 note argues it is "effectively CA" in practice because Google's private network makes partitions rare, so availability exceeds five nines. Writes pay a majority round trip between replicas, so a multi-region write costs tens of milliseconds.</p>
+<h2 id="ideas-it-spread">Ideas it spread</h2>
+<ul>
+<li>CockroachDB and YugabyteDB copy the architecture (ranges with Raft groups, MVCC, distributed transactions) but without atomic clocks, using hybrid logical clocks and a bounded clock offset with read restarts instead of commit wait.</li>
+<li>"Clocks with bounded uncertainty" as a tool for ordering events across a distributed system.</li>
+</ul>
+<h2 id="in-the-interview">In the interview</h2>
+<p>If asked for a globally consistent database: shard into key ranges, replicate each range with Paxos or Raft across regions, run 2PC over consensus groups for cross-shard transactions, use MVCC timestamps for lock-free snapshot reads, and explain how commit timestamps are ordered (TrueTime commit wait, or hybrid logical clocks).</p><h2 id="sources">Sources and further reading</h2><ul><li><a href="https://static.googleusercontent.com/media/research.google.com/en//archive/spanner-osdi2012.pdf">Corbett et al.: Spanner, Google&#x27;s globally-distributed database (OSDI 2012)</a></li><li><a href="https://research.google/pubs/spanner-truetime-and-the-cap-theorem/">Eric Brewer: Spanner, TrueTime and the CAP theorem (2017)</a></li></ul><p class="note credit">Written for Loopwise in our own words. The facts, numbers and designs come from the sources above; read them for the full detail.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="reading/04-4-spanner.html">Mark as read</button></div>
+<nav class="band pn"><a href="04-3-raft.html"><span>Previous</span>Raft in 10 minutes</a><a href="06-1-memcache-facebook.html"><span>Next</span>Scaling Memcache at Facebook in 10 minutes</a></nav>
+<script src="../../app/platform.js"></script>
+<script src="../../common/lw.js"></script>
+<script src="../../common/ai.js"></script>
+<script src="../lib.js"></script>
+<script src="../../app/extras.js" defer></script>
+</body></html>

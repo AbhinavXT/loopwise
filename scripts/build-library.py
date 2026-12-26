@@ -6,9 +6,18 @@ courses' style, plus images converted to WebP (max 1400 px wide), search.js (ful
 text), cards.js (a flashcard per chapter-notes section) and pages.js (page list). Images that are
 already converted are kept, so re-runs are quick.
 
-Usage: scripts/build-library.py [SOURCE_ROOT]
+Usage: scripts/build-library.py [--site WEBSITE_REPO] [SOURCE_ROOT]
 SOURCE_ROOT defaults to ~/abh/codehall/learn/sysdesign and must contain
-system-design-notes/, system-design-primer/ and dsa/patterns/.
+system-design-notes/, system-design-primer/, dsa/patterns/ and reading/.
+
+reading/notes/ holds our own notes on the course's weekly reading (papers, blogs, docs),
+written in our own words, each with a front matter list of its sources. reading/mirrors/
+holds open-licensed docs fetched by scripts/fetch-reading.py; each page carries its credit
+and licence (MIRRORS below).
+
+--site builds the public library into WEBSITE_REPO/library instead: the System Design
+Primer (CC BY 4.0, credited on every page), the reading notes and mirrors, and the DSA
+guides, without the System Design Interview notes, which summarise paid books and stay in the app.
 """
 import html, html.parser, json, os, pathlib, re, shutil, subprocess, sys, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -16,12 +25,18 @@ from concurrent.futures import ThreadPoolExecutor
 import markdown
 
 APP = pathlib.Path(__file__).resolve().parent.parent
-OUT = APP / "app/src/main/assets/site/library"
-SRC = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else pathlib.Path.home() / "abh/codehall/learn/sysdesign")
+ARGS = sys.argv[1:]
+SITE = None
+if ARGS[:1] == ["--site"]:
+    SITE = pathlib.Path(ARGS[1]).expanduser().resolve()
+    ARGS = ARGS[2:]
+OUT = SITE / "library" if SITE else APP / "app/src/main/assets/site/library"
+SRC = pathlib.Path(ARGS[0] if ARGS else pathlib.Path.home() / "abh/codehall/learn/sysdesign")
 NOTES, PRIMER, GUIDES, LISTS = SRC / "system-design-notes", SRC / "system-design-primer", SRC / "dsa/patterns/dsa_guide_v2", SRC / "dsa/patterns/lists"
+READING = SRC / "reading"
 IMG_EXT = {".png", ".jpg", ".jpeg"}
 CACHE = APP / ".cache/remote-images"   # diagrams the primer hosts on Imgur, fetched once
-REMOTE_HOSTS = {"i.imgur.com", "imgur.com"}
+REMOTE_HOSTS = {"i.imgur.com", "imgur.com", "raw.githubusercontent.com"}  # the last: the mirrored course's diagrams
 PRIMER_GITHUB = "https://github.com/donnemartin/system-design-primer/blob/master/"
 
 pages = []          # dicts: src, out (relative to OUT), title, section, group, kind
@@ -38,16 +53,76 @@ def slug(s):
     return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
 
 
-def add(src, out, section, group, title=None, kind="md"):
+def add(src, out, section, group, title=None, kind="md", **extra):
     text = src.read_text(encoding="utf-8", errors="replace") if kind == "md" else ""
     p = dict(src=src, out=out, section=section, group=group, kind=kind,
-             title=title or first_heading(text, src.stem.replace("_", " ")))
+             title=title or first_heading(text, src.stem.replace("_", " ")), **extra)
     pages.append(p)
     src_to_out[src.resolve()] = out
+    return p
+
+
+def front_matter(text):
+    """The simple front matter of a reading note: "key: value" lines, and a "sources:"
+    list of "- Title | URL" lines."""
+    m = re.match(r"\A---\s*\n(.*?)\n---\s*\n", text, re.S)
+    meta, key = {"sources": []}, None
+    for line in (m.group(1).split("\n") if m else []):
+        if re.match(r"^\s+-\s+", line) and key == "sources":
+            t, _, u = re.sub(r"^\s+-\s+", "", line).rpartition(" | ")
+            meta["sources"].append((t.strip(), u.strip()))
+        elif ":" in line:
+            key, _, v = line.partition(":")
+            key = key.strip()
+            if v.strip():
+                meta[key] = v.strip()
+    return meta
+
+
+# The course's twelve weeks (system-design/index.html), for grouping the reading notes.
+WEEKS = ["Framework and estimation", "Building blocks: traffic, caching, queues", "Data: storage, replication, partitioning",
+         "Consistency, consensus, transactions", "Case studies I: URL shortener, crawler, notifications",
+         "Case studies II: feeds, chat, search", "Case studies III: video and files", "Case studies IV: location and contention",
+         "Data infrastructure", "Money and correctness", "AI infrastructure", "Mocks and the senior bar"]
+
+# Open-licensed docs mirrored by scripts/fetch-reading.py: (source, out, group, title, credit key, kind).
+MIRRORS = [
+    ("karan/README.md", "mirror/karan/index.html", "System Design course (Karan Pratap Singh)", "System Design: the complete course", "karan", "md"),
+    ("kafka/design.md", "mirror/kafka/design.html", "Apache Kafka", "Kafka design", "kafka", "md"),
+    ("vllm/design/paged_attention.md", "mirror/vllm/paged-attention.html", "vLLM", None, "vllm", "md"),
+    ("vllm/design/prefix_caching.md", "mirror/vllm/prefix-caching.html", "vLLM", None, "vllm", "md"),
+    ("vllm/design/arch_overview.md", "mirror/vllm/architecture.html", "vLLM", None, "vllm", "md"),
+    ("triton/batcher.md", "mirror/triton/batchers.html", "NVIDIA Triton Inference Server", "Batchers", "triton", "md"),
+    ("sre/service-level-objectives.html", "mirror/sre/service-level-objectives.html", "Google SRE book", "Chapter 4: Service Level Objectives", "sre", "html"),
+    ("sre/handling-overload.html", "mirror/sre/handling-overload.html", "Google SRE book", "Chapter 21: Handling Overload", "sre", "html"),
+    ("sre/addressing-cascading-failures.html", "mirror/sre/addressing-cascading-failures.html", "Google SRE book", "Chapter 22: Addressing Cascading Failures", "sre", "html"),
+]
+APACHE = '<a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a>'
+MIRROR_CREDITS = {
+    "karan": ('From <a href="https://github.com/karanpratapsingh/system-design">System Design</a> by Karan Pratap Singh, '
+              'licensed under <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/">CC BY-NC-ND 4.0</a>. '
+              'Text unchanged; converted to this page and its diagrams stored for offline reading. Shared free and without ads.'),
+    "kafka": ('From the <a href="https://kafka.apache.org/documentation/#design">Apache Kafka documentation</a>. Apache Kafka, '
+              'copyright The Apache Software Foundation; this product includes software developed at The Apache Software Foundation '
+              f'(https://www.apache.org/). Licensed under the {APACHE}. Changed: converted to this page; image paths and links to '
+              'the rest of the documentation rewritten.'),
+    "vllm": ('From the <a href="https://github.com/vllm-project/vllm/tree/main/docs/design">vLLM design documentation</a>, '
+             f'copyright the vLLM contributors, licensed under the {APACHE}. Changed: converted to this page, notes restyled, images resized.'),
+    "triton": ('From the <a href="https://github.com/triton-inference-server/server/blob/main/docs/user_guide/batcher.md">NVIDIA Triton '
+               'Inference Server documentation</a>, copyright NVIDIA CORPORATION &amp; AFFILIATES, licensed under the '
+               '<a href="https://github.com/triton-inference-server/server/blob/main/LICENSE">BSD 3-Clause licence</a> (full notice below). '
+               'Changed: converted to this page.'),
+    "sre": ('From <a href="https://sre.google/sre-book/table-of-contents/">Site Reliability Engineering</a>, edited by Betsy Beyer, '
+            'Chris Jones, Jennifer Petoff and Niall Richard Murphy. Copyright © 2017 Google, Inc. Published by O’Reilly Media, Inc. '
+            'Licensed under <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/">CC BY-NC-ND 4.0</a>. Text unchanged; '
+            'shared free and without ads.'),
+}
+NOTE_CREDIT = ('<p class="note credit">Written for Loopwise in our own words. The facts, numbers and designs come from the '
+               'sources above; read them for the full detail.</p>')
 
 
 # ---- collect sources ------------------------------------------------------------
-for d in sorted(NOTES.iterdir()):
+for d in ([] if SITE else sorted(NOTES.iterdir())):
     m = re.match(r"(\d+)\.\s+(.*)", d.name)
     md = d / "Readme.md"
     if d.is_dir() and m and md.exists():
@@ -64,6 +139,15 @@ for d in sorted((PRIMER / "solutions/object_oriented_design").iterdir()):
     if nb:
         add(nb, f"primer/ood/{d.name}/index.html", "System design primer", "Object-oriented design",
             title=d.name.replace("_", " ").capitalize(), kind="ipynb")
+
+for f in sorted((READING / "notes").glob("*.md")):
+    meta = front_matter(f.read_text(encoding="utf-8"))
+    w = meta.get("week", "")
+    group = f"Week {w} · {WEEKS[int(w) - 1]}" if w.isdigit() else "Papers and more"
+    add(f, f"reading/{f.stem}.html", "System design reading notes", group, title=meta.get("title"),
+        sources=meta["sources"], week=w)
+for src, out, group, title, credit, kind in MIRRORS:
+    add(READING / "mirrors" / src, out, "Open-licensed references", group, title=title, kind=kind, credit=credit)
 
 for f in ("00_START_HERE.md", "PROBLEMS_INDEX.md"):
     if (GUIDES / f).exists():
@@ -95,7 +179,11 @@ def image_out(img_src, page_out):
 def fetch_remote(url):
     """Download a remote diagram once into the cache; None if it can't be fetched."""
     url = re.sub(r"^http:", "https:", url)
-    dest = CACHE / pathlib.PurePosixPath(urllib.parse.urlsplit(url).path).name
+    parts = urllib.parse.urlsplit(url)
+    name = pathlib.PurePosixPath(parts.path).name
+    if parts.hostname not in ("i.imgur.com", "imgur.com"):  # GitHub paths repeat file names in different folders
+        name = slug(parts.path.rsplit(".", 1)[0])[-90:] + pathlib.PurePosixPath(parts.path).suffix
+    dest = CACHE / name
     if not dest.exists():
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
@@ -147,8 +235,19 @@ def normalize_lists(text):
     return "\n".join(out)
 
 
+ADMONITION = re.compile(r'^!!! *(\w+)(?: +"([^"]*)")?\n((?:(?: {4}.*)?\n)+)', re.M)
+
+
+def admonitions(text):
+    """MkDocs '!!! note "Title"' blocks (vLLM's docs) as quoted notes."""
+    def one(m):
+        body = re.sub(r"^ {4}", "", m.group(3), flags=re.M).strip("\n")
+        return f'<blockquote markdown="1">\n**{m.group(2) or m.group(1).capitalize()}**\n\n{body}\n\n</blockquote>\n\n'
+    return ADMONITION.sub(one, text)
+
+
 def render_md(text):
-    text = normalize_lists(text)
+    text = normalize_lists(admonitions(text))
     return markdown.markdown(text, extensions=["extra", "toc", "sane_lists"], output_format="html")
 
 
@@ -221,17 +320,24 @@ PAGE = """<!DOCTYPE html>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="{root}lib.css"></head>
 <body>
-<div class="site-top"><a href="{root}../">Interview prep</a><a href="{root}../system-design/">System design</a><a href="{root}../dsa/">DSA</a><a href="{root}../behavioural/">Behavioural</a><a href="{root}../practice/">Practice</a><a href="{root}" aria-current="page">Library</a></div>
+<div class="site-top"><a href="{root}../">Interview prep</a><a href="{root}../system-design/">System design</a><a href="{root}../dsa/">DSA</a><a href="{root}../behavioural/">Behavioural</a><a href="{root}" aria-current="page">Library</a><a href="{root}../practice/">Practice</a><a href="{root}../search/">Search</a></div>
 <header class="band"><p class="crumb"><a href="{root}">Library</a> / {section} / {group}</p><h1>{title}</h1></header>
 <main class="band doc">{body}</main>
 <div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="{key}">Mark as read</button></div>
 <nav class="band pn">{prev}{next}</nav>
+{platform}<script src="{root}../common/lw.js"></script>
+<script src="{root}../common/ai.js"></script>
 <script src="{root}lib.js"></script>
-<script src="{root}../app/extras.js" defer></script>
-</body></html>
+{extras}</body></html>
 """
+EXTRAS = "" if SITE else '<script src="{root}../app/extras.js" defer></script>\n'
+# The app's platform functions (LW.P), which common/lw.js picks up as it loads.
+PLATFORM = "" if SITE else '<script src="{root}../app/platform.js"></script>\n'
+PRIMER_CREDIT = ('<p class="note credit">From <a href="https://github.com/donnemartin/system-design-primer">The System Design Primer</a> by Donne Martin and contributors, '
+                 'licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Changed: converted to this page, images resized.</p>')
 
-CSS = """:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111,#ececea);--mute:light-dark(#5a5a57,#a5a5a0);--plane:light-dark(#d8d8d4,#2c2c2a);--soft:light-dark(#efefec,#232322);--y:#ffe600}
+CSS = """.credit{margin-top:28px;border-top:1px solid var(--plane);padding-top:10px}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111,#ececea);--mute:light-dark(#5a5a57,#a5a5a0);--plane:light-dark(#d8d8d4,#2c2c2a);--soft:light-dark(#efefec,#232322);--y:#ffe600}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
 a{color:inherit;text-underline-offset:3px}
@@ -273,6 +379,10 @@ html[data-width=narrow] .band{max-width:640px}html[data-width=wide] .band{max-wi
 .zoom .zh{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);margin:0;padding:4px 10px;background:#111d;color:#ececea;font-size:13px;white-space:nowrap;pointer-events:none}
 mark.hl{background:light-dark(#fff3a0,#5c5200);color:inherit;padding:0 1px;cursor:pointer}
 .hlbtn{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:6;font:inherit;font-size:15px;padding:10px 18px;border:2px solid #111;background:var(--y);color:#111;cursor:pointer;box-shadow:0 2px 10px #0004}
+.hlbtn.ex{bottom:72px;background:var(--bg);color:var(--ink);border-color:var(--ink)}
+.expanel{position:fixed;left:0;right:0;bottom:0;max-height:60vh;overflow-y:auto;z-index:7;background:var(--bg);border-top:3px solid var(--ink);padding:12px max(5vw,16px) 20px;box-shadow:0 -4px 18px #0003}
+.expanel[hidden]{display:none}.exhead{display:flex;justify-content:space-between;align-items:center;max-width:860px;margin:0 auto}.exclose{font:inherit;border:1px solid var(--ink);background:var(--bg);color:var(--ink);min-width:44px;min-height:44px;cursor:pointer}
+.exbody{max-width:860px;margin:0 auto}.exbody .aifb{border-left:4px solid var(--y);padding:4px 0 4px 14px;margin-top:8px}.exbody h4{margin:10px 0 2px;font-size:17px}
 .speaking{background:light-dark(#fff8c4,#3a3500);outline:4px solid light-dark(#fff8c4,#3a3500)}
 .toc{display:none}
 @media (min-width:1320px){html:not([data-width=wide]) .toc{display:block;position:fixed;top:72px;bottom:16px;left:16px;width:calc((100vw - 860px)/2 - 48px);overflow:auto;font-size:14px;line-height:1.35}
@@ -288,12 +398,28 @@ def build_page(i, p):
     if p["kind"] == "md":
         text = p["src"].read_text(encoding="utf-8", errors="replace")
         text = re.sub(r"\A\ufeff?---\s*\n.*?\n---\s*\n", "", text, count=1, flags=re.S)  # YAML front matter: blog metadata, not text
+        licence = ""
+        if p.get("credit"):  # a mirrored doc's licence header comment, shown with its credit
+            m = re.match(r"\A\s*<!--(.*?)-->", text, re.S)
+            if m and "copyright" in m.group(1).lower():
+                notice = re.sub(r"^#\s?", "", m.group(1).strip("\n"), flags=re.M)
+                licence = f'<details class="note"><summary>Licence notice</summary><pre>{html.escape(notice)}</pre></details>'
+                text = text[m.end():]
         text = re.sub(r"\A\s*#\s+.+\n", "", text, count=1)  # the title is shown in the header
         body = render_md(text)
+    elif p["kind"] == "html":
+        licence = ""
+        body = re.sub(r"<h1[^>]*>.*?</h1>", "", p["src"].read_text(encoding="utf-8"), count=1, flags=re.S)
     else:
+        licence = ""
         body = render_ipynb(p["src"])
+    if p.get("credit"):
+        body = body + f'<p class="note credit">{MIRROR_CREDITS[p["credit"]]}</p>' + licence
+    elif p.get("sources") is not None:  # a reading note: its sources (links to library pages resolve below), then the credit
+        lis = "".join(f'<li><a href="{html.escape(u)}">{html.escape(t)}</a></li>' for t, u in p["sources"])
+        body = body + (f'<h2 id="sources">Sources and further reading</h2><ul>{lis}</ul>' if lis else "") + NOTE_CREDIT
     body = fix_urls(body, p)
-    if p["section"] == "System design notes":
+    if p["section"] in ("System design notes", "System design reading notes") or (p["section"] == "System design primer" and p["group"] != "Object-oriented design"):
         section_cards(p, body)
     same = [q for q in pages if q["section"] == p["section"]]
     k = same.index(p)
@@ -304,8 +430,10 @@ def build_page(i, p):
         rel = os.path.relpath(OUT / q["out"], (OUT / p["out"]).parent)
         return f'<a href="{html.escape(rel)}"><span>{label}</span>{html.escape(q["title"])}</a>'
 
+    if p["section"] == "System design primer":
+        body = body + PRIMER_CREDIT
     out = PAGE.format(title=html.escape(p["title"]), root=root, key=html.escape(p["out"]), section=html.escape(p["section"]),
-                      group=html.escape(p["group"]), body=body,
+                      group=html.escape(p["group"]), body=body, extras=EXTRAS.format(root=root), platform=PLATFORM.format(root=root),
                       prev=nav(same[k - 1] if k > 0 else None, "Previous"),
                       next=nav(same[k + 1] if k + 1 < len(same) else None, "Next"))
     dest = OUT / p["out"]
@@ -379,6 +507,10 @@ class CardText(html.parser.HTMLParser):
 
 
 cards = []   # (page out, front, back)
+# Headings about the source itself (its repo, credits, reading lists), not about system design.
+NOT_A_CARD = re.compile(r"(?i)^(motivation|learn (how|from)|prep for|anki|coding resource|contributing|index of|study guide|source\(s\)|"
+                        r"system design interview questions|object-oriented design interview|system design topics: start|review the scalability|"
+                        r"next steps|sources and further reading|appendix|additional system design|real world architectures|company engineering|under development|credits|contact|license)")
 
 
 def section_cards(p, body):
@@ -389,7 +521,7 @@ def section_cards(p, body):
     for i in range(1, len(parts), 2):
         head = html.unescape(re.sub(r"<[^>]+>", "", parts[i])).strip()
         head = re.sub(r"^(Step \d+\s*[:.-]\s*|\d+[.)]\s+)", "", head).strip()
-        if not head or head.lower() in seen:
+        if not head or head.lower() in seen or NOT_A_CARD.match(head):
             continue
         ct = CardText()
         ct.feed(parts[i + 1] if i + 1 < len(parts) else "")
@@ -404,8 +536,10 @@ def section_cards(p, body):
 def build_cards():
     """cards.js: loaded on the practice pages after data/cards.js. Adds one deck with the
     cards of every chapter the user has marked as read in the library."""
+    if not cards:
+        print("warning: no Library cards", file=sys.stderr)
     data = json.dumps([[o, f, b] for o, f, b in cards], ensure_ascii=False, separators=(",", ":"))
-    js = f"""// Generated by build-library.py: one flashcard per section of the system design chapter notes.
+    js = f"""// Generated by build-library.py: one flashcard per section of the system design chapters (and of the primer).
 // Loaded after data/cards.js; the deck holds the chapters you have marked as read in the Library.
 (() => {{
   const C = {data};
@@ -414,6 +548,23 @@ def build_cards():
   const mine = C.filter(c => read[c[0]]), n = new Set(mine.map(c => c[0])).size;
   (window.LW_CARDS = window.LW_CARDS || []).push({{ id: 'library', area: 'design', cards: mine.map(c => [c[1], c[2]]),
     name: n ? `Library: the ${{n}} chapter${{n === 1 ? '' : 's'}} you've read` : 'Library chapters (mark a chapter as read to add its cards)' }});
+  // Your highlights as cards: the key words of each highlight blanked out, to recall.
+  let hl = {{}};
+  try {{ hl = (JSON.parse(localStorage.getItem('lw-lib-v1')) || {{}}).hl || {{}}; }} catch (e) {{}}
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({{ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }}[c]));
+  const STOP = new Set('about above after again against because before being below between could doing during further having other should their there these those through under until where which while would your yours itself'.split(' '));
+  const cards = [];
+  for (const page of Object.values(hl)) for (const h of page.list || []) {{
+    const t = h.t.replace(/\\s+/g, ' ').trim(); if (t.length < 12) continue;
+    // Blank the two longest distinct words of five letters or more (not common words).
+    const words = [...new Set(t.match(/[A-Za-z][A-Za-z0-9-]{{4,}}/g) || [])].filter(w => !STOP.has(w.toLowerCase())).sort((a, b) => b.length - a.length).slice(0, t.length > 120 ? 3 : 2);
+    if (!words.length) continue;
+    const re = new RegExp('\\\\b(' + words.map(w => w.replace(/-/g, '\\\\-')).join('|') + ')\\\\b', 'g');
+    const shown = t.length > 320 ? t.slice(0, 320) + '…' : t;
+    cards.push([`<span class="trap">${{esc(page.title)}}</span><br>${{esc(shown).replace(re, '_____')}}`, esc(shown).replace(re, '<b>$1</b>') + (h.n ? `<br><span class="trap">${{esc(h.n)}}</span>` : '')]);
+  }}
+  window.LW_CARDS.push({{ id: 'highlights', area: 'design', cards,
+    name: cards.length ? `Your Library highlights (${{cards.length}})` : 'Your Library highlights (select text in the Library and tap Highlight)' }});
 }})();
 """
     (OUT / "cards.js").write_text(js, encoding="utf-8")
@@ -434,6 +585,23 @@ LIBJS = r"""// Library: read marks, bookmarks, notes, highlights, reading positi
   const save = () => { try { localStorage.setItem(K, JSON.stringify(st)); } catch (e) {} };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const app = window.LoopwiseApp;
+  // Read aloud: Android's text-to-speech in the app, the browser's own speech elsewhere.
+  // Both report back through window.onLoopwiseSpeech(event, id).
+  const tts = app ? { speak: (t, id, r) => app.speak(t, id, r), stop: () => app.stopSpeaking() }
+    : window.speechSynthesis ? {
+      speak(t, id, r) {
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(t); u.rate = r; u.lang = 'en-US';
+        u.onend = () => window.onLoopwiseSpeech && window.onLoopwiseSpeech('done', id);
+        u.onerror = e => { if (!/interrupted|canceled/.test(e.error) && window.onLoopwiseSpeech) window.onLoopwiseSpeech('error', id); };
+        speechSynthesis.speak(u);
+      },
+      stop: () => speechSynthesis.cancel() } : null;
+  // Text size: the app's WebView zoom, or the page's own zoom in a browser.
+  const zoomGet = () => app ? app.getTextZoom() : (st.prefs.zoom || 100);
+  const zoomSet = v => { if (app) app.setTextZoom(v); else { st.prefs.zoom = v; save(); applyZoom(); } };
+  const applyZoom = () => { const d = document.querySelector('main.doc'); if (d && !app) d.style.zoom = (st.prefs.zoom || 100) / 100; };
+  applyZoom();
   document.documentElement.dataset.width = st.prefs.width || 'normal';
   const btn = document.getElementById('readbtn');
   if (btn) article(); else index();
@@ -448,10 +616,10 @@ LIBJS = r"""// Library: read marks, bookmarks, notes, highlights, reading positi
 
     // Tools under the title: bookmark, notes, text size and width.
     document.querySelector('header.band').insertAdjacentHTML('beforeend',
-      `<div class="tools"><button type="button" id="markbtn"></button><button type="button" id="notesbtn">Notes</button><button type="button" id="aabtn" aria-expanded="false" aria-controls="aa">Aa</button>${app ? '<button type="button" id="listen" aria-pressed="false">Listen</button>' : ''}</div>
-      <div class="aa" id="aa" hidden>${app ? '<div>Text size <button type="button" data-z="-10" aria-label="Smaller text">A−</button><span id="zv"></span><button type="button" data-z="10" aria-label="Larger text">A+</button></div>' : ''}
+      `<div class="tools"><button type="button" id="markbtn"></button><button type="button" id="notesbtn">Notes</button><button type="button" id="aabtn" aria-expanded="false" aria-controls="aa">Aa</button>${tts ? '<button type="button" id="listen" aria-pressed="false">Listen</button>' : ''}</div>
+      <div class="aa" id="aa" hidden><div>Text size <button type="button" data-z="-10" aria-label="Smaller text">A−</button><span id="zv"></span><button type="button" data-z="10" aria-label="Larger text">A+</button></div>
       <div>Width <button type="button" data-w="narrow">Narrow</button><button type="button" data-w="normal">Normal</button><button type="button" data-w="wide">Wide</button></div>
-      ${app ? '<div>Listening speed <button type="button" data-r="0.8">0.8×</button><button type="button" data-r="1">1×</button><button type="button" data-r="1.25">1.25×</button><button type="button" data-r="1.5">1.5×</button></div>' : ''}</div>`);
+      ${tts ? '<div>Listening speed <button type="button" data-r="0.8">0.8×</button><button type="button" data-r="1">1×</button><button type="button" data-r="1.25">1.25×</button><button type="button" data-r="1.5">1.5×</button></div>' : ''}</div>`);
     const mark = document.getElementById('markbtn');
     const paintMark = () => { const m = !!st.marks[key]; mark.textContent = m ? '★ Bookmarked' : '☆ Bookmark'; mark.setAttribute('aria-pressed', m); };
     mark.onclick = () => { if (st.marks[key]) delete st.marks[key]; else st.marks[key] = { title, at: Date.now() }; save(); paintMark(); };
@@ -461,13 +629,13 @@ LIBJS = r"""// Library: read marks, bookmarks, notes, highlights, reading positi
     const paintAa = () => {
       aa.querySelectorAll('[data-w]').forEach(b => b.setAttribute('aria-pressed', b.dataset.w === (st.prefs.width || 'normal')));
       aa.querySelectorAll('[data-r]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.r === (st.prefs.rate || 1)));
-      const zv = document.getElementById('zv'); if (zv) zv.textContent = app.getTextZoom() + '%';
+      const zv = document.getElementById('zv'); if (zv) zv.textContent = zoomGet() + '%';
     };
     aa.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.w) { st.prefs.width = b.dataset.w; document.documentElement.dataset.width = b.dataset.w; save(); }
       if (b.dataset.r) { st.prefs.rate = +b.dataset.r; save(); }
-      if (b.dataset.z) app.setTextZoom(Math.max(70, Math.min(200, app.getTextZoom() + +b.dataset.z)));
+      if (b.dataset.z) zoomSet(Math.max(70, Math.min(200, zoomGet() + +b.dataset.z)));
       setTimeout(paintAa, 50);
     });
     paintAa();
@@ -518,7 +686,7 @@ LIBJS = r"""// Library: read marks, bookmarks, notes, highlights, reading positi
     doc.addEventListener('click', e => { const img = e.target.closest('img'); if (img && !img.closest('a')) zoom(img); });
 
     highlights(key, title, doc);
-    if (app) readAloud(doc);
+    if (tts) readAloud(doc);
   }
 
   // Highlights: select text, tap Highlight. Each is saved as its text with a little context
@@ -546,11 +714,25 @@ LIBJS = r"""// Library: read marks, bookmarks, notes, highlights, reading positi
     list().forEach(apply);
     const btn = Object.assign(document.createElement('button'), { type: 'button', className: 'hlbtn', hidden: true });
     document.body.append(btn);
+    // Explain the selected passage with Claude, when the user has added a key.
+    const AI = window.LW && window.LW.AI, ai = () => AI && AI.configured();
+    const ex = Object.assign(document.createElement('button'), { type: 'button', className: 'hlbtn ex', hidden: true, textContent: 'Explain with Claude' });
+    const panel = Object.assign(document.createElement('div'), { className: 'expanel', hidden: true });
+    panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Explanation from Claude');
+    panel.innerHTML = '<div class="exhead"><b>Claude explains</b><button type="button" class="exclose" aria-label="Close">✕</button></div><div class="exbody"></div>';
+    document.body.append(ex, panel);
+    panel.querySelector('.exclose').onclick = () => { panel.hidden = true; };
+    ex.addEventListener('mousedown', e => e.preventDefault());
+    ex.onclick = () => {
+      const passage = getSelection().toString().trim().slice(0, 3000); if (!passage) return;
+      ex.hidden = btn.hidden = true; panel.hidden = false;
+      AI.explain(panel.querySelector('.exbody'), { topic: title, passage, kind: 'passage' });
+    };
     let pending = null;
     document.addEventListener('selectionchange', () => { clearTimeout(pending); pending = setTimeout(() => {
       const sel = getSelection(), r = sel.rangeCount && sel.getRangeAt(0);
-      if (!r || r.collapsed || !doc.contains(r.commonAncestorContainer) || sel.toString().trim().length < 3) { if (btn.dataset.mode === 'add') btn.hidden = true; return; }
-      btn.dataset.mode = 'add'; btn.textContent = 'Highlight'; btn.hidden = false;
+      if (!r || r.collapsed || !doc.contains(r.commonAncestorContainer) || sel.toString().trim().length < 3) { if (btn.dataset.mode === 'add') btn.hidden = true; ex.hidden = true; return; }
+      btn.dataset.mode = 'add'; btn.textContent = 'Highlight'; btn.hidden = false; ex.hidden = !ai();
     }, 250); });
     btn.addEventListener('mousedown', e => e.preventDefault());   // keep the selection
     btn.onclick = () => {
@@ -587,9 +769,9 @@ LIBJS = r"""// Library: read marks, bookmarks, notes, highlights, reading positi
       mark();
       const r = blocks[i].getBoundingClientRect();
       if (r.top < 0 || r.bottom > innerHeight) blocks[i].scrollIntoView({ block: 'center', behavior: 'smooth' });
-      app.speak(blocks[i].innerText.replace(/\s+/g, ' ').trim(), 'lib-' + i, st.prefs.rate || 1);
+      tts.speak(blocks[i].innerText.replace(/\s+/g, ' ').trim(), 'lib-' + i, st.prefs.rate || 1);
     };
-    const stop = () => { on = false; app.stopSpeaking(); mark(); btn.textContent = 'Listen'; btn.setAttribute('aria-pressed', 'false'); };
+    const stop = () => { on = false; tts.stop(); mark(); btn.textContent = 'Listen'; btn.setAttribute('aria-pressed', 'false'); };
     window.onLoopwiseSpeech = (ev, id) => { if (!on || id !== 'lib-' + i) return; if (ev === 'done') next(); if (ev === 'error') stop(); };
     btn.onclick = () => {
       if (on) return stop();
@@ -597,7 +779,7 @@ LIBJS = r"""// Library: read marks, bookmarks, notes, highlights, reading positi
       const first = blocks.findIndex(b => b.getBoundingClientRect().bottom > 80);
       i = (first < 0 ? 0 : first) - 1; next();
     };
-    addEventListener('pagehide', () => { if (on) app.stopSpeaking(); });
+    addEventListener('pagehide', () => { if (on) tts.stop(); });
   }
 
   function zoom(src) {
@@ -715,19 +897,23 @@ def build_index():
             items = [p for p in pages if p["section"] == section and p["group"] == group]
             lis = "".join(f'<li><a href="{html.escape(p["out"])}" data-page="{html.escape(p["out"])}">{html.escape(p["title"])}</a></li>' for p in items)
             parts.append(f"<details><summary>{html.escape(group)} <span class=\"note\" data-count>· {len(items)}</span></summary><ul>{lis}</ul></details>")
-    body = f"""<p class="note">Everything here, diagrams included, is stored in the app and readable offline.</p>
+    intro = ("Free reading: notes on the system design course's papers and blogs, The System Design Primer (CC BY 4.0, by Donne Martin "
+             "and contributors), open-licensed references (Kafka, vLLM, Triton, the Google SRE book, Karan Pratap Singh's course) and DSA pattern guides. "
+             "Pages you open are kept for offline reading. The Android app also has chapter notes on the System Design Interview books."
+             if SITE else "Everything here, diagrams included, is stored in the app and readable offline.")
+    body = f"""<p class="note">{intro}</p>
 <div id="cont"></div>
 <label for="q" class="note">Search every page</label><input type="search" id="q" placeholder="e.g. consistent hashing, monotonic stack, idempotency">
 <div id="hits" class="hits" aria-live="polite"></div>
 <div class="lib" id="lib">{''.join(parts)}</div>"""
-    page = PAGE.format(title="Library", root="", key="", section="", group="", body=body, prev="", next="")
+    page = PAGE.format(title="Library", root="", key="", section="", group="", body=body, prev="", next="", extras=EXTRAS.format(root=""), platform=PLATFORM.format(root=""))
     page = page.replace('<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="">Mark as read</button></div>\n', "")
     page = page.replace('<p class="crumb"><a href="">Library</a> /  / </p>', '<p class="crumb">Read offline</p>')
     (OUT / "index.html").write_text(page, encoding="utf-8")
 
 
 def main():
-    for d in (NOTES, PRIMER, GUIDES, LISTS):
+    for d in ((PRIMER, GUIDES, LISTS, READING) if SITE else (NOTES, PRIMER, GUIDES, LISTS, READING)):
         if not d.exists():
             sys.exit(f"missing source folder: {d}")
     OUT.mkdir(parents=True, exist_ok=True)

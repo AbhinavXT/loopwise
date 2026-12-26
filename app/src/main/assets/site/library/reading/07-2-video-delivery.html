@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Video delivery: from upload to Netflix Open Connect</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 7 · Case studies III: video and files</p><h1>Video delivery: from upload to Netflix Open Connect</h1></header>
+<main class="band doc"><p>Video questions (YouTube, Netflix, a course platform) test three things: the <strong>upload and processing pipeline</strong>, <strong>adaptive streaming</strong>, and <strong>delivering huge byte volumes cheaply</strong>. Netflix's public material on its Open Connect CDN is the best-known example of the last.</p>
+<h2 id="upload-and-processing">Upload and processing</h2>
+<ol>
+<li>The client uploads the original file <strong>directly to blob storage</strong> using a presigned URL and multipart upload, so large files bypass application servers and can resume after a dropped connection.</li>
+<li>An upload-complete event starts a <strong>processing workflow</strong> (a DAG of tasks run by workers from a queue):<ul>
+<li>split the video into short segments so they can be encoded <strong>in parallel</strong>;</li>
+<li><strong>transcode</strong> each into a ladder of resolutions and bitrates (say 240p to 4K) and codecs (H.264, VP9, AV1);</li>
+<li>generate thumbnails, captions and audio tracks; run content checks;</li>
+<li>package segments for streaming and write a <strong>manifest</strong>.</li>
+</ul>
+</li>
+<li>Video metadata (title, owner, status, available renditions) goes in a database; status moves from "processing" to "ready".</li>
+</ol>
+<p>Netflix describes per-title and per-shot encoding: choosing the bitrate ladder for each title (or scene) based on its complexity, so a cartoon needs fewer bits than an action film for the same quality.</p>
+<h2 id="adaptive-bitrate-streaming">Adaptive bitrate streaming</h2>
+<p>With <strong>HLS</strong> or <strong>MPEG-DASH</strong>, each rendition is cut into segments of a few seconds, listed in a manifest. The player downloads the manifest, then segments one by one over plain HTTP, and <strong>switches rendition per segment</strong> based on measured bandwidth and buffer level. Plain HTTP means any CDN can cache the segments. Seeking is fetching a different segment.</p>
+<h2 id="delivering-the-bytes-cdns-and-open-connect">Delivering the bytes: CDNs and Open Connect</h2>
+<p>Video is most of the bytes on the internet, so serving it from origin servers is impossible. Netflix built <strong>Open Connect</strong>, its own CDN:</p>
+<ul>
+<li><strong>Open Connect Appliances (OCAs)</strong> are Netflix-built cache servers, packed with storage, placed <strong>inside internet service providers' networks</strong> and at internet exchange points, at no charge to the ISP. Traffic then stays within the ISP's network, which is cheaper for both and faster for viewers.</li>
+<li>Netflix knows its catalogue and can predict popularity, so it <strong>pre-fills</strong> the appliances with the right content in nightly fills, instead of pulling on cache misses like a general CDN.</li>
+<li>The control plane runs in AWS: when a member presses play, Netflix's services pick the best OCAs for that client, based on health, location and which OCAs hold the file, and return URLs for them. The player streams from the OCA.</li>
+<li>Health and load reports from the appliances feed into those routing decisions. If an embedded appliance site is down, traffic is served from another site, and failing that from Netflix's appliances at internet exchange points.</li>
+</ul>
+<h2 id="costs-and-scale">Costs and scale</h2>
+<ul>
+<li>Storage multiplies: each title is stored in many renditions and replicated to many sites. Popular content goes to many edge caches; the long tail stays in fewer, larger sites.</li>
+<li>Encoding is compute-heavy but done once per title; it is cheaper than the bandwidth saved.</li>
+<li>Egress bandwidth dominates the cost, hence edge caching and efficient codecs.</li>
+</ul>
+<h2 id="in-the-interview">In the interview</h2>
+<p>Walk upload → blob store → queue → parallel transcode into a bitrate ladder → segments and manifest in blob storage → CDN. Explain adaptive bitrate switching per segment, resumable uploads, how a play request picks a CDN server, and how popular versus long-tail videos are cached differently.</p><h2 id="sources">Sources and further reading</h2><ul><li><a href="https://openconnect.netflix.com/en/">Netflix Open Connect overview</a></li><li><a href="https://netflixtechblog.com/">Netflix TechBlog (search for Open Connect, encoding and playback posts)</a></li><li><a href="https://developer.apple.com/streaming/">Apple: HTTP Live Streaming (HLS) overview</a></li></ul><p class="note credit">Written for Loopwise in our own words. The facts, numbers and designs come from the sources above; read them for the full detail.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="reading/07-2-video-delivery.html">Mark as read</button></div>
+<nav class="band pn"><a href="07-1-gfs.html"><span>Previous</span>GFS in 10 minutes</a><a href="08-1-geospatial-indexes.html"><span>Next</span>Geospatial indexes: geohash, quadtrees, S2 and H3</a></nav>
+<script src="../../app/platform.js"></script>
+<script src="../../common/lw.js"></script>
+<script src="../../common/ai.js"></script>
+<script src="../lib.js"></script>
+<script src="../../app/extras.js" defer></script>
+</body></html>

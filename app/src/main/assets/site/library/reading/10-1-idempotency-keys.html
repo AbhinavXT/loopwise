@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How idempotency keys work</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 10 · Money and correctness</p><h1>How idempotency keys work</h1></header>
+<main class="band doc"><p>Networks fail in an ambiguous way: when a request times out, the client cannot know whether the server <strong>never received it</strong>, <strong>is still working</strong>, or <strong>finished and the reply was lost</strong>. Retrying is the only way to make progress, so every retried operation must be safe to repeat. For "charge this card", that means an <strong>idempotency key</strong>.</p>
+<h2 id="idempotent-by-nature-or-by-key">Idempotent by nature, or by key</h2>
+<ul>
+<li><code>GET</code>, <code>PUT</code> (replace with this value) and <code>DELETE</code> are naturally idempotent: doing them twice leaves the same state.</li>
+<li><code>POST /charges</code> is not: twice means two charges. The client fixes this by sending a unique key, for example <code>Idempotency-Key: 7c1e…</code> (a random UUID generated <strong>once per logical operation</strong> and reused for every retry of it).</li>
+</ul>
+<h2 id="server-behaviour">Server behaviour</h2>
+<ol>
+<li>On a request with a key, look the key up (scoped to the API account).</li>
+<li><strong>Not seen</strong>: record the key with status "in progress" and a hash of the request parameters, do the work, then store the <strong>response</strong> (status code and body) against the key.</li>
+<li><strong>Seen and finished</strong>: return the stored response without doing the work again, even if the original was an error.</li>
+<li><strong>Seen and still in progress</strong>: return a conflict (HTTP 409) so the client retries later, rather than running it twice concurrently.</li>
+<li><strong>Seen with different parameters</strong>: reject it, since the key was reused by mistake.</li>
+<li>Expire keys after a period (Stripe documents 24 hours) so storage stays bounded.</li>
+</ol>
+<p>Stripe's API does exactly this: keys of up to 255 characters, results saved, the same response returned for retries with the same key, and an error if parameters differ.</p>
+<h2 id="doing-it-atomically">Doing it atomically</h2>
+<p>The record of the key and the effect must be consistent:</p>
+<ul>
+<li>Store the key in the <strong>same database transaction</strong> as the business change (insert the charge row and the idempotency row together), with a <strong>unique constraint</strong> on the key so concurrent duplicates fail.</li>
+<li>If the work calls external systems (a card network), break it into steps with <strong>recovery points</strong>: record progress after each step, so a retry resumes from the last completed step instead of redoing it. Brandur Leach's post describes this for Stripe-like APIs in Postgres.</li>
+<li>Pass idempotency keys <strong>downstream</strong> too: when your service calls a payment processor, send it a key derived from yours.</li>
+</ul>
+<h2 id="awss-version-of-the-lesson">AWS's version of the lesson</h2>
+<p>The AWS Builders' Library article recommends a <strong>caller-provided client request token</strong> on mutating APIs (EC2's <code>RunInstances</code> uses a <code>ClientToken</code>), recorded atomically with the change, and returning a response that is <strong>semantically equivalent</strong> to the first one for some interval; a retry with the same token but different parameters gets a validation error. The point is that the caller can retry without first working out what happened, and the outcome is the same either way.</p>
+<h2 id="clients-half-of-the-contract">Clients' half of the contract</h2>
+<ul>
+<li>Generate the key before the first attempt and keep it across retries (persist it if the client might restart).</li>
+<li>Retry only on network errors, timeouts and 5xx responses or 409, with <strong>exponential backoff and jitter</strong>; never retry 4xx errors except 409 and 429.</li>
+</ul>
+<h2 id="in-the-interview">In the interview</h2>
+<p>For any payment, order or booking API: client-generated idempotency key; unique constraint; stored response replayed on retry; in-progress state returns 409; keys passed to downstream providers; expiry. Pair it with at-least-once message processing and idempotent consumers elsewhere in the design.</p><h2 id="sources">Sources and further reading</h2><ul><li><a href="https://stripe.com/blog/idempotency">Stripe: designing robust and predictable APIs with idempotency</a></li><li><a href="https://docs.stripe.com/api/idempotent_requests">Stripe API reference: idempotent requests</a></li><li><a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-apis/">AWS Builders&#x27; Library: making retries safe with idempotent APIs</a></li><li><a href="https://brandur.org/idempotency-keys">Brandur Leach: implementing Stripe-like idempotency keys in Postgres</a></li></ul><p class="note credit">Written for Loopwise in our own words. The facts, numbers and designs come from the sources above; read them for the full detail.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="reading/10-1-idempotency-keys.html">Mark as read</button></div>
+<nav class="band pn"><a href="09-2-bigtable.html"><span>Previous</span>Bigtable in 10 minutes</a><a href="10-2-retries-backoff-jitter.html"><span>Next</span>Timeouts, retries, backoff and jitter</a></nav>
+<script src="../../app/platform.js"></script>
+<script src="../../common/lw.js"></script>
+<script src="../../common/ai.js"></script>
+<script src="../lib.js"></script>
+<script src="../../app/extras.js" defer></script>
+</body></html>

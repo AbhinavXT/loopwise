@@ -1,6 +1,7 @@
 name: Release APK
 
-# Push a tag such as v1.1 to build a signed APK and publish it as a GitHub release.
+# Push a tag such as v1.1 to run the tests, then build a signed APK and Play bundle
+# and publish them as a GitHub release.
 # "Run workflow" on the Actions tab builds one without publishing (artifact only).
 on:
   push:
@@ -11,7 +12,11 @@ permissions:
   contents: write
 
 jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
   build:
+    needs: tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -22,6 +27,17 @@ jobs:
           java-version: "25"
 
       - uses: gradle/actions/setup-gradle@v5
+
+      # The runner image's SDK is not guaranteed to have these. Installing them here, with
+      # the licenses accepted, keeps AGP from trying to download them during the build.
+      - name: Install Android SDK packages
+        run: |
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platforms;android-37.0" "build-tools;$BUILD_TOOLS"
+          echo "APKSIGNER=$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" >> "$GITHUB_ENV"
+        env:
+          BUILD_TOOLS: "36.0.0"
 
       - name: Decode keystore
         env:
@@ -38,7 +54,8 @@ jobs:
           LOOPWISE_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           LOOPWISE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           LOOPWISE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew --no-daemon assembleRelease
+        # The APK is for GitHub releases; the bundle (.aab) is what Google Play takes.
+        run: ./gradlew --no-daemon assembleRelease bundleRelease
 
       - name: Name the APK
         id: apk
@@ -49,18 +66,27 @@ jobs:
           fi
           out="Loopwise-$version.apk"
           cp app/build/outputs/apk/release/app-release.apk "$out"
-          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "$out" | head -3
+          "$APKSIGNER" verify --print-certs "$out" | head -3
           echo "file=$out" >> "$GITHUB_OUTPUT"
+          cp app/build/outputs/bundle/release/app-release.aab "Loopwise-$version.aab"
+          echo "bundle=Loopwise-$version.aab" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v5
         with:
           name: ${{ steps.apk.outputs.file }}
           path: ${{ steps.apk.outputs.file }}
 
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ${{ steps.apk.outputs.bundle }}
+          path: ${{ steps.apk.outputs.bundle }}
+
       - name: Publish release
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
+          APK_FILE: ${{ steps.apk.outputs.file }}
+          AAB_FILE: ${{ steps.apk.outputs.bundle }}
         run: |
-          gh release create "$GITHUB_REF_NAME" "${{ steps.apk.outputs.file }}" \
+          gh release create "$GITHUB_REF_NAME" "$APK_FILE" "$AAB_FILE" \
             --title "Loopwise $GITHUB_REF_NAME" --generate-notes

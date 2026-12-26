@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Interview prep</title>
+<!-- site-meta: scripts/build-site.mjs -->
+<link rel="canonical" href="https://loopwise-prep.vercel.app/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Loopwise interview prep">
+<meta property="og:title" content="Interview prep"><meta property="og:description" content="Three linked courses for software engineering interviews at Google, Amazon, Microsoft, Meta, Apple, Netflix, Stripe, OpenAI, Anthropic and NVIDIA: system design, data structures and algorithms, and behavioural.">
+<meta property="og:url" content="https://loopwise-prep.vercel.app/"><meta property="og:image" content="https://loopwise-prep.vercel.app/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#111111"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icons/icon-180.png"><link rel="manifest" href="manifest.webmanifest">
+<!-- /site-meta -->
 <meta name="description" content="Three linked courses for software engineering interviews at Google, Amazon, Microsoft, Meta, Apple, Netflix, Stripe, OpenAI, Anthropic and NVIDIA: system design, data structures and algorithms, and behavioural.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -45,13 +53,14 @@ p{max-width:68ch}
 .today a:hover span:last-child,.today a:focus-visible span:last-child{text-decoration:underline}
 .heat{display:grid;grid-template-columns:repeat(14,1fr);gap:3px;margin-top:6px;max-width:320px}
 .heat i{aspect-ratio:1;background:var(--plane)}.heat i.on{background:var(--ink)}.heat i.now{outline:2px solid var(--y)}
+.homenav{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 18px;margin:0 0 12px}.homenav a{margin-left:16px}.homenav a:first-child{margin-left:0}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;display:none}
 </style>
 </head>
 <body>
 <header class="band">
  <div class="wrap">
-  <p class="small mute" style="margin:0 0 10px">Software engineering interview prep</p>
+  <nav class="homenav small" aria-label="Site"><span class="mute">Software engineering interview prep</span><span><a href="library/">Library</a><a href="companies/">Company guides</a><a href="practice/stats/">Stats</a><a href="search/">Search</a></span></nav>
   <h1>Three courses, one loop</h1>
   <p class="mute">A typical loop at Google, Amazon, Microsoft, Meta, Apple, Netflix, Stripe, OpenAI, Anthropic or NVIDIA has coding rounds, one or two design rounds and a behavioural round. These courses cover each, on one 16-week schedule.</p>
   <div class="week">
@@ -115,6 +124,22 @@ p{max-width:68ch}
  </div>
 </section>
 
+<section class="band">
+ <div class="wrap">
+  <h2>Company guides</h2>
+  <p class="mute">Each company's loop, what it values and the questions candidates report, with a mock round set up for it.</p>
+  <p><a href="companies/google/">Google</a> · <a href="companies/amazon/">Amazon</a> · <a href="companies/meta/">Meta</a> · <a href="companies/microsoft/">Microsoft</a> · <a href="companies/apple/">Apple</a> · <a href="companies/netflix/">Netflix</a> · <a href="companies/stripe/">Stripe</a> · <a href="companies/openai/">OpenAI</a> · <a href="companies/anthropic/">Anthropic</a> · <a href="companies/nvidia/">NVIDIA</a></p>
+ </div>
+</section>
+
+<section class="band plane" id="android">
+ <div class="wrap">
+  <h2>Use it on your phone</h2>
+  <p>Install this site from your browser's menu (Add to Home screen, or Install) to open it like an app and use it offline. Or get the Android app, which adds a home screen widget, reminders, automatic backup, transcripts made on the phone, LeetCode import and calendar sync.</p>
+  <div class="acts"><a class="btn" href="https://github.com/AbhinavXT/loopwise/releases/latest" style="text-decoration:none">Get the Android app (APK)</a><button class="btn" type="button" id="install" hidden>Install this site</button></div>
+ </div>
+</section>
+
 <section class="band soft">
  <div class="wrap">
   <h2>Your progress stays in this browser</h2>
@@ -125,13 +150,14 @@ p{max-width:68ch}
 </main>
 
 <footer class="band small mute">
- <div class="wrap">Built from public sources, listed at the foot of each course. Company formats come from candidate reports, so confirm them with your recruiter.</div>
+ <div class="wrap">Built from public sources, listed at the foot of each course. <a href="privacy/">Privacy</a>. Company formats come from candidate reports, so confirm them with your recruiter.</div>
 </footer>
 <div class="toast" id="toast" role="status"></div>
 
 <script src="data/bank.js"></script>
 <script src="data/cards.js"></script>
 <script src="library/cards.js"></script>
+<script src="app/platform.js"></script>
 <script src="common/lw.js"></script>
 <script>
 {
@@ -175,14 +201,16 @@ else if(w>16){$('wk').textContent='16+';$('wkt').textContent='The 16-week plan i
 else{$('wk').textContent=w;$('wkt').textContent=notes[w];$('wkd').textContent='The DSA and behavioural plans follow these weeks; system design runs 12 weeks and marks your first unfinished one.'}
 $('scale').innerHTML=Array.from({length:16},(_,i)=>`<span class="${i+1<w?'past':i+1===w?'now':''}"></span>`).join('');
 
-$('exp').onclick=()=>{const data={app:'interview-prep',saved:new Date().toISOString()};KEYS.forEach(k=>data[k]=read(k));
+$('exp').onclick=()=>{const data=LW.backupData();
  const name='interview-prep-progress-'+new Date().toISOString().slice(0,10)+'.json';
  if(window.LoopwiseApp){LoopwiseApp.saveFile(name,JSON.stringify(data,null,1));return}
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:'application/json'}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('Backup downloaded')};
 $('impb').onclick=()=>$('imp').click();
-$('imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(d.app!=='interview-prep')throw 0;let n=0;KEYS.forEach(k=>{if(d[k]&&typeof d[k]==='object'){localStorage.setItem(k,JSON.stringify(d[k]));n++}});draw();toast(`Restored ${n} courses`)}catch(err){toast('That file is not a progress backup')}e.target.value=''};
+$('imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(d.app!=='interview-prep')throw 0;const n=LW.restoreData(d);draw();toast(`Restored ${n} parts of your progress`);LWHome?.redraw()}catch(err){toast('That file is not a progress backup')}e.target.value=''};
 }
 </script>
+<script src="common/home.js"></script>
+<script>{let ev=null;const b=document.getElementById('install');addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;b.hidden=!!window.LoopwiseApp});b.onclick=async()=>{if(!ev)return;ev.prompt();await ev.userChoice;ev=null;b.hidden=true}}</script>
 <script src="app-links.js" defer></script>
 <script src="app/extras.js" defer></script>
 </body>

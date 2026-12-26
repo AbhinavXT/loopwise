@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Discord stores trillions of messages</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 6 · Case studies II: feeds, chat, search</p><h1>How Discord stores trillions of messages</h1></header>
+<main class="band doc"><p>Discord's message store is a good case study for chat designs: an append-heavy workload, read by recency within a channel, with some channels vastly busier than others. Two engineering posts, from 2017 and 2023, trace it from MongoDB to Cassandra to ScyllaDB.</p>
+<h2 id="the-data-model">The data model</h2>
+<p>Messages are stored in a wide-column table with the partition key <strong>(channel_id, bucket)</strong>, where a bucket is a fixed window of time (about 10 days), and rows sorted by <strong>message_id</strong>, a Snowflake ID that is time-ordered. So:</p>
+<ul>
+<li>"the latest 50 messages in this channel" reads one partition, in order;</li>
+<li>partitions stay bounded in size even for channels that have existed for years;</li>
+<li>writes are appends to the newest bucket.</li>
+</ul>
+<h2 id="why-cassandra-hurt-at-scale-by-2022">Why Cassandra hurt at scale (by 2022)</h2>
+<p>The 2023 post describes the Cassandra cluster growing to 177 nodes holding trillions of messages, with these problems:</p>
+<ul>
+<li><strong>Hot partitions</strong>: a huge server announcing something sends a flood of reads to one partition, which overloads the nodes holding it, and slow queries back up and affect everything on those nodes.</li>
+<li><strong>Expensive maintenance</strong>: compactions fell behind, increasing read latency; operators spent much time "babysitting" the cluster.</li>
+<li><strong>Garbage-collection pauses</strong> in the JVM caused latency spikes.</li>
+</ul>
+<h2 id="what-they-changed">What they changed</h2>
+<ol>
+<li><strong>Data services in front of the database.</strong> They wrote intermediary services in <strong>Rust</strong> between the API and the database. Their key feature is <strong>request coalescing</strong>: if many users request the same rows at once, only one database query runs and all requests share the result. Requests are routed by <strong>consistent hashing on channel_id</strong>, so all requests for one channel reach the same service instance, which makes coalescing effective.</li>
+<li><strong>ScyllaDB instead of Cassandra.</strong> ScyllaDB is Cassandra-compatible but written in C++ without a garbage collector, with a shard-per-core design. They worked with its developers on issues such as reverse-order queries.</li>
+<li><strong>The migration.</strong> New messages were dual-written to both databases. For the history, a first plan using Spark was estimated at three months, so they wrote a migrator in Rust that read token ranges from Cassandra and wrote them to ScyllaDB at up to 3.2 million messages per second, cutting the estimate to nine days. It then stalled at 99.9999% for several days on the last token ranges, which were full of uncompacted tombstones; compacting those ranges let it finish.</li>
+</ol>
+<h2 id="results-reported">Results reported</h2>
+<p>Fewer nodes (72 ScyllaDB nodes replacing 177 Cassandra nodes) and much steadier tail latency: p99 for fetching historical messages went from 40–125 ms to about 15 ms, and p99 for inserts from 5–70 ms to a steady 5 ms. The system then carried the traffic spikes of the 2022 World Cup final without trouble.</p>
+<h2 id="lessons-for-a-chat-design">Lessons for a chat design</h2>
+<ul>
+<li>Partition by conversation plus a time bucket; sort by a time-ordered ID.</li>
+<li>Expect <strong>hot conversations</strong> and put a coalescing, cache-like layer in front of storage.</li>
+<li>Route by conversation with consistent hashing to get locality in that layer.</li>
+<li>Tail latency is often about garbage collection and compaction, not raw throughput.</li>
+<li>Plan migrations with dual writes and a backfill, and verify before switching reads.</li>
+</ul><h2 id="sources">Sources and further reading</h2><ul><li><a href="https://discord.com/blog/how-discord-stores-trillions-of-messages">Discord engineering: how Discord stores trillions of messages (2023)</a></li><li><a href="https://discord.com/blog/how-discord-stores-billions-of-messages">Discord engineering: how Discord stores billions of messages (2017)</a></li></ul><p class="note credit">Written for Loopwise in our own words. The facts, numbers and designs come from the sources above; read them for the full detail.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="reading/06-2-discord-messages.html">Mark as read</button></div>
+<nav class="band pn"><a href="06-1-memcache-facebook.html"><span>Previous</span>Scaling Memcache at Facebook in 10 minutes</a><a href="07-1-gfs.html"><span>Next</span>GFS in 10 minutes</a></nav>
+<script src="../../app/platform.js"></script>
+<script src="../../common/lw.js"></script>
+<script src="../../common/ai.js"></script>
+<script src="../lib.js"></script>
+<script src="../../app/extras.js" defer></script>
+</body></html>

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Latency numbers and estimation shortcuts</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 1 · Framework and estimation</p><h1>Latency numbers and estimation shortcuts</h1></header>
+<main class="band doc"><p>Estimates in an interview only need to be right to within a factor of ten, but they must be fast. Memorise a few orders of magnitude and a few conversion shortcuts, and most back-of-the-envelope questions become one line of arithmetic.</p>
+<h2 id="the-numbers-by-order-of-magnitude">The numbers, by order of magnitude</h2>
+<p>These are the classic figures popularised by Jeff Dean and Peter Norvig, rounded. Hardware has improved since (SSDs and networks especially), so treat them as ratios, not exact values.</p>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Roughly</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>L1 cache reference</td>
+<td>1 ns</td>
+</tr>
+<tr>
+<td>Branch mispredict, L2 cache reference</td>
+<td>3–7 ns</td>
+</tr>
+<tr>
+<td>Mutex lock/unlock</td>
+<td>25 ns</td>
+</tr>
+<tr>
+<td>Main memory reference</td>
+<td>100 ns</td>
+</tr>
+<tr>
+<td>Compress 1 KB with a fast compressor</td>
+<td>2–3 µs</td>
+</tr>
+<tr>
+<td>Send 1 KB over a 1 Gbps network</td>
+<td>10 µs</td>
+</tr>
+<tr>
+<td>Random read from SSD (4 KB)</td>
+<td>16–150 µs</td>
+</tr>
+<tr>
+<td>Read 1 MB sequentially from memory</td>
+<td>3–250 µs</td>
+</tr>
+<tr>
+<td>Round trip within one datacenter</td>
+<td>500 µs</td>
+</tr>
+<tr>
+<td>Read 1 MB sequentially from SSD</td>
+<td>50 µs–1 ms</td>
+</tr>
+<tr>
+<td>Disk seek (spinning disk)</td>
+<td>2–10 ms</td>
+</tr>
+<tr>
+<td>Read 1 MB sequentially from spinning disk</td>
+<td>1–20 ms</td>
+</tr>
+<tr>
+<td>Round trip between continents</td>
+<td>150 ms</td>
+</tr>
+</tbody>
+</table>
+<h2 id="what-the-numbers-teach">What the numbers teach</h2>
+<ul>
+<li><strong>Memory is about 100 times faster than SSD, and SSD is about 100 times faster than a disk seek.</strong> That is why caches exist and why random disk I/O is avoided by designs such as LSM trees.</li>
+<li><strong>A round trip inside a datacenter costs about half a millisecond.</strong> A request that makes 20 sequential calls to other services has spent 10 ms on the network alone; fan the calls out in parallel or batch them.</li>
+<li><strong>Cross-continent round trips are about 150 ms.</strong> You cannot beat the speed of light, so global low latency means serving from a region near the user (CDNs, regional replicas), and synchronous replication across continents adds that delay to every write.</li>
+<li><strong>Sequential beats random.</strong> Logs, append-only files and batch writes are fast on every medium.</li>
+<li><strong>Compress before sending</strong> over slow links: compressing is microseconds, sending is milliseconds.</li>
+</ul>
+<h2 id="conversion-shortcuts">Conversion shortcuts</h2>
+<ul>
+<li>One day is 86,400 seconds; round to <strong>100,000 (10^5)</strong>.</li>
+<li>1 million requests per day is about <strong>12 per second</strong>; 100 million per day is about 1,200 per second.</li>
+<li>Peak traffic is often <strong>2–3 times</strong> the average; say which you are sizing for.</li>
+<li>Powers of two: 2^10 ≈ a thousand (KB), 2^20 ≈ a million (MB), 2^30 ≈ a billion (GB), 2^40 ≈ a trillion (TB).</li>
+<li>One server handles very roughly <strong>1,000–10,000 simple requests per second</strong>; a well-tuned in-memory cache node can handle around 100,000.</li>
+<li>A single relational database on good hardware stores several terabytes comfortably; beyond about 10 TB or very high write rates, plan to partition.</li>
+</ul>
+<h2 id="a-worked-estimate">A worked estimate</h2>
+<p><em>Photo sharing, 10 million daily users, each uploads 2 photos a day of 2 MB on average.</em></p>
+<ul>
+<li>Uploads: 20 million a day ÷ 10^5 s ≈ <strong>200 per second</strong>, peak maybe 500.</li>
+<li>New storage: 20 million × 2 MB = <strong>40 TB a day</strong>, about 15 PB a year before replication. That rules out a database for the bytes: use a blob store, and keep only metadata in the database.</li>
+<li>Metadata: 20 million rows a day × 1 KB ≈ 20 GB a day, about 7 TB a year: one large database for a while, sharding later.</li>
+</ul>
+<p>The answer is a sentence per line, and each line drives a design decision. That is the goal.</p><h2 id="sources">Sources and further reading</h2><ul><li><a href="https://gist.github.com/jboner/2841832">Jonas Bonér: latency numbers every programmer should know (gist)</a></li><li><a href="https://www.cs.cornell.edu/projects/ladis2009/talks/dean-keynote-ladis2009.pdf">Jeff Dean: Designs, lessons and advice from building large distributed systems (LADIS 2009 talk)</a></li><li><a href="https://colin-scott.github.io/personal_website/research/interactive_latency.html">Colin Scott: interactive latency numbers by year</a></li></ul><p class="note credit">Written for Loopwise in our own words. The facts, numbers and designs come from the sources above; read them for the full detail.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="reading/01-2-latency-numbers.html">Mark as read</button></div>
+<nav class="band pn"><a href="01-1-delivery-framework.html"><span>Previous</span>The 45-minute answer: a delivery framework</a><a href="02-1-key-technologies.html"><span>Next</span>Key technologies: what to reach for, and when</a></nav>
+<script src="../../app/platform.js"></script>
+<script src="../../common/lw.js"></script>
+<script src="../../common/ai.js"></script>
+<script src="../lib.js"></script>
+<script src="../../app/extras.js" defer></script>
+</body></html>

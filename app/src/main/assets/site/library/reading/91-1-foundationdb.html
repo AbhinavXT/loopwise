@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FoundationDB in 10 minutes</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Papers and more</p><h1>FoundationDB in 10 minutes</h1></header>
+<main class="band doc"><p>FoundationDB is an open-source, distributed key-value store with <strong>strictly serializable ACID transactions across all keys</strong>. Apple and Snowflake build cloud infrastructure on it, storing user data, system metadata and configuration. It is known for two things: an "unbundled" architecture that separates transaction processing from storage, and an unusually strong testing method, <strong>deterministic simulation</strong>.</p>
+<h2 id="the-interface">The interface</h2>
+<p>An ordered key-value store: get, set, clear, and range reads, inside optimistic transactions. Higher-level data models (documents, records, queues, indexes) are built as <strong>layers</strong> on top; Apple's Record Layer is one. Keeping the core small and strongly consistent lets layers rely on it.</p>
+<h2 id="unbundled-architecture">Unbundled architecture</h2>
+<p>The system is split into roles that scale separately:</p>
+<ul>
+<li><strong>Control plane</strong>: a group of coordinators running Disk Paxos stores the cluster configuration and elects a cluster controller.</li>
+<li><strong>Transaction system</strong>: a <strong>sequencer</strong> hands out read and commit versions; <strong>proxies</strong> accept commits; <strong>resolvers</strong> check conflicts for key ranges; <strong>log servers</strong> store committed mutations durably.</li>
+<li><strong>Storage servers</strong> hold the data (in the paper, on a modified SQLite B-tree; later releases added FoundationDB's own Redwood engine), apply mutations from the logs, and serve reads at a given version.</li>
+</ul>
+<h2 id="how-a-transaction-works">How a transaction works</h2>
+<ol>
+<li>On start, the client gets a <strong>read version</strong> from a proxy (the latest committed version).</li>
+<li>Reads go directly to storage servers at that version: a consistent snapshot (MVCC).</li>
+<li>Writes are buffered on the client.</li>
+<li>On commit, a proxy gets a <strong>commit version</strong> from the sequencer and sends the transaction's read and write key ranges to the resolvers, which check whether any key it read was written by another transaction committed after its read version. Conflict: the transaction aborts and the client retries. This is <strong>optimistic concurrency control</strong>.</li>
+<li>If there is no conflict, the mutations are made durable on the log servers, and the commit is acknowledged. Storage servers catch up asynchronously.</li>
+</ol>
+<p>Transactions are limited to the <strong>five-second MVCC window</strong> and to 10 MB, which keeps version history and conflict checking bounded.</p>
+<h2 id="recovery-instead-of-per-component-failover">Recovery instead of per-component failover</h2>
+<p>When a transaction-system process fails, FoundationDB does not repair it in place. It runs a fast <strong>recovery</strong>: recruit a new set of transaction processes, find the end of the logs, and resume. The paper reports a median recovery of about 3 seconds, usually under 5, because recovery time depends only on system metadata, not on data or log size. Making recovery simple and fast means rare failure paths are exercised and well tested.</p>
+<h2 id="deterministic-simulation">Deterministic simulation</h2>
+<p>The whole database runs in a <strong>single-threaded simulator</strong> in which the network, disks, clocks and process failures are simulated and driven by a random seed. Tests inject faults (network partitions, disk errors, machine reboots) and check correctness. Any failure can be replayed exactly from its seed. The team wrote the simulation before the database and credits it with the system's reliability.</p>
+<h2 id="lessons">Lessons</h2>
+<ul>
+<li>Separate concerns that scale differently (ordering, conflict checking, logging, storage).</li>
+<li>Optimistic concurrency with short transactions keeps serializable isolation cheap when conflicts are rare.</li>
+<li>Treat testing infrastructure as part of the design; deterministic simulation finds bugs that are almost impossible to reproduce otherwise.</li>
+</ul><h2 id="sources">Sources and further reading</h2><ul><li><a href="https://www.foundationdb.org/files/fdb-paper.pdf">Zhou et al.: FoundationDB, a distributed unbundled transactional key value store (SIGMOD 2021)</a></li><li><a href="https://apple.github.io/foundationdb/architecture.html">FoundationDB documentation: architecture</a></li></ul><p class="note credit">Written for Loopwise in our own words. The facts, numbers and designs come from the sources above; read them for the full detail.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="reading/91-1-foundationdb.html">Mark as read</button></div>
+<nav class="band pn"><a href="90-1-tao.html"><span>Previous</span>TAO: Facebook&#x27;s social graph store</a></nav>
+<script src="../../app/platform.js"></script>
+<script src="../../common/lw.js"></script>
+<script src="../../common/ai.js"></script>
+<script src="../lib.js"></script>
+<script src="../../app/extras.js" defer></script>
+</body></html>

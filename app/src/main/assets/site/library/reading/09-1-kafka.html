@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kafka in 10 minutes</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 9 · Data infrastructure</p><h1>Kafka in 10 minutes</h1></header>
+<main class="band doc"><p>Kafka is a distributed, partitioned, replicated <strong>commit log</strong>. Producers append records; consumers read them in order at their own pace; records stay for a configured time whether or not anyone has read them. That one idea supports messaging, event sourcing, change data capture and stream processing. The full design document is mirrored in this library; this note is the short version.</p>
+<h2 id="topics-partitions-and-offsets">Topics, partitions and offsets</h2>
+<ul>
+<li>A <strong>topic</strong> is split into <strong>partitions</strong>. Each partition is an ordered, append-only log; every record has an <strong>offset</strong>, its position in the partition.</li>
+<li><strong>Ordering is guaranteed only within a partition.</strong> Records with the same key go to the same partition (by hash of the key), so all events for one user or order stay in order.</li>
+<li>Partitions are the unit of parallelism: more partitions, more consumers can work in parallel.</li>
+</ul>
+<h2 id="why-it-is-fast">Why it is fast</h2>
+<ul>
+<li>Appends and reads are <strong>sequential disk I/O</strong>, and Kafka leans on the operating system's page cache instead of its own cache.</li>
+<li>Data moves from page cache to the network with <strong>zero-copy</strong> (<code>sendfile</code>), without passing through the application.</li>
+<li>Producers <strong>batch</strong> records and compress whole batches; the broker stores them as written.</li>
+<li>The broker does not track per-message acknowledgements: each consumer just remembers an offset.</li>
+</ul>
+<h2 id="replication">Replication</h2>
+<ul>
+<li>Each partition has one <strong>leader</strong> and some <strong>followers</strong> on other brokers; producers and consumers use the leader.</li>
+<li>Followers that are caught up form the <strong>in-sync replica set (ISR)</strong>. With <code>acks=all</code>, a write is acknowledged once all in-sync replicas have it. With <code>min.insync.replicas=2</code> and replication factor 3, Kafka tolerates one broker loss without losing acknowledged data.</li>
+<li>If the leader fails, a new leader is chosen from the ISR. The controller that manages this is itself replicated: in current versions, a Raft-based quorum (<strong>KRaft</strong>) replaces ZooKeeper.</li>
+</ul>
+<h2 id="consumers-and-consumer-groups">Consumers and consumer groups</h2>
+<ul>
+<li>Consumers in a <strong>group</strong> share a topic's partitions: each partition is read by exactly one consumer in the group. Different groups read independently.</li>
+<li>Consumers commit their <strong>offsets</strong> (to an internal Kafka topic). After a crash, a consumer resumes from the last committed offset.</li>
+<li>Committing after processing gives <strong>at-least-once</strong> delivery: on a crash, some records are processed again, so processing must be idempotent. Committing before processing gives at-most-once.</li>
+<li>Adding or removing consumers triggers a <strong>rebalance</strong> of partitions across the group.</li>
+</ul>
+<h2 id="delivery-guarantees">Delivery guarantees</h2>
+<ul>
+<li><strong>Idempotent producer</strong>: the broker drops duplicate retries using producer IDs and sequence numbers.</li>
+<li><strong>Transactions</strong>: a producer can write to several partitions and commit consumer offsets atomically, which gives exactly-once <em>within</em> Kafka (read-process-write pipelines). Effects outside Kafka, like a database write, still need idempotency.</li>
+</ul>
+<h2 id="retention-and-compaction">Retention and compaction</h2>
+<ul>
+<li><strong>Time or size retention</strong>: delete segments older than, say, 7 days.</li>
+<li><strong>Log compaction</strong>: keep at least the latest record for each key, so the topic acts as a durable table of current values (useful for change data capture and restoring state).</li>
+</ul>
+<h2 id="kafka-versus-a-queue">Kafka versus a queue</h2>
+<p>A queue (SQS, RabbitMQ) deletes a message once handled and spreads messages freely across consumers, with per-message acknowledgement and retry. Kafka keeps the log, preserves order per partition, and lets many groups and replays read the same data. Choose Kafka for event streams, many consumers, ordering per key and replay; a queue for task distribution with per-task retries and delays.</p>
+<h2 id="in-the-interview">In the interview</h2>
+<p>Name the partition key and why ("order_id, so events for one order stay in order"), the replication settings (<code>acks=all</code>, replication factor 3, min ISR 2), at-least-once delivery with idempotent consumers, and how you handle a hot key and consumer lag.</p><h2 id="sources">Sources and further reading</h2><ul><li><a href="../mirror/kafka/design.html">Apache Kafka documentation: design (mirrored in this library)</a></li><li><a href="https://notes.stephenholiday.com/Kafka.pdf">Kreps, Narkhede and Rao: Kafka, a distributed messaging system for log processing (NetDB 2011)</a></li></ul><p class="note credit">Written for Loopwise in our own words. The facts, numbers and designs come from the sources above; read them for the full detail.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="reading/09-1-kafka.html">Mark as read</button></div>
+<nav class="band pn"><a href="08-2-ticketing-contention.html"><span>Previous</span>Hot inventory: seat holds and contention</a><a href="09-2-bigtable.html"><span>Next</span>Bigtable in 10 minutes</a></nav>
+<script src="../../app/platform.js"></script>
+<script src="../../common/lw.js"></script>
+<script src="../../common/ai.js"></script>
+<script src="../lib.js"></script>
+<script src="../../app/extras.js" defer></script>
+</body></html>

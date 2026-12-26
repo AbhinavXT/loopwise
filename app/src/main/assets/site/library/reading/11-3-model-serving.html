@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Model serving: what an inference server does</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 11 · AI infrastructure</p><h1>Model serving: what an inference server does</h1></header>
+<main class="band doc"><p>An inference server sits between clients and models on GPUs. NVIDIA's Triton is the general-purpose reference design; vLLM and similar engines specialise in language models. In an interview, knowing their building blocks lets you design a serving platform without hand-waving.</p>
+<h2 id="the-model-repository">The model repository</h2>
+<ul>
+<li>Models live in a <strong>repository</strong> (a directory or blob store): one folder per model, numbered <strong>versions</strong>, and a configuration file per model giving inputs, outputs, batch limits and how many instances to run.</li>
+<li>The server loads models at startup or on demand (Triton's explicit model control mode loads and unloads through an API). A <strong>version policy</strong> decides which versions serve (latest, all, or specific ones), which supports canaries and rollbacks.</li>
+</ul>
+<h2 id="instances-and-scheduling">Instances and scheduling</h2>
+<ul>
+<li>Each model runs one or more <strong>instances</strong> on one or more GPUs (or CPU). Several instances of a small model on one GPU let requests overlap.</li>
+<li>Each model has a <strong>scheduler</strong> in front of it:<ul>
+<li><strong>Default</strong>: send each request to an available instance.</li>
+<li><strong>Dynamic batcher</strong>: hold requests for a short configurable delay (microseconds to milliseconds) to combine them into a larger batch, with preferred batch sizes and a queue policy (timeouts, priorities, maximum queue size). Best for stateless models with fixed-size work.</li>
+<li><strong>Sequence batcher</strong>: for stateful models, routes all requests of one sequence (identified by a correlation ID) to the same instance, in order.</li>
+</ul>
+</li>
+<li><strong>Ensembles</strong> and pipelines chain models (pre-processing → model → post-processing) inside the server, so intermediate tensors don't cross the network.</li>
+</ul>
+<h2 id="interfaces-and-metrics">Interfaces and metrics</h2>
+<ul>
+<li>HTTP/REST and gRPC endpoints, plus streaming responses for generative models.</li>
+<li><strong>Metrics</strong>: request counts, queue time, compute time, batch sizes, GPU utilisation and memory, scraped by Prometheus. Queue time rising while compute time is flat is the signal to add capacity.</li>
+</ul>
+<h2 id="language-model-engines">Language-model engines</h2>
+<p>LLM serving adds what general servers lacked: <strong>continuous batching</strong>, <strong>paged KV cache</strong>, prefix caching, <strong>streaming</strong> token output, speculative decoding, and <strong>parallelism across GPUs</strong> for models too large for one: tensor parallelism (split each layer across GPUs, needing fast links such as NVLink), pipeline parallelism (split layers into stages), and data parallelism (replicas). vLLM's architecture separates an API server, an engine core running the scheduler, and GPU worker processes.</p>
+<h2 id="the-platform-around-the-server">The platform around the server</h2>
+<p>A serving <em>platform</em> for many models and teams adds:</p>
+<ul>
+<li>A <strong>router or gateway</strong> that authenticates, rate-limits (often by tokens, not requests), and routes by model name and version, using <strong>KV-cache-aware routing</strong> for LLMs (send requests with the same prefix to the replica that has it cached).</li>
+<li><strong>Autoscaling</strong> on queue depth or tokens per second rather than CPU; GPU nodes take minutes to start and models take time to load, so keep warm capacity.</li>
+<li><strong>Disaggregated prefill and decode</strong> pools at very large scale (NVIDIA Dynamo, for example), transferring the KV cache between them.</li>
+<li><strong>Model storage and loading</strong>: large weights are pulled from blob storage and cached on local disk; loading time drives how quickly you can scale.</li>
+<li><strong>Isolation and fairness</strong> between tenants, and priority classes (interactive versus batch jobs).</li>
+</ul>
+<h2 id="in-the-interview">In the interview</h2>
+<p>Describe: gateway (auth, token rate limits, routing) → per-model queue → scheduler (dynamic or continuous batching) → model instances on GPUs, with versioned models from a repository, canary rollout, autoscaling on queue time, and metrics on TTFT, throughput and GPU use.</p><h2 id="sources">Sources and further reading</h2><ul><li><a href="https://docs.nvidia.com/deeplearning/triton-inference-server/user-guide/docs/">NVIDIA Triton Inference Server documentation</a></li><li><a href="../mirror/triton/batchers.html">NVIDIA Triton: batchers (mirrored in this library)</a></li><li><a href="../mirror/vllm/architecture.html">vLLM: architecture overview (mirrored in this library)</a></li><li><a href="https://github.com/ai-dynamo/dynamo">NVIDIA Dynamo (distributed inference framework)</a></li></ul><p class="note credit">Written for Loopwise in our own words. The facts, numbers and designs come from the sources above; read them for the full detail.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="reading/11-3-model-serving.html">Mark as read</button></div>
+<nav class="band pn"><a href="11-2-continuous-batching.html"><span>Previous</span>Continuous batching: Orca and why static batching wastes GPUs</a><a href="11-4-kubernetes-7500-nodes.html"><span>Next</span>OpenAI: scaling Kubernetes to 7,500 nodes</a></nav>
+<script src="../../app/platform.js"></script>
+<script src="../../common/lw.js"></script>
+<script src="../../common/ai.js"></script>
+<script src="../lib.js"></script>
+<script src="../../app/extras.js" defer></script>
+</body></html>

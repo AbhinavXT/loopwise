@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DSA problem-solving course</title>
+<!-- site-meta: scripts/build-site.mjs -->
+<link rel="canonical" href="https://loopwise-prep.vercel.app/dsa/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Loopwise interview prep">
+<meta property="og:title" content="DSA problem-solving course"><meta property="og:description" content="Free interview prep for software engineers: system design, DSA and behavioural courses, flashcards, mock interviews with an AI interviewer, and a problem log, on one 16-week plan.">
+<meta property="og:url" content="https://loopwise-prep.vercel.app/dsa/"><meta property="og:image" content="https://loopwise-prep.vercel.app/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#111111"><link rel="icon" href="../icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../icons/icon-180.png"><link rel="manifest" href="../manifest.webmanifest">
+<!-- /site-meta -->
 <meta name="claude:search" content="A coding interview course that teaches how to recognise which pattern, data structure or algorithm fits any problem. It opens with a pattern finder where you tick the signals in a problem and get ranked patterns with reasons and tested C++ templates, then a step-by-step solving method, 35 disguised recognition drills, a 16-week plan with checkboxes, practical non-LeetCode exercises and company coding formats. Also a DSA syllabus, LeetCode pattern guide or algorithm cheat sheet.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -119,7 +127,7 @@ dialog .db{padding:12px 16px 18px;max-height:75vh;overflow:auto}
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<div class="site-top"><style>.site-top{display:flex;flex-wrap:wrap;gap:2px 4px;align-items:center;padding:6px max(5vw,16px);background:#111;font:500 14px/1.4 "Hanken Grotesk",system-ui,sans-serif}.site-top a{color:#ececea;text-decoration:none;padding:8px 10px}.site-top a:first-child{margin-right:auto;padding-left:0}.site-top a:hover,.site-top a:focus-visible{background:#2c2c2a}.site-top a[aria-current]{background:#ffe600;color:#111}</style><nav aria-label="Courses" style="display:contents"><a href="../">Interview prep</a><a href="../system-design/">System design</a><a href="../dsa/" aria-current="page">DSA</a><a href="../behavioural/">Behavioural</a><a href="../library/">Library</a><a href="../practice/">Practice</a></nav></div>
+<div class="site-top"><style>.site-top{display:flex;flex-wrap:wrap;gap:2px 4px;align-items:center;padding:6px max(5vw,16px);background:#111;font:500 14px/1.4 "Hanken Grotesk",system-ui,sans-serif}.site-top a{color:#ececea;text-decoration:none;padding:8px 10px}.site-top a:first-child{margin-right:auto;padding-left:0}.site-top a:hover,.site-top a:focus-visible{background:#2c2c2a}.site-top a[aria-current]{background:#ffe600;color:#111}</style><nav aria-label="Courses" style="display:contents"><a href="../">Interview prep</a><a href="../system-design/">System design</a><a href="../dsa/" aria-current="page">DSA</a><a href="../behavioural/">Behavioural</a><a href="../library/">Library</a><a href="../practice/">Practice</a><a href="../search/">Search</a></nav></div>
 
 <header class="band">
  <div class="wrap">
@@ -549,6 +557,7 @@ const LB=[
 $('lib').innerHTML=LB.map(g=>`<section><h3>${g[0]}</h3><ul>${g[1].map(x=>`<li>${x[1]?`<a href="${x[1]}">${x[0]}</a>`:esc(x[0])}</li>`).join('')}</ul></section>`).join('');
 }
 </script>
+<script src="../app/platform.js"></script>
 <script src="../common/lw.js"></script>
 <script src="../app-links.js" defer></script>
 <script src="../app/extras.js" defer></script>

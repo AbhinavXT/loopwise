@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hot inventory: seat holds and contention</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 8 · Case studies IV: location and contention</p><h1>Hot inventory: seat holds and contention</h1></header>
+<main class="band doc"><p>Ticket sales, flash sales and limited stock share one problem: many users want the <strong>same few items at the same moment</strong>, and the system must never sell one twice. Ticketmaster is the standard interview version.</p>
+<h2 id="the-core-requirement">The core requirement</h2>
+<p>Two users must not both buy seat 14C. This is a write-skew problem: each checks "is it free?" and both write. Reads can be eventually consistent (the seat map may lag), but the <strong>booking path must be strongly consistent</strong>.</p>
+<h2 id="holding-a-seat-while-the-user-pays">Holding a seat while the user pays</h2>
+<p>Checkout takes minutes, so the seat needs a temporary <strong>hold</strong>:</p>
+<ul>
+<li><strong>Row status with expiry in the database.</strong> Each seat row has <code>status</code> (available, held, sold), <code>held_by</code> and <code>held_until</code>. Reserving is a conditional update: <code>UPDATE seats SET status='held', held_by=?, held_until=now()+10min WHERE id=? AND (status='available' OR held_until &lt; now())</code>. If no row changed, someone else has it. A background job (or the same condition) releases expired holds.</li>
+<li><strong>Distributed lock with TTL in Redis.</strong> <code>SET seat:14C user42 NX EX 600</code> claims the seat for 10 minutes. Fast and auto-expiring, but the database still needs a final check at purchase, since locks can expire during a slow payment or be lost on a Redis failover.</li>
+<li>Avoid long database transactions that hold row locks while the user types a card number.</li>
+</ul>
+<p>On payment success, mark the seat <strong>sold</strong> in the same conditional style (<code>WHERE held_by = ?</code>). Use an idempotency key for the payment so a retry does not charge twice.</p>
+<h2 id="surviving-the-rush">Surviving the rush</h2>
+<p>A popular event can bring millions of users to buy tens of thousands of seats:</p>
+<ul>
+<li><strong>Virtual waiting room.</strong> Put users in a queue at the edge and admit them at a rate the booking system can handle, sending updates over WebSocket or server-sent events. This protects the backend and is fairer than letting retries win.</li>
+<li><strong>Cache the event and seat map</strong> aggressively (CDN plus cache); availability can be refreshed every few seconds.</li>
+<li><strong>Partition by event</strong> so one huge sale does not slow the rest.</li>
+<li><strong>Rate-limit</strong> per user and detect bots.</li>
+</ul>
+<h2 id="patterns-that-generalise">Patterns that generalise</h2>
+<ul>
+<li><strong>Optimistic concurrency</strong>: version numbers and conditional writes, retry on conflict. Best when conflicts are rare.</li>
+<li><strong>Pessimistic locking</strong>: <code>SELECT … FOR UPDATE</code>. Simple, but under heavy contention requests queue on the same rows.</li>
+<li><strong>Pre-split inventory</strong>: for fungible stock (10,000 identical tickets), split the counter into several buckets so writes don't all hit one row, and decrement any bucket with stock.</li>
+<li><strong>Single writer per item</strong>: route all requests for one item to one process (by consistent hashing) that serialises them in memory, then persists.</li>
+<li><strong>Reservation then confirmation</strong>, with expiry, for anything paid for after a delay (hotels, carts, cloud capacity).</li>
+</ul>
+<h2 id="in-the-interview">In the interview</h2>
+<p>Say clearly which data is strongly consistent (seat status, inventory counts) and which is not (browse pages). Show the conditional update, explain how holds expire, then handle the traffic spike with a waiting room and caching.</p><h2 id="sources">Sources and further reading</h2><ul><li><a href="https://www.hellointerview.com/learn/system-design/problem-breakdowns/ticketmaster">Hello Interview: Ticketmaster problem breakdown</a></li><li><a href="https://dataintensive.net/">Martin Kleppmann: Designing Data-Intensive Applications, chapter 7 (write skew and phantoms)</a></li></ul><p class="note credit">Written for Loopwise in our own words. The facts, numbers and designs come from the sources above; read them for the full detail.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="reading/08-2-ticketing-contention.html">Mark as read</button></div>
+<nav class="band pn"><a href="08-1-geospatial-indexes.html"><span>Previous</span>Geospatial indexes: geohash, quadtrees, S2 and H3</a><a href="09-1-kafka.html"><span>Next</span>Kafka in 10 minutes</a></nav>
+<script src="../../app/platform.js"></script>
+<script src="../../common/lw.js"></script>
+<script src="../../common/ai.js"></script>
+<script src="../lib.js"></script>
+<script src="../../app/extras.js" defer></script>
+</body></html>

@@ -9,8 +9,8 @@
     const cards = document.querySelector('.cards');
     if (cards && !document.getElementById('libcard')) {
       cards.insertAdjacentHTML('beforeend',
-        `<a class="card" id="libcard" href="library/"><span class="k">Offline · 164 pages · searchable</span><h3>Library</h3>` +
-        `<p style="margin:0">All 28 chapter notes with diagrams, the system design primer, your DSA guides and pattern checklists, readable without internet.</p>` +
+        `<a class="card" id="libcard" href="library/"><span class="k">Offline · 205 pages · searchable</span><h3>Library</h3>` +
+        `<p style="margin:0">All 28 chapter notes with diagrams, the system design primer, notes on the course’s papers and blogs, open-licensed references (SRE book, Kafka, vLLM), your DSA guides and pattern checklists, readable without internet.</p>` +
         `<span class="go">Open library →</span></a>`);
     }
     // Daily reminder (app only). The numbers it shows are sent by app/extras.js.

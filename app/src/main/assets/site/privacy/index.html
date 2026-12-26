@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy</title>
+<!-- site-meta: scripts/build-site.mjs -->
+<link rel="canonical" href="https://loopwise-prep.vercel.app/privacy/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Loopwise interview prep">
+<meta property="og:title" content="Privacy"><meta property="og:description" content="What the Loopwise interview prep website and Android app store, and what they send where.">
+<meta property="og:url" content="https://loopwise-prep.vercel.app/privacy/"><meta property="og:image" content="https://loopwise-prep.vercel.app/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#111111"><link rel="icon" href="../icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../icons/icon-180.png"><link rel="manifest" href="../manifest.webmanifest">
+<!-- /site-meta -->
+<meta name="description" content="What the Loopwise interview prep website and Android app store, and what they send where.">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../common/lw.css">
+<style>.lead{font-size:18px;max-width:62ch}.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:24px}
+.box{border:2px solid var(--line);padding:16px 18px;background:var(--bg)}.box h3{margin:0 0 6px}.box p{margin:6px 0}
+ul.qs{padding-left:20px;margin:6px 0}ul.qs li{margin:4px 0}.cos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:2px;background:var(--line);border:2px solid var(--line)}
+.cos a{background:var(--bg);padding:16px;text-decoration:none;display:flex;flex-direction:column;gap:4px}.cos a b{font-size:22px;font-weight:500}.cos a span{font-size:14px;color:var(--mute)}
+.cos a:hover b,.cos a:focus-visible b{text-decoration:underline}</style>
+</head>
+<body>
+<div class="site-top"><a href="../">Interview prep</a><a href="../system-design/">System design</a><a href="../dsa/">DSA</a><a href="../behavioural/">Behavioural</a><a href="../library/">Library</a><a href="../practice/">Practice</a><a href="../search/">Search</a></div>
+<header class="band soft"><div class="wrap"><h1>Privacy</h1><p class="lead mute">For the Loopwise interview prep website and the Loopwise Android app. Last updated 25 December 2026.</p></div></header>
+<main><section class="band"><div class="wrap" style="max-width:760px">
+<h2>The short version</h2>
+<p>There are no accounts, no analytics, no ads and no tracking. Your progress stays on your own device. Nothing is sent anywhere unless you use one of the optional features below that needs a service, and then only what that feature needs.</p>
+<h2>What is stored, and where</h2>
+<ul class="qs"><li><b>Your progress</b> (ticks, stories, flashcard reviews, problem log, mock rounds, notes, highlights, interview dates): in your browser's storage, or in the app on your phone. It never leaves the device unless you export it.</li>
+<li><b>Recordings</b> of practice answers and mock rounds: on the device only. In the app, if you choose a backup folder, copies go to that folder.</li>
+<li><b>Backups</b>: files you download, a backup file you choose (in some browsers), a link you create to move progress to another device, or, in the app, a backup folder you pick and Android's own backup to your Google account if you have it on. The "move to another device" link carries your progress in the link itself, so treat it as private.</li>
+<li><b>Your Claude API key</b>, if you add one: in your browser's storage on the website, or in the app's private storage on your phone. It is never included in backups.</li></ul>
+<h2>Optional features that send data</h2>
+<ul class="qs"><li><b>Claude (AI interviewer, explanations, new practice)</b>: when you use these, the question, and only what the feature needs (your code, sketch, notes, transcript or the flashcard), is sent to Anthropic's API with your own API key. Anthropic's <a href="https://www.anthropic.com/legal/privacy">privacy policy</a> applies, and the key's organization is billed.</li>
+<li><b>Live transcripts on the website</b> use your browser's speech recognition. Chrome and Edge send the audio to Google or Microsoft to turn it into text. In the app, transcripts are made on the phone with on-device speech recognition, and no audio leaves the phone.</li>
+<li><b>LeetCode import (app)</b>: sends the LeetCode username you enter to LeetCode's public API to read your recent accepted submissions.</li>
+<li><b>Update check (app)</b>: asks GitHub for the latest release number.</li>
+<li><b>Calendar (app)</b>: if you allow it, the app reads upcoming events on your phone to find interview dates. Nothing is sent anywhere. Adding an event opens your calendar app, which saves it.</li>
+<li><b>Fonts</b>: pages load the Hanken Grotesk font from Google Fonts, which sees your IP address.</li></ul>
+<h2>Permissions the app asks for</h2>
+<ul class="qs"><li>Microphone: to record practice answers and for voice interviews.</li><li>Notifications: for the daily reminder, the weekly summary and the mock round timer.</li><li>Calendar (read): only when you ask it to find interview dates.</li><li>Do Not Disturb access: only if you turn on silencing notifications during mock rounds.</li></ul>
+<h2>Children</h2><p>The site and app are for adults preparing for job interviews and are not directed at children.</p>
+<h2>Contact</h2><p>Questions or requests: open an issue on the <a href="https://github.com/AbhinavXT/loopwise/issues">Loopwise GitHub repository</a>.</p>
+</div></section></main>
+<footer class="band small mute"><div class="wrap"><a href="../privacy/">Privacy</a> · <a href="https://github.com/AbhinavXT/loopwise/releases/latest">Get the Android app</a> · Company formats come from candidate reports, so confirm them with your recruiter.</div></footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="../app/extras.js" defer></script>
+</body>
+</html>

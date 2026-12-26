@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search the courses</title>
+<!-- site-meta: scripts/build-site.mjs -->
+<link rel="canonical" href="https://loopwise-prep.vercel.app/search/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Loopwise interview prep">
+<meta property="og:title" content="Search the courses"><meta property="og:description" content="Search the system design, DSA and behavioural courses, practice tools, company guides and the reading library.">
+<meta property="og:url" content="https://loopwise-prep.vercel.app/search/"><meta property="og:image" content="https://loopwise-prep.vercel.app/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#111111"><link rel="icon" href="../icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../icons/icon-180.png"><link rel="manifest" href="../manifest.webmanifest">
+<!-- /site-meta -->
+<meta name="description" content="Search the system design, DSA and behavioural courses, practice tools, company guides and the reading library.">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../common/lw.css">
+<style>.lead{font-size:18px;max-width:62ch}.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:24px}
+.box{border:2px solid var(--line);padding:16px 18px;background:var(--bg)}.box h3{margin:0 0 6px}.box p{margin:6px 0}
+ul.qs{padding-left:20px;margin:6px 0}ul.qs li{margin:4px 0}.cos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:2px;background:var(--line);border:2px solid var(--line)}
+.cos a{background:var(--bg);padding:16px;text-decoration:none;display:flex;flex-direction:column;gap:4px}.cos a b{font-size:22px;font-weight:500}.cos a span{font-size:14px;color:var(--mute)}
+.cos a:hover b,.cos a:focus-visible b{text-decoration:underline}.sbox{font-size:20px;padding:12px 14px;width:100%;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.hit{display:block;padding:12px 0;border-bottom:1px solid var(--plane);text-decoration:none}.hit b{font-weight:500;font-size:18px}.hit:hover b,.hit:focus-visible b{text-decoration:underline}
+.hit .k{font-size:13px;color:var(--mute);display:block}.hit p{margin:2px 0 0;font-size:15px;color:var(--mute);max-width:none}.hit mark{background:var(--y);color:#111}</style>
+</head>
+<body>
+<div class="site-top"><a href="../">Interview prep</a><a href="../system-design/">System design</a><a href="../dsa/">DSA</a><a href="../behavioural/">Behavioural</a><a href="../library/">Library</a><a href="../practice/">Practice</a><a href="../search/" aria-current="page">Search</a></div>
+<header class="band soft"><div class="wrap"><h1>Search</h1>
+  <label class="f" for="q">Search the courses, practice, company guides and the Library</label>
+  <input type="search" id="q" class="sbox" placeholder="e.g. consistent hashing, sliding window, conflict with a manager" autofocus>
+  <p class="small mute" id="count" aria-live="polite"></p></div></header>
+<main><section class="band"><div class="wrap" id="hits"></div></section></main>
+<footer class="band small mute"><div class="wrap"><a href="../privacy/">Privacy</a> · <a href="https://github.com/AbhinavXT/loopwise/releases/latest">Get the Android app</a> · Company formats come from candidate reports, so confirm them with your recruiter.</div></footer>
+<div class="toast" id="toast" role="status"></div>
+<script src="../data/search.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let lib=null;
+// The Library's own full-text index, loaded on first use (it is large).
+const loadLib=()=>lib||(lib=new Promise(res=>{const s=document.createElement('script');s.src='../library/search.js';s.onload=()=>res((window.LIB_SEARCH||[]).map(d=>({u:'library/'+d.u,t:d.t,s:'Library · '+d.s,x:d.x})));s.onerror=()=>res([]);document.head.append(s)}));
+const norm=s=>s.toLowerCase();
+function find(all,q){
+ const terms=norm(q).split(/\s+/).filter(t=>t.length>1);if(!terms.length)return[];
+ const out=[];
+ for(const d of all){const t=norm(d.t),x=norm(d.x);if(!terms.every(w=>t.includes(w)||x.includes(w)))continue;
+  let score=0;for(const w of terms){if(t.includes(w))score+=t.startsWith(w)?12:8;let i=-1,n=0;while((i=x.indexOf(w,i+1))>=0&&n<20)n++;score+=Math.min(n,8)}
+  if(t.includes(norm(q)))score+=20;out.push([score,d])}
+ return out.sort((a,b)=>b[0]-a[0]).slice(0,60).map(x=>x[1]);
+}
+function snippet(x,q){const w=norm(q).split(/\s+/).filter(t=>t.length>1),i=Math.max(0,norm(x).indexOf(w[0]||''));const s=Math.max(0,i-80),t=x.slice(s,s+220);
+ let h=esc((s?'…':'')+t+(s+220<x.length?'…':''));for(const v of w)h=h.replace(new RegExp('('+v.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','gi'),'<mark>$1</mark>');return h}
+let timer=null;
+async function run(){
+ const q=$('q').value.trim();history.replaceState(null,'',q?'?q='+encodeURIComponent(q):location.pathname);
+ if(q.length<2){$('hits').innerHTML='';$('count').textContent='';return}
+ const all=[...window.LW_SEARCH,...await loadLib()],hits=find(all,q);
+ $('count').textContent=hits.length?(hits.length===60?'Top 60 results':hits.length+' result'+(hits.length===1?'':'s')):'No results. Try fewer or shorter words.';
+ $('hits').innerHTML=hits.map(d=>'<a class="hit" href="../'+esc(d.u)+'"><span class="k">'+esc(d.s)+'</span><b>'+esc(d.t)+'</b><p>'+snippet(d.x,q)+'</p></a>').join('');
+}
+$('q').addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(run,150)});
+const q0=new URLSearchParams(location.search).get('q');if(q0){$('q').value=q0;run()}
+}
+</script>
+<script src="../app/extras.js" defer></script>
+</body>
+</html>

@@ -22,6 +22,15 @@ object UpdateCheck {
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    /**
+     * True when Google Play installed the app. Play's policy forbids updating a Play app
+     * any other way, so the GitHub check and its "Download" button are off for those
+     * installs, and Play updates the app instead.
+     */
+    fun fromPlay(ctx: Context): Boolean = runCatching {
+        ctx.packageManager.getInstallSourceInfo(ctx.packageName).installingPackageName == "com.android.vending"
+    }.getOrDefault(false)
+
     fun currentVersion(ctx: Context): String =
         runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "0"
 
@@ -33,6 +42,7 @@ object UpdateCheck {
     fun check(ctx: Context, manual: Boolean, done: (release: Release?, failed: Boolean) -> Unit) {
         val app = ctx.applicationContext
         val p = prefs(app)
+        if (fromPlay(app)) return
         if (!manual && System.currentTimeMillis() - p.getLong("checkedAt", 0) < DAY) return
         io.execute {
             val result = runCatching { fetch() }

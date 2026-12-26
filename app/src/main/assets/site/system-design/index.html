@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>System design interview course</title>
+<!-- site-meta: scripts/build-site.mjs -->
+<link rel="canonical" href="https://loopwise-prep.vercel.app/system-design/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Loopwise interview prep">
+<meta property="og:title" content="System design interview course"><meta property="og:description" content="Free interview prep for software engineers: system design, DSA and behavioural courses, flashcards, mock interviews with an AI interviewer, and a problem log, on one 16-week plan.">
+<meta property="og:url" content="https://loopwise-prep.vercel.app/system-design/"><meta property="og:image" content="https://loopwise-prep.vercel.app/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#111111"><link rel="icon" href="../icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../icons/icon-180.png"><link rel="manifest" href="../manifest.webmanifest">
+<!-- /site-meta -->
 <meta name="claude:search" content="A 12-week system design interview course with a progress tracker, weekly reading, video and practice items you tick off, company playbooks for Google, Meta, Amazon, Microsoft, Apple, Netflix, Stripe, OpenAI, Anthropic and NVIDIA, a filterable question bank, a table of recent candidate interview reports, estimation drills and a mock-interview rubric. Laid out like an architecture monograph with a week-by-week progress scale. Also a study plan, prep syllabus or interview curriculum.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -62,7 +70,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:light-dark(#111,#ececea
 .items li.done .t a,.items li.done .t .nm{text-decoration:line-through;color:var(--mute)}
 .tag{font-size:13px;padding:2px 8px;background:var(--plane);white-space:nowrap;margin-top:10px}
 .tag.Watch{background:var(--ink);color:var(--bg)}
-.hrs{font-size:13px;color:var(--mute)}
+.hrs{font-size:13px;color:var(--mute)}.t .lib{font-size:14px;color:var(--mute)}.t .lib a{color:inherit}
 
 /* companies */
 .cos{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:2px;background:var(--line);border:2px solid var(--line)}
@@ -110,7 +118,7 @@ footer{font-size:14px}
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<div class="site-top"><style>.site-top{display:flex;flex-wrap:wrap;gap:2px 4px;align-items:center;padding:6px max(5vw,16px);background:#111;font:500 14px/1.4 "Hanken Grotesk",system-ui,sans-serif}.site-top a{color:#ececea;text-decoration:none;padding:8px 10px}.site-top a:first-child{margin-right:auto;padding-left:0}.site-top a:hover,.site-top a:focus-visible{background:#2c2c2a}.site-top a[aria-current]{background:#ffe600;color:#111}</style><nav aria-label="Courses" style="display:contents"><a href="../">Interview prep</a><a href="../system-design/" aria-current="page">System design</a><a href="../dsa/">DSA</a><a href="../behavioural/">Behavioural</a><a href="../library/">Library</a><a href="../practice/">Practice</a></nav></div>
+<div class="site-top"><style>.site-top{display:flex;flex-wrap:wrap;gap:2px 4px;align-items:center;padding:6px max(5vw,16px);background:#111;font:500 14px/1.4 "Hanken Grotesk",system-ui,sans-serif}.site-top a{color:#ececea;text-decoration:none;padding:8px 10px}.site-top a:first-child{margin-right:auto;padding-left:0}.site-top a:hover,.site-top a:focus-visible{background:#2c2c2a}.site-top a[aria-current]{background:#ffe600;color:#111}</style><nav aria-label="Courses" style="display:contents"><a href="../">Interview prep</a><a href="../system-design/" aria-current="page">System design</a><a href="../dsa/">DSA</a><a href="../behavioural/">Behavioural</a><a href="../library/">Library</a><a href="../practice/">Practice</a><a href="../search/">Search</a></nav></div>
 
 <header class="band">
  <div class="wrap hero">
@@ -132,7 +140,7 @@ footer{font-size:14px}
 <section class="band" id="plan">
  <div class="wrap">
   <h2>Learn the blocks, then design 20 systems against the clock</h2>
-  <p class="mute">Each week mixes reading, video and one timed practice design. "Local" items point to the two repos already in your <code>sysdesign</code> folder. A timed design means 45 minutes, alone, on paper or Excalidraw, then compare with the reference and score yourself with the rubric below.</p>
+  <p class="mute">Each week mixes reading, video and one timed practice design. "Local" items point to the two repos already in your <code>sysdesign</code> folder. Most reading items open our own notes in the Library (offline in the app); "original ↗" opens the source as further reading. A timed design means 45 minutes, alone, on paper or Excalidraw, then compare with the reference and score yourself with the rubric below.</p>
   <div class="weeks" id="weeks"></div>
  </div>
 </section>
@@ -243,39 +251,41 @@ try{st=JSON.parse(localStorage.getItem(K)||'{}')||{}}catch(e){st={}}
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const L=(t,u)=>u?`<a href="${u}">${t}</a>`:`<span class="nm">${t}</span>`;
+// Reading with notes in the Library: the title opens our note (offline in the app), extra pages follow, then the original as further reading.
+const R=x=>{const l=typeof x[4]==='string'?[['',x[4]]]:x[4];return `<a href="../library/${l[0][1]}">${x[1]}</a><span class="lib"> · ${l.length>1?l.map(([t,u])=>`<a href="../library/${u}">${t}</a>`).join(' · '):'<a href="../library/'+l[0][1]+'">notes</a>'} · <a href="${x[2]}">original ↗</a></span>`};
 const yt=q=>'https://www.youtube.com/results?search_query='+encodeURIComponent(q);
 const HI='https://www.hellointerview.com/learn/system-design';
 const N='system-design-notes/';
 
 const weeks=[
  {t:'Framework and estimation',why:'Learn the shape of a good answer before learning parts. Most failed interviews run out of time or skip requirements.',items:[
-  ['Read','Hello Interview: delivery framework',HI+'/in-a-hurry/delivery',1],
+  ['Read','Hello Interview: delivery framework',HI+'/in-a-hurry/delivery',1,'reading/01-1-delivery-framework.html'],
   ['Local','Notes ch. 3, framework, and ch. 2, back-of-the-envelope estimation',null,1.5],
-  ['Read','Latency numbers every programmer should know','https://gist.github.com/jboner/2841832',.5],
+  ['Read','Latency numbers every programmer should know','https://gist.github.com/jboner/2841832',.5,'reading/01-2-latency-numbers.html'],
   ['Watch','Harvard CS75 scalability lecture (David Malan)',yt('Harvard CS75 scalability lecture David Malan'),1.5],
   ['Local','Notes ch. 1, scale from zero to millions, and the primer’s “Scalability” and “Performance vs scalability” sections',null,1.5],
-  ['Read','interviewing.io: free system design guide chapters','https://interviewing.io/guides/system-design-interview',1.5],
+  ['Read','interviewing.io: free system design guide chapters','https://interviewing.io/guides/system-design-interview',1.5,'reading/01-1-delivery-framework.html'],
   ['Do','Estimation drills 1–3 (below)','#drills',1]]},
  {t:'Building blocks: traffic, caching, queues',why:'Load balancers, caches, CDNs and queues appear in nearly every design. Know where each sits and how it fails.',items:[
   ['Local','Primer: DNS, CDN, load balancer, reverse proxy, application layer, cache, asynchronism and communication sections',null,3],
-  ['Read','Hello Interview: key technologies and its quick reference',HI+'/in-a-hurry/key-technologies',1.5],
-  ['Watch','ByteByteGo: caching strategies, load balancing algorithms, CDN explained',yt('ByteByteGo caching strategies load balancer CDN'),1],
-  ['Read','Stripe: scaling your API with rate limiters','https://stripe.com/blog/rate-limiters',.5],
+  ['Read','Hello Interview: key technologies and its quick reference',HI+'/in-a-hurry/key-technologies',1.5,'reading/02-1-key-technologies.html'],
+  ['Watch','ByteByteGo: caching strategies, load balancing algorithms, CDN explained',yt('ByteByteGo caching strategies load balancer CDN'),1,'reading/02-2-caching-load-balancing-cdn.html'],
+  ['Read','Stripe: scaling your API with rate limiters','https://stripe.com/blog/rate-limiters',.5,'reading/02-3-rate-limiters.html'],
   ['Local','Notes ch. 4, rate limiter',null,1],
   ['Do','Timed design: distributed rate limiter','#questions',1],
   ['Do','Start daily Anki: primer’s System Design deck, 15 min',null,.5]]},
  {t:'Data: storage, replication, partitioning',why:'The database choice and how it scales is where most deep dives go.',items:[
-  ['Read','Designing Data-Intensive Applications: storage and retrieval, replication, partitioning chapters','https://dataintensive.net/',5],
+  ['Read','Designing Data-Intensive Applications: storage and retrieval, replication, partitioning chapters','https://dataintensive.net/',5,[['storage engines', 'reading/03-1-storage-engines.html'], ['replication', 'reading/03-2-replication.html'], ['partitioning', 'reading/03-3-partitioning.html']]],
   ['Local','Notes ch. 5, consistent hashing, and ch. 6, key-value store',null,1.5],
-  ['Read','Amazon Dynamo paper (skim sections 4–6)','https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf',1.5],
-  ['Read','Hello Interview: core concepts (indexing, sharding, consistency)',HI+'/in-a-hurry/core-concepts',1],
-  ['Watch','Martin Kleppmann: distributed systems lectures 1–4',yt('Martin Kleppmann distributed systems lecture series'),2],
+  ['Read','Amazon Dynamo paper (skim sections 4–6)','https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf',1.5,'reading/03-4-dynamo.html'],
+  ['Read','Hello Interview: core concepts (indexing, sharding, consistency)',HI+'/in-a-hurry/core-concepts',1,'reading/03-3-partitioning.html'],
+  ['Watch','Martin Kleppmann: distributed systems lectures 1–4',yt('Martin Kleppmann distributed systems lecture series'),2,'reading/03-2-replication.html'],
   ['Do','Timed design: key-value store','#questions',1]]},
  {t:'Consistency, consensus, transactions',why:'Staff-level and AI-lab interviews push on correctness under failure. Learn the vocabulary precisely.',items:[
-  ['Read','DDIA: transactions, and consistency and consensus chapters','https://dataintensive.net/',4],
-  ['Read','Raft paper plus the visualisation on raft.github.io','https://raft.github.io/',2],
-  ['Watch','MIT 6.5840 distributed systems: Raft and fault-tolerance lectures','https://pdos.csail.mit.edu/6.824/',2],
-  ['Read','Google Spanner paper, sections 1–4 (skim)','https://static.googleusercontent.com/media/research.google.com/en//archive/spanner-osdi2012.pdf',1],
+  ['Read','DDIA: transactions, and consistency and consensus chapters','https://dataintensive.net/',4,[['transactions', 'reading/04-1-transactions-isolation.html'], ['consistency and consensus', 'reading/04-2-consistency-consensus.html']]],
+  ['Read','Raft paper plus the visualisation on raft.github.io','https://raft.github.io/',2,'reading/04-3-raft.html'],
+  ['Watch','MIT 6.5840 distributed systems: Raft and fault-tolerance lectures','https://pdos.csail.mit.edu/6.824/',2,'reading/04-3-raft.html'],
+  ['Read','Google Spanner paper, sections 1–4 (skim)','https://static.googleusercontent.com/media/research.google.com/en//archive/spanner-osdi2012.pdf',1,'reading/04-4-spanner.html'],
   ['Local','Notes ch. 7, unique ID generator',null,.5],
   ['Do','Deep-dive drills 1–4 out loud','#drills',.5]]},
  {t:'Case studies I: URL shortener, crawler, notifications',why:'Classic warm-ups. Do them until the first 15 minutes are automatic.',items:[
@@ -289,27 +299,27 @@ const weeks=[
  {t:'Case studies II: feeds, chat, search',why:'Fan-out, real-time delivery and ranking. Meta and Microsoft favourites.',items:[
   ['Local','Notes ch. 11, news feed, plus primer solution twitter',null,1.5],
   ['Local','Notes ch. 12, chat system',null,1.5],
-  ['Read','Discord: how Discord stores trillions of messages','https://discord.com/blog/how-discord-stores-trillions-of-messages',.5],
+  ['Read','Discord: how Discord stores trillions of messages','https://discord.com/blog/how-discord-stores-trillions-of-messages',.5,'reading/06-2-discord-messages.html'],
   ['Local','Notes ch. 13, search autocomplete',null,1],
-  ['Read','Scaling Memcache at Facebook (NSDI 2013)','https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala',1],
+  ['Read','Scaling Memcache at Facebook (NSDI 2013)','https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala',1,'reading/06-1-memcache-facebook.html'],
   ['Watch','Hello Interview: WhatsApp and news feed breakdowns',yt('Hello Interview system design WhatsApp'),1.5],
   ['Do','Timed design: WhatsApp-style chat','#questions',1]]},
  {t:'Case studies III: video and files',why:'Blob storage, CDNs, chunking and sync conflicts. Google, Netflix, Apple and Microsoft territory.',items:[
   ['Local','Notes ch. 14, YouTube, and ch. 15, Google Drive',null,2.5],
-  ['Read','Netflix TechBlog: pick 2 posts on Open Connect or the playback pipeline','https://netflixtechblog.com/',1],
-  ['Read','Google File System paper (skim)','https://static.googleusercontent.com/media/research.google.com/en//archive/gfs-sosp2003.pdf',1],
+  ['Read','Netflix TechBlog: pick 2 posts on Open Connect or the playback pipeline','https://netflixtechblog.com/',1,'reading/07-2-video-delivery.html'],
+  ['Read','Google File System paper (skim)','https://static.googleusercontent.com/media/research.google.com/en//archive/gfs-sosp2003.pdf',1,'reading/07-1-gfs.html'],
   ['Watch','Hello Interview: Dropbox and YouTube breakdowns',yt('Hello Interview system design Dropbox'),1.5],
   ['Do','Timed design: Dropbox / Google Drive','#questions',1],
   ['Do','Timed design: video streaming service','#questions',1]]},
  {t:'Case studies IV: location and contention',why:'Geo indexes, high write rates and hot inventory.',items:[
   ['Local','Notes ch. 16, proximity service; ch. 17, nearby friends; ch. 18, Google Maps',null,4],
-  ['Watch','Hello Interview: Uber and Ticketmaster breakdowns',yt('Hello Interview system design Uber Ticketmaster'),2],
+  ['Watch','Hello Interview: Uber and Ticketmaster breakdowns',yt('Hello Interview system design Uber Ticketmaster'),2,[['geospatial indexes', 'reading/08-1-geospatial-indexes.html'], ['seat holds and contention', 'reading/08-2-ticketing-contention.html']]],
   ['Do','Timed design: Uber ride matching','#questions',1],
   ['Do','Timed design: Ticketmaster','#questions',1],
   ['Do','Mid-course mock with a peer or on Exponent','https://www.tryexponent.com/',1]]},
  {t:'Data infrastructure',why:'Queues, metrics, stream aggregation and object storage. Infra teams everywhere ask these.',items:[
   ['Local','Notes ch. 19, distributed message queue',null,2],
-  ['Read','Apache Kafka documentation: design section','https://kafka.apache.org/documentation/#design',1],
+  ['Read','Apache Kafka documentation: design section','https://kafka.apache.org/documentation/#design',1,[['Kafka in 10 minutes', 'reading/09-1-kafka.html'], ['full design docs', 'mirror/kafka/design.html']]],
   ['Local','Notes ch. 20, metrics and alerting; ch. 21, ad click aggregation',null,3],
   ['Local','Notes ch. 24, S3-like object storage; ch. 25, leaderboard',null,2],
   ['Do','Timed design: top-K trending / ad click aggregator','#questions',1],
@@ -317,26 +327,26 @@ const weeks=[
  {t:'Money and correctness',why:'Stripe’s core, and a frequent Amazon and Apple theme: nothing may be lost or charged twice.',items:[
   ['Local','Notes ch. 26, payment system; ch. 27, digital wallet',null,3],
   ['Local','Notes ch. 22, hotel reservation; ch. 28, stock exchange (skim)',null,2],
-  ['Read','Stripe: designing robust APIs with idempotency','https://stripe.com/blog/idempotency',.5],
-  ['Read','Stripe API reference: idempotent requests, pagination, errors, versioning','https://docs.stripe.com/api/idempotent_requests',1],
-  ['Read','AWS Builders’ Library: making retries safe with idempotent APIs','https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-apis/',.5],
-  ['Read','AWS Builders’ Library: timeouts, retries and backoff with jitter','https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/',.5],
+  ['Read','Stripe: designing robust APIs with idempotency','https://stripe.com/blog/idempotency',.5,'reading/10-1-idempotency-keys.html'],
+  ['Read','Stripe API reference: idempotent requests, pagination, errors, versioning','https://docs.stripe.com/api/idempotent_requests',1,'reading/10-3-api-design.html'],
+  ['Read','AWS Builders’ Library: making retries safe with idempotent APIs','https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-apis/',.5,'reading/10-1-idempotency-keys.html'],
+  ['Read','AWS Builders’ Library: timeouts, retries and backoff with jitter','https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/',.5,'reading/10-2-retries-backoff-jitter.html'],
   ['Do','Timed design: double-entry ledger','#questions',1],
   ['Do','API design exercise: refunds and subscriptions API','#questions',1],
   ['Read','LeetCode Discuss: the five constraints fintech interviewers always test','https://leetcode.com/discuss/post/8420715/fintech-system-design-interviews-are-dif-dgyj/',.5]]},
  {t:'AI infrastructure',why:'OpenAI, Anthropic, NVIDIA and now Google ask about serving and training models. Learn the GPU constraints.',items:[
-  ['Read','vLLM / PagedAttention paper','https://arxiv.org/abs/2309.06180',1.5],
-  ['Read','Orca: iteration-level (continuous) batching, OSDI 2022','https://www.usenix.org/conference/osdi22/presentation/yu',1],
-  ['Read','Anyscale: how continuous batching improves LLM throughput','https://www.anyscale.com/blog/continuous-batching-llm-inference',.5],
-  ['Read','NVIDIA Triton Inference Server docs: dynamic batching and model management','https://docs.nvidia.com/deeplearning/triton-inference-server/user-guide/docs/',1],
-  ['Read','OpenAI: scaling Kubernetes to 7,500 nodes','https://openai.com/index/scaling-kubernetes-to-7500-nodes/',.5],
+  ['Read','vLLM / PagedAttention paper','https://arxiv.org/abs/2309.06180',1.5,[['PagedAttention in 10 minutes', 'reading/11-1-paged-attention.html'], ['vLLM design docs', 'mirror/vllm/paged-attention.html']]],
+  ['Read','Orca: iteration-level (continuous) batching, OSDI 2022','https://www.usenix.org/conference/osdi22/presentation/yu',1,'reading/11-2-continuous-batching.html'],
+  ['Read','Anyscale: how continuous batching improves LLM throughput','https://www.anyscale.com/blog/continuous-batching-llm-inference',.5,'reading/11-2-continuous-batching.html'],
+  ['Read','NVIDIA Triton Inference Server docs: dynamic batching and model management','https://docs.nvidia.com/deeplearning/triton-inference-server/user-guide/docs/',1,[['model serving', 'reading/11-3-model-serving.html'], ['Triton batchers docs', 'mirror/triton/batchers.html']]],
+  ['Read','OpenAI: scaling Kubernetes to 7,500 nodes','https://openai.com/index/scaling-kubernetes-to-7500-nodes/',.5,'reading/11-4-kubernetes-7500-nodes.html'],
   ['Read','Anthropic engineering blog: pick 2 posts','https://www.anthropic.com/engineering',1],
   ['Do','Timed design: inference batching system (single GPU, ≤100 per batch)','#questions',1],
   ['Do','Timed design: streaming chat completion API with usage metering','#questions',1],
-  ['Read','LeetCode Discuss: rate limiting an LLM API by tokens, and the replies','https://leetcode.com/discuss/post/8656636/rate-limiting-an-llm-api-in-a-design-rou-fczb/',.5],
+  ['Read','LeetCode Discuss: rate limiting an LLM API by tokens, and the replies','https://leetcode.com/discuss/post/8656636/rate-limiting-an-llm-api-in-a-design-rou-fczb/',.5,'reading/11-5-token-rate-limiting.html'],
   ['Do','Timed design: CI/CD system like GitHub Actions (OpenAI onsite report)','#questions',1]]},
  {t:'Mocks and the senior bar',why:'Turn knowledge into performance. Do at least three full mocks with a human.',items:[
-  ['Read','Google SRE book: service level objectives, handling overload, cascading failures','https://sre.google/books/',2],
+  ['Read','Google SRE book: service level objectives, handling overload, cascading failures','https://sre.google/books/',2,[['summary', 'reading/12-1-slos-overload-cascades.html'], ['ch. 4', 'mirror/sre/service-level-objectives.html'], ['ch. 21', 'mirror/sre/handling-overload.html'], ['ch. 22', 'mirror/sre/addressing-cascading-failures.html']]],
   ['Do','Mock 1: a peer from your network or Exponent peer mocks','https://www.tryexponent.com/',1],
   ['Do','Mock 2: interviewing.io with an engineer from your target company (paid)','https://interviewing.io/',1],
   ['Do','Mock 3: the hardest question tagged for your target company','#questions',1],
@@ -476,6 +486,7 @@ const rub=[
 ];
 
 const lib=[
+ ['In the Library (offline in the app)',[['Reading notes: our summaries of this course’s papers, blogs and docs','../library/'],['System Design course by Karan Pratap Singh (CC BY-NC-ND)','../library/mirror/karan/index.html'],['Google SRE book: chapters 4, 21 and 22 (CC BY-NC-ND)','../library/mirror/sre/service-level-objectives.html'],['Apache Kafka: design docs (Apache 2.0)','../library/mirror/kafka/design.html'],['vLLM: PagedAttention, prefix caching, architecture (Apache 2.0)','../library/mirror/vllm/paged-attention.html'],['NVIDIA Triton: batchers (BSD-3)','../library/mirror/triton/batchers.html']]],
  ['Interview method',[['Hello Interview: System Design in a Hurry (free core, paid extras)',HI],['Hello Interview: problem breakdowns',HI+'/problem-breakdowns/overview'],['Hello Interview: low-level design',`https://www.hellointerview.com/learn/low-level-design/in-a-hurry/introduction`],['interviewing.io system design guide','https://interviewing.io/guides/system-design-interview'],['System Design Interview Vol. 1 and 2, Alex Xu (books; your local notes summarise them)','https://bytebytego.com/']]],
  ['Videos',[['Hello Interview YouTube','https://www.youtube.com/@hello_interview'],['ByteByteGo YouTube','https://www.youtube.com/@ByteByteGo'],['Jordan Has No Life: system design 2.0','https://www.youtube.com/@jordanhasnolife5163'],['Gaurav Sen','https://www.youtube.com/@gkcs'],['Exponent mock interviews','https://www.youtube.com/@tryexponent'],['MIT 6.5840 distributed systems','https://pdos.csail.mit.edu/6.824/'],['Martin Kleppmann distributed systems lectures',yt('Martin Kleppmann distributed systems lecture series')]]],
  ['Books',[['Designing Data-Intensive Applications, Kleppmann','https://dataintensive.net/'],['Google SRE books (free online)','https://sre.google/books/'],['Understanding Distributed Systems, Vitillo','https://understandingdistributed.systems/'],['AI Engineering, Chip Huyen','https://huyenchip.com/books/']]],
@@ -519,7 +530,7 @@ const id=(w,i)=>`w${w}-${i}`;
 document.getElementById('weeks').innerHTML=weeks.map((w,wi)=>{
  const hrs=w.items.reduce((a,x)=>a+x[3],0);
  return `<article class="week" id="week-${wi+1}"><div class="meta"><span class="no">Week ${wi+1} · about ${Math.round(hrs)} hours</span><h3>${w.t}</h3><p class="mute small">${w.why}</p><span class="small" data-wk="${wi}"></span></div>
- <ul class="items">${w.items.map((x,i)=>{const k=id(wi,i);return `<li data-k="${k}"><label><input type="checkbox" data-k="${k}" aria-label="Done: ${esc(x[1])}"></label><div class="t">${L(x[1],x[2])} <span class="hrs">· ${x[3]} h</span></div><span class="tag ${x[0]}">${x[0]}</span></li>`}).join('')}</ul></article>`}).join('');
+ <ul class="items">${w.items.map((x,i)=>{const k=id(wi,i);return `<li data-k="${k}"><label><input type="checkbox" data-k="${k}" aria-label="Done: ${esc(x[1])}"></label><div class="t">${x[4]?R(x):L(x[1],x[2])} <span class="hrs">· ${x[3]} h</span></div><span class="tag ${x[0]}">${x[0]}</span></li>`}).join('')}</ul></article>`}).join('');
 
 document.getElementById('cos').innerHTML=cos.map(c=>`<article class="co"><h3>${c.n}</h3><dl><dt>Format</dt><dd>${c.fmt}</dd><dt>What they weigh</dt><dd>${c.val}</dd><dt>${c.n==='Any other company'?'Steps':'Reported questions'}</dt><dd><ul>${c.qs.map(q=>`<li>${q}</li>`).join('')}</ul></dd><dt>Prep focus</dt><dd>${c.prep}</dd></dl></article>`).join('');
 
@@ -570,6 +581,7 @@ paint();filter();
 }
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+<script src="../app/platform.js"></script>
 <script src="../common/lw.js"></script>
 <script src="../app-links.js" defer></script>
 <script src="../app/extras.js" defer></script>

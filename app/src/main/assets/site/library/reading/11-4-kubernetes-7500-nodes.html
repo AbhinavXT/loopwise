@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenAI: scaling Kubernetes to 7,500 nodes</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 11 · AI infrastructure</p><h1>OpenAI: scaling Kubernetes to 7,500 nodes</h1></header>
+<main class="band doc"><p>OpenAI's 2021 post describes running research and training workloads on Kubernetes clusters of up to 7,500 nodes. It is a useful case study because ML training stresses a cluster differently from web services: few, huge jobs that need whole machines and fast networks, rather than many small, independent services.</p>
+<h2 id="the-workload">The workload</h2>
+<ul>
+<li>A large job can span <strong>many nodes</strong>, each using all of its GPUs, communicating with MPI-style collectives over a fast network. If one pod is missing, the whole job waits.</li>
+<li>Pods are rarely moved: there is little load balancing across services, and jobs checkpoint so that they can restart if a node fails.</li>
+<li>Data lives in blob storage rather than persistent volumes, and pods are only semi-stateful.</li>
+</ul>
+<h2 id="networking">Networking</h2>
+<p>Flannel, the overlay network, could not deliver the throughput they needed. They moved to <strong>native pod networking</strong> on Azure (CNI plugins with IP configurations on the VM scale sets), so pods get host-level network throughput and routable IPs without encapsulation, at the cost of planning for a very large number of IP addresses. Pods talk to each other directly by pod IP (over SSH for MPI), not through Kubernetes Services.</p>
+<h2 id="control-plane-api-servers-and-etcd">Control plane: API servers and etcd</h2>
+<ul>
+<li>The <strong>API servers</strong> and <strong>etcd</strong> run on their <strong>own dedicated nodes</strong>; the largest clusters had 5 of each, with API server memory reaching tens of gigabytes.</li>
+<li>A big strain was <strong>watches on Endpoints</strong>: every node watching a list that changes constantly. Switching to <strong>EndpointSlices</strong> reduced that load by a reported factor of about 1,000.</li>
+<li>They are wary of any API request whose cost grows with cluster size, such as DaemonSets that query the API server from every node, and they add nodes gradually because adding hundreds at once can overload the API servers.</li>
+</ul>
+<h2 id="monitoring">Monitoring</h2>
+<p>Prometheus crashed out of memory: Grafana issued an unbounded series query, so they patched Prometheus to run that API with a timeout. They also dropped unneeded metrics with relabel rules, sped up write-ahead-log replay by tuning <code>GOMAXPROCS</code>, and were moving towards a Prometheus-compatible storage and query engine that scales further.</p>
+<h2 id="health-checks-for-gpus">Health checks for GPUs</h2>
+<p>Hardware failures are common at this scale, so they run two kinds of checks:</p>
+<ul>
+<li><strong>Passive checks</strong> on every node, all the time: network reachability, disks, and GPU errors reported through NVIDIA's DCGM tools. A failing node is <strong>automatically cordoned</strong>; for serious faults its pods are evicted (respecting disruption budgets) and the VM is eventually replaced.</li>
+<li><strong>Active preflight tests</strong>: new nodes join with a "preflight" taint that keeps normal work off, a DaemonSet runs GPU tests, and the taint is removed only if they pass. Periodic tests also run as a CronJob.</li>
+</ul>
+<h2 id="scheduling-team-capacity-and-gang-scheduling">Scheduling: team capacity and gang scheduling</h2>
+<ul>
+<li>A small service (team-resource-manager) <strong>taints</strong> groups of nodes per team (<code>openai.com/team=&lt;name&gt;:NoSchedule</code>), and an admission webhook adds the matching toleration to each team's jobs. Low-priority work can tolerate any team's nodes, so idle capacity can be borrowed.</li>
+<li>Jobs need all their pods at once, so they use <strong>gang scheduling</strong> through the Kubernetes <strong>Coscheduling</strong> scheduler plugin: a job's pods are placed together or not at all. Without it, two half-scheduled experiments can deadlock, each holding nodes the other needs.</li>
+<li>To stop the cluster autoscaler from removing nodes they want to keep (new VMs are slow to start, capacity is pre-paid, and adding nodes loads the API servers), they run a low-priority <strong>"balloon" Deployment</strong> of pods spread across nodes. The scheduler evicts balloon pods instantly when real work arrives.</li>
+</ul>
+<h2 id="lessons-for-interviews">Lessons for interviews</h2>
+<ul>
+<li>In a GPU training platform design, schedule by whole nodes, use gang scheduling, handle frequent hardware failure with health checks and checkpoint-restart, and isolate teams by node pools.</li>
+<li>Control planes have limits: watch out for requests whose cost grows with cluster size, and run several clusters when one gets too big.</li>
+<li>Monitoring itself needs capacity planning at scale.</li>
+</ul><h2 id="sources">Sources and further reading</h2><ul><li><a href="https://openai.com/index/scaling-kubernetes-to-7500-nodes/">OpenAI: scaling Kubernetes to 7,500 nodes (2021)</a></li><li><a href="https://openai.com/index/scaling-kubernetes-to-2500-nodes/">OpenAI: scaling Kubernetes to 2,500 nodes (2018)</a></li></ul><p class="note credit">Written for Loopwise in our own words. The facts, numbers and designs come from the sources above; read them for the full detail.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="reading/11-4-kubernetes-7500-nodes.html">Mark as read</button></div>
+<nav class="band pn"><a href="11-3-model-serving.html"><span>Previous</span>Model serving: what an inference server does</a><a href="11-5-token-rate-limiting.html"><span>Next</span>Rate limiting an LLM API by tokens</a></nav>
+<script src="../../app/platform.js"></script>
+<script src="../../common/lw.js"></script>
+<script src="../../common/ai.js"></script>
+<script src="../lib.js"></script>
+<script src="../../app/extras.js" defer></script>
+</body></html>

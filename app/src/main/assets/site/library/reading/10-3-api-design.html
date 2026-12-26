@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API design conventions: resources, pagination, errors, versioning</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 10 · Money and correctness</p><h1>API design conventions: resources, pagination, errors, versioning</h1></header>
+<main class="band doc"><p>Stripe-style API design rounds, and the API step of every design interview, reward a small set of consistent conventions. Stripe's public API is the usual model.</p>
+<h2 id="resources-and-verbs">Resources and verbs</h2>
+<ul>
+<li>Model <strong>nouns</strong> as resources: <code>/v1/customers</code>, <code>/v1/customers/{id}</code>, <code>/v1/charges</code>.</li>
+<li>Use HTTP methods with their meaning: <code>GET</code> reads, <code>POST</code> creates (or performs an action), <code>PUT</code>/<code>PATCH</code> update, <code>DELETE</code> removes.</li>
+<li>Actions that are not plain CRUD become sub-resources or verbs on a resource: <code>POST /v1/payment_intents/{id}/confirm</code>, <code>POST /v1/refunds</code> (a refund is its own object, linked to a charge).</li>
+<li>Return the full object after a change, with an <code>id</code>, an <code>object</code> type field and timestamps.</li>
+<li>Take the caller's identity from the <strong>API key or token</strong>, never from a request field.</li>
+</ul>
+<h2 id="money-and-other-details">Money and other details</h2>
+<ul>
+<li>Amounts as <strong>integers in the smallest currency unit</strong> (cents), with a currency code. Never floats.</li>
+<li>Timestamps in UTC (Unix seconds or ISO 8601).</li>
+<li>Opaque, prefixed IDs (<code>cus_…</code>, <code>ch_…</code>) that do not reveal counts.</li>
+<li>Use <code>metadata</code> key-value fields so clients can attach their own references.</li>
+</ul>
+<h2 id="pagination">Pagination</h2>
+<ul>
+<li><strong>Offset pagination</strong> (<code>?offset=100&amp;limit=50</code>) is simple but slow for deep pages and skips or repeats items when data changes.</li>
+<li><strong>Cursor pagination</strong> is the safer default. Stripe uses <code>limit</code> with <code>starting_after</code> / <code>ending_before</code> set to an object ID, and returns <code>has_more</code>. Internally the cursor maps to an indexed, stable sort key such as <code>(created, id)</code>.</li>
+<li>Cap <code>limit</code> (Stripe allows up to 100).</li>
+</ul>
+<h2 id="errors">Errors</h2>
+<ul>
+<li>Use status codes correctly: 400 bad request, 401 unauthenticated, 403 forbidden, 404 not found, 409 conflict, 422 validation error, 429 rate limited, 5xx server faults.</li>
+<li>Return a <strong>machine-readable error body</strong>: a type, a stable code, a human message, and the offending parameter. Stripe returns <code>type</code>, <code>code</code>, <code>message</code>, <code>param</code> and a <code>doc_url</code>. RFC 9457 ("problem details") standardises a similar shape.</li>
+<li>Say which errors are safe to retry.</li>
+</ul>
+<h2 id="idempotency-and-webhooks">Idempotency and webhooks</h2>
+<ul>
+<li>Accept an <strong>Idempotency-Key</strong> header on every non-idempotent <code>POST</code> (see the idempotency keys note).</li>
+<li>Notify clients of asynchronous events with <strong>webhooks</strong>: sign each payload (HMAC with a shared secret) and include a timestamp to prevent replays, deliver at least once with retries and backoff, and expect clients to deduplicate by event ID. Offer an events list endpoint so clients can catch up.</li>
+</ul>
+<h2 id="versioning">Versioning</h2>
+<ul>
+<li>Breaking changes need a new version; additive changes (new fields, new endpoints) do not, so clients must ignore unknown fields.</li>
+<li>Stripe pins each account to the API version in use when it first made requests, and allows overriding per request with a <code>Stripe-Version</code> header. Internally, changes between versions are written as small transformation modules that convert a response from the newest format back to older ones, so the core code only knows the latest version.</li>
+<li>Alternatives: version in the URL (<code>/v2/</code>), a header, or a dated version. Whatever you pick, give clients a long deprecation window.</li>
+</ul>
+<h2 id="other-conventions-worth-mentioning">Other conventions worth mentioning</h2>
+<ul>
+<li>Filtering and expansion: <code>?customer=cus_123</code>, <code>expand[]=customer</code> to inline a related object.</li>
+<li>Rate limits per key with 429 and <code>Retry-After</code>.</li>
+<li>Test mode and live mode keys, so integrations can be built safely.</li>
+</ul>
+<h2 id="in-the-interview">In the interview</h2>
+<p>Write endpoints with method, path, request and response fields, then mention: integer money, cursor pagination, idempotency keys, structured errors, webhook signing and retries, and how you will version.</p><h2 id="sources">Sources and further reading</h2><ul><li><a href="https://docs.stripe.com/api">Stripe API reference (idempotency, pagination, errors, versioning)</a></li><li><a href="https://stripe.com/blog/api-versioning">Stripe: APIs as infrastructure, future-proofing Stripe with versioning</a></li><li><a href="https://cloud.google.com/apis/design">Google: API design guide</a></li><li><a href="https://www.rfc-editor.org/rfc/rfc9457">RFC 9457: problem details for HTTP APIs</a></li></ul><p class="note credit">Written for Loopwise in our own words. The facts, numbers and designs come from the sources above; read them for the full detail.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="reading/10-3-api-design.html">Mark as read</button></div>
+<nav class="band pn"><a href="10-2-retries-backoff-jitter.html"><span>Previous</span>Timeouts, retries, backoff and jitter</a><a href="11-1-paged-attention.html"><span>Next</span>PagedAttention and vLLM in 10 minutes</a></nav>
+<script src="../../app/platform.js"></script>
+<script src="../../common/lw.js"></script>
+<script src="../../common/ai.js"></script>
+<script src="../lib.js"></script>
+<script src="../../app/extras.js" defer></script>
+</body></html>

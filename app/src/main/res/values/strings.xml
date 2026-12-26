@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">Loopwise</string>
     <string name="widget_description">Flashcards and re-solves due today, and your study streak</string>
+    <string name="widget_card_description">Review a due flashcard without opening the app</string>
     <string name="shortcut_practice">Practice</string>
     <string name="shortcut_practice_long">Review today\'s flashcards</string>
     <string name="shortcut_log">Problem log</string>

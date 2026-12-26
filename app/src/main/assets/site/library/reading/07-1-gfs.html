@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GFS in 10 minutes</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 7 · Case studies III: video and files</p><h1>GFS in 10 minutes</h1></header>
+<main class="band doc"><p>The Google File System (2003) stored Google's crawl data and MapReduce inputs and outputs on thousands of cheap, often failing machines. Its design was copied by HDFS and shaped every large blob store since. It assumed a workload unlike a normal file system's: <strong>huge files, mostly appended to and read sequentially</strong>, and component failure as the normal state.</p>
+<h2 id="assumptions">Assumptions</h2>
+<ul>
+<li>Hundreds or thousands of commodity machines; disks and machines fail constantly.</li>
+<li>Files of hundreds of MB to many GB; millions of files, not billions.</li>
+<li>Reads are large streaming reads or small random reads; writes are mostly <strong>appends</strong>, often by many clients at once to the same file (producer–consumer queues, merged results).</li>
+<li><strong>Throughput</strong> matters more than latency.</li>
+</ul>
+<h2 id="architecture">Architecture</h2>
+<ul>
+<li><strong>One master</strong> holds all metadata in memory: the namespace, file-to-chunk mapping, and chunk locations. Keeping it in memory makes metadata operations fast and simple.</li>
+<li><strong>Chunkservers</strong> store files as <strong>64 MB chunks</strong>, each an ordinary Linux file, each <strong>replicated three times</strong> by default on different machines and racks.</li>
+<li><strong>Clients</strong> ask the master which chunkservers hold a chunk, cache the answer, then read and write <strong>directly with chunkservers</strong>. Data never flows through the master, so it does not become a bottleneck.</li>
+</ul>
+<p>Large chunks mean few metadata entries and few master interactions; the cost is that small files with one chunk can become hot spots.</p>
+<h2 id="metadata-durability">Metadata durability</h2>
+<p>The master logs metadata changes to an <strong>operation log</strong>, replicated to remote machines, and checkpoints its state periodically. Chunk <em>locations</em> are not persisted: the master asks chunkservers at startup and through heartbeats, since chunkservers are the authority on what they hold.</p>
+<h2 id="writes-leases-and-pipelined-data-flow">Writes: leases and pipelined data flow</h2>
+<ul>
+<li>For each chunk, the master grants a <strong>lease</strong> (60 seconds, renewable) to one replica, the <strong>primary</strong>, which decides the order of mutations.</li>
+<li>The client pushes the data to all replicas in a <strong>chain</strong> (each forwards to the next nearest), which uses each machine's full outbound bandwidth, separate from control messages.</li>
+<li>The client then asks the primary to write; the primary assigns a serial order, applies it, and forwards the order to secondaries.</li>
+</ul>
+<h2 id="record-append-and-relaxed-consistency">Record append and relaxed consistency</h2>
+<p>GFS's <strong>record append</strong> lets many clients append to the same file concurrently; GFS picks the offset and guarantees each record is written <strong>atomically at least once</strong>. On failures, a retry can leave duplicates or padding in some replicas. Applications cope with checksums and unique IDs in records, skipping garbage and duplicates. This is a deliberate trade: simpler, faster system; slightly more work for applications.</p>
+<h2 id="fault-tolerance-and-maintenance">Fault tolerance and maintenance</h2>
+<ul>
+<li>Masters' state is replicated; "shadow" masters serve read-only metadata if the primary is down.</li>
+<li>Chunkservers checksum every 64 KB block to detect corruption, and the master <strong>re-replicates</strong> chunks whose replica count drops, prioritising the most at risk.</li>
+<li>Deleted files are renamed and <strong>garbage collected</strong> lazily, which is simple and robust to partial failures.</li>
+<li><strong>Version numbers</strong> on chunks detect stale replicas that missed writes while down.</li>
+</ul>
+<h2 id="what-changed-later">What changed later</h2>
+<p>The single master eventually limited the number of files and metadata operations, as workloads moved to many smaller files and lower latency (Gmail, for example). Google's successor, <strong>Colossus</strong>, distributes metadata, storing it in Bigtable, and uses erasure coding to reduce storage overhead.</p>
+<h2 id="in-the-interview">In the interview</h2>
+<p>For a blob store or file sync design: separate metadata service from data servers; fixed-size chunks replicated across failure domains; clients talk to data servers directly; leases to order writes; checksums and background re-replication. Then name the single-master limit and how you would shard metadata.</p><h2 id="sources">Sources and further reading</h2><ul><li><a href="https://static.googleusercontent.com/media/research.google.com/en//archive/gfs-sosp2003.pdf">Ghemawat, Gobioff and Leung: The Google File System (SOSP 2003)</a></li><li><a href="https://queue.acm.org/detail.cfm?id=1594206">Kirk McKusick and Sean Quinlan: GFS, evolution on fast-forward (ACM Queue, 2009)</a></li></ul><p class="note credit">Written for Loopwise in our own words. The facts, numbers and designs come from the sources above; read them for the full detail.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="reading/07-1-gfs.html">Mark as read</button></div>
+<nav class="band pn"><a href="06-2-discord-messages.html"><span>Previous</span>How Discord stores trillions of messages</a><a href="07-2-video-delivery.html"><span>Next</span>Video delivery: from upload to Netflix Open Connect</a></nav>
+<script src="../../app/platform.js"></script>
+<script src="../../common/lw.js"></script>
+<script src="../../common/ai.js"></script>
+<script src="../lib.js"></script>
+<script src="../../app/extras.js" defer></script>
+</body></html>

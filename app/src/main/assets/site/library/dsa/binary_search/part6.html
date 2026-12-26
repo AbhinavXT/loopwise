@@ -4,7 +4,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="../../lib.css"></head>
 <body>
-<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../../practice/">Practice</a><a href="../../" aria-current="page">Library</a></div>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
 <header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Binary search</p><h1>Binary Search Mastery Guide — Part 6: Interview Strategy &amp; Quick Reference</h1></header>
 <main class="band doc"><h2 id="introduction-turning-knowledge-into-performance">Introduction: Turning Knowledge Into Performance</h2>
 <p>Knowing binary search and <em>deploying</em> it correctly under pressure are different skills — more so here than anywhere else, because binary search is the topic where a single off-by-one or wrong rounding turns a right idea into a wrong answer or an infinite loop. This part is the bridge: a repeatable attack for any unseen problem, a flowchart from phrasing to template, the templates to reproduce from memory, the bugs that sink most candidates, and what to actually say out loud. Read it the week before an interview, then again the night before.</p>
@@ -298,6 +298,9 @@ return lo;                          // the k-th smallest value
 <p>Now close the guide, open a blank file, and rebuild the six templates from memory. When you can write each one — and explain <em>why</em> you round up to maximize, <em>why</em> <code>mid = lo + (hi - lo)/2</code>, and <em>why</em> the predicate must be monotone — you're ready.</p></main>
 <div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="dsa/binary_search/part6.html">Mark as read</button></div>
 <nav class="band pn"><a href="part5.html"><span>Previous</span>Binary Search Mastery Guide — Part 5: Hard Problems &amp; Advanced Techniques</a><a href="part7.html"><span>Next</span>Binary Search — Part 7: Recognition Training + CSES/CF Ladder</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
 <script src="../../lib.js"></script>
 <script src="../../../app/extras.js" defer></script>
 </body></html>

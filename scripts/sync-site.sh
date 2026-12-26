@@ -9,37 +9,35 @@ DEST="$HERE/../app/src/main/assets/site"
 mkdir -p "$DEST"
 # Replace the site; library/ is rebuilt below (its converted images are kept as a cache).
 find "$DEST" -mindepth 1 -maxdepth 1 ! -name library -exec rm -rf {} +
-cp "$SRC/index.html" "$DEST/"
-for d in system-design dsa behavioural practice common data; do
+cp "$SRC/index.html" "$SRC/icon.svg" "$DEST/"
+# The website's own library (no System Design Interview notes) is not copied: the app's
+# is built below. sw.js, the manifest and the sitemap are for the website only.
+for d in system-design dsa behavioural practice common data companies search privacy icons; do
   cp -R "$SRC/$d" "$DEST/"
 done
 find "$DEST" -name '*.cpp' -delete   # the C++ template sources are for the repo, not the app
 cp "$HERE/app-links.js" "$DEST/"
-cp -R "$HERE/app-site" "$DEST/app"   # app-only scripts and pages (extras.js, stats/)
+cp -R "$HERE/app-site" "$DEST/app"   # app-only scripts: platform.js, extras.js and page modules
 
-find "$DEST" -name '*.html' ! -path "$DEST/library/*" | while read -r f; do
-  perl -0pi -e '
-    # Load the web font without blocking: offline, pages show at once in the system font.
-    s{<link href="(https://fonts\.googleapis\.com/[^"]+)" rel="stylesheet">}{<link href="$1" rel="stylesheet" media="print" onload="this.media=\x27all\x27">}g;
-    # Add Library to the shared top bar, at the same depth as the Behavioural link.
-    s{(<a href="((?:\.\./)*)behavioural/"[^>]*>Behavioural</a>)}{$1<a href="$2library/">Library</a>};
-  ' "$f"
-done
-# Practice belongs after Library in the bar: move it to the end.
-find "$DEST" -name '*.html' ! -path "$DEST/library/*" -exec perl -0pi -e 's{(<a href="(?:\.\./)*practice/"[^>]*>Practice</a>)(<a href="(?:\.\./)*library/">Library</a>)}{$2$1}' {} +
+# Load the web font without blocking: offline, pages show at once in the system font.
+find "$DEST" -name '*.html' ! -path "$DEST/library/*" -exec perl -0pi -e \
+  's{<link href="(https://fonts\.googleapis\.com/[^"]+)" rel="stylesheet">}{<link href="$1" rel="stylesheet" media="print" onload="this.media=\x27all\x27">}g' {} +
 perl -0pi -e 's{</body>}{<script src="app-links.js" defer></script>\n</body>}' "$DEST/index.html"
 for d in system-design dsa behavioural; do
   perl -0pi -e 's{</body>}{<script src="../app-links.js" defer></script>\n</body>}' "$DEST/$d/index.html"
 done
-# Every page loads the app-only extras (backup, widget numbers, recording, ...), and pages
-# with flashcards also load the Library's deck right after data/cards.js.
+# Every page gets the app's platform functions just before the shared code reads them,
+# and the app-only extras (backup, widget numbers, ...) at the end.
 find "$DEST" -name '*.html' ! -path "$DEST/library/*" ! -path "$DEST/app/*" | while read -r f; do
   rel=$(dirname "${f#"$DEST"/}" | awk -F/ '$0=="."{print "";next}{s="";for(i=1;i<=NF;i++)s=s"../";print s}')
   REL="$rel" perl -0pi -e '
-    s{(<script src="$ENV{REL}data/cards\.js"></script>)}{$1\n<script src="$ENV{REL}library/cards.js"></script>};
+    s{(<script src="$ENV{REL}common/lw\.js"></script>)}{<script src="$ENV{REL}app/platform.js"></script>\n$1};
     s{</body>}{<script src="$ENV{REL}app/extras.js" defer></script>\n</body>};
   ' "$f"
 done
+# A page that loads the shared code must load platform.js first.
+missing=$(grep -L 'app/platform.js' $(grep -rl 'common/lw\.js' "$DEST" --include='*.html' | grep -v "$DEST/library/") || true)
+[ -z "$missing" ] || { echo "platform.js missing from: $missing" >&2; exit 1; }
 echo "Copied site from $SRC"
 
 python3 "$HERE/build-library.py"

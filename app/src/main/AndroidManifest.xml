@@ -2,7 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Only used to load the web font and check GitHub for a new release; every page is bundled in the app. -->
+    <!-- Every page is bundled in the app. The network is used for the web font, the update
+         check on GitHub, Claude (with your own API key) and the LeetCode import. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Daily study reminder (optional; asked for only when you turn the reminder on). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -10,11 +11,19 @@
     <!-- Recording your answers in behavioural practice and mock rounds (asked for on first use). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- Finding interviews already in your calendar (asked for when you tap the button). -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- Do Not Disturb during mock rounds (optional; Android asks you to allow it). -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
     <!-- Read aloud: lets the app find the text-to-speech engine (package visibility). -->
     <queries>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <!-- Live transcripts: the on-device speech recogniser. -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
         </intent>
     </queries>
 
@@ -90,6 +99,26 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info" />
         </receiver>
+        <receiver
+            android:name=".CardWidget"
+            android:exported="false"
+            android:label="Loopwise: flashcard">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_card_info" />
+        </receiver>
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 
 </manifest>

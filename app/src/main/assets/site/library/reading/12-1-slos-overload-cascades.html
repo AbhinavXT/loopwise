@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SLOs, overload and cascading failures</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 12 · Mocks and the senior bar</p><h1>SLOs, overload and cascading failures</h1></header>
+<main class="band doc"><p>The three Google SRE book chapters mirrored in this library cover what senior interviewers mean by "operating at scale": defining reliability, staying up when demand exceeds capacity, and stopping one failure from taking everything down. This note is the short version; the chapters themselves are worth reading in full.</p>
+<h2 id="slis-slos-and-slas">SLIs, SLOs and SLAs</h2>
+<ul>
+<li>An <strong>SLI</strong> (service level indicator) is a measured quantity: the share of requests that succeed, latency at a percentile, availability, durability, freshness.</li>
+<li>An <strong>SLO</strong> is a target for an SLI over a window: "99.9% of requests succeed and 99% complete in under 300 ms, over 28 days".</li>
+<li>An <strong>SLA</strong> is a contract with consequences (refunds) if the SLO is missed; it should be looser than the internal SLO.</li>
+<li>Measure <strong>percentiles, not averages</strong>: averages hide a slow tail that many users feel.</li>
+<li>Choose a few SLOs that reflect what users care about, and do not aim for 100%. The gap between the SLO and 100% is an <strong>error budget</strong>: while it lasts, teams ship fast; when it is spent, they prioritise reliability.</li>
+</ul>
+<h2 id="handling-overload">Handling overload</h2>
+<p>Every system eventually gets more traffic than it can serve. The chapter's advice:</p>
+<ul>
+<li>Measure capacity in <strong>resources consumed</strong> (CPU time per request), not in requests per second, because requests differ in cost.</li>
+<li>Give each customer a <strong>quota</strong>, and reject over-quota requests cheaply, ideally on the client side: <strong>client-side adaptive throttling</strong> has clients track their own accepted and rejected requests and start dropping some locally once rejections climb, so overloaded backends don't spend effort rejecting.</li>
+<li>Assign request <strong>criticality</strong> (critical, sheddable, and so on) and shed the least critical first.</li>
+<li>Treat <strong>retries</strong> carefully: a per-request retry limit, a per-client <strong>retry budget</strong> (retries as a fraction of requests), and no retrying at every layer of the stack.</li>
+<li>A server should keep serving degraded or error responses quickly under overload, not slow down for everyone.</li>
+</ul>
+<h2 id="cascading-failures">Cascading failures</h2>
+<p>A cascading failure is one that grows by positive feedback: one part fails, its load moves to others, and they fail too. Common causes:</p>
+<ul>
+<li><strong>Server overload</strong>: one cluster fails, the load balancer sends its traffic to another, which overloads.</li>
+<li><strong>Resource exhaustion</strong>: CPU, memory, threads, file descriptors. Slower requests hold resources longer, so more requests are in flight, so it gets slower still. Garbage collection and caches shrinking under memory pressure make this worse.</li>
+<li><strong>Retry storms</strong> and <strong>health checks</strong> that kill slow servers, shifting load onto the rest.</li>
+<li><strong>Slow start and cold caches</strong> after a restart or deploy.</li>
+</ul>
+<h2 id="defences">Defences</h2>
+<ul>
+<li><strong>Load test</strong> to find the breaking point and how the system behaves past it.</li>
+<li><strong>Serve degraded results</strong> and <strong>shed load</strong> early; keep queues short (a long queue just adds latency to requests that will time out anyway).</li>
+<li><strong>Deadlines propagated</strong> through the call chain, so servers drop work nobody is waiting for.</li>
+<li><strong>Limit retries</strong> with budgets and jittered backoff.</li>
+<li><strong>Circuit breakers</strong> and separate resource pools so one dependency cannot consume all threads.</li>
+<li>Keep spare capacity (N+2 is a common rule) and test failover under real load.</li>
+<li>To recover from a cascade: add capacity, cut load (drop traffic, block batch jobs), stop health-check-driven restarts, and bring traffic back gradually.</li>
+</ul>
+<h2 id="in-the-interview">In the interview</h2>
+<p>At the end of any design, state the SLOs you are designing for, how the system sheds load when demand doubles, how retries are bounded, and what happens when a region fails. That conversation is often what separates a senior answer.</p><h2 id="sources">Sources and further reading</h2><ul><li><a href="../mirror/sre/service-level-objectives.html">Google SRE book, chapter 4: service level objectives (mirrored in this library)</a></li><li><a href="../mirror/sre/handling-overload.html">Google SRE book, chapter 21: handling overload (mirrored in this library)</a></li><li><a href="../mirror/sre/addressing-cascading-failures.html">Google SRE book, chapter 22: addressing cascading failures (mirrored in this library)</a></li><li><a href="https://sre.google/books/">Google SRE books (free online)</a></li></ul><p class="note credit">Written for Loopwise in our own words. The facts, numbers and designs come from the sources above; read them for the full detail.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="reading/12-1-slos-overload-cascades.html">Mark as read</button></div>
+<nav class="band pn"><a href="11-5-token-rate-limiting.html"><span>Previous</span>Rate limiting an LLM API by tokens</a><a href="90-1-tao.html"><span>Next</span>TAO: Facebook&#x27;s social graph store</a></nav>
+<script src="../../app/platform.js"></script>
+<script src="../../common/lw.js"></script>
+<script src="../../common/ai.js"></script>
+<script src="../lib.js"></script>
+<script src="../../app/extras.js" defer></script>
+</body></html>

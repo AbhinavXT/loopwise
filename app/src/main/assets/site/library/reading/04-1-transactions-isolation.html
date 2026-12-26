@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transactions and isolation levels</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 4 · Consistency, consensus, transactions</p><h1>Transactions and isolation levels</h1></header>
+<main class="band doc"><p>A transaction groups reads and writes so that they succeed or fail together. Interviews probe two things: what <strong>ACID</strong> really promises, and which anomalies each <strong>isolation level</strong> still allows.</p>
+<h2 id="acid-precisely">ACID, precisely</h2>
+<ul>
+<li><strong>Atomicity</strong>: all of the transaction's writes happen, or none do. On failure the database rolls back, so a retry is safe.</li>
+<li><strong>Consistency</strong>: the application's invariants hold (debits equal credits). Mostly the application's job, helped by constraints.</li>
+<li><strong>Isolation</strong>: concurrent transactions do not see each other's partial work. How strongly is the isolation level.</li>
+<li><strong>Durability</strong>: once committed, data survives crashes (write-ahead log, replication).</li>
+</ul>
+<h2 id="anomalies-to-know">Anomalies to know</h2>
+<ul>
+<li><strong>Dirty read</strong>: reading another transaction's uncommitted write.</li>
+<li><strong>Dirty write</strong>: overwriting another transaction's uncommitted write.</li>
+<li><strong>Non-repeatable read (read skew)</strong>: reading the same data twice in one transaction and getting different answers, because another transaction committed in between. Example: a backup or report sees half of a transfer.</li>
+<li><strong>Lost update</strong>: two transactions read a value, both modify it, and one write overwrites the other (two counter increments that only add one).</li>
+<li><strong>Write skew</strong>: two transactions read the same data, make decisions, and write <em>different</em> rows, together breaking an invariant. Classic example: two doctors both see two others on call, and both go off call, leaving none.</li>
+<li><strong>Phantom</strong>: a write by another transaction changes the result of a search query (a new row appears that matches the condition).</li>
+</ul>
+<h2 id="isolation-levels">Isolation levels</h2>
+<table>
+<thead>
+<tr>
+<th>Level</th>
+<th>Prevents</th>
+<th>Still allows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Read uncommitted</td>
+<td>Dirty writes</td>
+<td>Dirty reads and everything else</td>
+</tr>
+<tr>
+<td>Read committed (PostgreSQL default)</td>
+<td>Dirty reads and writes</td>
+<td>Read skew, lost updates, write skew</td>
+</tr>
+<tr>
+<td>Snapshot isolation / repeatable read</td>
+<td>Read skew (each transaction reads a consistent snapshot)</td>
+<td>Write skew (and lost updates in some databases)</td>
+</tr>
+<tr>
+<td>Serializable</td>
+<td>All of the above</td>
+<td>Nothing: result equals some serial order</td>
+</tr>
+</tbody>
+</table>
+<p>Names vary by database: MySQL's "repeatable read" and PostgreSQL's "repeatable read" behave differently, so describe the guarantee rather than the label.</p>
+<h2 id="how-databases-implement-it">How databases implement it</h2>
+<ul>
+<li><strong>MVCC (multi-version concurrency control)</strong>: each write creates a new version; each transaction reads the versions visible at its snapshot. Readers never block writers. The basis of snapshot isolation.</li>
+<li><strong>Two-phase locking (2PL)</strong>: transactions take shared locks to read and exclusive locks to write, held until commit. Serializable, but slow under contention and prone to deadlocks.</li>
+<li><strong>Serializable snapshot isolation (SSI)</strong>: runs on snapshots optimistically, tracks read/write dependencies, and aborts a transaction that would cause an anomaly (PostgreSQL's serializable level).</li>
+<li><strong>Actual serial execution</strong>: one thread runs transactions one at a time from memory (VoltDB, Redis scripts). Fast if transactions are short.</li>
+</ul>
+<h2 id="fixing-lost-updates-and-write-skew-without-serializable">Fixing lost updates and write skew without serializable</h2>
+<ul>
+<li>Atomic operations: <code>UPDATE accounts SET balance = balance - 10 WHERE id = 1</code>.</li>
+<li><code>SELECT … FOR UPDATE</code> to lock the rows you read before writing.</li>
+<li><strong>Optimistic concurrency</strong>: a version column; <code>UPDATE … WHERE id = 1 AND version = 7</code> and retry if no row changed.</li>
+<li>Unique constraints or an explicit row to lock ("materialising the conflict"), such as a row per seat or per time slot.</li>
+</ul>
+<h2 id="in-the-interview">In the interview</h2>
+<p>Booking, inventory and payment questions are isolation questions in disguise. Say which anomaly would hurt ("two users booking the last seat is write skew"), then the mechanism that prevents it (a row per seat with a conditional update, or serializable isolation), and its cost under contention.</p><h2 id="sources">Sources and further reading</h2><ul><li><a href="https://dataintensive.net/">Martin Kleppmann: Designing Data-Intensive Applications, chapter 7 (transactions)</a></li><li><a href="https://www.microsoft.com/en-us/research/publication/a-critique-of-ansi-sql-isolation-levels/">Berenson et al.: A Critique of ANSI SQL Isolation Levels (1995)</a></li><li><a href="https://www.postgresql.org/docs/current/transaction-iso.html">PostgreSQL documentation: transaction isolation</a></li></ul><p class="note credit">Written for Loopwise in our own words. The facts, numbers and designs come from the sources above; read them for the full detail.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="reading/04-1-transactions-isolation.html">Mark as read</button></div>
+<nav class="band pn"><a href="03-4-dynamo.html"><span>Previous</span>Dynamo in 10 minutes</a><a href="04-2-consistency-consensus.html"><span>Next</span>Consistency models, CAP and consensus</a></nav>
+<script src="../../app/platform.js"></script>
+<script src="../../common/lw.js"></script>
+<script src="../../common/ai.js"></script>
+<script src="../lib.js"></script>
+<script src="../../app/extras.js" defer></script>
+</body></html>
