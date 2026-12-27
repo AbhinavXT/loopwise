@@ -2,7 +2,7 @@
 // - recordings, kept in this browser (IndexedDB); in the app also copied to the backup folder
 // - speaking habits for any recording: talking time and long silences measured from the audio,
 //   fillers and pace from the transcript (live while you record, or made afterwards in the app)
-// - flashcards: read aloud, Explain with Claude, "?start", side by side on wide screens
+// - flashcards: read aloud, Explain with the AI, "?start", side by side on wide screens
 // - behavioural: record an answer against the timer, score each recording, "?practice"
 // - the focus company is preselected
 (() => {
@@ -210,11 +210,11 @@
       new MutationObserver(() => readCard()).observe($('study'), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
       addEventListener('pagehide', () => P.stopSpeaking());
     }
-    // Explain with Claude: under the answer, once it is showing.
+    // Explain with the AI: under the answer, once it is showing.
     if (LW.AI) {
-      $('grades').insertAdjacentHTML('afterend', '<div id="explain" hidden><div class="acts"><button class="btn" type="button" data-ex="why">Why? Ask Claude</button><button class="btn" type="button" data-ex="example">Give me an example</button></div><div id="exOut"></div></div>');
+      $('grades').insertAdjacentHTML('afterend', '<div id="explain" hidden><div class="acts"><button class="btn" type="button" data-ex="why">Why? Ask the AI</button><button class="btn" type="button" data-ex="example">Give me an example</button></div><div id="exOut"></div></div>');
       $('decks').closest('.wrap').insertAdjacentHTML('beforeend', '<details class="ai" id="aiSet"></details>');
-      const draw = () => { LW.AI.settings($('aiSet'), { title: 'Claude explains cards', uses: 'Claude can explain any card after you reveal it: why the answer is right, or a real example.', onChange: sync }); };
+      const draw = () => { LW.AI.settings($('aiSet'), { title: 'AI explains cards', uses: 'An AI (Claude, or Gemini or Groq with a free key) can explain any card after you reveal it: why the answer is right, or a real example.', onChange: sync }); };
       let shown = '';
       const sync = () => {
         const a = $('stA'), on = LW.AI.configured() && a && !a.hidden && !$('study').hidden;

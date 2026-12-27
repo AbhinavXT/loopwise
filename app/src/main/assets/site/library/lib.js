@@ -7,6 +7,7 @@
   for (const f of ['read', 'marks', 'notes', 'pos', 'prefs', 'hl']) st[f] = st[f] || {};
   const save = () => { try { localStorage.setItem(K, JSON.stringify(st)); } catch (e) {} };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  window.LWLib = { st, save };   // learn.js (recall checks, blurts, reviews) shares this state
   const app = window.LoopwiseApp;
   // Read aloud: Android's text-to-speech in the app, the browser's own speech elsewhere.
   // Both report back through window.onLoopwiseSpeech(event, id).
@@ -34,7 +35,11 @@
     const prev = st.pos[key];
     st.last = { page: key, title, at: Date.now(), anchor: (prev && prev.a) || '' }; save();
     const paint = () => { const r = !!st.read[key]; btn.textContent = r ? 'Read ✓  (tap to unmark)' : 'Mark as read'; btn.classList.toggle('on', r); };
-    btn.onclick = () => { if (st.read[key]) delete st.read[key]; else st.read[key] = new Date().toISOString().slice(0, 10); save(); paint(); };
+    btn.onclick = () => {
+      if (st.read[key]) delete st.read[key]; else st.read[key] = new Date().toISOString().slice(0, 10);
+      save(); paint();
+      dispatchEvent(new CustomEvent('lw-lib-read', { detail: { key, read: !!st.read[key] } }));
+    };
     paint();
 
     // Tools under the title: bookmark, notes, text size and width.
@@ -137,25 +142,25 @@
     list().forEach(apply);
     const btn = Object.assign(document.createElement('button'), { type: 'button', className: 'hlbtn', hidden: true });
     document.body.append(btn);
-    // Explain the selected passage with Claude, when the user has added a key.
-    const AI = window.LW && window.LW.AI, ai = () => AI && AI.configured();
-    const ex = Object.assign(document.createElement('button'), { type: 'button', className: 'hlbtn ex', hidden: true, textContent: 'Explain with Claude' });
+    // Explain the selected passage with the AI (Claude, Gemini, …), when the user has added a key.
+    const AI = window.LW && window.LW.AI, ai = () => AI && AI.configured(), who = () => (AI && AI.name ? AI.name() : 'Claude');
+    const ex = Object.assign(document.createElement('button'), { type: 'button', className: 'hlbtn ex', hidden: true, textContent: 'Explain' });
     const panel = Object.assign(document.createElement('div'), { className: 'expanel', hidden: true });
-    panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Explanation from Claude');
-    panel.innerHTML = '<div class="exhead"><b>Claude explains</b><button type="button" class="exclose" aria-label="Close">✕</button></div><div class="exbody"></div>';
+    panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Explanation');
+    panel.innerHTML = '<div class="exhead"><b></b><button type="button" class="exclose" aria-label="Close">✕</button></div><div class="exbody"></div>';
     document.body.append(ex, panel);
     panel.querySelector('.exclose').onclick = () => { panel.hidden = true; };
     ex.addEventListener('mousedown', e => e.preventDefault());
     ex.onclick = () => {
       const passage = getSelection().toString().trim().slice(0, 3000); if (!passage) return;
-      ex.hidden = btn.hidden = true; panel.hidden = false;
+      ex.hidden = btn.hidden = true; panel.hidden = false; panel.querySelector('.exhead b').textContent = `${who()} explains`;
       AI.explain(panel.querySelector('.exbody'), { topic: title, passage, kind: 'passage' });
     };
     let pending = null;
     document.addEventListener('selectionchange', () => { clearTimeout(pending); pending = setTimeout(() => {
       const sel = getSelection(), r = sel.rangeCount && sel.getRangeAt(0);
       if (!r || r.collapsed || !doc.contains(r.commonAncestorContainer) || sel.toString().trim().length < 3) { if (btn.dataset.mode === 'add') btn.hidden = true; ex.hidden = true; return; }
-      btn.dataset.mode = 'add'; btn.textContent = 'Highlight'; btn.hidden = false; ex.hidden = !ai();
+      btn.dataset.mode = 'add'; btn.textContent = 'Highlight'; btn.hidden = false; ex.hidden = !ai(); ex.textContent = `Explain with ${who()}`;
     }, 250); });
     btn.addEventListener('mousedown', e => e.preventDefault());   // keep the selection
     btn.onclick = () => {

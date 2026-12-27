@@ -80,6 +80,9 @@
     const logged = new Set(LW.logEntries().map(e => (e.problem.match(/leetcode\.com\/problems\/([^/]+)/) || e.problem.match(/^(\d+)/) || [])[1]).filter(Boolean).map(String));
     const fresh = p => p.problems.filter(x => !logged.has(x.slug) && !logged.has(String(x.n)));
     const items = [];
+    // Library pages due for a spaced review (learn.js in the Library keeps the schedule).
+    const lib = LW.read('lw-lib-v1', {}) || {}, rv = Object.entries(lib.rv || {}).filter(([k, r]) => r.due && r.due <= iso() && lib.read?.[k]).sort((a, b) => (a[1].due > b[1].due ? 1 : -1));
+    if (rv.length) items.push({ k: 'Library review', h: `<a href="library/${esc(rv[0][0])}">${rv.length === 1 ? '1 page' : `${rv.length} pages`} due for review</a>${rv.length > 1 ? ' · <a href="library/">all</a>' : ''}`, n: 'Blurt what you remember before you skim it: recalling it is what makes it stick.' });
     if (due.length) items.push({ k: 'Re-solve', h: `<a href="practice/log/">${plural(due.length, 'problem')} due for a re-solve</a>`, n: 'From scratch, without your old code.' });
     let why = '';
     if (!stretch) {

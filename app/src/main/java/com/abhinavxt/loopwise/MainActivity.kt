@@ -594,10 +594,20 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun aiConfigured(): Boolean = AiInterviewer.configured(this@MainActivity)
 
+        /** {provider, model, base, has: {provider: key saved}}: never the keys themselves. */
+        @JavascriptInterface
+        fun aiConfig(): String = AiInterviewer.config(this@MainActivity)
+
+        /** {provider?, model?, base?}. */
+        @JavascriptInterface
+        fun setAiConfig(json: String) = AiInterviewer.setConfig(this@MainActivity, json)
+
+        /** The key of the current provider; blank removes it. */
         @JavascriptInterface
         fun setAiKey(key: String) {
             AiInterviewer.setKey(this@MainActivity, key)
-            runOnUiThread { toast(if (key.isBlank()) "API key removed" else "API key saved on this phone") }
+            val who = AiInterviewer.providerName(this@MainActivity)
+            runOnUiThread { toast(if (key.isBlank()) "$who API key removed" else "$who API key saved on this phone") }
         }
 
         /** payload: {system, user, image?, effort}. Answers with window.onLoopwiseAI(id, ok, text). */

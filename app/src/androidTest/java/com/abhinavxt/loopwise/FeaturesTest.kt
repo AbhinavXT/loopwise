@@ -122,6 +122,63 @@ class FeaturesTest {
         assertFalse(p.messages().first().content().get().isContentBlockParams())
     }
 
+    @Test fun geminiAndOpenAiRequestsCarryTurnsImageAndSchema() {
+        val schema = JSONObject().put("type", "object").put("properties", JSONObject().put("q", JSONObject().put("type", "string")))
+        val p = JSONObject().put("system", "s").put("image", "iVBORw0KGgo=").put("schema", schema).put("maxTokens", 3000)
+            .put("messages", JSONArray().put(JSONObject().put("role", "user").put("text", "q1"))
+                .put(JSONObject().put("role", "assistant").put("text", "a1")).put(JSONObject().put("role", "user").put("text", "q2")))
+        val g = AiInterviewer.geminiBody(p)
+        val contents = g.getJSONArray("contents")
+        assertEquals(listOf("user", "model", "user"), (0 until contents.length()).map { contents.getJSONObject(it).getString("role") })
+        // The image goes on the last user turn only, before its text.
+        assertTrue(contents.getJSONObject(2).getJSONArray("parts").getJSONObject(0).has("inlineData"))
+        assertEquals(1, contents.getJSONObject(0).getJSONArray("parts").length())
+        val gen = g.getJSONObject("generationConfig")
+        assertEquals("application/json", gen.getString("responseMimeType"))
+        assertTrue(gen.has("responseJsonSchema"))
+        assertFalse(AiInterviewer.geminiBody(p, withSchema = false).getJSONObject("generationConfig").has("responseJsonSchema"))
+        assertTrue(g.getJSONObject("systemInstruction").toString().contains("JSON Schema"))
+
+        val o = AiInterviewer.openAiBody(p, "m", withImage = true, json = true)
+        val msgs = o.getJSONArray("messages")
+        assertEquals(listOf("system", "user", "assistant", "user"), (0 until msgs.length()).map { msgs.getJSONObject(it).getString("role") })
+        assertTrue(msgs.getJSONObject(3).get("content") is JSONArray)
+        assertEquals("json_object", o.getJSONObject("response_format").getString("type"))
+        assertEquals(3000, o.getInt("max_tokens"))
+        val plainBody = AiInterviewer.openAiBody(p, "m", withImage = false, json = false)
+        assertTrue(plainBody.getJSONArray("messages").getJSONObject(3).get("content") is String)
+        assertFalse(plainBody.has("response_format"))
+    }
+
+    @Test fun aiProviderConfigKeepsKeysApart() {
+        val prefs = ctx.getSharedPreferences("ai", android.content.Context.MODE_PRIVATE)
+        val saved = prefs.all.toMap()
+        try {
+            prefs.edit().clear().commit()
+            assertFalse(AiInterviewer.configured(ctx))
+            AiInterviewer.setConfig(ctx, """{"provider":"gemini"}""")
+            AiInterviewer.setKey(ctx, "AIza-test-key-0123456789")
+            assertTrue(AiInterviewer.configured(ctx))
+            assertEquals("Gemini", AiInterviewer.providerName(ctx))
+            val c = JSONObject(AiInterviewer.config(ctx))
+            assertEquals("gemini", c.getString("provider"))
+            assertTrue(c.getJSONObject("has").getBoolean("gemini"))
+            assertFalse(c.getJSONObject("has").getBoolean("claude"))
+            assertFalse(c.toString().contains("AIza"))   // the page never sees a key
+            // OpenAI-compatible needs a base URL and a model before it is ready.
+            AiInterviewer.setConfig(ctx, """{"provider":"openai"}""")
+            AiInterviewer.setKey(ctx, "sk-or-test")
+            assertFalse(AiInterviewer.configured(ctx))
+            AiInterviewer.setConfig(ctx, """{"provider":"openai","base":"https://openrouter.ai/api/v1","model":"some/model:free"}""")
+            assertTrue(AiInterviewer.configured(ctx))
+            assertEquals("OpenRouter", AiInterviewer.providerName(ctx))
+        } finally {
+            prefs.edit().clear().apply {
+                saved.forEach { (k, v) -> if (v is String) putString(k, v) }
+            }.commit()
+        }
+    }
+
     @Test fun widgetGradesAreAppliedByThePages() {
         ActivityScenario.launch<MainActivity>(Intent(Intent.ACTION_VIEW, Uri.parse(MainActivity.HOME + "practice/")).setClass(ctx, MainActivity::class.java)).use { s ->
             fun eval(js: String): String? {

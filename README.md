@@ -220,3 +220,38 @@ In the app:
   ./gradlew installDebug installDebugAndroidTest
   adb shell am instrument -w com.abhinavxt.loopwise.test/androidx.test.runner.AndroidJUnitRunner
   ```
+
+## Version 1.5
+
+**Active learning in the Library** (`scripts/library/learn.js`, copied into the library by
+`build-library.py`; it shares `lw-lib-v1` with `lib.js` through `window.LWLib`):
+
+- **Recall checks:** at the end of each section (an h2 or h3 with enough text), "Recall check"
+  blurs the section; write or say what you remember, then show it and grade yourself. Missed or
+  partial sections become cards in a new **Your recall gaps** deck. With an AI set up, it can
+  grade what you wrote and list what you left out. Turn them off in the Aa panel.
+- **Blurt it:** marking a page as read (or the "Blurt it" button) opens "Lock it in": write
+  everything you remember while the page is blurred, then check it yourself (tick the sections you
+  covered) or with the AI (score, what you recalled, missed points and mistakes, each missed point
+  or mistake becoming a recall-gap card).
+- **Sharper cards:** a section that lists named things ("**CDN:** caches …") now gets one card
+  per thing ("What does it say about CDN?") instead of one "key points" card: 500 term cards
+  across the chapters and primer. The AI can also write quiz cards for any page (questions and
+  fill-in-the-blanks), which replace that page's built-in cards. Cards you already studied are
+  kept, so no progress is lost.
+- **Spaced re-reading:** a page you have read comes back for review 3, 10, 30 and 90 days later:
+  a banner on the page, a "Due for review" list on the Library index and a "Library review" item
+  in today's plan. A blurt on a due page counts as the review. Pages read before this version
+  come back three a day, oldest first.
+- Sync merges the new fields (`rc`, `blurt`, `qc`, `gaps`, `rv`) like notes: the later change wins.
+
+**Choice of AI provider:** Claude, **Gemini** (free key from Google AI Studio, default model
+`gemini-flash-latest`), **Groq** (free key, `llama-3.3-70b-versatile`) or any OpenAI-compatible
+API (OpenRouter, OpenAI, a local server) with your own base URL and model. Pick it in any AI
+settings box; the model can be changed for each provider. In the app, requests for all providers
+go through `AiInterviewer.kt` (Claude through the Java SDK, the others over plain HTTPS), and each
+provider's key stays in the app's private `ai` preferences. Providers without schema enforcement
+are told the JSON shape in the prompt, and their replies are parsed even when wrapped in a code
+fence. On the website the keys are in the browser's storage (`ai-key-*`), as Claude's was.
+
+Also fixed: the Library's Aa panel showed even when closed.

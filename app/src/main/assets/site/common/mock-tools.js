@@ -4,8 +4,8 @@
 //   an optional live transcript
 // - voice interview: the interviewer reads the question and follow-ups aloud, listens, and
 //   asks the next follow-up when you pause
-// - AI interviewer: Claude asks the follow-ups and gives feedback afterwards (common/ai.js)
-// - new practice for weak spots: Claude writes coding problems (checked against their own
+// - AI interviewer: the AI (Claude, Gemini, …) asks the follow-ups and gives feedback afterwards (common/ai.js)
+// - new practice for weak spots: the AI writes coding problems (checked against their own
 //   tests before they are kept) and design questions
 // - share a round as an image
 (() => {
@@ -233,21 +233,21 @@
         pic && "The candidate's whiteboard sketch is attached."].filter(Boolean).join('\n\n'),
     });
   }
-  R.aiBox = r => r.ai ? `<div class="aifb"><p class="small mute" style="margin:0 0 6px">Feedback from Claude, ${new Date(r.ai.at).toLocaleDateString()}</p>${AI.md(r.ai.text)}
+  R.aiBox = r => r.ai ? `<div class="aifb"><p class="small mute" style="margin:0 0 6px">Feedback from ${esc(r.ai.by || 'Claude')}, ${new Date(r.ai.at).toLocaleDateString()}</p>${AI.md(r.ai.text)}
       <button class="btn" type="button" data-ai="${esc(r.id)}" style="margin-top:6px">Ask again${r.transcript?.text && !r.ai.transcript ? ', with the transcript' : ''}</button></div>`
-    : AI?.configured() ? `<button class="btn" type="button" data-ai="${esc(r.id)}" style="margin-top:8px">Feedback from the AI interviewer</button>${r.blob && !r.transcript && !r.live ? `<span class="small mute"> ${P.transcribeFile ? 'Make the transcript first' : 'Record with a live transcript'} so Claude can judge what you said.</span>` : ''}` : '';
+    : AI?.configured() ? `<button class="btn" type="button" data-ai="${esc(r.id)}" style="margin-top:8px">Feedback from the AI interviewer</button>${r.blob && !r.transcript && !r.live ? `<span class="small mute"> ${P.transcribeFile ? 'Make the transcript first' : 'Record with a live transcript'} so ${esc(AI.name())} can judge what you said.</span>` : ''}` : '';
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-ai]'); if (!b) return;
     const r = await R.getRec(b.dataset.ai); if (!r) return;
     const boxes = () => document.querySelectorAll(`[data-aibox="${CSS.escape(r.id)}"]`);
-    boxes().forEach(x => { x.innerHTML = '<p class="small mute" style="margin-top:8px">Claude is reading the round… this takes up to a minute.</p>'; });
+    boxes().forEach(x => { x.innerHTML = `<p class="small mute" style="margin-top:8px">${esc(AI.name())} is reading the round… this takes up to a minute.</p>`; });
     if (!r.ticks && !$('scoreSec').hidden) r.ticks = [...$('rub').querySelectorAll('input:checked')].map(x => +x.dataset.r);
     const res = await aiFeedback(r);
-    if (res.ok) { r.ai = { text: res.text, at: Date.now(), transcript: !!r.transcript?.text }; await R.putRec(r); }
+    if (res.ok) { r.ai = { text: res.text, at: Date.now(), by: AI.name(), transcript: !!r.transcript?.text }; await R.putRec(r); }
     boxes().forEach(x => { x.innerHTML = res.ok ? R.aiBox(r) : `<p class="small">${esc(res.text)}</p>${R.aiBox(r)}`; });
   });
 
-  // ---- setup screen: recording, voice, Claude, new practice -----------------------------------
+  // ---- setup screen: recording, voice, the AI, new practice -----------------------------------
   const canVoice = P.canSpeak && P.canLive && R.canRecord;
   $('modeNote').insertAdjacentHTML('afterend', (R.canRecord ? `<label class="check" style="margin-top:10px"><input type="checkbox" id="mrec">
     <span>Record audio of this round. Phase changes, follow-ups and hints are marked on the recording, so you can jump to them.</span></label>${R.liveToggle()}` : '') +
@@ -257,8 +257,8 @@
   if (AI) {
     $('againNote').insertAdjacentHTML('afterend', '<details class="ai" id="aiSet"></details><div id="genBox"></div>');
     const drawAi = () => {
-      AI.settings($('aiSet'), { uses: 'Claude can play the interviewer: follow-ups that react to what you say, your code and your whiteboard, and written feedback after the round. It can also write new practice for your weak spots.',
-        toggleKey: AI_PREF, toggleText: 'Claude asks the follow-ups in the rounds you start, based on the question, what you say, your code and your whiteboard. After a round, the score screen has a button for Claude\'s feedback.', onChange: drawAi });
+      AI.settings($('aiSet'), { uses: 'An AI (Claude, or Gemini or Groq with a free key) can play the interviewer: follow-ups that react to what you say, your code and your whiteboard, and written feedback after the round. It can also write new practice for your weak spots.',
+        toggleKey: AI_PREF, toggleText: 'The AI asks the follow-ups in the rounds you start, based on the question, what you say, your code and your whiteboard. After a round, the score screen has a button for its feedback.', onChange: drawAi });
       drawGen();
     };
     drawAi();
@@ -269,10 +269,10 @@
     const g = LW.read(GEN, { drills: [], design: [] });
     if (!AI.configured()) { $('genBox').innerHTML = ''; return; }
     $('genBox').innerHTML = `<div class="gen"><button class="btn" type="button" id="genGo">New practice for my weak spots</button>
-      <span class="small mute">${g.drills.length || g.design.length ? ` You have ${LW.plural(g.drills.length, 'coding problem')} and ${LW.plural(g.design.length, 'design question')} from Claude in the question pool.` : ' Claude writes 3 coding problems, with tests, and 2 design questions aimed at where you score lowest.'}</span>
+      <span class="small mute">${g.drills.length || g.design.length ? ` You have ${LW.plural(g.drills.length, 'coding problem')} and ${LW.plural(g.design.length, 'design question')} from the AI in the question pool.` : ` ${esc(AI.name())} writes 3 coding problems, with tests, and 2 design questions aimed at where you score lowest.`}</span>
       ${g.drills.length || g.design.length ? ` <button class="btn" type="button" id="genClear">Remove them</button>` : ''}<div id="genOut"></div></div>`;
     $('genGo').onclick = generate;
-    if ($('genClear')) $('genClear').onclick = e => { const b = e.target; if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Remove all of Claude\'s questions?'; return; } localStorage.removeItem(GEN); location.reload(); };
+    if ($('genClear')) $('genClear').onclick = e => { const b = e.target; if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Remove all the AI\'s questions?'; return; } localStorage.removeItem(GEN); location.reload(); };
   }
   // Run a reference solution on the tests in a worker, with a time limit.
   const runRef = (code, fn, argsList) => new Promise(res => {
@@ -289,7 +289,7 @@
     const weak = LW.weakPatterns().slice(0, 4).map(w => `${pats[w.id] || w.id} (clean on ${Math.round(w.rate * 100)}% of ${w.n} attempts)`);
     const mocks = LW.read('lw-mock-v1', []).filter(m => m.mode === 'coding' || m.mode === 'design').slice(0, 12).map(m => `${m.mode}: ${m.q || ''} scored ${m.score}/${m.of}`);
     const g = LW.read(GEN, { drills: [], design: [] });
-    out.innerHTML = '<p class="small mute">Claude is writing your practice… this takes a minute or two.</p>';
+    out.innerHTML = `<p class="small mute">${esc(AI.name())} is writing your practice… this takes a minute or two.</p>`;
     const r = await AI.ask({
       effort: 'medium', maxTokens: 32000,
       schema: { type: 'object', additionalProperties: false, required: ['drills', 'design'], properties: {
@@ -317,7 +317,7 @@
         `Existing design questions to avoid: ${[...B.design.questions, ...g.design].map(q => q.name).join(', ')}`].filter(Boolean).join('\n\n'),
     });
     if (!r.ok) { out.innerHTML = `<p class="small">${esc(r.text)}</p>`; return; }
-    // Keep a problem only where Claude's own reference solution passes Claude's own tests.
+    // Keep a problem only where the AI's own reference solution passes its own tests.
     const kept = [], dropped = [];
     for (const d of r.data.drills || []) {
       let tests;
@@ -331,7 +331,7 @@
     LW.write(GEN, { drills: [...g.drills, ...kept], design: [...g.design, ...design] });
     out.innerHTML = `<div class="aifb"><p style="margin:0">Added to your question pool${kept.length ? `, picked first in coding rounds (${kept.map(d => esc(pats[d.pattern] || d.pattern)).join(', ')})` : ''}:</p>
       <ul>${kept.map(d => `<li>${esc(d.prompt)}</li>`).join('')}${design.map(q => `<li>Design: ${esc(q.name)}</li>`).join('')}</ul>
-      ${dropped.length ? `<p class="small mute">Left out ${LW.plural(dropped.length, 'problem')} whose tests did not match Claude's own solution.</p>` : ''}
+      ${dropped.length ? `<p class="small mute">Left out ${LW.plural(dropped.length, 'problem')} whose tests did not match the AI's own solution.</p>` : ''}
       <p class="small mute">Reload the page to use them.</p><button class="btn" type="button" onclick="location.reload()">Reload</button></div>`;
   }
 
@@ -424,7 +424,7 @@
   addEventListener('pagehide', () => { if (rec) rec.stop(); voiceStop(); });
 
   // ---- share a round as an image -------------------------------------------------------------
-  // A 1080-wide card: the round, the score, pacing, the rubric, Claude's verdict and the sketch.
+  // A 1080-wide card: the round, the score, pacing, the rubric, the AI's verdict and the sketch.
   async function card(r) {
     const W = 1080, PAD = 64, c = document.createElement('canvas'), x = c.getContext('2d');
     const st = r.state || {}, rub = st.rubric || [], ticks = r.ticks || [], phases = r.phases || [];
@@ -464,7 +464,7 @@
     }
     if (verdict) {
       x.fillStyle = '#efefec'; x.fillRect(PAD, y, W - PAD * 2, 84); x.fillStyle = '#ffe600'; x.fillRect(PAD, y, 8, 84);
-      x.fillStyle = '#111'; x.font = F('24px'); wrap('Claude: ' + verdict, F('24px'), W - PAD * 2 - 40).slice(0, 2).forEach((l, i) => x.fillText(l, PAD + 24, y + 34 + i * 30)); y += 110;
+      x.fillStyle = '#111'; x.font = F('24px'); wrap((r.ai?.by || 'Claude') + ': ' + verdict, F('24px'), W - PAD * 2 - 40).slice(0, 2).forEach((l, i) => x.fillText(l, PAD + 24, y + 34 + i * 30)); y += 110;
     }
     if (img) { x.drawImage(img, PAD, y, W - PAD * 2, imgH); x.strokeStyle = '#d8d8d4'; x.lineWidth = 2; x.strokeRect(PAD, y, W - PAD * 2, imgH); y += imgH + 40; }
     x.fillStyle = '#5a5a57'; x.font = F('22px'); x.fillText('Practised with Loopwise · loopwise-prep.vercel.app', PAD, H - 40);

@@ -118,7 +118,8 @@
       const o = { ...(newer ? b : a) };
       o.read = { ...b.read, ...a.read };
       o.marks = { ...b.marks, ...a.marks };
-      for (const f of ['notes', 'hl', 'pos']) { o[f] = { ...a[f] }; Object.entries(b[f] || {}).forEach(([k, v]) => (o[f][k] = later(o[f][k], v, 'at'))); }
+      // Recall grades, blurts, quiz cards, recall gaps and review dates: the later change of each.
+      for (const f of ['notes', 'hl', 'pos', 'rc', 'blurt', 'qc', 'gaps', 'rv']) { o[f] = { ...a[f] }; Object.entries(b[f] || {}).forEach(([k, v]) => (o[f][k] = later(o[f][k], v, 'at'))); }
       o.last = later(a.last, b.last, 'at');
       o.prefs = a.prefs;
       return o;

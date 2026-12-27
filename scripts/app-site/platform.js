@@ -9,7 +9,8 @@
 //   recordings         copies in the backup folder
 //   calendar           the calendar app's new-event screen
 //   mock rounds        the timer notification, screen kept on, Do Not Disturb
-//   Claude             through the app, which keeps the API key (AiInterviewer.kt)
+//   the AI             Claude, Gemini, Groq or OpenAI-compatible, through the app, which
+//                      keeps the API keys (AiInterviewer.kt)
 (() => {
   const app = window.LoopwiseApp;
   if (!app) return;
@@ -106,6 +107,9 @@
     },
     mockState(state) { app.mockState(JSON.stringify(state)); },
     ai: {
+      // Which provider and model, and which providers have a key; the keys stay in the app.
+      config: () => JSON.parse(app.aiConfig()),
+      setConfig: c => app.setAiConfig(JSON.stringify(c)),
       configured: () => !!app.aiConfigured(),
       setKey: k => app.setAiKey(k || ''),
       ask: p => { const id = newId('a'), r = wait(id); app.aiAsk(id, JSON.stringify(p)); return r; },

@@ -328,6 +328,7 @@ PAGE = """<!DOCTYPE html>
 {platform}<script src="{root}../common/lw.js"></script>
 <script src="{root}../common/ai.js"></script>
 <script src="{root}lib.js"></script>
+<script src="{root}learn.js"></script>
 {extras}</body></html>
 """
 EXTRAS = "" if SITE else '<script src="{root}../app/extras.js" defer></script>\n'
@@ -369,7 +370,7 @@ mark{background:var(--y);color:#111}
 html[data-width=narrow] .band{max-width:640px}html[data-width=wide] .band{max-width:1200px}
 .tools{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 0}.tools button,.aa button{font:inherit;font-size:14px;min-height:40px;padding:4px 12px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
 .tools button[aria-pressed=true]{background:var(--y);color:#111;border-color:#111}
-.aa{display:grid;gap:8px;margin-top:10px;padding:10px 12px;background:var(--soft);font-size:14px}.aa div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.aa span{min-width:4.5em;text-align:center}
+.aa{display:grid;gap:8px;margin-top:10px;padding:10px 12px;background:var(--soft);font-size:14px}.aa[hidden]{display:none}.aa div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.aa span{min-width:4.5em;text-align:center}
 .aa button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .notes{padding-block:8px 4px}.notes textarea{display:block;width:100%;min-height:110px;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);margin-top:4px;resize:vertical}
 .resume{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:5;max-width:min(92vw,560px);font:inherit;font-size:15px;padding:10px 16px;border:2px solid #111;background:var(--y);color:#111;cursor:pointer;box-shadow:0 2px 10px #0004}
@@ -460,9 +461,11 @@ class CardText(html.parser.HTMLParser):
     SKIP = {"pre", "table", "script", "style", "figure", "img", "svg"}
     LIMIT = 480
 
-    def __init__(self):
+    def __init__(self, limit=None):
         super().__init__()
         self.out, self.open, self.skip, self.text, self.done = [], [], 0, 0, False
+        if limit:
+            self.LIMIT = limit
 
     def handle_starttag(self, tag, attrs):
         if self.done:
@@ -506,7 +509,10 @@ class CardText(html.parser.HTMLParser):
         return "".join(self.out) + "".join(f"</{t}>" for t in reversed(self.open))
 
 
-cards = []   # (page out, front, back)
+cards = []   # (page out, front, back, kind): kind "s" a section card, "t" a term card,
+             # "x" a section card replaced by its term cards (kept only if already studied)
+# A list item that names a thing and says what it is: "<li><strong>CDN:</strong> caches …</li>".
+TERM = re.compile(r"<li>\s*<(?:strong|b)>([^<]{2,60}?)</(?:strong|b)>\s*[:\-–—]?\s*((?:(?!<li>|<ul>|<ol>|</li>).){25,420})</li>", re.S)
 # Headings about the source itself (its repo, credits, reading lists), not about system design.
 NOT_A_CARD = re.compile(r"(?i)^(motivation|learn (how|from)|prep for|anki|coding resource|contributing|index of|study guide|source\(s\)|"
                         r"system design interview questions|object-oriented design interview|system design topics: start|review the scalability|"
@@ -514,7 +520,9 @@ NOT_A_CARD = re.compile(r"(?i)^(motivation|learn (how|from)|prep for|anki|coding
 
 
 def section_cards(p, body):
-    """One flashcard per section of a chapter: "Chapter: heading" → its key points."""
+    """Flashcards for each section of a chapter. A section that lists named things ("<b>CDN:</b>
+    caches static files …") gets one card per thing: "What does it say about CDN?". Any other
+    section gets one card: "Chapter: heading" → its key points."""
     chapter = re.sub(r"^\d+\.\s*", "", p["title"])
     parts = re.split(r"(<h[2-4][^>]*>.*?</h[2-4]>)", body, flags=re.S)
     seen = set()
@@ -530,27 +538,48 @@ def section_cards(p, body):
         if len(re.sub(r"<[^>]+>", "", back)) < 60:
             continue  # a heading that only introduces subsections
         seen.add(head.lower())
-        cards.append((p["out"], f"{html.escape(chapter)}: <b>{html.escape(head)}</b>. What are the key points?", back))
+        full = CardText(limit=20000)
+        full.feed(parts[i + 1] if i + 1 < len(parts) else "")
+        terms = [(t.strip().rstrip(":").strip(), d.strip()) for t, d in TERM.findall(re.sub(r"\s+", " ", full.result()))]
+        terms = [(t, d) for t, d in dict(terms).items() if t and len(re.sub(r"<[^>]+>", "", d)) >= 25]
+        many = len(terms) >= 2
+        cards.append((p["out"], f"{html.escape(chapter)}: <b>{html.escape(head)}</b>. What are the key points?", back, "x" if many else "s"))
+        for t, d in terms[:8] if many else []:
+            cards.append((p["out"], f'<span class="trap">{html.escape(chapter)} › {html.escape(head)}</span><br>What does it say about <b>{html.escape(t)}</b>?',
+                          f"<p><b>{html.escape(t)}</b>: {d}</p>", "t"))
 
 
 def build_cards():
-    """cards.js: loaded on the practice pages after data/cards.js. Adds one deck with the
-    cards of every chapter the user has marked as read in the library."""
+    """cards.js: loaded on the practice pages after data/cards.js. Adds the Library deck (cards of
+    every chapter the user has marked as read, or the AI's quiz cards for it), the user's
+    highlights, and their recall gaps (from recall checks and blurts, see learn.js)."""
     if not cards:
         print("warning: no Library cards", file=sys.stderr)
-    data = json.dumps([[o, f, b] for o, f, b in cards], ensure_ascii=False, separators=(",", ":"))
-    js = f"""// Generated by build-library.py: one flashcard per section of the system design chapters (and of the primer).
+    data = json.dumps([[o, f, b, k] for o, f, b, k in cards], ensure_ascii=False, separators=(",", ":"))
+    js = f"""// Generated by build-library.py: flashcards for each section of the system design chapters (and of the primer).
 // Loaded after data/cards.js; the deck holds the chapters you have marked as read in the Library.
 (() => {{
   const C = {data};
-  let read = {{}};
-  try {{ read = (JSON.parse(localStorage.getItem('lw-lib-v1')) || {{}}).read || {{}}; }} catch (e) {{}}
-  const mine = C.filter(c => read[c[0]]), n = new Set(mine.map(c => c[0])).size;
-  (window.LW_CARDS = window.LW_CARDS || []).push({{ id: 'library', area: 'design', cards: mine.map(c => [c[1], c[2]]),
-    name: n ? `Library: the ${{n}} chapter${{n === 1 ? '' : 's'}} you've read` : 'Library chapters (mark a chapter as read to add its cards)' }});
+  let lib = {{}};
+  try {{ lib = JSON.parse(localStorage.getItem('lw-lib-v1')) || {{}}; }} catch (e) {{}}
+  const read = lib.read || {{}}, qc = lib.qc || {{}}, gaps = lib.gaps || {{}};
+  // A card you have already studied stays, even where newer cards replace it: the same id as LW.decks().
+  let srs = {{}};
+  try {{ srs = (JSON.parse(localStorage.getItem('lw-cards-v1')) || {{}}).cards || {{}}; }} catch (e) {{}}
+  const hash = s => {{ let h = 5381; for (const c of String(s)) h = (h * 33 + c.charCodeAt(0)) >>> 0; return h.toString(36); }};
+  const studied = (deck, f) => !!srs[deck + ':' + hash(String(f).replace(/<[^>]+>/g, ''))];
+  // The AI's quiz cards replace a page's built-in ones.
+  const mine = C.filter(c => read[c[0]] && ((!qc[c[0]] && c[3] !== 'x') || studied('library', c[1]))).map(c => [c[1], c[2]]);
+  Object.entries(qc).forEach(([page, q]) => (q.cards || []).forEach(c => mine.push(c)));
+  const n = new Set([...C.filter(c => read[c[0]]).map(c => c[0]), ...Object.keys(qc)]).size;
+  (window.LW_CARDS = window.LW_CARDS || []).push({{ id: 'library', area: 'design', cards: mine,
+    name: n ? `Library: the ${{n}} page${{n === 1 ? '' : 's'}} you've read` : 'Library chapters (mark a chapter as read to add its cards)' }});
+  // Your recall gaps: sections you couldn't recall, and what your blurts missed or got wrong.
+  const gl = Object.values(gaps).sort((a, b) => a.at - b.at).map(g => [g.f, g.b]);
+  window.LW_CARDS.push({{ id: 'recall', area: 'design', cards: gl,
+    name: gl.length ? `Your recall gaps (${{gl.length}})` : 'Your recall gaps (from recall checks and blurts in the Library)' }});
   // Your highlights as cards: the key words of each highlight blanked out, to recall.
-  let hl = {{}};
-  try {{ hl = (JSON.parse(localStorage.getItem('lw-lib-v1')) || {{}}).hl || {{}}; }} catch (e) {{}}
+  const hl = lib.hl || {{}};
   const esc = s => String(s).replace(/[&<>"]/g, c => ({{ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }}[c]));
   const STOP = new Set('about above after again against because before being below between could doing during further having other should their there these those through under until where which while would your yours itself'.split(' '));
   const cards = [];
@@ -584,6 +613,7 @@ LIBJS = r"""// Library: read marks, bookmarks, notes, highlights, reading positi
   for (const f of ['read', 'marks', 'notes', 'pos', 'prefs', 'hl']) st[f] = st[f] || {};
   const save = () => { try { localStorage.setItem(K, JSON.stringify(st)); } catch (e) {} };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  window.LWLib = { st, save };   // learn.js (recall checks, blurts, reviews) shares this state
   const app = window.LoopwiseApp;
   // Read aloud: Android's text-to-speech in the app, the browser's own speech elsewhere.
   // Both report back through window.onLoopwiseSpeech(event, id).
@@ -611,7 +641,11 @@ LIBJS = r"""// Library: read marks, bookmarks, notes, highlights, reading positi
     const prev = st.pos[key];
     st.last = { page: key, title, at: Date.now(), anchor: (prev && prev.a) || '' }; save();
     const paint = () => { const r = !!st.read[key]; btn.textContent = r ? 'Read ✓  (tap to unmark)' : 'Mark as read'; btn.classList.toggle('on', r); };
-    btn.onclick = () => { if (st.read[key]) delete st.read[key]; else st.read[key] = new Date().toISOString().slice(0, 10); save(); paint(); };
+    btn.onclick = () => {
+      if (st.read[key]) delete st.read[key]; else st.read[key] = new Date().toISOString().slice(0, 10);
+      save(); paint();
+      dispatchEvent(new CustomEvent('lw-lib-read', { detail: { key, read: !!st.read[key] } }));
+    };
     paint();
 
     // Tools under the title: bookmark, notes, text size and width.
@@ -714,25 +748,25 @@ LIBJS = r"""// Library: read marks, bookmarks, notes, highlights, reading positi
     list().forEach(apply);
     const btn = Object.assign(document.createElement('button'), { type: 'button', className: 'hlbtn', hidden: true });
     document.body.append(btn);
-    // Explain the selected passage with Claude, when the user has added a key.
-    const AI = window.LW && window.LW.AI, ai = () => AI && AI.configured();
-    const ex = Object.assign(document.createElement('button'), { type: 'button', className: 'hlbtn ex', hidden: true, textContent: 'Explain with Claude' });
+    // Explain the selected passage with the AI (Claude, Gemini, …), when the user has added a key.
+    const AI = window.LW && window.LW.AI, ai = () => AI && AI.configured(), who = () => (AI && AI.name ? AI.name() : 'Claude');
+    const ex = Object.assign(document.createElement('button'), { type: 'button', className: 'hlbtn ex', hidden: true, textContent: 'Explain' });
     const panel = Object.assign(document.createElement('div'), { className: 'expanel', hidden: true });
-    panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Explanation from Claude');
-    panel.innerHTML = '<div class="exhead"><b>Claude explains</b><button type="button" class="exclose" aria-label="Close">✕</button></div><div class="exbody"></div>';
+    panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Explanation');
+    panel.innerHTML = '<div class="exhead"><b></b><button type="button" class="exclose" aria-label="Close">✕</button></div><div class="exbody"></div>';
     document.body.append(ex, panel);
     panel.querySelector('.exclose').onclick = () => { panel.hidden = true; };
     ex.addEventListener('mousedown', e => e.preventDefault());
     ex.onclick = () => {
       const passage = getSelection().toString().trim().slice(0, 3000); if (!passage) return;
-      ex.hidden = btn.hidden = true; panel.hidden = false;
+      ex.hidden = btn.hidden = true; panel.hidden = false; panel.querySelector('.exhead b').textContent = `${who()} explains`;
       AI.explain(panel.querySelector('.exbody'), { topic: title, passage, kind: 'passage' });
     };
     let pending = null;
     document.addEventListener('selectionchange', () => { clearTimeout(pending); pending = setTimeout(() => {
       const sel = getSelection(), r = sel.rangeCount && sel.getRangeAt(0);
       if (!r || r.collapsed || !doc.contains(r.commonAncestorContainer) || sel.toString().trim().length < 3) { if (btn.dataset.mode === 'add') btn.hidden = true; ex.hidden = true; return; }
-      btn.dataset.mode = 'add'; btn.textContent = 'Highlight'; btn.hidden = false; ex.hidden = !ai();
+      btn.dataset.mode = 'add'; btn.textContent = 'Highlight'; btn.hidden = false; ex.hidden = !ai(); ex.textContent = `Explain with ${who()}`;
     }, 250); });
     btn.addEventListener('mousedown', e => e.preventDefault());   // keep the selection
     btn.onclick = () => {
@@ -923,6 +957,7 @@ def main():
             shutil.rmtree(child) if child.is_dir() else child.unlink()
     (OUT / "lib.css").write_text(CSS, encoding="utf-8")
     (OUT / "lib.js").write_text(LIBJS, encoding="utf-8")
+    shutil.copy(APP / "scripts/library/learn.js", OUT / "learn.js")
     for i, p in enumerate(pages):
         build_page(i, p)
     build_index()
