@@ -255,3 +255,11 @@ are told the JSON shape in the prompt, and their replies are parsed even when wr
 fence. On the website the keys are in the browser's storage (`ai-key-*`), as Claude's was.
 
 Also fixed: the Library's Aa panel showed even when closed.
+
+## Version 1.5.1
+
+- The plan week counts from a start date you choose (Start today, Start on Monday, or a date;
+  kept in `lw-plan-v1`, so it is in backups and sync) instead of a fixed 23 November 2026, which
+  showed week 5 to someone who had not started. The DSA page marks no current week until it is set.
+- Device tests: the reminder tests wait for a page closed by an earlier test to finish writing
+  its numbers, which made one of them fail now and then on CI.

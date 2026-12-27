@@ -172,7 +172,8 @@ function drawToday(){
   tile('practice/mock/',mock.length?Math.round(mock[0].score/mock[0].of*100)+'%':'–',mock.length?'score in your last mock round':'no mock rounds yet','Run a mock round →');
 }
 const KEYS=LW.KEYS;
-const START=new Date(2026,10,23); // Mon 23 Nov 2026, from the tracker
+// The plan's start: the day you choose (lw-plan-v1, so it is in backups and sync). No date, not started.
+const PLAN='lw-plan-v1';
 const $=id=>document.getElementById(id);
 const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'{}')||{}}catch(e){return{}}};
 const toast=m=>{const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2000)};
@@ -193,13 +194,32 @@ function draw(){
 draw();
 addEventListener('storage',draw);addEventListener('pageshow',draw);
 
-const today=new Date();today.setHours(0,0,0,0);
-const w=Math.floor((today-START)/864e5/7)+1;
 const notes=['', 'DSA: Arrays & hashing, prefix sum.', 'DSA: Two pointers, sliding window.', 'DSA: Stack, binary search.', 'DSA: Linked list.', 'DSA: Trees, BST. Behavioural: list 15 candidate stories.', 'DSA: Advanced trees, heaps. Behavioural: write 4 stories.', 'DSA: Backtracking, tries. Behavioural: write 4 more stories.', 'DSA: Graphs, topo sort, union-find. Behavioural: "tell me about yourself" in 90 seconds.', 'DSA: Intervals, greedy. Behavioural: add numbers to every result.', "DSA: 1-D DP. Behavioural: tag stories to Amazon's principles.", 'DSA: 2-D DP. Behavioural: a "why us" for each company.', 'DSA: Advanced graphs (Dijkstra, MST, Tarjan). Behavioural: 10 timed, recorded answers.', 'DSA: Bits, math, concurrency, DS design. Behavioural: mock with follow-ups.', 'DSA: Mixed favourites + company lists. Behavioural: company-specific mock.', 'DSA: Hard polish + company lists. Behavioural: full-loop simulation.', 'DSA: Re-solves only (no new problems). Behavioural: refresh numbers, no new stories.'];
-if(w<1){$('wk').textContent='0';$('wkt').textContent='The plan starts on Monday 23 November 2026.'}
-else if(w>16){$('wk').textContent='16+';$('wkt').textContent='The 16-week plan is complete. Keep doing mixed practice and mocks until your loops.'}
-else{$('wk').textContent=w;$('wkt').textContent=notes[w];$('wkd').textContent='The DSA and behavioural plans follow these weeks; system design runs 12 weeks and marks your first unfinished one.'}
-$('scale').innerHTML=Array.from({length:16},(_,i)=>`<span class="${i+1<w?'past':i+1===w?'now':''}"></span>`).join('');
+const nextMonday=()=>{const d=LW.day();d.setDate(d.getDate()+((8-d.getDay())%7||7));return LW.iso(d)};
+const longDate=d=>new Date(d+'T00:00').toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+function drawWeek(){
+ const start=(LW.read(PLAN,{})||{}).start;
+ const setStart=d=>{if(d)LW.write(PLAN,{start:d,at:Date.now()});else localStorage.removeItem(PLAN);drawWeek()};
+ const picker=label=>`<label class="small mute" style="display:inline-flex;gap:6px;align-items:center;margin-right:10px">${label} <input type="date" id="wkpick" value="${start||''}"></label>`;
+ let w=0;
+ if(!start){
+  $('wk').textContent='–';
+  $('wkt').textContent='Not started. The 16-week plan counts from the day you start.';
+  $('wkd').innerHTML=`<button class="btn pri" type="button" id="wkToday">Start today</button> <button class="btn" type="button" id="wkMon">Start on Monday</button> ${picker('or pick a date')}`;
+  $('wkToday').onclick=()=>setStart(LW.iso());$('wkMon').onclick=()=>setStart(nextMonday());
+ }else{
+  w=Math.floor((LW.day()-new Date(start+'T00:00'))/864e5/7)+1;
+  if(w<1){$('wk').textContent='0';$('wkt').textContent=`The plan starts on ${longDate(start)}.`}
+  else if(w>16){$('wk').textContent='16+';$('wkt').textContent='The 16-week plan is complete. Keep doing mixed practice and mocks until your loops.'}
+  else{$('wk').textContent=w;$('wkt').textContent=notes[w]}
+  $('wkd').innerHTML=(w>=1&&w<=16?'The DSA and behavioural plans follow these weeks; system design runs 12 weeks and marks your first unfinished one. ':'')+
+   `<br>${picker(`Started ${new Date(start+'T00:00').toLocaleDateString()}. Change`)}<button class="btn" type="button" id="wkReset">Not started</button>`;
+  $('wkReset').onclick=e=>{const b=e.currentTarget;if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='Clear the start date?';return}setStart('')};
+ }
+ $('wkpick').onchange=e=>{if(e.target.value)setStart(e.target.value)};
+ $('scale').innerHTML=Array.from({length:16},(_,i)=>`<span class="${i+1<w?'past':i+1===w?'now':''}"></span>`).join('');
+}
+drawWeek();addEventListener('storage',drawWeek);
 
 $('exp').onclick=()=>{const data=LW.backupData();
  const name='interview-prep-progress-'+new Date().toISOString().slice(0,10)+'.json';

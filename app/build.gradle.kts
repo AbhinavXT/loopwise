@@ -13,8 +13,8 @@ android {
         applicationId = "com.abhinavxt.loopwise"
         minSdk = 30
         targetSdk = 37
-        versionCode = 6
-        versionName = "1.5"
+        versionCode = 7
+        versionName = "1.5.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

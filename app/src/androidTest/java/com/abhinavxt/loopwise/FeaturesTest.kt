@@ -33,6 +33,16 @@ class FeaturesTest {
     private val today = LocalDate.now()
 
     @Before fun keep() {
+        // A page closed by an earlier test sends its numbers once more as it goes; let that
+        // land first, or it can overwrite the numbers a test sets (seen on CI).
+        var last = reminders.getString("stats", null)
+        var stableSince = System.currentTimeMillis()
+        val until = stableSince + 10_000
+        while (System.currentTimeMillis() < until && System.currentTimeMillis() - stableSince < 1500) {
+            Thread.sleep(100)
+            val now = reminders.getString("stats", null)
+            if (now != last) { last = now; stableSince = System.currentTimeMillis() }
+        }
         saved = mapOf("stats" to reminders.getString("stats", null), "time" to reminders.getString("time", null), "grades" to widget.getString("grades", null))
     }
 
