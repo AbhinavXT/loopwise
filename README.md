@@ -282,3 +282,13 @@ combine them, to whole systems. "Next" at the end of each page leads through all
   once, then one hard problem from first thought to finished code.
 - All pages have recall checks, flashcards (system design) and offline search, as the rest of the
   Library does.
+
+## Version 1.7
+
+The app has the website's new design (the frame is described in the website's README).
+
+- **Menu**: every page has a menu with the nested course: stages, chapters and lessons, with ticks
+  for what you have read and the current lesson marked. It stays open beside the page on tablets. Back closes it on phones.
+- **Course pages** show one section at a time, with Next and Previous, and start with the
+  course's full lesson list.
+- **Lessons** have an "On this page" list, and the Library page shows what is inside what.

@@ -2,9 +2,10 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Backtracking Mastery Guide — Part 4: Medium Problems</title>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="../../lib.css"></head>
+<link rel="stylesheet" href="../../lib.css"><link rel="stylesheet" href="../../../common/shell.css"></head>
 <body>
 <div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<script src="../../../common/shell.js"></script>
 <header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Backtracking</p><h1>Backtracking Mastery Guide — Part 4: Medium Problems</h1></header>
 <main class="band doc"><h2 id="introduction-the-interview-core">Introduction: The Interview Core</h2>
 <p>This is the band most interviews draw from. The generators from Part 2 now meet real structure: a <strong>grid</strong> you walk (marking and unmarking cells), a <strong>string</strong> you split into valid pieces, or a set you <strong>partition into groups</strong> under a sum constraint. The recurring skills are managing the mark/unmark on shared state, defining "is this piece/placement valid," and pruning hard enough to finish. We state the <strong>choice</strong>, the <strong>validity check</strong>, and the <strong>prune</strong> for each.</p>

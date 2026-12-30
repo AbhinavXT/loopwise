@@ -312,7 +312,7 @@
   function index() {
     const cont = document.getElementById('cont'); if (!cont) return;
     const due = dueReviews(), soon = Object.values(st.rv).filter(r => r.due && r.due > today() && r.due <= inDays(7)).length;
-    const titles = Object.fromEntries([...document.querySelectorAll('#lib a[data-page]')].map(a => [a.dataset.page, a.textContent]));
+    const titles = Object.fromEntries([...document.querySelectorAll('#lib a[data-page]')].map(a => [a.dataset.page, a.dataset.title]));
     const gaps = Object.keys(st.gaps).length;
     if (!due.length && !soon && !gaps) return;
     cont.insertAdjacentHTML('afterbegin', `<div class="due">${due.length ? `<h2>Due for review (${due.length})</h2>

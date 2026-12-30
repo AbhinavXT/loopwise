@@ -2,9 +2,10 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Raft in 10 minutes</title>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="../lib.css"></head>
+<link rel="stylesheet" href="../lib.css"><link rel="stylesheet" href="../../common/shell.css"></head>
 <body>
 <div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<script src="../../common/shell.js"></script>
 <header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 4 · Consistency, consensus, transactions</p><h1>Raft in 10 minutes</h1></header>
 <main class="band doc"><p>Raft is a consensus algorithm for keeping a <strong>replicated log</strong> identical on a cluster of servers, usually 3 or 5. Each server feeds the log, in order, into a state machine (a key-value store, say), so all servers end in the same state. It was designed by Diego Ongaro and John Ousterhout to be easier to understand than Paxos, and it powers etcd, Consul, CockroachDB, TiKV and many others.</p>
 <p>Raft splits the problem into three parts: <strong>leader election</strong>, <strong>log replication</strong> and <strong>safety</strong>.</p>

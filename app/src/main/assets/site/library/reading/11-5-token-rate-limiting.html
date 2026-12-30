@@ -2,9 +2,10 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rate limiting an LLM API by tokens</title>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="../lib.css"></head>
+<link rel="stylesheet" href="../lib.css"><link rel="stylesheet" href="../../common/shell.css"></head>
 <body>
 <div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<script src="../../common/shell.js"></script>
 <header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 11 · AI infrastructure</p><h1>Rate limiting an LLM API by tokens</h1></header>
 <main class="band doc"><p>An LLM API is costly per <strong>token</strong>, not per request: one request can be 20 tokens or 200,000. So "N requests per minute" protects nothing on its own. AI-lab interviews ask for a limiter that understands tokens, and the design has some twists that ordinary rate limiting does not.</p>
 <h2 id="what-to-limit">What to limit</h2>

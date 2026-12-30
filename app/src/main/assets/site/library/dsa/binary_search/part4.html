@@ -2,9 +2,10 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Binary Search Mastery Guide — Part 4: Medium Problems</title>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="../../lib.css"></head>
+<link rel="stylesheet" href="../../lib.css"><link rel="stylesheet" href="../../../common/shell.css"></head>
 <body>
 <div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<script src="../../../common/shell.js"></script>
 <header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Binary search</p><h1>Binary Search Mastery Guide — Part 4: Medium Problems</h1></header>
 <main class="band doc"><h2 id="introduction-the-interview-core">Introduction: The Interview Core</h2>
 <p>This is the band most interviews draw from. Two flavors dominate: <strong>binary search where the monotone structure is hidden</strong> (rotated arrays, peaks, matrices) and <strong>binary search on the answer</strong> (Koko, shipping, divisors) — the technique that turns "minimize the maximum / find the smallest workable value" into O(n log range). The recurring skill for the second flavor is writing a correct, monotone <code>feasible(x)</code>. We state the <strong>range</strong> and the <strong>predicate</strong> for every such problem.</p>

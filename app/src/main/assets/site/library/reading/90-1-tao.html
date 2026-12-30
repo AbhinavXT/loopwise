@@ -2,9 +2,10 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TAO: Facebook&#x27;s social graph store</title>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="../lib.css"></head>
+<link rel="stylesheet" href="../lib.css"><link rel="stylesheet" href="../../common/shell.css"></head>
 <body>
 <div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<script src="../../common/shell.js"></script>
 <header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Papers and more</p><h1>TAO: Facebook&#x27;s social graph store</h1></header>
 <main class="band doc"><p>TAO (The Associations and Objects) is the system that served Facebook's social graph: users, posts, comments, likes, check-ins and the links between them. It replaced direct use of memcache in front of MySQL for graph data, with a data model and cache designed for <strong>reads at enormous scale</strong> (the paper reports a billion reads and millions of writes per second).</p>
 <h2 id="data-model-objects-and-associations">Data model: objects and associations</h2>

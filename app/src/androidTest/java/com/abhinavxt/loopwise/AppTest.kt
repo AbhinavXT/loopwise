@@ -90,6 +90,22 @@ class AppTest {
         }
     }
 
+    @Test fun coursePageShowsOneSectionAndTheMenuListsTheLessons() {
+        launch(Intent(Intent.ACTION_VIEW, Uri.parse(MainActivity.HOME + "system-design/#questions"))).use {
+            val one = "[...document.querySelectorAll('main>section')].filter(s => s.offsetHeight).map(s => s.id).join()"
+            assertEquals("\"questions\"", it.waitFor(one, "\"questions\""))
+            assertEquals("true", it.waitFor("document.querySelectorAll('#side a[data-u]').length > 100", "true"))
+            // The links app-links.js adds to the course's references stay out of the menu.
+            assertEquals("true", it.waitFor("document.querySelectorAll('main a.app-lib').length > 0 && !document.querySelector('#side a.app-lib')", "true"))
+            // Back closes the open menu and stays on the page.
+            val open = "document.documentElement.classList.contains('drawer')"
+            assertEquals("true", it.waitFor("($open || document.querySelector('.menu').click(), $open)", "true"))
+            it.onActivity { a -> a.onBackPressedDispatcher.onBackPressed() }
+            assertEquals("false", it.waitFor(open, "false"))
+            assertEquals("\"#questions\"", it.waitFor("location.hash", "\"#questions\""))
+        }
+    }
+
     @Test fun mockPageLoadsItsDataAndTheAppTools() {
         launch(Intent(Intent.ACTION_VIEW, Uri.parse(MainActivity.HOME + "practice/mock/"))).use {
             val ready = "!!window.LWMock && !!window.LW?.rec && LW.P.name === 'android' && !!document.getElementById('wbTool') && !!document.getElementById('aiSet')" +

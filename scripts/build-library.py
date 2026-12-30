@@ -124,20 +124,21 @@ NOTE_CREDIT = ('<p class="note credit">Written for Loopwise in our own words. Th
 
 # ---- collect sources ------------------------------------------------------------
 # The beginner courses: (section, stage, folder, first number, last number), in reading order.
+# " › " in a stage makes a level below it in the Library index.
 COURSES = [
     ("System design course", "Stage 1 · The basics", "system-design", 1, 18),
     ("System design course", "Stage 2 · Small problems", "small-problems", 1, 99),
     ("System design course", "Stage 2 · Small problems", "system-design", 19, 19),
-    ("System design course", "Stage 3 · Whole systems: start here", "system-design", 20, 20),
-    ("System design course", "Stage 3 · Whole systems: start here", "designs", 1, 1),
-    ("System design course", "Stage 3 · Whole systems: easier", "designs", 2, 9),
-    ("System design course", "Stage 3 · Whole systems: medium", "designs", 10, 25),
-    ("System design course", "Stage 3 · Whole systems: harder", "designs", 26, 99),
-    ("System design course", "Stage 3 · Whole systems: recap", "system-design", 21, 21),
+    ("System design course", "Stage 3 · Whole systems", "system-design", 20, 20),
+    ("System design course", "Stage 3 · Whole systems", "designs", 1, 1),
+    ("System design course", "Stage 3 · Whole systems › Easier", "designs", 2, 9),
+    ("System design course", "Stage 3 · Whole systems › Medium", "designs", 10, 25),
+    ("System design course", "Stage 3 · Whole systems › Harder", "designs", 26, 99),
+    ("System design course", "Stage 3 · Whole systems", "system-design", 21, 21),
     ("System design course", "Stage 4 · Going deeper", "system-design", 22, 25),
-    ("System design course", "Stage 4 · Going deeper: research", "research", 1, 99),
-    ("System design course", "Stage 5 · Other rounds: machine learning design", "ml-design", 1, 99),
-    ("System design course", "Stage 5 · Other rounds: low-level design", "low-level-design", 1, 99),
+    ("System design course", "Stage 4 · Going deeper › Research papers", "research", 1, 99),
+    ("System design course", "Stage 5 · Other rounds › Machine learning design", "ml-design", 1, 99),
+    ("System design course", "Stage 5 · Other rounds › Low-level design", "low-level-design", 1, 99),
     ("System design course", "Glossary, and when to use what", "system-design", 26, 99),
     ("DSA course", "Stage 1 · The basics", "dsa", 1, 8),
     ("DSA course", "Stage 2 · Putting them together", "dsa", 9, 11),
@@ -343,9 +344,10 @@ PAGE = """<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="{root}lib.css"></head>
+<link rel="stylesheet" href="{root}lib.css"><link rel="stylesheet" href="{root}../common/shell.css"></head>
 <body>
 <div class="site-top"><a href="{root}../">Interview prep</a><a href="{root}../system-design/">System design</a><a href="{root}../dsa/">DSA</a><a href="{root}../behavioural/">Behavioural</a><a href="{root}" aria-current="page">Library</a><a href="{root}../practice/">Practice</a><a href="{root}../search/">Search</a></div>
+<script src="{root}../common/shell.js"></script>
 <header class="band"><p class="crumb"><a href="{root}">Library</a> / {section} / {group}</p><h1>{title}</h1></header>
 <main class="band doc">{body}</main>
 <div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="{key}">Mark as read</button></div>
@@ -363,7 +365,7 @@ PRIMER_CREDIT = ('<p class="note credit">From <a href="https://github.com/donnem
                  'licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Changed: converted to this page, images resized.</p>')
 
 CSS = """.credit{margin-top:28px;border-top:1px solid var(--plane);padding-top:10px}
-:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111,#ececea);--mute:light-dark(#5a5a57,#a5a5a0);--plane:light-dark(#d8d8d4,#2c2c2a);--soft:light-dark(#efefec,#232322);--y:#ffe600}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111,#ececea);--mute:light-dark(#5a5a57,#a5a5a0);--plane:light-dark(#d8d8d4,#2c2c2a);--soft:light-dark(#efefec,#232322);--line:light-dark(#b4b4ae,#50504c);--y:#ffe600}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
 a{color:inherit;text-underline-offset:3px}
@@ -382,13 +384,11 @@ blockquote{margin:1em 0;padding:4px 14px;border-left:4px solid var(--y);backgrou
 hr{border:0;border-top:1px solid var(--plane)}
 .pn{display:flex;justify-content:space-between;gap:12px;padding-block:28px 48px;border-top:1px solid var(--plane);margin-top:32px}
 .pn a{display:block;max-width:48%;text-decoration:none}.pn a span{display:block;font-size:13px;color:var(--mute)}.pn a:last-child{text-align:right;margin-left:auto}
-.lib h2{font-size:26px;margin:32px 0 8px}.lib details{border-top:1px solid var(--plane)}.lib summary{padding:12px 0;cursor:pointer;font-weight:500}
-.lib ul{list-style:none;padding:0 0 12px;margin:0}.lib li a{display:block;padding:8px 0;text-decoration:none;border-bottom:1px solid var(--soft)}
+.libbar{display:flex;justify-content:flex-end}.libbar button{font:inherit;font-size:14px;min-height:44px;padding:4px 0;border:0;background:none;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 input[type=search]{display:block;font:inherit;width:100%;padding:10px 12px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);margin:8px 0 4px}
 .note{font-size:14px;color:var(--mute)}
 .readbar{padding-block:8px}.readbtn{font:inherit;font-size:15px;min-height:48px;padding:8px 18px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
 .readbtn.on{background:var(--y);color:#111;border-color:#111}
-.lib a.read{color:var(--mute)}.lib a.read::after{content:"  ✓";color:var(--ink)}
 .cont{display:block;border:2px solid var(--ink);padding:12px 14px;margin:8px 0;text-decoration:none;font-weight:500}.cont .note{display:block;font-weight:400}
 .hits .hit{display:grid;gap:2px;padding:12px 0;border-bottom:1px solid var(--plane);text-decoration:none}.hits b{font-weight:500}
 mark{background:var(--y);color:#111}
@@ -410,11 +410,11 @@ mark.hl{background:light-dark(#fff3a0,#5c5200);color:inherit;padding:0 1px;curso
 .expanel[hidden]{display:none}.exhead{display:flex;justify-content:space-between;align-items:center;max-width:860px;margin:0 auto}.exclose{font:inherit;border:1px solid var(--ink);background:var(--bg);color:var(--ink);min-width:44px;min-height:44px;cursor:pointer}
 .exbody{max-width:860px;margin:0 auto}.exbody .aifb{border-left:4px solid var(--y);padding:4px 0 4px 14px;margin-top:8px}.exbody h4{margin:10px 0 2px;font-size:17px}
 .speaking{background:light-dark(#fff8c4,#3a3500);outline:4px solid light-dark(#fff8c4,#3a3500)}
-.toc{display:none}
-@media (min-width:1320px){html:not([data-width=wide]) .toc{display:block;position:fixed;top:72px;bottom:16px;left:16px;width:calc((100vw - 860px)/2 - 48px);overflow:auto;font-size:14px;line-height:1.35}
-.toc a{display:block;padding:5px 8px;text-decoration:none;color:var(--mute);border-left:3px solid transparent}.toc a.sub{padding-left:20px}.toc a.on{color:var(--ink);border-left-color:var(--y)}}
-@media (min-width:1000px){.lib{columns:2;column-gap:40px}.lib h2{column-span:all}.lib details{break-inside:avoid}}
-.mine h2{font-size:22px;margin:24px 0 6px}.mine ul{list-style:none;padding:0;margin:0}.mine li a{display:block;padding:8px 0;border-bottom:1px solid var(--soft);text-decoration:none}.mine li .note{display:block}
+.toc{margin-block:8px 20px;padding:0;font-size:15px;line-height:1.4}.toc summary{padding:11px 14px;font-weight:500;cursor:pointer;border:1px solid var(--line);border-radius:var(--r)}.toc[open] summary{margin-bottom:8px}
+.toc a{display:block;padding:6px 12px;text-decoration:none;color:var(--mute);border-left:2px solid var(--line)}.toc a.sub{padding-left:26px}.toc a:hover{color:var(--ink)}.toc a.on{color:var(--ink);border-left-color:var(--fill);font-weight:500}
+@media (max-width:1279px){.toc{margin-inline:clamp(16px,4vw,48px)}}
+@media (min-width:1280px){html.hastoc:not([data-width=wide]) body{padding-right:272px}html.hastoc body>.site-top{margin-right:-272px}html[data-width=wide].hastoc body>.site-top{margin-right:0}html[data-width=wide] .toc{display:none}
+.toc{position:fixed;top:calc(var(--bar) + 24px);bottom:16px;right:20px;width:244px;margin:0;overflow:auto;font-size:14px;scrollbar-width:thin}.toc summary{border:0;padding:0 0 8px;list-style:none;pointer-events:none}.toc summary::-webkit-details-marker{display:none}}
 """
 
 
@@ -717,10 +717,16 @@ LIBJS = r"""// Library: read marks, bookmarks, notes, highlights, reading positi
 
     // Reading position: the last heading above the top of the screen.
     const heads = [...doc.querySelectorAll('h1[id],h2[id],h3[id],h4[id]')];
-    // Contents beside the page on wide screens (tablets in landscape); hidden by CSS otherwise.
+    // Contents: beside the page on wide screens, a closed box above it otherwise.
     const tocHeads = heads.filter(h => /^H[23]$/.test(h.tagName));
-    const toc = tocHeads.length >= 3 ? document.body.appendChild(Object.assign(document.createElement('nav'), { className: 'toc', ariaLabel: 'On this page' })) : null;
-    if (toc) toc.innerHTML = '<p class="note">On this page</p>' + tocHeads.map(h => `<a href="#${esc(h.id)}" class="${h.tagName === 'H3' ? 'sub' : ''}">${esc(h.textContent.trim())}</a>`).join('');
+    const toc = tocHeads.length >= 3 ? Object.assign(document.createElement('details'), { className: 'toc' }) : null;
+    if (toc) {
+      doc.before(toc); document.documentElement.classList.add('hastoc');
+      const wide = matchMedia('(min-width:1280px)'), fit = () => { toc.open = wide.matches; };
+      fit(); wide.addEventListener('change', fit);
+      toc.addEventListener('click', e => { if (e.target.closest('a') && !wide.matches) toc.open = false; });
+    }
+    if (toc) toc.innerHTML = '<summary>On this page</summary>' + tocHeads.map(h => `<a href="#${esc(h.id)}" class="${h.tagName === 'H3' ? 'sub' : ''}">${esc(h.textContent.trim())}</a>`).join('');
     let pt = null;
     addEventListener('scroll', () => {
       if (pt) return;
@@ -908,8 +914,26 @@ LIBJS = r"""// Library: read marks, bookmarks, notes, highlights, reading positi
     document.querySelectorAll('#lib a[data-page]').forEach(a => { if (st.read[a.dataset.page]) a.classList.add('read'); });
     document.querySelectorAll('#lib details').forEach(d => {
       const all = d.querySelectorAll('a[data-page]').length, read = d.querySelectorAll('a.read').length;
-      d.querySelector('[data-count]').textContent = `· ${read} of ${all} read`;
+      const c = d.querySelector('[data-count]');
+      c.textContent = read === all ? '✓ all read' : `${read}/${all}`; c.title = `${read} of ${all} pages read`;
     });
+    // The tree opens as you left it; the first time, at the page you read last, or at the first course.
+    // The key has no lw- prefix, so it stays out of backups and sync.
+    const dets = [...document.querySelectorAll('#lib details')], OPEN = 'lib-open';
+    let open = null;
+    try { open = JSON.parse(localStorage.getItem(OPEN)); } catch (e) {}
+    const here = st.last && [...document.querySelectorAll('#lib a[data-page]')].find(a => a.dataset.page === st.last.page);
+    if (here) here.classList.add('here');
+    if (Array.isArray(open)) dets.forEach(d => { d.open = open.includes(d.dataset.k); });
+    else if (here) for (let d = here.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
+    else if (dets[0]) dets[0].open = true;
+    const all = document.getElementById('liball');
+    const label = () => { all.textContent = dets.some(d => d.open) ? 'Close all' : 'Open all'; };
+    const keep = () => { label(); try { localStorage.setItem(OPEN, JSON.stringify(dets.filter(d => d.open).map(d => d.dataset.k))); } catch (e) {} };
+    label();
+    all.onclick = () => { const to = !dets.some(d => d.open); dets.forEach(d => { d.open = to; }); keep(); };
+    // On click, not on toggle: opening them above fires toggle too.
+    dets.forEach(d => d.firstElementChild.addEventListener('click', () => setTimeout(keep)));
     const total = document.querySelectorAll('#lib a[data-page]').length, read = document.querySelectorAll('#lib a.read').length;
     const marks = Object.entries(st.marks).sort((a, b) => b[1].at - a[1].at);
     const notes = Object.entries(st.notes).sort((a, b) => b[1].at - a[1].at);
@@ -951,23 +975,87 @@ LIBJS = r"""// Library: read marks, bookmarks, notes, highlights, reading positi
 """
 
 
-def build_index():
-    parts = []
+ABOUT = {  # one line under each section's name in the index
+    "System design course": "From the first basics, through small problems, to 36 whole systems",
+    "DSA course": "The structures one by one, then together, then a whole problem",
+    "System design notes": "28 chapters with diagrams",
+    "System design primer": "Donne Martin's guide, with worked designs",
+    "System design reading notes": "The 12-week course's papers and blogs in ten minutes each",
+    "Open-licensed references": "Google SRE book, Kafka, vLLM, Triton and a complete free course",
+    "DSA guides": "14 patterns, about seven parts each",
+    "Pattern guides and checklists": "Longer guides and problem lists",
+}
+
+
+def leaf(p):
+    """A page in the tree: {n: number, t: name, u: address}. The number stands apart, and words that
+    only repeat the folder's name go: "Small problem 7: an endless list" is 7, "An endless list"."""
+    m = re.match(r"(?:(?:Small problem|Research|ML design|Low-level design|.*? — Part) )?(\d+)[.:] (.*)", p["title"])
+    no, name = m.groups() if m else ("", p["title"])
+    if p["out"].startswith("basics/system-design/") and p["group"] != "Stage 1 · The basics":
+        no = ""  # lesson 19 after small problem 14 reads as a mistake
+    return {**({"n": no} if no else {}), "t": name[:1].upper() + name[1:], "u": p["out"], "full": p["title"]}
+
+
+def folder(items):
+    """What a folder holds. items: (path below this folder, page), in reading order."""
+    kids = []
+    for path, p in items:
+        if not path:
+            kids.append(leaf(p))
+        # All pages of the subfolder, wherever they come: a stage may have pages before and after it.
+        elif not any("k" in k and k["t"] == path[0] for k in kids):
+            kids.append({"t": path[0], "k": folder([(q[1:], x) for q, x in items if q[:1] == path[:1]])})
+    return kids
+
+
+def sections():
+    """The whole Library as a tree: section, then stage or topic, then pages."""
+    out = []
     for section in dict.fromkeys(p["section"] for p in pages):
-        parts.append(f"<h2>{html.escape(section)}</h2>")
-        for group in dict.fromkeys(p["group"] for p in pages if p["section"] == section):
-            items = [p for p in pages if p["section"] == section and p["group"] == group]
-            lis = "".join(f'<li><a href="{html.escape(p["out"])}" data-page="{html.escape(p["out"])}">{html.escape(p["title"])}</a></li>' for p in items)
-            parts.append(f"<details><summary>{html.escape(group)} <span class=\"note\" data-count>· {len(items)}</span></summary><ul>{lis}</ul></details>")
+        mine = [p for p in pages if p["section"] == section]
+        # A folder that would hold a single page is left out: the page stands in its place.
+        only = {g for g in {p["group"] for p in mine} if sum(p["group"] == g for p in mine) == 1 and not re.match("Stage|Week", g)}
+        one = len({p["group"] for p in mine}) == 1
+        out.append({"t": section, "a": "dsa" if re.match("DSA|Pattern", section) else "system-design",
+                    "k": folder([([] if one or p["group"] in only else p["group"].split(" › "), p) for p in mine])})
+    return out
+
+
+def pages_in(node):
+    return 1 if "u" in node else sum(pages_in(k) for k in node["k"])
+
+
+def branch(node, key=""):
+    """A node of the tree as HTML, for the Library index."""
+    e = html.escape
+    if "u" in node:
+        no = f'<span class="no">{node["n"]}</span>' if "n" in node else ""
+        return f'<a href="{e(node["u"])}" data-page="{e(node["u"])}" data-title="{e(node["full"])}">{no}<span class="nm">{e(node["t"])}</span></a>'
+    about = f'<span class="note">{e(ABOUT[node["t"]])}</span>' if not key and node["t"] in ABOUT else ""
+    key = f'{key}/{node["t"]}' if key else node["t"]
+    return (f'<details data-k="{e(key)}"><summary><span class="nm">{e(node["t"])}{about}</span><span class="ct" data-count>{pages_in(node)}</span></summary>'
+            f'<ul>{"".join("<li>" + branch(k, key) + "</li>" for k in node["k"])}</ul></details>')
+
+
+def build_nav():
+    """nav.js: the tree for the sidebar (common/shell.js)."""
+    def slim(n):
+        return {k: [slim(x) for x in v] if k == "k" else v for k, v in n.items() if k != "full"}
+    (OUT / "nav.js").write_text("window.LW_NAV=" + json.dumps([slim(n) for n in sections()], ensure_ascii=False, separators=(",", ":")) + ";", encoding="utf-8")
+
+
+def build_index():
+    parts = [branch(n) for n in sections()]
     intro = ("Free reading: a system design course from the basics to whole systems, a DSA course, notes on the system design course's papers and blogs, The System Design Primer (CC BY 4.0, by Donne Martin "
              "and contributors), open-licensed references (Kafka, vLLM, Triton, the Google SRE book, Karan Pratap Singh's course) and DSA pattern guides. "
              "Pages you open are kept for offline reading. The Android app also has chapter notes on the System Design Interview books."
              if SITE else "Everything here, diagrams included, is stored in the app and readable offline.")
-    body = f"""<p class="note">{intro}</p>
-<div id="cont"></div>
+    body = f"""<div id="cont"></div>
 <label for="q" class="note">Search every page</label><input type="search" id="q" placeholder="e.g. consistent hashing, monotonic stack, idempotency">
 <div id="hits" class="hits" aria-live="polite"></div>
-<div class="lib" id="lib">{''.join(parts)}</div>"""
+<div id="lib"><div class="libbar"><button type="button" id="liball">Open all</button></div><div class="tree big">{''.join(parts)}</div></div>
+<p class="note">{intro}</p>"""
     page = PAGE.format(title="Library", root="", key="", section="", group="", body=body, prev="", next="", extras=EXTRAS.format(root=""), platform=PLATFORM.format(root=""))
     page = page.replace('<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="">Mark as read</button></div>\n', "")
     page = page.replace('<p class="crumb"><a href="">Library</a> /  / </p>', '<p class="crumb">Read offline</p>')
@@ -992,6 +1080,7 @@ def main():
     build_search()
     build_cards()
     build_pages_list()
+    build_nav()
     wanted = {dest for _, dest in jobs}
     with ThreadPoolExecutor(8) as ex:
         list(ex.map(convert, {d: (s, d) for s, d in jobs}.values()))

@@ -2,9 +2,10 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kafka in 10 minutes</title>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="../lib.css"></head>
+<link rel="stylesheet" href="../lib.css"><link rel="stylesheet" href="../../common/shell.css"></head>
 <body>
 <div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<script src="../../common/shell.js"></script>
 <header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 9 · Data infrastructure</p><h1>Kafka in 10 minutes</h1></header>
 <main class="band doc"><p>Kafka is a distributed, partitioned, replicated <strong>commit log</strong>. Producers append records; consumers read them in order at their own pace; records stay for a configured time whether or not anyone has read them. That one idea supports messaging, event sourcing, change data capture and stream processing. The full design document is mirrored in this library; this note is the short version.</p>
 <h2 id="topics-partitions-and-offsets">Topics, partitions and offsets</h2>

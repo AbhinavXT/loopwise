@@ -1,0 +1,120 @@
+/* The look and the frame shared by every page. Loaded after each page's own styles, so it
+   decides the colours, corners and cards; the layout parts go with common/shell.js. */
+:root{--bg:light-dark(#fff,#171716);--ink:light-dark(#1c1c1a,#ececea);--mute:light-dark(#5e5e59,#a8a8a2);--plane:light-dark(#e7e7e3,#30302d);--line:light-dark(#dadad5,#3a3a37);--soft:light-dark(#f6f6f3,#20201e);
+ --ctl:light-dark(#8c8c85,#74746e);--y:#ffe600;--tint:light-dark(#fff7c2,#36320a);--fill:light-dark(#d9b300,#ffe600);--r:10px;--side:300px;--bar:57px}
+html{scroll-padding-top:calc(var(--bar) + 16px);scrollbar-color:var(--plane) transparent}
+body{line-height:1.6}
+[hidden]{display:none!important}
+h1{font-size:clamp(30px,4vw,42px);font-weight:700;letter-spacing:-.015em;line-height:1.12;max-width:none}
+h2{font-size:clamp(22px,2.4vw,28px);font-weight:700;letter-spacing:-.01em;line-height:1.2}
+h3{font-weight:700;line-height:1.25}
+.band{padding-inline:clamp(16px,4vw,48px);padding-block:clamp(20px,3vw,36px)}
+.band.plane,.band.soft{background:none}
+body>header.band{padding-bottom:8px}
+:focus-visible{outline:3px solid var(--fill);outline-offset:2px;border-radius:4px}
+
+/* top bar */
+body>.site-top{position:sticky;top:0;z-index:10;display:flex;flex-wrap:nowrap;align-items:center;gap:14px;height:var(--bar);padding:0 clamp(12px,2vw,24px);background:var(--bg);border-bottom:1px solid var(--line);font:500 15px/1.4 "Hanken Grotesk",system-ui,sans-serif}
+body>.site-top a{color:var(--mute);padding:8px 11px;border-radius:8px;text-decoration:none;margin:0;white-space:nowrap}
+body>.site-top nav a:first-child{margin:0;padding-left:11px}
+body>.site-top a:hover{background:var(--soft);color:var(--ink)}
+body>.site-top nav a[aria-current]{background:var(--tint);color:var(--ink)}
+body>.site-top .brand{color:var(--ink);font-weight:700;font-size:18px;padding-left:4px;display:flex;align-items:center;gap:9px}.brand::before{content:"";box-sizing:content-box;width:9px;height:9px;border-radius:50%;border:4px solid var(--fill)}
+.site-top nav{display:flex;gap:2px;margin-left:auto}
+.site-top form{flex:0 1 300px}.site-top input[type=search]{width:100%;margin:0;min-height:38px;padding:6px 12px;font-size:15px;background:var(--soft);border-color:var(--line)}
+.site-top .skip{position:absolute;left:8px;top:-60px;z-index:2}body>.site-top .skip:focus{top:8px;background:var(--ink);color:var(--bg)}
+.menu{display:none;align-items:center;gap:8px;min-height:44px;padding:4px 10px 4px 4px;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer}
+.menu i{width:18px;height:12px;border-block:2px solid;position:relative}.menu i::after{content:"";position:absolute;inset:3px 0 auto;border-top:2px solid}
+
+/* sidebar: beside the page when there is room, a drawer otherwise */
+.side{position:fixed;top:var(--bar);bottom:0;left:0;width:var(--side);z-index:9;overflow-y:auto;overscroll-behavior:contain;padding:18px 12px 48px;background:var(--bg);border-right:1px solid var(--line);box-sizing:border-box;font:400 15px/1.4 "Hanken Grotesk",system-ui,sans-serif;scrollbar-width:thin}
+.side .area{font-size:18px;font-weight:700;margin:0 8px 8px}
+.side h2{font-size:13px;font-weight:700;letter-spacing:0;color:var(--mute);margin:22px 8px 4px}
+.shade,.sites{display:none}
+.prog{margin:0 8px 14px;font-size:13px;color:var(--mute)}.prog .bar{display:block;padding:0;height:6px;border-radius:6px;background:var(--plane);overflow:hidden;margin-bottom:5px}.prog .bar i{display:block;height:100%;background:var(--fill);border-radius:6px}
+@media(min-width:1000px){.hasside body{padding-left:var(--side)}.hasside body>.site-top{margin-left:calc(-1*var(--side))}html:not(.hasside) .side{display:none}.hasside .subnav,.hasside nav.scroll{display:none}}
+@media(max-width:999px){
+ .menu{display:flex}.site-top nav{display:none}.site-top form{margin-left:auto}
+ .side{width:min(330px,88vw);transform:translateX(-102%);visibility:hidden;transition:transform .2s,visibility .2s}
+ .drawer .side{transform:none;visibility:visible}.drawer body{overflow:hidden}
+ .drawer .shade{display:block;position:fixed;inset:var(--bar) 0 0;z-index:8;background:#0008}
+ .sites{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+ .sites a{padding:10px;border-radius:8px;text-decoration:none;font-weight:500}.sites a[aria-current]{background:var(--tint)}
+ nav.scroll{position:static}nav.scroll a[aria-current]{background:var(--tint);border-radius:8px}
+}
+@media(prefers-reduced-motion:reduce){.side{transition:none}}
+
+/* a tree of folders and pages: the sidebar, a course's contents, the Library index */
+.tree ul{list-style:none;padding:0;margin:0}
+.tree summary,.tree li a{display:flex;align-items:baseline;gap:8px;padding:7px 8px;border-radius:8px;text-decoration:none;color:var(--ink);line-height:1.35;cursor:pointer}
+.tree summary{list-style:none;font-weight:500;min-height:0}.tree summary::-webkit-details-marker{display:none}
+.tree details{border:0;padding:0}
+.tree summary:hover,.tree li a:hover{background:var(--soft)}
+.tree summary::after{content:"";order:9;flex:none;align-self:center;width:6px;height:6px;margin:0 4px 0 2px;border:solid var(--mute);border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .15s}
+.tree details[open]>summary::after{transform:translateY(-2px) rotate(45deg)}
+.tree .nm{flex:1;min-width:0;overflow-wrap:anywhere}
+.tree .ct{flex:none;font-size:13px;font-weight:400;color:var(--mute);font-variant-numeric:tabular-nums}
+.tree .no{flex:none;min-width:1.5em;color:var(--mute);font-variant-numeric:tabular-nums}
+.tree details>ul{margin:2px 0 6px 13px;padding-left:9px;border-left:1px solid var(--line)}
+.side .tree details li a{color:var(--mute)}.side .tree li a:hover{color:var(--ink)}
+.tree a.read::after{content:"✓";flex:none;color:var(--ink);font-size:13px}.tree a.read .nm{color:var(--mute)}
+.tree li a[aria-current=page],.tree li a.here{background:var(--tint);color:var(--ink);font-weight:500}.tree li a[aria-current=page] .nm,.tree li a.here .nm{color:var(--ink)}
+@media(pointer:coarse){.tree summary,.tree li a{padding-block:11px}}
+.tree.big{font-size:17px}
+.tree.big summary,.tree.big li a{padding:11px 12px}
+.tree.big>ul>li,.tree.big>details{border:1px solid var(--line);border-radius:var(--r);margin-bottom:10px;overflow:clip}
+.tree.big>ul>li>details>summary,.tree.big>details>summary{padding:15px 16px;border-radius:0}.tree.big>ul>li>details[open]>summary,.tree.big>details[open]>summary{background:var(--soft);border-bottom:1px solid var(--line)}
+.tree.big>ul>li>a{padding:15px 16px;font-weight:500}
+.tree.big>ul>li>details>ul,.tree.big>details>ul{margin:0;padding:8px;border:0}
+.tree.big>details>summary .nm{font-size:19px;font-weight:700}.tree.big>details>summary .note{display:block;font-weight:400;margin-top:2px}
+@media(prefers-reduced-motion:reduce){.tree summary::after{transition:none}}
+
+/* course pages: one section at a time */
+.views main>section:not(.on){display:none}
+.inview.views body>header.band,.inview #contents{display:none}
+.pager{display:flex;justify-content:space-between;gap:12px;padding-bottom:48px}
+.pager a,.pn a{flex:0 1 48%;border:1px solid var(--line);border-radius:var(--r);padding:12px 16px;text-decoration:none;font-weight:500}.pager a:hover,.pn a:hover{background:var(--soft)}
+.pager a span,.pn a span{display:block;font-size:13px;font-weight:400;color:var(--mute)}.pager .next{text-align:right;margin-left:auto}
+
+/* controls */
+input[type=text],input[type=search],input[type=number],input[type=url],input[type=date],input[type=time],input[type=password],textarea,select,.qtools input,.qtools select,.guess select,.sbox{border:1px solid var(--ctl);border-radius:8px;background:var(--bg);color:var(--ink)}
+.btn,.ghost,.chips button,.tags button,.seg button,.story button,.hit button,.tools button,.aa button,.readbtn,.chip,body .rc button{border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.btn:hover,.ghost:hover,.chips button:hover,.tags button:hover,.seg button:hover,.tools button:hover,.readbtn:hover{background:var(--soft)}
+.btn.pri,.chips button[aria-pressed=true],.tags button[aria-pressed=true],.seg button[aria-pressed=true],.aa button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.y,.readbtn.on{background:var(--y);color:#111;border-color:var(--y)}
+.tools button[aria-pressed=true]{background:var(--tint);color:var(--ink);border-color:var(--fill)}
+.subnav{gap:6px}.subnav a{border:1px solid var(--line);border-radius:8px}
+.tag{border-radius:6px}.toast{border-radius:8px}
+
+/* cards: separate boxes, not cells of one black grid */
+.cards,.cos,.grid3,.today,.stats,.decks,.modes,.due:not(:has(h2)){gap:12px;background:none;border:0}
+.cards .card,.cos>a,.cos>.co,.grid3>*,body .today a,.stats .stat,.decks .deck,.modes .mode,.due>div{border:1px solid var(--line);border-radius:var(--r);background:var(--bg)}
+.cards a.card:hover,.cos>a:hover,.today a:hover,.modes .mode:hover,.decks .deck:hover{background:var(--soft)}
+.box,.form,.matrix,.res,.study,.run,#practice .drill,body .hbox,.cont,body .due:has(h2){border:1px solid var(--line);border-radius:var(--r)}
+.res,.matrix,.study,.run{overflow:clip}
+body .today a.hot,.stats .stat.hi,.modes .mode[aria-pressed=true],.res .hit:first-of-type,.cell.strong{background:var(--tint);color:var(--ink);border-color:var(--fill)}
+.today a.hot span,.stat.hi span,.mode[aria-pressed=true] span,.res .hit:first-of-type .mute,.cell.strong .c{color:var(--mute)}
+.today a b,.stat b{font-size:30px;font-weight:700}
+.track,.meter .fill,.meter .track,.deck .bar,.deck .bar i,.weak .b,.weak .b i{border-radius:6px}.meter .track{height:8px}
+.meter .fill,.deck .bar i{background:var(--fill)}
+.card .k{text-transform:none;letter-spacing:0}
+.steps li,.lad li{border:1px solid var(--line);border-left:4px solid var(--fill);border-radius:8px}
+.ans,details .ans,.reveal:not(button),.again{border-radius:8px}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:var(--r)}code{border-radius:4px;background:var(--soft)}pre code{background:none}
+th{border-bottom:1px solid var(--ctl)}
+footer.band{border-top:1px solid var(--line);margin-top:32px}
+
+/* home and the system design overview */
+.homenav{display:none}
+.week .n{font-size:56px;font-weight:700}.readout{align-items:center;justify-content:space-between}.big:not(.tree){font-size:44px;font-weight:700}
+.scale span{border-radius:4px;height:10px}.wk .bar{height:64px;border-radius:8px;overflow:hidden}.wk span{height:auto}.wk.now .bar{outline:2px solid var(--fill)}
+.hero{gap:16px}.hero p{margin:0}.wk b{font-size:12.5px;hyphens:auto;overflow-wrap:anywhere}
+.cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+.qtools input,.qtools select{padding:8px 12px}
+
+/* Library: a recall check after each section stays quiet until it is used */
+body .rc:not(.on){border:0;padding:0;margin:14px 0 0}body .rc:not(.on)~.rc:not(.on) .note{display:none}
+body .rc.on{border:1px solid var(--line);border-radius:var(--r)}
+body>main.band{padding-top:12px}
+.menu,.menu i,.brand,.brand::before{flex:none}.views main>section{scroll-margin-top:240px}
+@media(max-width:999px){body>.site-top{gap:6px}.site-top form{flex:0 1 260px}}

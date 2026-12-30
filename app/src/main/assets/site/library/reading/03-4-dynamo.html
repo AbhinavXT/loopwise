@@ -2,9 +2,10 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dynamo in 10 minutes</title>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="../lib.css"></head>
+<link rel="stylesheet" href="../lib.css"><link rel="stylesheet" href="../../common/shell.css"></head>
 <body>
 <div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<script src="../../common/shell.js"></script>
 <header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 3 · Data: storage, replication, partitioning</p><h1>Dynamo in 10 minutes</h1></header>
 <main class="band doc"><p>Dynamo is the key-value store Amazon built around 2004–2007 for services like the shopping cart, where <strong>being able to write is worth more than strict consistency</strong>: a customer should always be able to add an item, even during failures. The paper combined known techniques into one production system and inspired Cassandra, Riak and Voldemort. (Amazon's DynamoDB service took the name and ideas but is a different design.)</p>
 <h2 id="goals">Goals</h2>

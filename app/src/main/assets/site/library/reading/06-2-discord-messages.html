@@ -2,9 +2,10 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How Discord stores trillions of messages</title>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="../lib.css"></head>
+<link rel="stylesheet" href="../lib.css"><link rel="stylesheet" href="../../common/shell.css"></head>
 <body>
 <div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<script src="../../common/shell.js"></script>
 <header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 6 · Case studies II: feeds, chat, search</p><h1>How Discord stores trillions of messages</h1></header>
 <main class="band doc"><p>Discord's message store is a good case study for chat designs: an append-heavy workload, read by recency within a channel, with some channels vastly busier than others. Two engineering posts, from 2017 and 2023, trace it from MongoDB to Cassandra to ScyllaDB.</p>
 <h2 id="the-data-model">The data model</h2>

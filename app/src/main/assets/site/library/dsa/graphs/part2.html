@@ -2,9 +2,10 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Graph Algorithms Mastery Guide — Part 2: Core Traversals</title>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="../../lib.css"></head>
+<link rel="stylesheet" href="../../lib.css"><link rel="stylesheet" href="../../../common/shell.css"></head>
 <body>
 <div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<script src="../../../common/shell.js"></script>
 <header class="band"><p class="crumb"><a href="../../">Library</a> / DSA guides / Graphs</p><h1>Graph Algorithms Mastery Guide — Part 2: Core Traversals</h1></header>
 <main class="band doc"><h2 id="introduction-why-traversals-are-everything">Introduction: Why Traversals Are Everything</h2>
 <p>There are exactly two ways to walk a graph: <strong>breadth-first (BFS)</strong> and <strong>depth-first (DFS)</strong>. Nearly every graph algorithm is one of these two with extra bookkeeping bolted on. Topological sort is DFS (or BFS) tracking in-degrees. Dijkstra is BFS with a priority queue. Connected components, cycle detection, bipartite checking, flood fill — all traversals. Master BFS and DFS until your hands type them without thought, and the rest of this guide becomes recombination.</p>

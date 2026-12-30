@@ -20,8 +20,8 @@
       if (today && !document.getElementById('remind')) {
         today.insertAdjacentHTML('afterend', `<div id="remind" style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:14px">
           <label for="remindAt" style="font-size:15px">Daily reminder</label>
-          <input type="time" id="remindAt" value="20:00" style="font:inherit;font-size:16px;padding:6px 8px;border:1px solid currentColor;background:transparent;color:inherit;min-height:44px">
-          <button type="button" id="remindBtn" class="btn" style="font:inherit;font-size:15px;min-height:44px;padding:6px 14px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer"></button>
+          <input type="time" id="remindAt" value="20:00" style="font:inherit;font-size:16px;padding:6px 8px;min-height:44px">
+          <button type="button" id="remindBtn" class="btn"></button>
           <span id="remindNote" style="font-size:14px;opacity:.75"></span></div>`);
         const at = document.getElementById('remindAt'), btn = document.getElementById('remindBtn'), note = document.getElementById('remindNote');
         const paint = t => { if (t) at.value = t; btn.textContent = t ? 'Turn off' : 'Turn on'; note.textContent = t ? `On, every day at ${t}` : 'Off'; btn.dataset.on = t ? '1' : ''; };
@@ -67,7 +67,7 @@
 
   function scan(root) {
     if (page.startsWith('system-design')) {
-      root.querySelectorAll?.('.nm:not([data-lib])').forEach(el => { el.dataset.lib = 1; linkDesign(el); });
+      root.querySelectorAll?.('main .nm:not([data-lib]):not(.tree .nm)').forEach(el => { el.dataset.lib = 1; linkDesign(el); });
     } else if (page.startsWith('dsa')) {
       const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
         acceptNode: n => n.parentElement.closest('a,pre,code,script,style,textarea,option') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,

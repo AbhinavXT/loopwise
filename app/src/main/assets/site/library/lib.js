@@ -83,10 +83,16 @@
 
     // Reading position: the last heading above the top of the screen.
     const heads = [...doc.querySelectorAll('h1[id],h2[id],h3[id],h4[id]')];
-    // Contents beside the page on wide screens (tablets in landscape); hidden by CSS otherwise.
+    // Contents: beside the page on wide screens, a closed box above it otherwise.
     const tocHeads = heads.filter(h => /^H[23]$/.test(h.tagName));
-    const toc = tocHeads.length >= 3 ? document.body.appendChild(Object.assign(document.createElement('nav'), { className: 'toc', ariaLabel: 'On this page' })) : null;
-    if (toc) toc.innerHTML = '<p class="note">On this page</p>' + tocHeads.map(h => `<a href="#${esc(h.id)}" class="${h.tagName === 'H3' ? 'sub' : ''}">${esc(h.textContent.trim())}</a>`).join('');
+    const toc = tocHeads.length >= 3 ? Object.assign(document.createElement('details'), { className: 'toc' }) : null;
+    if (toc) {
+      doc.before(toc); document.documentElement.classList.add('hastoc');
+      const wide = matchMedia('(min-width:1280px)'), fit = () => { toc.open = wide.matches; };
+      fit(); wide.addEventListener('change', fit);
+      toc.addEventListener('click', e => { if (e.target.closest('a') && !wide.matches) toc.open = false; });
+    }
+    if (toc) toc.innerHTML = '<summary>On this page</summary>' + tocHeads.map(h => `<a href="#${esc(h.id)}" class="${h.tagName === 'H3' ? 'sub' : ''}">${esc(h.textContent.trim())}</a>`).join('');
     let pt = null;
     addEventListener('scroll', () => {
       if (pt) return;
@@ -274,8 +280,26 @@
     document.querySelectorAll('#lib a[data-page]').forEach(a => { if (st.read[a.dataset.page]) a.classList.add('read'); });
     document.querySelectorAll('#lib details').forEach(d => {
       const all = d.querySelectorAll('a[data-page]').length, read = d.querySelectorAll('a.read').length;
-      d.querySelector('[data-count]').textContent = `· ${read} of ${all} read`;
+      const c = d.querySelector('[data-count]');
+      c.textContent = read === all ? '✓ all read' : `${read}/${all}`; c.title = `${read} of ${all} pages read`;
     });
+    // The tree opens as you left it; the first time, at the page you read last, or at the first course.
+    // The key has no lw- prefix, so it stays out of backups and sync.
+    const dets = [...document.querySelectorAll('#lib details')], OPEN = 'lib-open';
+    let open = null;
+    try { open = JSON.parse(localStorage.getItem(OPEN)); } catch (e) {}
+    const here = st.last && [...document.querySelectorAll('#lib a[data-page]')].find(a => a.dataset.page === st.last.page);
+    if (here) here.classList.add('here');
+    if (Array.isArray(open)) dets.forEach(d => { d.open = open.includes(d.dataset.k); });
+    else if (here) for (let d = here.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
+    else if (dets[0]) dets[0].open = true;
+    const all = document.getElementById('liball');
+    const label = () => { all.textContent = dets.some(d => d.open) ? 'Close all' : 'Open all'; };
+    const keep = () => { label(); try { localStorage.setItem(OPEN, JSON.stringify(dets.filter(d => d.open).map(d => d.dataset.k))); } catch (e) {} };
+    label();
+    all.onclick = () => { const to = !dets.some(d => d.open); dets.forEach(d => { d.open = to; }); keep(); };
+    // On click, not on toggle: opening them above fires toggle too.
+    dets.forEach(d => d.firstElementChild.addEventListener('click', () => setTimeout(keep)));
     const total = document.querySelectorAll('#lib a[data-page]').length, read = document.querySelectorAll('#lib a.read').length;
     const marks = Object.entries(st.marks).sort((a, b) => b[1].at - a[1].at);
     const notes = Object.entries(st.notes).sort((a, b) => b[1].at - a[1].at);

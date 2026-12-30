@@ -2,9 +2,10 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GFS in 10 minutes</title>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="../lib.css"></head>
+<link rel="stylesheet" href="../lib.css"><link rel="stylesheet" href="../../common/shell.css"></head>
 <body>
 <div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<script src="../../common/shell.js"></script>
 <header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 7 · Case studies III: video and files</p><h1>GFS in 10 minutes</h1></header>
 <main class="band doc"><p>The Google File System (2003) stored Google's crawl data and MapReduce inputs and outputs on thousands of cheap, often failing machines. Its design was copied by HDFS and shaped every large blob store since. It assumed a workload unlike a normal file system's: <strong>huge files, mostly appended to and read sequentially</strong>, and component failure as the normal state.</p>
 <h2 id="assumptions">Assumptions</h2>

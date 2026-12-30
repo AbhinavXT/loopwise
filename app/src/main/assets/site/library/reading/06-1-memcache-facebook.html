@@ -2,9 +2,10 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Scaling Memcache at Facebook in 10 minutes</title>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="../lib.css"></head>
+<link rel="stylesheet" href="../lib.css"><link rel="stylesheet" href="../../common/shell.css"></head>
 <body>
 <div class="site-top"><a href="../../">Interview prep</a><a href="../../system-design/">System design</a><a href="../../dsa/">DSA</a><a href="../../behavioural/">Behavioural</a><a href="../" aria-current="page">Library</a><a href="../../practice/">Practice</a><a href="../../search/">Search</a></div>
+<script src="../../common/shell.js"></script>
 <header class="band"><p class="crumb"><a href="../">Library</a> / System design reading notes / Week 6 · Case studies II: feeds, chat, search</p><h1>Scaling Memcache at Facebook in 10 minutes</h1></header>
 <main class="band doc"><p>The 2013 paper describes how Facebook ran memcached as a huge, shared, look-aside cache in front of MySQL, serving billions of requests per second and trillions of items. Its lessons apply to any design with a big cache tier. Read-heavy traffic was the norm: users read far more than they write.</p>
 <h2 id="basic-design-look-aside-cache">Basic design: look-aside cache</h2>

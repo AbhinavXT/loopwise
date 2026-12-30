@@ -9,7 +9,7 @@
   const LW = window.LW, B = window.LW_BANK;
   if (!LW || !B) return;
 
-  css(`.app-box{margin-top:22px;padding:14px 16px;border:2px solid var(--line);background:var(--bg)}.app-box h3{margin:0 0 4px;font-size:18px;font-weight:500}
+  css(`.app-box{margin-top:22px;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg)}.app-box h3{margin:0 0 4px;font-size:18px;font-weight:500}
     .linkbtn{font:inherit;background:none;border:0;padding:0;color:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
     .app-check{display:flex;gap:10px;align-items:center;cursor:pointer;margin-top:10px}.app-check input{width:22px;height:22px}
     .calhits{list-style:none;padding:0;margin:8px 0 0}.calhits li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--plane)}`);

@@ -196,17 +196,20 @@ class MainActivity : ComponentActivity() {
         val webState = savedInstanceState?.getBundle(KEY_WEB_STATE)
         // A shortcut, notification or share names a page; otherwise open the home page.
         val start = if (savedInstanceState == null) pageFor(intent) else null
-        // Back walks the WebView's history first, then leaves the app.
+        // Back closes the open menu, then walks the WebView's history, then leaves the app.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                val wv = webView
-                if (wv != null && wv.canGoBack()) {
-                    wv.goBack()
-                } else {
-                    isEnabled = false
-                    onBackPressedDispatcher.onBackPressed()
-                    isEnabled = true
+                val wv = webView ?: return leave()
+                wv.evaluateJavascript(CLOSE_MENU) { closed ->
+                    if (closed == "true" || isFinishing) return@evaluateJavascript
+                    if (wv.canGoBack()) wv.goBack() else leave()
                 }
+            }
+
+            private fun leave() {
+                isEnabled = false
+                onBackPressedDispatcher.onBackPressed()
+                isEnabled = true
             }
         })
         setContent {
@@ -755,6 +758,9 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val ASSET_HOST = "appassets.androidplatform.net"
+        /** Closes the pages' slide-out menu (common/shell.js); true if it was open. */
+        private const val CLOSE_MENU =
+            "document.documentElement.classList.contains('drawer') && (document.querySelector('.menu').click(), true)"
         const val HOME = "https://$ASSET_HOST/site/"
         private const val KEY_WEB_STATE = "web_state"
         private const val SETTINGS = "settings"
