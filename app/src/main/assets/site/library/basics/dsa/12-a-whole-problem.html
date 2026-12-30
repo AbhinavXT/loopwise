@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>12. A whole problem, from first thought to finished code</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA course / Stage 3 · A whole problem</p><h1>12. A whole problem, from first thought to finished code</h1></header>
+<main class="band doc"><p>Now all of it together, as in an interview. Read slowly, and answer each step yourself before you go on.</p>
+<blockquote>
+<p>A words game: you get a start word, an end word and a list. Change one letter at a time; each word in between must be in the list. What is the fewest number of words in such a chain?</p>
+<p><code>hit -&gt; hot -&gt; dot -&gt; dog -&gt; cog</code> is 5.</p>
+</blockquote>
+<h2 id="step-1-ask">Step 1: ask</h2>
+<ul>
+<li>All words the same length? Yes. Only small letters? Yes.</li>
+<li>Must the end word be in the list? Yes. If not, the answer is 0.</li>
+<li>How many words? Up to 5,000, with 10 letters.</li>
+<li>Which result if there is no way? 0.</li>
+</ul>
+<p>The number 5,000 is a hint: n² is 25 million, which is possible but not pretty.</p>
+<h2 id="step-2-by-hand">Step 2: by hand</h2>
+<p>From <code>hit</code>, only <code>hot</code> is possible. From <code>hot</code>: <code>dot</code> and <code>lot</code>. From there: <code>dog</code> and <code>log</code>. Then <code>cog</code>.</p>
+<p>What did you just do? You looked at everything reachable in one step, then in two steps. <strong>In rings.</strong></p>
+<h2 id="step-3-recognise-the-shape">Step 3: recognise the shape</h2>
+<ul>
+<li>"Change into" is a connection between two words. So: a <strong>graph</strong>. The words are nodes.</li>
+<li>"Fewest" with equal steps. So: <strong>BFS</strong>, by <a href="07-graphs.html">lesson 7</a>.</li>
+</ul>
+<p>Nobody said "graph" in the question. Noticing it is the actual achievement.</p>
+<h2 id="step-4-the-simple-solution-with-its-cost">Step 4: the simple solution, with its cost</h2>
+<p>Compare each word with every other to find the neighbours: n² pairs × 10 letters = 250 million steps. Works, but <strong>where is the waste?</strong> Most pairs have nothing in common.</p>
+<h2 id="step-5-remove-the-waste">Step 5: remove the waste</h2>
+<p>Turn the question round. Not "which words are similar to <code>hot</code>?" but "make all words that differ by one letter, and see whether they are in the list". 10 places × 26 letters = 260 attempts, each one look in a <strong>hash set</strong>.</p>
+<p>5,000 × 260 = 1.3 million attempts. Each costs about 10 steps for its hash, so 13 million steps instead of 250.</p>
+<h2 id="step-6-say-the-plan-then-write">Step 6: say the plan, then write</h2>
+<p>"BFS in rings from the start word. A hash set holds the words not yet visited; I delete a word when I reach it. When I reach the end word, I return the number of the ring."</p>
+<pre><code class="language-cpp">int ladder(const string&amp; from, const string&amp; to,
+           const vector&lt;string&gt;&amp; list) {
+    unordered_set&lt;string&gt; left(list.begin(),
+                               list.end());
+    if (!left.count(to)) return 0;
+    queue&lt;string&gt; q;
+    q.push(from);
+    left.erase(from);
+    for (int words = 1; !q.empty(); words++) {
+        // exactly one ring
+        for (int i = q.size(); i &gt; 0; i--) {
+            string w = q.front();
+            q.pop();
+            if (w == to) return words;
+            for (char&amp; c : w) {
+                char old = c;
+                for (c = 'a'; c &lt;= 'z'; c++) {
+                    auto it = left.find(w);
+                    if (it == left.end()) continue;
+                    q.push(w);
+                    left.erase(it);
+                }
+                c = old;
+            }
+        }
+    }
+    return 0;
+}
+</code></pre>
+<h2 id="step-7-test-by-hand">Step 7: test by hand</h2>
+<ul>
+<li><strong>The example:</strong> rings <code>hit</code> / <code>hot</code> / <code>dot lot</code> / <code>dog log</code> / <code>cog</code>. That is 5. Right.</li>
+<li><strong>End word missing:</strong> 0 at once.</li>
+<li><strong>No way:</strong> the queue becomes empty, 0.</li>
+<li><strong>Start equals end:</strong> if it is in the list, 1. Ask whether that is meant.</li>
+<li><code>c = old</code> forgotten? Then the word would be spoilt for the next place. A typical mistake, so look at it on purpose.</li>
+</ul>
+<h2 id="step-8-cost">Step 8: cost</h2>
+<p>With n words of length L: each word is taken once, with L × 26 attempts of L steps each. Time O(n × L² × 26), space O(n × L).</p>
+<h2 id="step-9-can-it-be-better">Step 9: can it be better?</h2>
+<p>Search from <strong>both ends</strong> at once, and always go on with the smaller side. Two small circles have less area than one large one. The worst case stays the same, but in practice it is much less work. You rarely need to write this; mention it.</p>
+<h2 id="what-was-used">What was used</h2>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>From lesson</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Strings</td>
+<td>3</td>
+</tr>
+<tr>
+<td>Queue, hash set</td>
+<td>4</td>
+</tr>
+<tr>
+<td>Graph, BFS</td>
+<td>7</td>
+</tr>
+<tr>
+<td>Brute force, then find the waste</td>
+<td>9</td>
+</tr>
+<tr>
+<td>The procedure itself</td>
+<td>10</td>
+</tr>
+</tbody>
+</table>
+<p>Not one of them was difficult alone. The skill is to see <strong>which ones belong together</strong>, and that comes from doing it often.</p>
+<h2 id="where-to-go-now">Where to go now</h2>
+<p>Take one topic at a time from <a href="../../dsa/00-start-here.html">the DSA pattern series</a>, and use these nine steps for every problem. In the beginning it feels slow. After about 30 problems you will do it without thinking.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/dsa/12-a-whole-problem.html">Mark as read</button></div>
+<nav class="band pn"><a href="11-putting-it-together-small.html"><span>Previous</span>11. How the basics come together: ten small problems</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

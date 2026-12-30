@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>6. Trees, heaps and tries</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA course / Stage 1 · The basics</p><h1>6. Trees, heaps and tries</h1></header>
+<main class="band doc"><h2 id="what-a-tree-is">What a tree is</h2>
+<p>Nodes connected like a family tree, or like folders on your computer. There is one starting node and no loops.</p>
+<pre><code>          8        &lt;- root
+        /   \
+       3     10
+      / \      \
+     1   6      14  &lt;- leaves: 1, 6, 14
+</code></pre>
+<ul>
+<li><strong>Root:</strong> the top node, with no parent.</li>
+<li><strong>Leaf:</strong> a node without children.</li>
+<li><strong>Depth:</strong> how many steps a node is from the root.</li>
+<li><strong>Height:</strong> the longest way down from a node to a leaf.</li>
+<li><strong>Subtree:</strong> a node together with everything below it. A subtree is itself a tree, which is why recursion fits so well.</li>
+</ul>
+<p>In a <strong>binary tree</strong> each node has at most two children, left and right.</p>
+<pre><code class="language-cpp">struct TreeNode {
+    int val;
+    TreeNode* left = nullptr;
+    TreeNode* right = nullptr;
+};
+
+int height(TreeNode* t) {
+    if (!t) return 0;
+    return 1 + max(height(t-&gt;left),
+                   height(t-&gt;right));
+}
+</code></pre>
+<p>This counts the height in nodes. Most tree problems have this shape: ask the left, ask the right, combine.</p>
+<h2 id="visiting-every-node">Visiting every node</h2>
+<p><strong>Depth-first</strong> goes down before it goes across. The three orders differ only in when you handle the node itself. For the tree above:</p>
+<ul>
+<li><strong>Preorder:</strong> node, left, right: 8 3 1 6 10 14. For copying a tree.</li>
+<li><strong>Inorder:</strong> left, node, right: 1 3 6 8 10 14. Sorted, if it is a search tree.</li>
+<li><strong>Postorder:</strong> left, right, node: 1 6 3 14 10 8. When you need the children's answers first.</li>
+</ul>
+<p><strong>Breadth-first</strong> (level order) goes row by row, using a queue: 8, 3 10, 1 6 14. For the shortest way down, or anything "per level".</p>
+<p>Every traversal is O(n).</p>
+<h2 id="binary-search-trees">Binary search trees</h2>
+<p>A <strong>binary search tree (BST)</strong> has a rule: everything in the left subtree is smaller than the node, everything on the right is larger. To find a value, compare and go one way, which skips the other side.</p>
+<pre><code class="language-cpp">bool contains(TreeNode* t, int x) {
+    while (t) {
+        if (t-&gt;val == x) return true;
+        t = x &lt; t-&gt;val ? t-&gt;left : t-&gt;right;
+    }
+    return false;
+}
+</code></pre>
+<p>Finding, adding and removing cost O(height). If the tree is bushy, that is O(log n). But insert 1, 2, 3, 4 in order and it becomes a straight line: O(n).</p>
+<p><strong>Balanced trees</strong> (AVL, red-black) rearrange themselves to stay bushy, so they are always O(log n). You rarely write one: C++ <code>map</code> and <code>set</code> are balanced trees.</p>
+<p>The databases' <strong>B-tree</strong> is the same idea with hundreds of children for each node, which means fewer slow disk reads.</p>
+<h2 id="heaps-always-know-the-smallest">Heaps: always know the smallest</h2>
+<p>A <strong>heap</strong> (priority queue) gives you the smallest item, or the largest, at once. Think of a hospital: the most urgent patient goes next, not the first to arrive.</p>
+<p>It is a binary tree in which every parent is no larger than its children (a <strong>min-heap</strong>). It says nothing about left and right, so it is not fully sorted.</p>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Look at the smallest</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>Add</td>
+<td>O(log n)</td>
+</tr>
+<tr>
+<td>Remove the smallest</td>
+<td>O(log n)</td>
+</tr>
+<tr>
+<td>Build from n items</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Find any other item</td>
+<td>O(n)</td>
+</tr>
+</tbody>
+</table>
+<p>It is stored in a plain array: the children of index i are at <code>2i + 1</code> and <code>2i + 2</code>.</p>
+<pre><code class="language-cpp">int kthLargest(const vector&lt;int&gt;&amp; a, int k) {
+    // min-heap holding the k largest so far
+    priority_queue&lt;int, vector&lt;int&gt;,
+                   greater&lt;int&gt;&gt; h;
+    for (int x : a) {
+        h.push(x);
+        if ((int)h.size() &gt; k) h.pop();
+    }
+    return h.top();
+}
+</code></pre>
+<p><strong>Careful:</strong> C++ <code>priority_queue</code> gives the <strong>largest</strong> first. Add <code>greater&lt;int&gt;</code> for the smallest.</p>
+<p><strong>Use it when</strong> you hear "top k", "k-th largest", "next most urgent" or "merge many sorted lists".</p>
+<h2 id="tries-trees-of-letters">Tries: trees of letters</h2>
+<p>A <strong>trie</strong> (say "try") stores words letter by letter, so words with the same beginning share a path.</p>
+<pre><code>      (root)
+       /   \
+      c     d
+      |     |
+      a     o
+     / \    |
+    t*  r*  g*     * = end of a word
+</code></pre>
+<p>This holds cat, car and dog. Finding a word costs O(length of the word), however many words there are. Use it for autocomplete, spell checking and "which words start with ...?"</p>
+<p>If you only need whole words, a hash set is simpler. A trie earns its place with <strong>prefixes</strong>.</p>
+<p>Practise: <a href="../../dsa/binary_tree/part1.html">binary trees</a>, <a href="../../dsa/heaps_priority_queues/part1.html">heaps</a>, <a href="../../dsa/tries-guide/part1.html">tries</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/dsa/06-trees-heaps-tries.html">Mark as read</button></div>
+<nav class="band pn"><a href="05-recursion.html"><span>Previous</span>5. Recursion</a><a href="07-graphs.html"><span>Next</span>7. Graphs</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

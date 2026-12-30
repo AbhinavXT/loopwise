@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research 2: time, order, and what is impossible</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 4 · Going deeper: research</p><h1>Research 2: time, order, and what is impossible</h1></header>
+<main class="band doc"><h2 id="the-problem-with-clocks">The problem with clocks</h2>
+<p>Two machines never show exactly the same time. If server A writes at 10:00:00.005 by its clock and server B at 10:00:00.003 by its own, you cannot know which was first. So "the later time wins" can silently throw away the newer write.</p>
+<h2 id="lamport-order-without-a-clock">Lamport: order without a clock</h2>
+<p>Leslie Lamport's paper of 1978 begins with a simple observation. Event a <strong>happened before</strong> event b if</p>
+<ul>
+<li>both are on the same machine, and a came first, or</li>
+<li>a is the sending of a message, and b is its receipt, or</li>
+<li>there is a chain of such steps.</li>
+</ul>
+<p>If neither came before the other, they are <strong>concurrent</strong>: neither can have influenced the other, so no order between them is "the true one".</p>
+<h2 id="lamport-clocks">Lamport clocks</h2>
+<p>Each machine keeps a counter.</p>
+<ul>
+<li>Add 1 before each event.</li>
+<li>Send the counter with each message.</li>
+<li>On receipt: take the larger of the two, plus 1.</li>
+</ul>
+<pre><code>A: 1 --- 2 ------------------ 6
+          \ msg(2)           / msg(5)
+B: 1 ----- 3 --- 4 -------- 5
+</code></pre>
+<p>If a happened before b, a's number is smaller. The reverse is <strong>not</strong> true: a smaller number does not prove that it was earlier. With the machine's name to decide ties, all machines get the same order of everything.</p>
+<h2 id="vector-clocks">Vector clocks</h2>
+<p>To also recognise "concurrent", keep one counter <strong>per machine</strong>: <code>[A:2, B:3]</code>.</p>
+<ul>
+<li><code>[2,3]</code> and <code>[2,4]</code>: the first came before.</li>
+<li><code>[3,1]</code> and <code>[2,4]</code>: neither. They are concurrent, so it is a conflict, and somebody must merge.</li>
+</ul>
+<p>The price is size: one number for each machine or writer. Dynamo used this idea to notice conflicting carts.</p>
+<h2 id="a-clock-with-honest-error">A clock with honest error</h2>
+<p>Google's <strong>TrueTime</strong> does not say "it is 10:00". It says "it is <strong>between</strong> 10:00:00.000 and 10:00:00.007". The Spanner paper reports an uncertainty that varied between about 1 and 7 ms. If you wait until the uncertainty has passed, you know that your time is over everywhere. That is how <a href="06-transactions-at-scale.html">Spanner</a> works.</p>
+<p><strong>Hybrid logical clocks</strong> combine normal time with a counter. They stay near the real time and respect "happened before", without special hardware. CockroachDB uses them.</p>
+<h2 id="flp-the-famous-impossibility">FLP: the famous impossibility</h2>
+<p>Fischer, Lynch and Paterson proved in 1985: if messages may take <strong>any</strong> time, and even <strong>one</strong> machine may stop, then no fixed procedure can <strong>guarantee</strong> that the others ever agree.</p>
+<p>The reason in short: a dead machine and a very slow one look the same. If you wait for it, you may wait for ever. If you do not, it may come back with a different opinion.</p>
+<p>How do Raft and Paxos exist, then? They give up the guarantee of <strong>finishing</strong>, never the one of being <strong>right</strong>. In very bad luck, elections could go on for ever. Random waiting times make that practically impossible.</p>
+<p>Two words to know:</p>
+<ul>
+<li><strong>Safety:</strong> nothing bad ever happens (no two leaders decide differently).</li>
+<li><strong>Liveness:</strong> something good happens at some point (a decision is made).</li>
+</ul>
+<p>Good systems keep safety always, and liveness when the network behaves.</p>
+<h2 id="cap-exactly">CAP, exactly</h2>
+<p>Often misused. The proof by Gilbert and Lynch (2002) says only: if the network is <strong>split</strong>, a system cannot both answer every request and be linearizable. It says nothing about normal times. <strong>PACELC</strong> adds the everyday part: else, when all is well, you choose between <strong>low delay</strong> and consistency.</p>
+<h2 id="a-picture-of-a-running-system">A picture of a running system</h2>
+<p>How do you save the state of ten machines that keep sending messages? Not at "the same time", because there is none. <strong>Chandy and Lamport</strong> (1985): one machine saves its state and sends a <strong>marker</strong> down each connection. Whoever gets a marker for the first time saves its state and passes the marker on. Messages that arrive on a connection before its marker belong to the picture. Apache Flink's checkpoints are based on this idea.</p>
+<h2 id="remember">Remember</h2>
+<ul>
+<li>Time of day is for people. For order, use counters, or one place that decides.</li>
+<li>You can never tell "dead" from "slow". You can only make a wrong guess harmless.</li>
+</ul>
+<h2 id="sources">Sources</h2>
+<ul>
+<li><a href="https://www.microsoft.com/en-us/research/publication/time-clocks-ordering-events-distributed-system/">Lamport: Time, Clocks, and the Ordering of Events in a Distributed System (1978)</a></li>
+<li><a href="https://groups.csail.mit.edu/tds/papers/Lynch/jacm85.pdf">Fischer, Lynch, Paterson: Impossibility of Distributed Consensus with One Faulty Process (1985)</a></li>
+<li><a href="https://pdos.csail.mit.edu/6.824/papers/spanner.pdf">Google: Spanner (2012)</a></li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/research/02-time-and-order.html">Mark as read</button></div>
+<nav class="band pn"><a href="01-reading-papers.html"><span>Previous</span>Research 1: how to read a paper, and which</a><a href="03-consensus.html"><span>Next</span>Research 3: consensus, from Paxos to Raft</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

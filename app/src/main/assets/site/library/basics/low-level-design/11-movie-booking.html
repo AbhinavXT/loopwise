@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Low-level design 11: booking cinema seats</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 5 · Other rounds: low-level design</p><h1>Low-level design 11: booking cinema seats</h1></header>
+<main class="band doc"><blockquote>
+<p>Several people choose seats for the same show at the same time. Hold them, pay, confirm.</p>
+</blockquote>
+<p>This is <a href="../designs/17-ticketmaster.html">Ticketmaster</a> in one program. The interest is in time and threads.</p>
+<h2 id="questions-first">Questions first</h2>
+<ul>
+<li>Several seats at once? Yes: all or none.</li>
+<li>How long is a hold? 5 minutes.</li>
+<li>What if payment comes later? Then the booking fails, and the caller pays the money back.</li>
+</ul>
+<h2 id="the-classes">The classes</h2>
+<ul>
+<li><strong>Show:</strong> one film at one time in one hall. Has the seats <strong>and the lock</strong> for them. All rules are here.</li>
+<li><strong>Hold:</strong> who, which seats, until when.</li>
+<li>Film, cinema and hall are only information here, with no rules. Name them, and do not write them out.</li>
+</ul>
+<h2 id="the-code">The code</h2>
+<pre><code class="language-cpp">class Show {
+    struct Hold {
+        string user;
+        vector&lt;int&gt; seats;
+        long until;
+    };
+    struct Seat {
+        bool sold = false;
+        int hold = 0;          // 0: none
+    };
+    vector&lt;Seat&gt; seats;
+    map&lt;int, Hold&gt; holds;
+    int nextHold = 1;
+    mutable mutex m;
+
+    bool isFree(int s, long now) const {
+        if (seats[s].sold) return false;
+        auto it = holds.find(seats[s].hold);
+        return it == holds.end() ||
+               it-&gt;second.until &lt;= now;
+    }
+public:
+    explicit Show(int n) : seats(n) {}
+
+    // The number of the hold, or nullopt.
+    optional&lt;int&gt; hold(const string&amp; user,
+                       const vector&lt;int&gt;&amp; want,
+                       long now) {
+        lock_guard&lt;mutex&gt; g(m);
+        if (want.empty()) return nullopt;
+        for (int s : want) {
+            if (s &lt; 0 || s &gt;= (int)seats.size())
+                throw out_of_range(&quot;no such seat&quot;);
+            if (!isFree(s, now)) return nullopt;
+        }
+        int id = nextHold++;
+        for (int s : want) seats[s].hold = id;
+        holds[id] = {user, want, now + 300};
+        return id;
+    }
+
+    // Call after the payment was authorised.
+    bool confirm(int id, const string&amp; user,
+                 long now) {
+        lock_guard&lt;mutex&gt; g(m);
+        auto it = holds.find(id);
+        if (it == holds.end() ||
+            it-&gt;second.user != user ||
+            it-&gt;second.until &lt;= now)
+            return false;
+        for (int s : it-&gt;second.seats)
+            seats[s].sold = true;
+        holds.erase(it);
+        return true;
+    }
+
+    void release(int id, const string&amp; user) {
+        lock_guard&lt;mutex&gt; g(m);
+        auto it = holds.find(id);
+        if (it != holds.end() &amp;&amp;
+            it-&gt;second.user == user)
+            holds.erase(it);
+    }
+
+    int freeSeats(long now) const {
+        lock_guard&lt;mutex&gt; g(m);
+        int n = 0;
+        for (int s = 0; s &lt; (int)seats.size(); s++)
+            n += isFree(s, now);
+        return n;
+    }
+};
+</code></pre>
+<h2 id="why-like-this">Why like this</h2>
+<ul>
+<li><strong>No timer for expired holds.</strong> <code>isFree</code> compares with the time. An old hold simply does not count any more. A clean-up is only needed to save memory.</li>
+<li><strong>All or none:</strong> first check every seat, then take every seat, both under the same lock.</li>
+<li><strong>The seat stores the number of the hold.</strong> If hold 7 has expired and hold 9 took the seat, a late <code>confirm(7)</code> finds that its time is over. It cannot sell a seat that belongs to 9.</li>
+<li><strong>Check the user too:</strong> otherwise anybody could guess a number and confirm it.</li>
+<li><strong>One lock per show:</strong> people who look at different films do not disturb each other.</li>
+<li><strong>No payment inside the lock.</strong> It takes seconds, and everyone would wait.</li>
+</ul>
+<h2 id="if-they-change-something">If they change something</h2>
+<ul>
+<li><strong>Categories and prices:</strong> a price for each seat, and rules for discounts as a strategy.</li>
+<li><strong>"Three seats together":</strong> go through each row, count free neighbours, take the first group that is long enough, and hold it under the same lock.</li>
+<li><strong>Several servers:</strong> the lock no longer helps. The database takes over its part: <code>UPDATE … WHERE status='free' OR held_until &lt; now()</code>.</li>
+<li><strong>Waiting list:</strong> when a hold is released, tell the first in line (observer).</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/low-level-design/11-movie-booking.html">Mark as read</button></div>
+<nav class="band pn"><a href="10-expense-splitter.html"><span>Previous</span>Low-level design 10: sharing expenses (Splitwise)</a><a href="12-logger.html"><span>Next</span>Low-level design 12: a logging library</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

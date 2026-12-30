@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>12. Caching and CDNs</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 1 · The basics</p><h1>12. Caching and CDNs</h1></header>
+<main class="band doc"><h2 id="the-idea">The idea</h2>
+<p>A <strong>cache</strong> is a small, fast store of things you expect to need again. You keep milk in the fridge instead of walking to the shop each time. It works because access is uneven: a small share of items usually gets most of the requests.</p>
+<p>Reading from memory takes around 100 nanoseconds. A cache on another machine takes around a millisecond including the network, and a heavy database query may take tens of milliseconds or more.</p>
+<ul>
+<li><strong>Cache hit:</strong> it was there.</li>
+<li><strong>Cache miss:</strong> it was not, so fetch it from the slow place, and usually store it.</li>
+<li><strong>Hit rate:</strong> hits divided by all requests. At 95%, the database sees only 5% of the reads.</li>
+</ul>
+<h2 id="where-caches-live">Where caches live</h2>
+<ul>
+<li><strong>Browser or phone:</strong> nothing crosses the network. You control it with HTTP headers.</li>
+<li><strong>CDN:</strong> near the user, for files.</li>
+<li><strong>In the app server's memory:</strong> fastest on the server, but each server has its own copy, and they can disagree.</li>
+<li><strong>Shared cache (Redis, Memcached):</strong> one cache all the servers use. The usual meaning of "add a cache".</li>
+<li><strong>Inside the database:</strong> it keeps recently used pages in memory itself.</li>
+</ul>
+<h2 id="reading-cache-aside">Reading: cache-aside</h2>
+<p>The default pattern:</p>
+<pre><code>value = cache.get(key)
+if value is missing:
+    value = database.read(key)
+    cache.set(key, value, ttl = 300)
+return value
+</code></pre>
+<p>In <strong>read-through</strong>, the cache does the database read itself. The effect is the same, and your code is simpler.</p>
+<h2 id="writing">Writing</h2>
+<ul>
+<li><strong>Write, then delete the cached copy:</strong> update the database, then remove the key, and the next read loads it fresh. The usual partner of cache-aside.</li>
+<li><strong>Write-through:</strong> write to the cache and the database together. The cache is fresh, but writes are slower.</li>
+<li><strong>Write-back (write-behind):</strong> write to the cache, and save to the database later. Very fast, but a crash can lose data. For counters and similar.</li>
+<li><strong>Write-around:</strong> write only to the database. For data that is rarely read soon after.</li>
+</ul>
+<h2 id="invalidation-the-hard-part">Invalidation: the hard part</h2>
+<p>When the real data changes, the copy is wrong (<strong>stale</strong>). Two tools:</p>
+<ul>
+<li><strong>TTL:</strong> the copy expires after a set time. Always set one, as a safety net.</li>
+<li><strong>Explicit delete:</strong> remove the copy when the data changes. Fresher, but you must remember every place that changes it.</li>
+</ul>
+<p>Ask of every cached item: <strong>how old may this be?</strong> A like count can be a minute old. A bank balance on a payment screen cannot.</p>
+<h2 id="eviction-when-it-is-full">Eviction: when it is full</h2>
+<ul>
+<li><strong>LRU (least recently used):</strong> remove what has not been used for longest. The usual default.</li>
+<li><strong>LFU (least frequently used):</strong> remove what is used least often. Good when popularity is steady.</li>
+<li><strong>FIFO:</strong> remove the oldest. Simple, rarely the best.</li>
+</ul>
+<h2 id="what-goes-wrong">What goes wrong</h2>
+<ul>
+<li><strong>Stampede (thundering herd):</strong> a popular item expires and a thousand requests all go to the database. Let one request rebuild it while the others wait or use the old copy.</li>
+<li><strong>Avalanche:</strong> many items expire at the same moment. Add a random amount to each TTL.</li>
+<li><strong>Penetration:</strong> people ask for things that do not exist, so every request misses. Cache the "not found" for a short time, or use a <strong>Bloom filter</strong>, a small structure that can say "definitely not here".</li>
+<li><strong>Hot key:</strong> one item overloads one cache machine. Copy it to several, or hold it in app memory.</li>
+<li><strong>Cold start:</strong> an empty cache after a restart sends everything to the database. Fill it beforehand (<strong>warming</strong>).</li>
+</ul>
+<h2 id="redis-or-memcached">Redis or Memcached?</h2>
+<ul>
+<li><strong>Redis:</strong> also has lists, sets, sorted sets and counters, can save to disk, and has replicas. Useful for leaderboards, rate limits and simple queues too.</li>
+<li><strong>Memcached:</strong> only simple keys and values, using many CPU cores. A plain, fast cache.</li>
+</ul>
+<p>Choose Redis unless you have a reason not to.</p>
+<h2 id="when-not-to-cache">When not to cache</h2>
+<ul>
+<li>data that changes as often as it is read</li>
+<li>data where every request is different, so there are no hits</li>
+<li>data that must be exactly right</li>
+<li>when a missing index is the real problem</li>
+</ul>
+<h2 id="cdns">CDNs</h2>
+<p>A <strong>content delivery network</strong> is hundreds of cache servers around the world, called <strong>edge</strong> locations or points of presence. A user in Mumbai gets the picture from Mumbai, not from your server in Virginia.</p>
+<p>Distance is real: a round trip between continents costs 100–200 ms, and no faster server can fix that.</p>
+<ul>
+<li><strong>Pull CDN:</strong> the edge fetches a file from your server (the <strong>origin</strong>) the first time somebody asks, then keeps it. Easy, and the usual choice.</li>
+<li><strong>Push CDN:</strong> you upload files in advance. Good for a few large files, such as a game release.</li>
+</ul>
+<p>Use one for images, video, scripts, styles and downloads. It also takes load off your servers and absorbs attacks.</p>
+<p>To update a file, change its name: <code>app.v2.js</code> or <code>app.3f2a.js</code>. Each name can then be cached for ever, and nobody gets the old one.</p>
+<p>Go deeper: <a href="../../reading/02-2-caching-load-balancing-cdn.html">caching notes</a> and <a href="../../reading/06-1-memcache-facebook.html">Memcache at Facebook</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/system-design/12-caching-and-cdns.html">Mark as read</button></div>
+<nav class="band pn"><a href="11-sharding.html"><span>Previous</span>11. Sharding: splitting the data</a><a href="13-queues-and-events.html"><span>Next</span>13. Queues, events and background work</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

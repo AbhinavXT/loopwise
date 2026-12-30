@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Small problem 11: a partner that fails</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 2 · Small problems</p><h1>Small problem 11: a partner that fails</h1></header>
+<main class="band doc"><blockquote>
+<p>Your shop asks a delivery company for shipping prices. Today it takes 30 seconds to answer. Your whole shop is down.</p>
+</blockquote>
+<p><strong>You combine:</strong> timeouts, retries, circuit breakers, caching.</p>
+<h2 id="why-your-shop-is-down">Why your shop is down</h2>
+<p>Each request to them occupies one of your 200 threads for 30 seconds. After 200 customers, no thread is left, not even for the start page. A partner that is <strong>slow</strong> is worse than one that is down: a refusal comes back at once.</p>
+<h2 id="the-solution-layer-by-layer">The solution, layer by layer</h2>
+<p><strong>1. Timeout.</strong> Normally they answer in 200 ms. Wait one second, not more. Every call over a network needs a timeout, and the default is often "for ever".</p>
+<p><strong>2. Retry, carefully.</strong> Once or twice, after a growing pause with some randomness. Only for requests that are safe to repeat, and only for errors that may pass. If all of your servers repeat three times at once, a weak partner gets four times the load and never recovers.</p>
+<p><strong>3. Circuit breaker.</strong> After, say, half of the last 20 calls failed, <strong>stop asking</strong> for 30 seconds and fail at once. Then let one call through. If it works, open up again.</p>
+<pre><code>closed --many failures--&gt; open
+   ^                        | 30 s
+   |                        v
+   +------ it works --- half-open
+</code></pre>
+<p><strong>4. Its own limit (bulkhead).</strong> At most 20 of the 200 threads may wait for this partner. The other 180 serve the shop, whatever happens.</p>
+<p><strong>5. A plan B.</strong> What does the customer see? The last known price from the cache, or a flat price, or "we will tell you the shipping cost by email". The sale goes on.</p>
+<h2 id="plan-b-is-a-business-question">Plan B is a business question</h2>
+<p>You may guess a shipping price: at worst you lose a little. You may not guess whether a payment went through. Ask what a wrong answer costs, compared with no answer.</p>
+<h2 id="what-it-teaches">What it teaches</h2>
+<ul>
+<li>Others will fail. Decide <strong>beforehand</strong> what the user sees then.</li>
+<li>The purpose is to keep a failure small, not to prevent it.</li>
+</ul>
+<h2 id="your-turn">Your turn</h2>
+<p>Your service A calls B, and B calls C. All have a timeout of one second and two retries. C becomes slow. How many calls can C get for one user request, and what is wrong with the timeouts?</p>
+<details>
+<summary>Answer</summary>
+<p>Two retries mean three tries. A calls B up to 3 times, and each time B calls C up to 3 times: 9 calls. With one more level it is 27. Retry at <strong>one</strong> level only, usually nearest to the failure.</p>
+<p>The timeouts: B needs up to 3 seconds for its three tries, but A gives up after 1. So B works for nobody. The outer limit must be larger than the inner ones together. Better: pass on the time that is left (a <strong>deadline</strong>), so that each level knows when to stop.</p>
+</details></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/small-problems/12-partner-that-fails.html">Mark as read</button></div>
+<nav class="band pn"><a href="11-slow-report.html"><span>Previous</span>Small problem 10: a report that takes ten minutes</a><a href="13-live-score.html"><span>Next</span>Small problem 12: a live score</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

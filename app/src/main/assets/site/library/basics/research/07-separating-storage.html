@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research 7: separating computing from storage</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 4 · Going deeper: research</p><h1>Research 7: separating computing from storage</h1></header>
+<main class="band doc"><p>In a classic database, one machine does the thinking and holds the disks. Many cloud systems take the two apart.</p>
+<h2 id="why">Why?</h2>
+<ul>
+<li><strong>Grow apart:</strong> much data and few questions, or the reverse.</li>
+<li><strong>Quick replacement:</strong> a new computing machine has nothing to copy. It starts in seconds or minutes.</li>
+<li><strong>Many readers:</strong> ten machines read the same storage, instead of ten full copies.</li>
+</ul>
+<p>The price is a network between the program and its data. The papers are about making this price small.</p>
+<h2 id="aurora-the-log-is-the-database">Aurora: the log is the database</h2>
+<p>A normal MySQL with a copy sends the same change over the network several times: the log, the changed pages, safety copies of pages. Amazon's Aurora (2017) sends <strong>only the log</strong>. The storage machines apply it to the pages themselves, in the background.</p>
+<pre><code>Database machine
+    |  only log records
+    v
+ 6 copies in 3 zones, 2 in each
+ (every machine builds pages from the log)
+</code></pre>
+<ul>
+<li><strong>Writing:</strong> done when <strong>4 of 6</strong> copies have it.</li>
+<li><strong>Reading, for repair:</strong> 3 of 6. 4 + 3 &gt; 6, so they overlap.</li>
+<li><strong>Why six?</strong> A whole zone may fail (2 copies), and one more machine at the same time, and the data is still readable.</li>
+<li><strong>Quick repair:</strong> the data is cut into pieces of 10 GB. Rebuilding one takes seconds over a quick network, so a second failure in that time is unlikely.</li>
+</ul>
+<p>Normally it does not ask three copies for each read, since the database machine knows which copy is up to date. And because only <strong>one</strong> machine writes, it needs no consensus for each write.</p>
+<h2 id="the-opposite-of-a-trick-simple-shared-storage">The opposite of a trick: simple shared storage</h2>
+<p>Newer databases go further and put the data into <strong>object storage</strong> such as S3, with local disks as a cache. Cheap and practically endless, but each access takes many milliseconds. So collect writes, and cache reads. Data warehouses such as Snowflake have worked this way for years.</p>
+<h2 id="lambda-10-gb-in-50-ms">Lambda: 10 GB in 50 ms?</h2>
+<p>AWS Lambda runs your function in a container that may be up to 10 GiB. When traffic jumps, up to 15,000 new containers per second may be needed for one customer. Copying 10 GiB to each is impossible. The paper by Brooker and others (2023) shows how it works anyway:</p>
+<ul>
+<li><strong>Load only what is read.</strong> An earlier study found that on average only 6.4% of a container is needed at the start. So the image is cut into pieces of 512 KiB, and each is fetched when the program first touches it.</li>
+<li><strong>Store equal pieces once.</strong> Most customers begin with the same few base images. The paper reports that about 80% of newly uploaded functions contain no new piece at all.</li>
+<li><strong>Equal, but encrypted.</strong> How do you find equal pieces if each customer's data is encrypted? The key comes from the <strong>content</strong> itself (<strong>convergent encryption</strong>). The same content gives the same encrypted piece.</li>
+<li><strong>Three levels of cache:</strong> in the machine, in the zone, then S3.</li>
+<li><strong>Erasure coding in the cache:</strong> ask for 5 parts, where any 4 are enough. One slow or dead machine then does not delay anything. This protects speed here, more than data.</li>
+</ul>
+<h2 id="what-both-teach">What both teach</h2>
+<ol>
+<li><strong>Send less.</strong> Only the log, only the pieces that are read.</li>
+<li><strong>Data that never changes</strong> is easy to copy, cache and share.</li>
+<li><strong>Ask one more than you need,</strong> and take the quickest. More in <a href="11-failures-at-scale.html">failures at scale</a>.</li>
+</ol>
+<h2 id="in-an-interview">In an interview</h2>
+<blockquote>
+<p>"I would keep the servers without state and the data in shared storage. A new server then starts at once. The first requests are slow because its cache is empty, so I warm up the most used pieces."</p>
+</blockquote>
+<h2 id="sources">Sources</h2>
+<ul>
+<li><a href="https://www.amazon.science/publications/amazon-aurora-design-considerations-for-high-throughput-cloud-native-relational-databases">Verbitski and others: Amazon Aurora (2017)</a></li>
+<li><a href="https://aws.amazon.com/blogs/database/amazon-aurora-under-the-hood-quorum-and-correlated-failure">AWS: Aurora under the hood, quorums and correlated failure</a></li>
+<li><a href="https://pdos.csail.mit.edu/6.824/papers/atc23-brooker.pdf">Brooker and others: On-demand Container Loading in AWS Lambda (2023)</a></li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/research/07-separating-storage.html">Mark as read</button></div>
+<nav class="band pn"><a href="06-transactions-at-scale.html"><span>Previous</span>Research 6: transactions across many machines</a><a href="08-machines-that-lie.html"><span>Next</span>Research 8: when machines lie</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

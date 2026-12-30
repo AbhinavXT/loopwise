@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Low-level design 13: a file system in memory</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 5 · Other rounds: low-level design</p><h1>Low-level design 13: a file system in memory</h1></header>
+<main class="band doc"><blockquote>
+<p><code>mkdir /a/b</code>, <code>write /a/b/note.txt</code>, <code>ls /a</code>, <code>read</code>, <code>remove</code>. Later: find by name or size.</p>
+</blockquote>
+<h2 id="questions-first">Questions first</h2>
+<ul>
+<li>Paths always begin with <code>/</code>. No <code>..</code> for now.</li>
+<li>Does <code>write</code> create missing folders? No, that is an error. Does it overwrite? Yes.</li>
+<li><code>ls</code> in order of the alphabet.</li>
+</ul>
+<h2 id="the-thought">The thought</h2>
+<p>Folders contain files <strong>and folders</strong>, and those again contain folders: a tree. A folder and a file should be treated alike in many places ("how large are you?"). This is the <strong>composite</strong> pattern.</p>
+<p>Two classes with a common base are the textbook way. A single node type with a flag is shorter, and enough here:</p>
+<h2 id="the-code">The code</h2>
+<pre><code class="language-cpp">class FileSystem {
+    struct Node {
+        bool folder = true;
+        string content;
+        map&lt;string, unique_ptr&lt;Node&gt;&gt; kids;
+    };
+    Node root;
+
+    static vector&lt;string&gt; split(const string&amp; p) {
+        if (p.empty() || p[0] != '/')
+            throw invalid_argument(&quot;path needs /&quot;);
+        vector&lt;string&gt; out;
+        stringstream in(p);
+        string part;
+        while (getline(in, part, '/'))
+            if (!part.empty()) out.push_back(part);
+        return out;
+    }
+
+    // Walk down the first n parts.
+    Node&amp; walk(const vector&lt;string&gt;&amp; parts,
+               size_t n) {
+        Node* at = &amp;root;
+        for (size_t i = 0; i &lt; n; i++) {
+            auto it = at-&gt;kids.find(parts[i]);
+            if (it == at-&gt;kids.end())
+                throw invalid_argument(&quot;not found&quot;);
+            at = it-&gt;second.get();
+        }
+        return *at;
+    }
+
+    // The folder that holds the last part.
+    pair&lt;Node*, string&gt; parent(const string&amp; path) {
+        auto parts = split(path);
+        if (parts.empty())
+            throw invalid_argument(&quot;that is /&quot;);
+        Node&amp; dir = walk(parts, parts.size() - 1);
+        if (!dir.folder)
+            throw invalid_argument(&quot;not a folder&quot;);
+        return {&amp;dir, parts.back()};
+    }
+
+    static size_t size(const Node&amp; n) {
+        size_t s = n.content.size();
+        for (auto&amp; [name, kid] : n.kids)
+            s += size(*kid);
+        return s;
+    }
+public:
+    void mkdir(const string&amp; path) {
+        auto [dir, name] = parent(path);
+        if (dir-&gt;kids.count(name))
+            throw invalid_argument(&quot;exists&quot;);
+        dir-&gt;kids[name] = make_unique&lt;Node&gt;();
+    }
+    void write(const string&amp; path, string text) {
+        auto [dir, name] = parent(path);
+        auto&amp; kid = dir-&gt;kids[name];
+        if (!kid) {
+            kid = make_unique&lt;Node&gt;();
+            kid-&gt;folder = false;
+        }
+        if (kid-&gt;folder)
+            throw invalid_argument(&quot;is a folder&quot;);
+        kid-&gt;content = std::move(text);
+    }
+    string read(const string&amp; path) {
+        auto parts = split(path);
+        Node&amp; n = walk(parts, parts.size());
+        if (n.folder)
+            throw invalid_argument(&quot;is a folder&quot;);
+        return n.content;
+    }
+    vector&lt;string&gt; ls(const string&amp; path) {
+        auto parts = split(path);
+        Node&amp; n = walk(parts, parts.size());
+        if (!n.folder) return {parts.back()};
+        vector&lt;string&gt; out;
+        for (auto&amp; [name, kid] : n.kids)
+            out.push_back(name);
+        return out;
+    }
+    size_t sizeOf(const string&amp; path) {
+        auto parts = split(path);
+        return size(walk(parts, parts.size()));
+    }
+    void remove(const string&amp; path) {
+        auto [dir, name] = parent(path);
+        if (!dir-&gt;kids.erase(name))
+            throw invalid_argument(&quot;not found&quot;);
+    }
+};
+</code></pre>
+<h2 id="why-like-this">Why like this</h2>
+<ul>
+<li><strong><code>unique_ptr</code>:</strong> each node belongs to exactly one folder. Removing a folder removes everything below it, without another line.</li>
+<li><strong><code>map</code> and not <code>unordered_map</code>:</strong> the names are already sorted for <code>ls</code>.</li>
+<li><strong><code>parent</code></strong> is used by three methods. Without it, the same walk with the same errors would be there three times.</li>
+<li><strong>Recursion</strong> for the size, because the tree is recursive.</li>
+</ul>
+<h2 id="find-rules-that-can-be-combined">Find: rules that can be combined</h2>
+<blockquote>
+<p>"All files over 1 KB whose name ends in .txt." Tomorrow: "or older than a week."</p>
+</blockquote>
+<p>Do not write a method for each wish. A <strong>rule</strong> is a function from node to yes or no, and rules can be combined:</p>
+<pre><code class="language-cpp">struct FileInfo { string name; size_t size; };
+using Rule = function&lt;bool(const FileInfo&amp;)&gt;;
+
+Rule largerThan(size_t n) {
+    return [=](auto&amp; f) { return f.size &gt; n; };
+}
+Rule endsWith(string end) {
+    return [=](auto&amp; f) {
+        return f.name.size() &gt;= end.size() &amp;&amp;
+            f.name.compare(f.name.size() - end.size(),
+                           end.size(), end) == 0;
+    };
+}
+Rule both(Rule a, Rule b) {
+    return [=](auto&amp; f) { return a(f) &amp;&amp; b(f); };
+}
+</code></pre>
+<p><code>both(largerThan(1024), endsWith(".txt"))</code>. With <code>either</code> and <code>no</code> in the same way, you can say everything. This question is also asked alone, as "design the Unix <code>find</code> command".</p>
+<h2 id="if-they-change-something">If they change something</h2>
+<ul>
+<li><strong>Move:</strong> take the <code>unique_ptr</code> out of one folder and put it into the other. Nothing is copied. Forbid moving a folder into itself.</li>
+<li><strong>Permissions:</strong> an owner and rights in the node, checked in <code>walk</code>, which everybody passes.</li>
+<li><strong>Several threads:</strong> one lock for the whole. Many readers at once with a <code>shared_mutex</code>.</li>
+<li><strong>Symbolic links:</strong> a node with a target. Count the jumps while walking, or a circle goes on for ever.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/low-level-design/13-file-system.html">Mark as read</button></div>
+<nav class="band pn"><a href="12-logger.html"><span>Previous</span>Low-level design 12: a logging library</a><a href="14-rate-limiter.html"><span>Next</span>Low-level design 14: a rate limiter in one program</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

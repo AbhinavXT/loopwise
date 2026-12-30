@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Small problem 12: a live score</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 2 · Small problems</p><h1>Small problem 12: a live score</h1></header>
+<main class="band doc"><blockquote>
+<p>Show a football score that changes by itself. 500,000 people watch.</p>
+</blockquote>
+<p><strong>You combine:</strong> polling, SSE, pub/sub, a CDN.</p>
+<h2 id="first-try">First try</h2>
+<p>WebSockets, because it is "live". They work, but you now have 500,000 open connections to look after, for a number that changes three times in two hours.</p>
+<h2 id="ask-first">Ask first</h2>
+<p>How fresh must it be? If 5 seconds are fine, there is a very simple answer.</p>
+<h2 id="solution-a-polling-with-a-cdn">Solution A: polling with a CDN</h2>
+<pre><code>Browser: every 5 s
+   GET /matches/7/score
+       |
+       v
+CDN (keeps it for 2 s) -&gt; your server
+</code></pre>
+<p>500,000 people asking every 5 seconds are 100,000 requests per second. But the CDN answers nearly all of them. Your server gets a request every 2 seconds from each CDN place, a few hundred altogether. Nothing to keep open, and no state.</p>
+<p>Its costs: up to 7 seconds of delay, and many requests with "nothing new".</p>
+<h2 id="solution-b-sse-and-pubsub">Solution B: SSE and pub/sub</h2>
+<p>If it must be under a second:</p>
+<pre><code>Score editor -&gt; Score service -&gt; Redis
+                                pub/sub
+                          +--------+------+
+                          v        v      v
+                       server   server  server
+                        |||      |||     |||
+                       50,000 viewers each
+</code></pre>
+<ul>
+<li><strong>Server-sent events:</strong> the browser opens one long request, and the server writes a line when something changes. Traffic goes only one way, and that is all we need.</li>
+<li>One goal: Redis tells 10 servers, and each tells its own 50,000.</li>
+<li>After a break, the browser reconnects by itself. The server first sends the <strong>present score</strong>, so that nothing missed matters.</li>
+</ul>
+<h2 id="when-a-websocket">When a WebSocket?</h2>
+<p>When the client also sends often, and speed counts: chat, games, drawing together.</p>
+<h2 id="what-it-teaches">What it teaches</h2>
+<ul>
+<li>"Real time" can mean 5 seconds or 50 ms. The word alone decides nothing.</li>
+<li>Sending the <strong>state</strong> ("2–1") is more robust than sending the <strong>change</strong> ("goal for A"). Someone who missed a message is right again after the next.</li>
+</ul>
+<h2 id="your-turn">Your turn</h2>
+<p>In solution B, one of the 10 servers restarts. What happens in the next second, and what do you do about it?</p>
+<details>
+<summary>Answer</summary>
+<p>50,000 browsers connect again at the same moment and hit the other nine servers: a <strong>thundering herd</strong>. Let each browser wait a random time, up to some seconds, before reconnecting. When you restart on purpose, close the connections little by little. And have enough spare room so that nine servers can carry the load of ten.</p>
+</details></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/small-problems/13-live-score.html">Mark as read</button></div>
+<nav class="band pn"><a href="12-partner-that-fails.html"><span>Previous</span>Small problem 11: a partner that fails</a><a href="14-busy-database.html"><span>Next</span>Small problem 13: a database that is too busy</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

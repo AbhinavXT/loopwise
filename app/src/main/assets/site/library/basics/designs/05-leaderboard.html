@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>5. Design a game leaderboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: easier</p><h1>5. Design a game leaderboard</h1></header>
+<main class="band doc"><blockquote>
+<p>Show the top 10 of the month, and any player's own rank, live.</p>
+</blockquote>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>Add points after each match. Show the top 10, my rank, and the players around me.</li>
+<li>Live, within a second. A new board each month.</li>
+</ul>
+<h2 id="estimate">Estimate</h2>
+<p>5 million players a day × 10 matches is 50 million updates: 500 per second, about 2,500 at peak. 25 million players in a month, about 100 bytes each: 2.5 GB.</p>
+<p><strong>What it tells you:</strong> one Redis machine is enough. Do not shard before you must.</p>
+<h2 id="why-not-sql">Why not SQL?</h2>
+<p>The top 10 is easy with an index. <strong>My rank</strong> is not: "count all players with more points than me" must walk over millions of index entries, for every player who asks.</p>
+<h2 id="the-main-idea-a-sorted-set">The main idea: a sorted set</h2>
+<p>A Redis <strong>sorted set</strong> keeps members ordered by score. Inside is a <strong>skip list</strong>, a linked list with fast lanes that also count how many entries they jump over. So adding, finding a rank and reading a range take about log n steps: 25 for 25 million players.</p>
+<pre><code>ZINCRBY  board:2026-12  5  asha
+ZREVRANGE board:2026-12 0 9 WITHSCORES
+ZREVRANK board:2026-12  asha
+</code></pre>
+<h2 id="the-design">The design</h2>
+<pre><code>Game server -&gt; Score service -&gt; database
+ (not the            |          (each match)
+  phone!)            v
+                Redis sorted set
+                     ^
+Player -&gt; Board service --&gt; names, pictures
+                            (cache)
+</code></pre>
+<ol>
+<li>The game <strong>server</strong> reports the result with a match id.</li>
+<li>The score service saves it in the database, then adds the points in Redis.</li>
+<li>For the top 10, take ids and scores from Redis, and names from a cache.</li>
+</ol>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>Cheating:</strong> never accept a score from the phone. Anybody can send any number.</li>
+<li><strong>Counting twice:</strong> a repeated report must not add points again. The match id is unique in the database, and only a <strong>new</strong> row leads to an update in Redis.</li>
+<li><strong>Redis fails:</strong> a replica takes over, perhaps without the last second. To repair a board, add up the matches in the database again. So it is a fast copy, not the truth.</li>
+<li><strong>Crash between the database and Redis:</strong> the points are missing on the board. Send the change through an outbox and a queue. Better still, let the worker set the new <strong>total</strong> (<code>ZADD</code>) instead of adding, so repeating it does no harm.</li>
+<li><strong>Equal scores:</strong> Redis sorts them by name. To put the first to reach the score ahead, add a small part for time to the score: a larger part for an earlier time.</li>
+<li><strong>A new month:</strong> a new key. Keep the old one for a while, save it to the database, and let it expire.</li>
+</ul>
+<h2 id="500-million-players">500 million players</h2>
+<ul>
+<li><strong>By score range:</strong> shard 1 has 0–999 points, shard 2 has 1,000–1,999 and so on. My rank is my place in my shard, plus the number of players in all higher shards. The top 10 is in the highest. Players move between shards as they gain points, and ranges must be adjusted so that shards stay even.</li>
+<li><strong>By hash of player:</strong> even load, but a rank needs all shards. Good for the top 10, bad for ranks.</li>
+</ul>
+<p>For most players an estimate is enough: "top 12%". Only the best want the exact place.</p>
+<h2 id="what-you-give-up">What you give up</h2>
+<p>Everything is in memory, and it is a second copy of the truth. You pay for that with repair jobs.</p>
+<p>Go deeper: <a href="../../notes/25/index.html">chapter 25</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/05-leaderboard.html">Mark as read</button></div>
+<nav class="band pn"><a href="04-unique-id-generator.html"><span>Previous</span>4. Design a unique id generator</a><a href="06-nearby-places.html"><span>Next</span>6. Design Yelp (nearby places)</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

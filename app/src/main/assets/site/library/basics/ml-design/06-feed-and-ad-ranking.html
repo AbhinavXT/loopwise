@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ML design 6: ranking a feed, and ads</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 5 · Other rounds: machine learning design</p><h1>ML design 6: ranking a feed, and ads</h1></header>
+<main class="band doc"><blockquote>
+<p>Order the posts of a feed, and place ads in between that earn money without annoying.</p>
+</blockquote>
+<h2 id="the-feed">The feed</h2>
+<p><strong>The goal:</strong> friends' posts that matter to you, first. The candidates are few, some 500 new posts from people and groups you follow, so there is no hard search stage as with videos.</p>
+<p><strong>Predict for each post:</strong> the chance of a like, a comment, a share, reading for more than 5 seconds, hiding it. Then combine them with weights. A comment is worth more than a like. Hiding costs much.</p>
+<p><strong>The strongest features</strong> concern the two people: how often you wrote to each other, looked at each other's photos, and how fresh the post is.</p>
+<p><strong>A trap:</strong> angry posts get many comments. If comments count for a lot, the feed gets angry. Measure with surveys too ("was this worth your time?"), and lower the weight of comments between strangers.</p>
+<h2 id="the-ads">The ads</h2>
+<p>Now the <strong>number itself</strong> matters, and not only the order.</p>
+<p>An advertiser pays per click. What is a place worth to us?</p>
+<blockquote>
+<p>value = bid × P(click)</p>
+</blockquote>
+<ul>
+<li>Ad A: 2.00 per click, chance 1%: worth 0.020 per showing.</li>
+<li>Ad B: 0.50 per click, chance 5%: worth 0.025. B wins.</li>
+</ul>
+<p>If the model says 2% instead of 1% for A, the wrong ad wins, and the advertiser's costs are wrong. So the chances must be <strong>calibrated</strong>: where it says 2%, about 2 of 100 must click.</p>
+<h2 id="data-for-ads">Data for ads</h2>
+<ul>
+<li><strong>Few clicks:</strong> about 1 in 100. Keep all clicks and one in ten of the rest, and correct the result afterwards. If the model says p after keeping only the share w of the negatives, the true chance is <code>p / (p + (1 - p) / w)</code>. With p = 0.10 and w = 0.1, that is about 1.1%.</li>
+<li><strong>Late results:</strong> a purchase may follow after three days. Count "not yet" as no, and correct it when it arrives, or predict the delay as well.</li>
+</ul>
+<h2 id="the-design-for-ads">The design for ads</h2>
+<pre><code>Request -&gt; targeting: who may see it?
+             | 10,000 ads
+             v
+           quick model  -&gt; 500
+             v
+           exact model: P(click), P(buy)
+             v
+           auction: bid * chance
+                    - annoyance
+             v
+           budget control -&gt; 1 ad
+</code></pre>
+<ul>
+<li><strong>Budget control (pacing):</strong> an ad with 100 a day should not have spent everything by 9 o'clock. Take part in only a share of the auctions, and adjust it during the day.</li>
+<li><strong>Annoyance:</strong> subtract the chance of hiding the ad, and limit how often one person sees the same one.</li>
+</ul>
+<h2 id="the-model">The model</h2>
+<p>Many ids (user, ad, website) with millions of values, so embeddings plus a neural network that learns combinations of features. A <strong>logistic regression</strong> with well-made combinations was the standard for years, and is a good baseline.</p>
+<p>Ads change every hour. So the model goes on learning all the time from the newest clicks (<strong>online learning</strong>), instead of starting anew.</p>
+<h2 id="measuring">Measuring</h2>
+<ul>
+<li><strong>Offline:</strong> <strong>log loss</strong> (punishes wrong chances, not only a wrong order), and calibration: sum of predictions ÷ number of real clicks should be 1.</li>
+<li><strong>Online:</strong> income per 1,000 showings, with guards: time in the app, hidden ads, advertisers' results.</li>
+<li>A/B tests in ads have a catch: both groups share the same <strong>budgets</strong>. If the new model spends quicker, it takes money from the other group. Split the budgets too.</li>
+</ul>
+<h2 id="the-hard-parts-in-one-line-each">The hard parts in one line each</h2>
+<ul>
+<li><strong>New ad:</strong> begin with the average of the advertiser or category, and show it a little to learn.</li>
+<li><strong>False clicks:</strong> filter them <strong>before</strong> training, or the model learns to like robots.</li>
+<li><strong>Privacy:</strong> use only permitted data, keep it for a limited time, and prefer groups to single persons.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/ml-design/06-feed-and-ad-ranking.html">Mark as read</button></div>
+<nav class="band pn"><a href="05-video-recommendations.html"><span>Previous</span>ML design 5: video recommendations</a><a href="07-search-ranking.html"><span>Next</span>ML design 7: search ranking</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

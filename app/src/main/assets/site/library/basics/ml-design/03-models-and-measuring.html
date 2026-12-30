@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ML design 3: choosing and measuring a model</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 5 · Other rounds: machine learning design</p><h1>ML design 3: choosing and measuring a model</h1></header>
+<main class="band doc"><h2 id="kinds-of-problem">Kinds of problem</h2>
+<ul>
+<li><strong>Classification:</strong> yes or no, or one of several. Is this fraud?</li>
+<li><strong>Regression:</strong> a number. How many minutes until arrival?</li>
+<li><strong>Ranking:</strong> the right order. Which ten posts first?</li>
+<li><strong>Retrieval:</strong> find a few hundred candidates among millions, quickly.</li>
+</ul>
+<h2 id="which-model">Which model?</h2>
+<table>
+<thead>
+<tr>
+<th>Model</th>
+<th>Good for</th>
+<th>Weakness</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Logistic regression</td>
+<td>Baseline, tiny and quick, easy to explain</td>
+<td>Learns no combinations by itself</td>
+</tr>
+<tr>
+<td>Gradient-boosted trees (XGBoost)</td>
+<td>Tables of facts: fraud, prices, arrival times</td>
+<td>Poor with text, pictures and millions of ids</td>
+</tr>
+<tr>
+<td>Neural network</td>
+<td>Text, pictures, ids, huge data</td>
+<td>Needs much data, costly, hard to explain</td>
+</tr>
+<tr>
+<td>Two-tower network</td>
+<td>Finding candidates</td>
+<td>Sees user and item only apart</td>
+</tr>
+<tr>
+<td>Large pretrained model</td>
+<td>Little own data, language</td>
+<td>Slow and dear per prediction</td>
+</tr>
+</tbody>
+</table>
+<p>For a table with fewer than some million rows, trees are hard to beat. Say so.</p>
+<h2 id="two-towers-in-short">Two towers in short</h2>
+<p>One network turns the <strong>user</strong> into 100 numbers; another turns the <strong>item</strong> into 100 numbers. They are trained so that the two are close when the user likes the item.</p>
+<p>The advantage: the numbers of all items are calculated beforehand. For a request you calculate only the user's, and look for the nearest items in a <strong>vector index</strong> (approximate nearest neighbour). A few milliseconds for 100 million items.</p>
+<h2 id="overfitting">Overfitting</h2>
+<p>The model learns the examples by heart instead of the rule. You notice it when it is excellent on training data and weak on new data. Remedies: more data, a smaller model, stopping earlier, regularisation (a penalty for extreme settings).</p>
+<h2 id="measuring-yesno">Measuring yes/no</h2>
+<p>100 payments, 10 of them fraud. The model marks 8, of which 6 are really fraud.</p>
+<ul>
+<li><strong>Precision:</strong> of those marked, how many were right? 6 of 8 = 75%.</li>
+<li><strong>Recall:</strong> of all the frauds, how many did we find? 6 of 10 = 60%.</li>
+</ul>
+<p>A model gives a <strong>chance</strong>, and you choose from which value to act (the <strong>threshold</strong>). Lower it, and you find more fraud but annoy more honest people. Which is worse is a business question: compare the cost of each mistake.</p>
+<ul>
+<li><strong>AUC:</strong> how well the model puts frauds above honest ones, over all thresholds. 0.5 is guessing, 1 is perfect. With very few positives it looks too good, so prefer the <strong>precision–recall curve</strong>.</li>
+<li><strong>Calibration:</strong> of all cases where it says 20%, does it happen in 20%? Necessary when you calculate with the number, for example in ad auctions.</li>
+</ul>
+<h2 id="measuring-an-order">Measuring an order</h2>
+<ul>
+<li><strong>Precision at 10, recall at 100:</strong> how many good ones are in the first 10, or among the 100 found.</li>
+<li><strong>NDCG:</strong> good items count more near the top. 1 is the perfect order.</li>
+</ul>
+<h2 id="measuring-numbers">Measuring numbers</h2>
+<ul>
+<li><strong>MAE:</strong> the average error. "Wrong by 2.1 minutes."</li>
+<li><strong>RMSE:</strong> punishes large errors more.</li>
+<li><strong>Quantiles:</strong> "in 90% of cases it takes less than 25 minutes."</li>
+</ul>
+<h2 id="offline-is-not-enough">Offline is not enough</h2>
+<p>A better NDCG on old data does not always please users. Go in steps:</p>
+<ol>
+<li><strong>Offline:</strong> is it better on old data, also for each group (new users, small countries)?</li>
+<li><strong>Shadow:</strong> it runs with real traffic, but its answers are not used. Checks speed and errors.</li>
+<li><strong>A/B test:</strong> 1% to 50% of the users get the new one, at random, for two weeks. Compare <strong>one main number</strong> chosen beforehand, and some <strong>guard numbers</strong> that must not get worse, such as speed or reports.</li>
+<li><strong>Release</strong> to everybody, but leave a small group with the old one for some months.</li>
+</ol>
+<p><strong>Watch for:</strong> small samples, stopping as soon as it looks good, and the first days, when people click because something is new.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/ml-design/03-models-and-measuring.html">Mark as read</button></div>
+<nav class="band pn"><a href="02-data-and-features.html"><span>Previous</span>ML design 2: data and features</a><a href="04-serving-and-watching.html"><span>Next</span>ML design 4: serving, and noticing when it gets worse</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1. Start here: data, algorithms and memory</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA course / Stage 1 · The basics</p><h1>1. Start here: data, algorithms and memory</h1></header>
+<main class="band doc"><ul>
+<li><strong>Data structure:</strong> a way of arranging data so that some operations are quick.</li>
+<li><strong>Algorithm:</strong> a list of exact steps that solves a problem.</li>
+</ul>
+<p>A pile of papers and a filing cabinet can hold the same documents. The pile is quicker to add to, the cabinet is quicker to search. No arrangement is best at everything, and choosing well is most of the skill.</p>
+<p>This track assumes you can read simple code (variables, loops, functions) and nothing else. The examples are in C++, like the rest of the DSA guides.</p>
+<h2 id="why-learn-this">Why learn this</h2>
+<p>Suppose you must check whether a list of a million names contains a duplicate.</p>
+<ul>
+<li>Compare every pair: about 500 billion comparisons, many minutes or more.</li>
+<li>Remember names already seen in a hash set: a million steps, well under a second.</li>
+</ul>
+<p>The computer is the same. Only the idea changed.</p>
+<h2 id="how-memory-works">How memory works</h2>
+<p>Think of memory as a very long street of numbered boxes. The number is the <strong>address</strong>. If the computer knows an address, it can go straight there, whichever box it is.</p>
+<ul>
+<li><strong>Array:</strong> boxes side by side. Item 5 is at <code>start + 5 × size</code>, so it is found at once.</li>
+<li><strong>Pointer:</strong> a box whose content is the address of another box. This lets data be scattered around and still connected.</li>
+</ul>
+<p>Nearly every structure is built from these two ideas: <strong>side by side</strong> or <strong>connected by pointers</strong>.</p>
+<p>Side-by-side data has a hidden advantage. The processor loads neighbouring boxes together, so walking through an array is much quicker in practice than following pointers.</p>
+<h2 id="stack-memory-and-heap-memory">Stack memory and heap memory</h2>
+<ul>
+<li><strong>The stack:</strong> holds the local variables of functions that are running. Cleaned up automatically when a function returns. Small, usually a few MB.</li>
+<li><strong>The heap:</strong> the large area for data that is created while running, such as the contents of a <code>vector</code>.</li>
+</ul>
+<p>These are places in memory. There are also data structures called stack and heap; the names are the same but the "heap" structure is unrelated.</p>
+<h2 id="value-or-reference">Value or reference</h2>
+<pre><code class="language-cpp">void addCopy(vector&lt;int&gt; v) {
+    v.push_back(1);   // changes only a copy
+}
+void addReal(vector&lt;int&gt;&amp; v) {
+    v.push_back(1);   // changes the original
+}
+</code></pre>
+<p>The <code>&amp;</code> means "the original, not a copy". Copying a large vector costs time for every element, so pass by reference, and use <code>const vector&lt;int&gt;&amp;</code> when you only read.</p>
+<h2 id="the-course-in-three-stages">The course in three stages</h2>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Lessons</th>
+<th>What you learn</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>1. The basics</strong></td>
+<td>2</td>
+<td>Big O: how to compare solutions</td>
+</tr>
+<tr>
+<td></td>
+<td>3</td>
+<td>Arrays, strings, linked lists</td>
+</tr>
+<tr>
+<td></td>
+<td>4</td>
+<td>Stacks, queues, hash tables</td>
+</tr>
+<tr>
+<td></td>
+<td>5</td>
+<td>Recursion</td>
+</tr>
+<tr>
+<td></td>
+<td>6</td>
+<td>Trees, heaps, tries</td>
+</tr>
+<tr>
+<td></td>
+<td>7</td>
+<td>Graphs</td>
+</tr>
+<tr>
+<td></td>
+<td>8</td>
+<td>Searching and sorting</td>
+</tr>
+<tr>
+<td><strong>2. Putting them together</strong></td>
+<td>9</td>
+<td>The main problem-solving techniques</td>
+</tr>
+<tr>
+<td></td>
+<td>10</td>
+<td>Which structure when, and how to approach a problem</td>
+</tr>
+<tr>
+<td></td>
+<td>11</td>
+<td>Ten small problems that need two structures at once</td>
+</tr>
+<tr>
+<td><strong>3. Whole problems</strong></td>
+<td>12</td>
+<td>One hard problem, from first thought to finished code</td>
+</tr>
+</tbody>
+</table>
+<p>Then go to <a href="../../dsa/00-start-here.html">the DSA pattern series</a>, which trains each topic with many problems.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/dsa/01-start-here.html">Mark as read</button></div>
+<nav class="band pn"><a href="02-big-o.html"><span>Next</span>2. Big O: how fast is it?</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

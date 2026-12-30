@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2. Big O: how fast is it?</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA course / Stage 1 · The basics</p><h1>2. Big O: how fast is it?</h1></header>
+<main class="band doc"><p>Seconds depend on the computer. <strong>Big O</strong> instead describes how the work <strong>grows</strong> when the input grows. The size of the input is called <strong>n</strong>.</p>
+<p>The useful question: <strong>if n doubles, what happens to the work?</strong></p>
+<h2 id="the-common-ones">The common ones</h2>
+<table>
+<thead>
+<tr>
+<th>Big O</th>
+<th>Name</th>
+<th>If n doubles</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>O(1)</td>
+<td>Constant</td>
+<td>Same</td>
+<td>Read <code>a[5]</code></td>
+</tr>
+<tr>
+<td>O(log n)</td>
+<td>Logarithmic</td>
+<td>One step more</td>
+<td>Binary search</td>
+</tr>
+<tr>
+<td>O(n)</td>
+<td>Linear</td>
+<td>Double</td>
+<td>Look at each item</td>
+</tr>
+<tr>
+<td>O(n log n)</td>
+<td>Linearithmic</td>
+<td>A little over double</td>
+<td>Good sorting</td>
+</tr>
+<tr>
+<td>O(n²)</td>
+<td>Quadratic</td>
+<td>Four times</td>
+<td>Compare all pairs</td>
+</tr>
+<tr>
+<td>O(2ⁿ)</td>
+<td>Exponential</td>
+<td>Squared</td>
+<td>Try every subset</td>
+</tr>
+<tr>
+<td>O(n!)</td>
+<td>Factorial</td>
+<td>Hopeless</td>
+<td>Try every order</td>
+</tr>
+</tbody>
+</table>
+<p>For n = 1,000,000:</p>
+<ul>
+<li>O(log n) is about 20 steps</li>
+<li>O(n) is a million</li>
+<li>O(n log n) is about 20 million</li>
+<li>O(n²) is a million million, which is far too slow</li>
+</ul>
+<h2 id="what-a-logarithm-is">What a logarithm is</h2>
+<p>How many times can you halve n before you reach 1? For 1,000 about 10 times, for a million about 20, for a billion about 30. That is log₂ n. Whenever an algorithm throws away half of what is left at each step, it is O(log n).</p>
+<h2 id="finding-the-big-o-of-code">Finding the Big O of code</h2>
+<p><strong>One loop</strong> over n items is O(n):</p>
+<pre><code class="language-cpp">int sum(const vector&lt;int&gt;&amp; a) {
+    int s = 0;
+    for (int x : a) s += x;
+    return s;
+}
+</code></pre>
+<p><strong>A loop inside a loop</strong> multiplies, giving O(n²):</p>
+<pre><code class="language-cpp">bool hasDuplicate(const vector&lt;int&gt;&amp; a) {
+    int n = a.size();
+    for (int i = 0; i &lt; n; i++)
+        for (int j = i + 1; j &lt; n; j++)
+            if (a[i] == a[j]) return true;
+    return false;
+}
+</code></pre>
+<p><strong>Halving</strong> is O(log n):</p>
+<pre><code class="language-cpp">int halvings(int n) {
+    int steps = 0;
+    while (n &gt; 1) { n /= 2; steps++; }
+    return steps;
+}
+</code></pre>
+<h2 id="the-rules">The rules</h2>
+<ul>
+<li><strong>Drop constants:</strong> O(3n) is written O(n). We care about the shape of the growth.</li>
+<li><strong>Keep the largest term:</strong> O(n² + n) is O(n²), because for large n the rest hardly matters.</li>
+<li><strong>One after another adds:</strong> a loop over a, then a loop over b, is O(a + b).</li>
+<li><strong>One inside another multiplies:</strong> a loop over b inside a loop over a is O(a × b).</li>
+<li><strong>Different inputs keep different letters:</strong> do not call both of them n.</li>
+</ul>
+<p>Watch for hidden loops: <code>s.substr(...)</code>, <code>v.erase(v.begin())</code>, copying a vector and <code>find</code> on a vector are all O(n), even though they are one line.</p>
+<h2 id="best-worst-and-average">Best, worst and average</h2>
+<p>Looking for a name in a list: it may be first (best) or last (worst). Unless somebody says otherwise, give the <strong>worst case</strong>.</p>
+<ul>
+<li><strong>Average case:</strong> what usually happens. Hash tables are O(1) on average and O(n) at worst.</li>
+<li><strong>Amortized:</strong> the cost per operation over a long series. Adding to a <code>vector</code> is usually instant but sometimes copies everything to a larger space. That happens so rarely that the cost per add is still O(1).</li>
+</ul>
+<h2 id="space-complexity">Space complexity</h2>
+<p>The same idea for <strong>extra memory</strong>, not counting the input. A few variables are O(1). A copy of the array is O(n). Recursion uses memory too: each unfinished call takes space, so a recursion n deep uses O(n).</p>
+<p>You can often trade: the hash set for duplicates uses O(n) memory to go from O(n²) time to O(n).</p>
+<h2 id="reading-the-limits">Reading the limits</h2>
+<p>A computer does very roughly 100 million simple steps a second. So the limits in a problem hint at the solution:</p>
+<table>
+<thead>
+<tr>
+<th>n up to</th>
+<th>You can afford</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>20</td>
+<td>O(2ⁿ)</td>
+</tr>
+<tr>
+<td>500</td>
+<td>O(n³)</td>
+</tr>
+<tr>
+<td>5,000</td>
+<td>O(n²)</td>
+</tr>
+<tr>
+<td>1,000,000</td>
+<td>O(n log n) or O(n)</td>
+</tr>
+<tr>
+<td>Larger than 100,000,000</td>
+<td>O(log n) or O(1)</td>
+</tr>
+</tbody>
+</table></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/dsa/02-big-o.html">Mark as read</button></div>
+<nav class="band pn"><a href="01-start-here.html"><span>Previous</span>1. Start here: data, algorithms and memory</a><a href="03-arrays-strings-linked-lists.html"><span>Next</span>3. Arrays, strings and linked lists</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

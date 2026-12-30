@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Small problem 10: a report that takes ten minutes</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 2 · Small problems</p><h1>Small problem 10: a report that takes ten minutes</h1></header>
+<main class="band doc"><blockquote>
+<p>A customer presses "export all my data". It takes ten minutes to create.</p>
+</blockquote>
+<p><strong>You combine:</strong> an asynchronous API, a queue, workers, leases.</p>
+<h2 id="first-try">First try</h2>
+<p>Do it in the request. After 60 seconds the load balancer cuts the connection. The user presses again. Now two reports run, and soon twenty. The server has no strength left for anything else.</p>
+<h2 id="the-solution-take-a-ticket">The solution: take a ticket</h2>
+<pre><code>POST /exports      -&gt; 202 {id: 88}
+GET  /exports/88   -&gt; {status: &quot;running&quot;,
+                       progress: 40}
+GET  /exports/88   -&gt; {status: &quot;done&quot;,
+                       url: ...}
+
+exports(id, user_id, status, progress,
+        locked_until, file)
+</code></pre>
+<ol>
+<li>The app writes a row with <code>waiting</code>, puts the id on a queue, and answers <strong>at once</strong>.</li>
+<li>A worker takes it, builds the file, puts it in object storage, and sets <code>done</code>.</li>
+<li>The page asks every few seconds, or the user gets an email with a link that ends after a day.</li>
+</ol>
+<p><strong>Pressing again:</strong> if this user has an export that is waiting or running, return that one. A unique rule in the database makes sure of it.</p>
+<h2 id="when-a-worker-dies">When a worker dies</h2>
+<p>It took the job, reached 60%, and the machine stopped. Without care, the job says "running" for ever.</p>
+<p>So a worker takes a job only <strong>for a time</strong>: a <strong>lease</strong>.</p>
+<ul>
+<li>It sets <code>locked_until</code> to two minutes from now, and extends it every 30 seconds.</li>
+<li>If it dies, the time runs out, and another worker may take the job.</li>
+<li>After three failures: status <code>failed</code>, and somebody looks at it.</li>
+</ul>
+<p>Queues have this built in, under the name <strong>visibility timeout</strong>.</p>
+<h2 id="do-not-hurt-the-others">Do not hurt the others</h2>
+<p>The report reads millions of rows. Read from a <strong>replica</strong>, in pages, and allow only a few reports at once. A separate group of workers keeps short jobs from waiting behind long ones.</p>
+<h2 id="what-it-teaches">What it teaches</h2>
+<p>Work longer than a second or two should not happen inside a request. Take it, give a number, and do it behind.</p>
+<h2 id="your-turn">Your turn</h2>
+<p>The report must be continued at 60% after a crash, not started again. What do you store?</p>
+<details>
+<summary>Answer</summary>
+<p>Work in pieces, one per 10,000 rows for example. After each, store the piece as a file, and note the last id handled (a <strong>checkpoint</strong>). The next worker reads the note and goes on. If the crash came between the file and the note, this one piece is written again under the same name, which is harmless. At the end, join the pieces.</p>
+</details></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/small-problems/11-slow-report.html">Mark as read</button></div>
+<nav class="band pn"><a href="10-search-box.html"><span>Previous</span>Small problem 9: a search box</a><a href="12-partner-that-fails.html"><span>Next</span>Small problem 11: a partner that fails</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

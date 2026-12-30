@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Low-level design 6: an LRU cache</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 5 · Other rounds: low-level design</p><h1>Low-level design 6: an LRU cache</h1></header>
+<main class="band doc"><blockquote>
+<p>Keep at most N entries. When full, drop the one that was not used for the longest time. <code>get</code> and <code>put</code> in O(1).</p>
+</blockquote>
+<p>Perhaps the most frequent question of all, in the coding round too.</p>
+<h2 id="the-thought">The thought</h2>
+<ul>
+<li>Find quickly: a <strong>hash map</strong>.</li>
+<li>Keep an order that changes all the time: a <strong>linked list</strong>. The newest in front, the oldest at the back. Moving a node costs only a few pointers.</li>
+</ul>
+<p>Neither is enough alone. Together, the map points <strong>into</strong> the list.</p>
+<pre><code>map: &quot;a&quot; --+        &quot;b&quot; --+
+           v              v
+front -&gt; [a,1] &lt;-&gt; [c,3] &lt;-&gt; [b,2] &lt;- back
+ (newest)                    (oldest)
+</code></pre>
+<h2 id="the-code">The code</h2>
+<pre><code class="language-cpp">template &lt;class K, class V&gt;
+class LruCache {
+    size_t limit;
+    list&lt;pair&lt;K, V&gt;&gt; items;   // newest first
+    unordered_map&lt;K,
+        typename list&lt;pair&lt;K, V&gt;&gt;::iterator&gt; where;
+public:
+    explicit LruCache(size_t n) : limit(n) {
+        if (n == 0)
+            throw invalid_argument(&quot;size 0&quot;);
+    }
+
+    optional&lt;V&gt; get(const K&amp; key) {
+        auto it = where.find(key);
+        if (it == where.end()) return nullopt;
+        // move to the front
+        items.splice(items.begin(), items,
+                     it-&gt;second);
+        return it-&gt;second-&gt;second;
+    }
+
+    void put(const K&amp; key, V value) {
+        auto it = where.find(key);
+        if (it != where.end()) {
+            it-&gt;second-&gt;second = std::move(value);
+            items.splice(items.begin(), items,
+                         it-&gt;second);
+            return;
+        }
+        if (items.size() == limit) {
+            where.erase(items.back().first);
+            items.pop_back();
+        }
+        items.emplace_front(key, std::move(value));
+        where[key] = items.begin();
+    }
+};
+</code></pre>
+<h2 id="why-like-this">Why like this</h2>
+<ul>
+<li><strong><code>splice</code></strong> moves a node without copying, and all iterators stay valid. That is why the map may store them.</li>
+<li><strong>The list stores the key too.</strong> When the last one is dropped, you must know which entry of the map belongs to it. This is often forgotten.</li>
+<li><strong><code>get</code> counts as use</strong> and moves the entry forward. So it changes the cache, although it is called <code>get</code>.</li>
+<li><strong>Order in <code>put</code>:</strong> first check whether the key exists. Otherwise, changing an existing entry would needlessly drop another.</li>
+</ul>
+<p>If you may not use <code>std::list</code>, write a node with <code>prev</code> and <code>next</code>, and one false node at each end. Then there are no special cases for an empty list.</p>
+<h2 id="if-they-change-something">If they change something</h2>
+<ul>
+<li><strong>Expiry:</strong> store the time of expiry with the value. Check it in <code>get</code>, and treat an old one as missing.</li>
+<li><strong>Several threads:</strong> one lock around both methods. A lock for many readers does not help, because <code>get</code> also writes. For more speed, split into 16 caches by the hash of the key, each with its own lock.</li>
+<li><strong>LFU, drop the one used least often:</strong> a list <strong>for each count</strong>, plus the smallest count at present. On use, an entry moves from list 3 to list 4. If list 3 was the smallest and is now empty, the smallest is 4. Still O(1).</li>
+<li><strong>Limit in bytes instead of entries:</strong> keep the total, and drop from the back until the new one fits. That may be several.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/low-level-design/06-lru-cache.html">Mark as read</button></div>
+<nav class="band pn"><a href="05-parking-lot.html"><span>Previous</span>Low-level design 5: a parking lot</a><a href="07-vending-machine.html"><span>Next</span>Low-level design 7: a vending machine</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

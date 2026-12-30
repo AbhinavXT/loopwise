@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research 1: how to read a paper, and which</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 4 · Going deeper: research</p><h1>Research 1: how to read a paper, and which</h1></header>
+<main class="band doc"><p>Most big systems started as a paper, or were described in one. Senior interviews sometimes touch these ideas, and MIT teaches its distributed systems course (6.5840) almost entirely from papers. These pages give you the idea of each in ten minutes, so that the paper itself becomes readable.</p>
+<p>You do <strong>not</strong> need this stage for most interviews. Come here when you know the whole designs, or when you are curious why something works.</p>
+<h2 id="reading-in-three-rounds">Reading in three rounds</h2>
+<ol>
+<li><strong>Five minutes:</strong> title, abstract, introduction, headings, conclusion. Can you say in one sentence which problem it solves? If it does not matter to you, stop.</li>
+<li><strong>An hour:</strong> read everything except proofs. Look long at the pictures. Mark what you do not understand, and go on.</li>
+<li><strong>Deep:</strong> play it through by hand. Three machines, one of them dies at the worst moment. What happens?</li>
+</ol>
+<h2 id="five-questions">Five questions</h2>
+<ul>
+<li>What <strong>problem</strong> did they have that existing systems did not solve?</li>
+<li>What do they <strong>assume</strong>? For example: machines stop but do not lie, or clocks are nearly right.</li>
+<li>What is the <strong>one idea</strong>?</li>
+<li>What does it <strong>cost</strong>, and when does it work badly?</li>
+<li>What do the measurements <strong>not</strong> show?</li>
+</ul>
+<h2 id="the-map">The map</h2>
+<table>
+<thead>
+<tr>
+<th>Page</th>
+<th>Idea</th>
+<th>Main papers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="02-time-and-order.html">2</a></td>
+<td>What "before" means without a clock</td>
+<td>Lamport clocks, FLP</td>
+</tr>
+<tr>
+<td><a href="03-consensus.html">3</a></td>
+<td>Agreeing although machines fail</td>
+<td>Paxos, Raft</td>
+</tr>
+<tr>
+<td><a href="04-chain-replication.html">4</a></td>
+<td>Copying in a chain</td>
+<td>Chain replication, CRAQ</td>
+</tr>
+<tr>
+<td><a href="05-coordination.html">5</a></td>
+<td>One small service that keeps others in order</td>
+<td>ZooKeeper, Chubby</td>
+</tr>
+<tr>
+<td><a href="06-transactions-at-scale.html">6</a></td>
+<td>Transactions across many machines</td>
+<td>Spanner, FaRM, Calvin</td>
+</tr>
+<tr>
+<td><a href="07-separating-storage.html">7</a></td>
+<td>Databases and functions on shared storage</td>
+<td>Aurora, Lambda</td>
+</tr>
+<tr>
+<td><a href="08-machines-that-lie.html">8</a></td>
+<td>When some machines cheat</td>
+<td>PBFT, SUNDR, Bitcoin</td>
+</tr>
+<tr>
+<td><a href="09-proving-correctness.html">9</a></td>
+<td>Finding errors that tests miss</td>
+<td>TLA+, IronFleet, Jepsen</td>
+</tr>
+<tr>
+<td><a href="10-big-computation.html">10</a></td>
+<td>One program on a thousand machines</td>
+<td>MapReduce, Spark, Ray</td>
+</tr>
+<tr>
+<td><a href="11-failures-at-scale.html">11</a></td>
+<td>Slow tails, and failures that feed themselves</td>
+<td>Tail at Scale, Metastable Failures</td>
+</tr>
+</tbody>
+</table>
+<p>Longer notes on GFS, Dynamo, Bigtable, Spanner, Raft, TAO and FoundationDB are in the <a href="../../reading/07-1-gfs.html">weekly reading notes</a>.</p>
+<h2 id="if-you-read-only-five">If you read only five</h2>
+<ol>
+<li><strong>MapReduce</strong> (2004): easy to read, and shows the thinking.</li>
+<li><strong>Dynamo</strong> (2007): many of the ideas from the lessons in one system.</li>
+<li><strong>Raft</strong> (2014): written to be understood.</li>
+<li><strong>The Tail at Scale</strong> (2013): short, and changes how you see speed.</li>
+<li><strong>Spanner</strong> (2012): hard, and worth it.</li>
+</ol>
+<h2 id="in-an-interview">In an interview</h2>
+<p>Do not drop names. "Like Dynamo" says little. "Any machine accepts the write, so it stays available, and we must merge conflicts later, as in Dynamo" says a lot.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/research/01-reading-papers.html">Mark as read</button></div>
+<nav class="band pn"><a href="../system-design/25-ai-systems.html"><span>Previous</span>25. AI systems: designing with language models</a><a href="02-time-and-order.html"><span>Next</span>Research 2: time, order, and what is impossible</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

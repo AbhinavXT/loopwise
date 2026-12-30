@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Small problem 13: a database that is too busy</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 2 · Small problems</p><h1>Small problem 13: a database that is too busy</h1></header>
+<main class="band doc"><blockquote>
+<p>The main database is at 95% load every evening. What do you do, and in which order?</p>
+</blockquote>
+<p><strong>You combine:</strong> nearly all of the storage lessons.</p>
+<h2 id="first-try">First try</h2>
+<p>"Sharding." It is the largest step, very hard to undo, and usually not needed yet. Climb the stairs one at a time, and stop when it is enough.</p>
+<h2 id="the-stairs">The stairs</h2>
+<p><strong>1. Look.</strong> Which queries take the most time <strong>in total</strong>? Often three of them cause 80%. A missing index is an afternoon's work.</p>
+<p><strong>2. A bigger machine.</strong> Dull and effective. From 8 to 64 cores is a single maintenance window.</p>
+<p><strong>3. Connections.</strong> 100 app servers with 50 connections each are 5,000. A <strong>connection pooler</strong> lets them share 200.</p>
+<p><strong>4. Cache</strong> what many people read and what changes rarely.</p>
+<p><strong>5. Read replicas.</strong> If 90% of the load is reading, move that to copies.</p>
+<p>But now: Asha changes her name, the page loads from a replica that is one second behind, and she sees the old name. She must be able to <strong>read her own writes</strong>:</p>
+<ul>
+<li>after a write, read from the main database for that user for some seconds; or</li>
+<li>remember the position of the write, and use only replicas that have reached it.</li>
+</ul>
+<p>Lists and other people's profiles can be a second old.</p>
+<p><strong>6. Move something out.</strong> Logs, sessions and events do not belong in the main database. Move old orders to an archive. One large table may get a database of its own.</p>
+<p><strong>7. Shard.</strong> Only when <strong>writes</strong> or size exceed one machine. Replicas do not help with writes: every copy must do them all.</p>
+<h2 id="choosing-the-key">Choosing the key</h2>
+<p>For a shop, shard by <code>customer_id</code>: nearly every question is about one customer, so it needs one shard. Sharding by date would send all of today's orders to the same machine.</p>
+<p>What becomes hard: a list across all customers, transactions across shards, and unique email addresses. Think these through before you begin.</p>
+<h2 id="what-it-teaches">What it teaches</h2>
+<table>
+<thead>
+<tr>
+<th>Too much of</th>
+<th>Helps</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Slow queries</td>
+<td>Index, better query</td>
+</tr>
+<tr>
+<td>The same reads</td>
+<td>Cache</td>
+</tr>
+<tr>
+<td>Different reads</td>
+<td>Replicas</td>
+</tr>
+<tr>
+<td>Writes</td>
+<td>Fewer, batched; then sharding</td>
+</tr>
+<tr>
+<td>Data</td>
+<td>Archive; then sharding</td>
+</tr>
+</tbody>
+</table>
+<h2 id="your-turn">Your turn</h2>
+<p>After step 5, the replicas fall 30 seconds behind each evening. Why, and what now?</p>
+<details>
+<summary>Answer</summary>
+<p>Either the main database writes more than a replica can repeat, or heavy reports on the replica slow it down. Look at which. Give reports their own replica. Make writes smaller: a nightly job that changes 10 million rows in one go should work in small steps. Watch the delay, and stop sending traffic to a replica that is too far behind. If plain writing is simply too much, you have reached step 7.</p>
+</details></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/small-problems/14-busy-database.html">Mark as read</button></div>
+<nav class="band pn"><a href="13-live-score.html"><span>Previous</span>Small problem 12: a live score</a><a href="15-changing-a-live-table.html"><span>Next</span>Small problem 14: changing a live table</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

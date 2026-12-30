@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>5. Load balancers and proxies</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 1 · The basics</p><h1>5. Load balancers and proxies</h1></header>
+<main class="band doc"><h2 id="what-a-load-balancer-is">What a load balancer is</h2>
+<p>Think of a supermarket with ten tills and a person at the front saying "you go to till 4". A <strong>load balancer</strong> does that for requests: clients talk to one address, and it passes each request to one of many servers.</p>
+<pre><code>        clients
+           |
+    Load balancer
+     |     |     |
+   App1  App2  App3
+</code></pre>
+<p>It gives you three things:</p>
+<ul>
+<li><strong>Capacity:</strong> ten servers can do the work of ten.</li>
+<li><strong>Availability:</strong> if one dies, traffic goes to the others.</li>
+<li><strong>Safe releases:</strong> take servers out one at a time, update them, and put them back, with no downtime.</li>
+</ul>
+<h2 id="health-checks">Health checks</h2>
+<p>Every few seconds the load balancer asks each server "are you well?", often with a request to <code>/health</code>. After a few failures it stops sending traffic there; when the server recovers, it returns.</p>
+<p>A server that is running but cannot reach its database is not healthy, yet be careful: if every server's check fails because the shared database is slow, the balancer could remove them all.</p>
+<h2 id="how-it-chooses-a-server">How it chooses a server</h2>
+<ul>
+<li><strong>Round robin:</strong> take turns, 1, 2, 3, 1, 2, 3. Good when requests and servers are alike.</li>
+<li><strong>Weighted round robin:</strong> bigger servers get more turns.</li>
+<li><strong>Least connections:</strong> send to the server with the fewest open requests. Better when some requests take much longer than others.</li>
+<li><strong>IP or key hash:</strong> the same user always goes to the same server. Useful when servers keep something per user, but load can be uneven.</li>
+<li><strong>Two random choices:</strong> pick two servers at random and use the less busy one. Simple and surprisingly even.</li>
+</ul>
+<p><strong>When to use what:</strong> round robin by default, least connections when request times vary, hashing only when you need the same server again.</p>
+<h2 id="layer-4-and-layer-7">Layer 4 and layer 7</h2>
+<p>The numbers come from the OSI model of networking: layer 4 is transport (TCP), layer 7 is the application (HTTP).</p>
+<ul>
+<li><strong>Layer 4:</strong> sees only addresses and ports and forwards the connection without reading it. Very fast, works for any protocol, but cannot decide based on the URL.</li>
+<li><strong>Layer 7:</strong> reads the HTTP request. It can send <code>/images</code> to one group of servers and <code>/api</code> to another, handle TLS, and retry. Slightly more work per request.</li>
+</ul>
+<p><strong>When to use what:</strong> layer 7 for most web apps and APIs. Layer 4 for extreme traffic or things that are not HTTP.</p>
+<h2 id="sticky-sessions">Sticky sessions</h2>
+<p>A load balancer can be told to keep sending a user to the same server, usually with a cookie. It rescues stateful servers, but load becomes uneven, and users lose their session when that server dies. Prefer stateless servers.</p>
+<h2 id="is-the-load-balancer-itself-a-weak-point">Is the load balancer itself a weak point?</h2>
+<p>Yes: one load balancer is a <strong>single point of failure</strong>, a part whose failure stops everything. Run at least two. In <strong>active-passive</strong>, a spare takes over the address if the first dies. In <strong>active-active</strong>, both work and share traffic. Cloud load balancers do this for you.</p>
+<p>To balance between whole regions, use DNS or <strong>anycast</strong>, where many locations share one IP address and the network takes users to a near one.</p>
+<h2 id="forward-proxy-reverse-proxy-gateway">Forward proxy, reverse proxy, gateway</h2>
+<ul>
+<li><strong>Forward proxy:</strong> stands in front of clients and acts for them, such as a company's filter for web access. The site sees the proxy, not the user.</li>
+<li><strong>Reverse proxy:</strong> stands in front of servers and acts for them. It can handle TLS, compress, cache and hide the servers. Nginx is a well-known one.</li>
+<li><strong>Load balancer:</strong> a reverse proxy whose main job is to share traffic among several servers.</li>
+<li><strong>API gateway:</strong> a reverse proxy that also knows your API: logins, rate limits, routing to services.</li>
+</ul>
+<p>One product often plays several of these roles.</p>
+<p>Go deeper: <a href="../../reading/02-2-caching-load-balancing-cdn.html">caching, load balancing and CDN notes</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/system-design/05-load-balancers.html">Mark as read</button></div>
+<nav class="band pn"><a href="04-scaling.html"><span>Previous</span>4. Scaling: handling more users</a><a href="06-relational-databases.html"><span>Next</span>6. Relational databases and SQL</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

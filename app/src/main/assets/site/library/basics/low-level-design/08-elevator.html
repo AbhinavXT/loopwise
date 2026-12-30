@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Low-level design 8: an elevator</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 5 · Other rounds: low-level design</p><h1>Low-level design 8: an elevator</h1></header>
+<main class="band doc"><blockquote>
+<p>A building with several cabins. People press buttons outside (with a direction) and inside (with a floor).</p>
+</blockquote>
+<h2 id="questions-first">Questions first</h2>
+<ul>
+<li>How many cabins and floors? A few, up to some 50 floors.</li>
+<li>Do we control motors? No. The program works in <strong>steps</strong>: one floor for each step.</li>
+<li>What is good? Short waits, and nobody waits for ever.</li>
+</ul>
+<h2 id="how-one-cabin-decides">How one cabin decides</h2>
+<p>"Nearest floor first" sounds good, but someone at the top may wait for ever while others ride between floors 1 and 3. Better, like a <strong>sweep</strong> (SCAN, or LOOK):</p>
+<blockquote>
+<p>Go on in your direction as long as there is something to do there. Then turn round.</p>
+</blockquote>
+<p>Every call is served after at most two sweeps.</p>
+<p>Two kinds of stops:</p>
+<ul>
+<li><strong>Inside, "to floor 7":</strong> stop there, whichever way you go.</li>
+<li><strong>Outside, "floor 5, down":</strong> when going up past 5, do <strong>not</strong> stop, because this person wants to go down. Stop on the way back, or if 5 is the turning point.</li>
+</ul>
+<h2 id="the-code">The code</h2>
+<pre><code class="language-cpp">enum class Dir { Up, Down, Idle };
+
+class Cabin {
+    int at = 0;
+    Dir dir = Dir::Idle;
+    set&lt;int&gt; inside, up, down;  // floors to stop
+
+    bool any(bool above) const {
+        for (auto* s : {&amp;inside, &amp;up, &amp;down}) {
+            if (s-&gt;empty()) continue;
+            if (above ? *s-&gt;rbegin() &gt; at
+                      : *s-&gt;begin() &lt; at)
+                return true;
+        }
+        return false;
+    }
+    bool ahead() const {
+        return dir != Dir::Idle &amp;&amp;
+               any(dir == Dir::Up);
+    }
+    // Someone here wants to go our way.
+    bool callHere() const {
+        return (dir == Dir::Up ? up : down)
+            .count(at) &gt; 0;
+    }
+public:
+    int floor() const { return at; }
+    Dir direction() const { return dir; }
+    bool idle() const {
+        return inside.empty() &amp;&amp; up.empty() &amp;&amp;
+               down.empty();
+    }
+    void pressInside(int f) { inside.insert(f); }
+    void pressOutside(int f, Dir d) {
+        (d == Dir::Up ? up : down).insert(f);
+    }
+
+    // One step. true: doors open here.
+    bool step() {
+        if (dir != Dir::Idle &amp;&amp; !ahead() &amp;&amp;
+            !callHere())
+            dir = turn();
+        if (dir == Dir::Idle &amp;&amp; !idle())
+            dir = any(true) ? Dir::Up
+                : any(false) ? Dir::Down
+                : up.count(at) ? Dir::Up
+                : Dir::Down;
+
+        bool open = inside.erase(at) &gt; 0;
+        if (dir == Dir::Up) open |= up.erase(at) &gt; 0;
+        if (dir == Dir::Down)
+            open |= down.erase(at) &gt; 0;
+        if (open) return true;
+
+        if (!ahead()) return false;
+        at += dir == Dir::Up ? 1 : -1;
+        return false;
+    }
+private:
+    // Nothing more this way: turn or rest.
+    Dir turn() const {
+        bool goesUp = dir == Dir::Up;
+        if (any(!goesUp) ||
+            (goesUp ? down : up).count(at))
+            return goesUp ? Dir::Down : Dir::Up;
+        return idle() ? Dir::Idle : dir;
+    }
+};
+</code></pre>
+<h2 id="which-cabin-takes-the-call">Which cabin takes the call?</h2>
+<p>This rule may change, so it stands apart (<strong>strategy</strong>):</p>
+<pre><code class="language-cpp">size_t choose(const vector&lt;Cabin&gt;&amp; cabins,
+              int f, Dir d) {
+    auto cost = [&amp;](const Cabin&amp; c) {
+        int far = abs(c.floor() - f);
+        if (c.idle()) return far;
+        bool onTheWay = c.direction() == d &amp;&amp;
+            (d == Dir::Up ? c.floor() &lt;= f
+                          : c.floor() &gt;= f);
+        return onTheWay ? far : far + 100;
+    };
+    size_t best = 0;
+    for (size_t i = 1; i &lt; cabins.size(); i++)
+        if (cost(cabins[i]) &lt; cost(cabins[best]))
+            best = i;
+    return best;
+}
+</code></pre>
+<p>Preferred: a cabin that is resting or already coming this way. The 100 is a penalty, larger than any building is high.</p>
+<h2 id="why-like-this">Why like this</h2>
+<ul>
+<li><strong>Three sets</strong> instead of one list of calls: the same button pressed ten times is one entry, and the highest floor is at the end of the set.</li>
+<li><strong><code>callHere</code> before turning:</strong> without it, the cabin turns away at the top although someone there wants to go up. With such a call at both ends, it would travel between them for ever and never open. A test with thousands of random calls found exactly this mistake in the first version of this page. Mention such a test in the interview.</li>
+<li><strong>Steps instead of time:</strong> the program can be tested without waiting.</li>
+<li><strong>The cabin knows nothing about the others.</strong> The choice between them is another job.</li>
+</ul>
+<h2 id="if-they-change-something">If they change something</h2>
+<ul>
+<li><strong>Full cabin:</strong> a weight sensor. If full, stop only for inside calls, and give the outside calls to another cabin.</li>
+<li><strong>Morning rush:</strong> resting cabins go to the ground floor. Another strategy.</li>
+<li><strong>Fire alarm:</strong> clear all calls, go to the ground, open the doors. A mode that comes before everything else.</li>
+<li><strong>Real operation:</strong> the buttons come from other threads. Put them on a <a href="04-threads.html">queue</a>, and let only the control thread change the cabins.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/low-level-design/08-elevator.html">Mark as read</button></div>
+<nav class="band pn"><a href="07-vending-machine.html"><span>Previous</span>Low-level design 7: a vending machine</a><a href="09-tic-tac-toe.html"><span>Next</span>Low-level design 9: tic-tac-toe, and on to chess</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

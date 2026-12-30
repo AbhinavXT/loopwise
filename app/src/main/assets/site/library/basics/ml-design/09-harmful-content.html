@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ML design 9: finding harmful content</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 5 · Other rounds: machine learning design</p><h1>ML design 9: finding harmful content</h1></header>
+<main class="band doc"><blockquote>
+<p>A network with 500 million posts a day. Find hate, violence and spam, and remove it.</p>
+</blockquote>
+<h2 id="the-goal">The goal</h2>
+<p>As few people as possible should <strong>see</strong> harmful posts. So count views, not posts: one post seen a million times is worse than a thousand that nobody saw. Wrongly removed posts also harm, because people lose their voice.</p>
+<h2 id="as-an-ml-problem">As an ML problem</h2>
+<ul>
+<li><strong>Input:</strong> a post: text, picture, video, author, comments.</li>
+<li><strong>Output:</strong> a chance for <strong>each kind</strong> of harm. One post may be several at once (<strong>multi-label</strong>).</li>
+<li>Each kind gets its own threshold and its own reaction. For threats to life, act early. For bad jokes, be careful.</li>
+</ul>
+<h2 id="the-design">The design</h2>
+<pre><code>New post
+  |
+  v
+known? (fingerprint list) --&gt; remove
+  |
+  v
+quick, cheap model on all
+  | 2% doubtful
+  v
+large model: text + picture + context
+  |
+  +-- sure harmful  --&gt; remove, tell author
+  +-- unsure        --&gt; people decide
+  |                     (most views first)
+  +-- fine          --&gt; publish
+  |
+  v
+seen a lot, or reported? --&gt; check again
+</code></pre>
+<ul>
+<li><strong>Fingerprints:</strong> pictures already known as forbidden are recognised by a hash that survives small changes. No model needed.</li>
+<li><strong>Two stages:</strong> the large model is too dear for 500 million posts, so a cheap one filters first.</li>
+<li><strong>Checking again:</strong> a post that suddenly spreads is judged anew, with comments as extra evidence.</li>
+</ul>
+<h2 id="data">Data</h2>
+<ul>
+<li><strong>People</strong> judge by written rules. Let two or three judge the same post. If they often disagree, the rule is unclear, not the people.</li>
+<li><strong>Reports by users</strong> are a hint and no label: groups report posts together to silence someone.</li>
+<li><strong>Harmful posts are rare.</strong> At random, you would pay for 1,000 harmless ones to find a few. Label mainly where the model is <strong>unsure</strong> (<strong>active learning</strong>), but judge quality on a <strong>random</strong> sample, or your numbers are wrong.</li>
+</ul>
+<h2 id="features">Features</h2>
+<ul>
+<li>Text and picture <strong>together</strong>. "Look how many people love you" is kind or cruel, depending on the picture. A model that reads both at once is needed.</li>
+<li>The author: age of the account, earlier violations.</li>
+<li>The reactions: reports per view.</li>
+</ul>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>Context:</strong> a quotation in the news, or a word that a group uses for itself. Models are weak here, so people decide the unsure cases.</li>
+<li><strong>Tricks:</strong> "h4te", text inside pictures, slightly changed videos. Add such changes to the training data.</li>
+<li><strong>Many languages:</strong> a model that understands many languages helps, but measure each one apart. Small languages are often badly protected, and the average hides it.</li>
+<li><strong>Appeal:</strong> authors may object, and a person decides. Those answers are also excellent labels.</li>
+<li><strong>The people who judge:</strong> they see terrible things. Blur pictures, limit the hours, offer help. Mentioning this shows experience.</li>
+</ul>
+<h2 id="measuring">Measuring</h2>
+<ul>
+<li><strong>Main number:</strong> out of 10,000 <strong>views</strong>, how many were of harmful posts (<strong>prevalence</strong>)? From a random sample judged by people.</li>
+<li><strong>Also:</strong> share removed before anyone reported it, share of successful appeals, time until removal.</li>
+<li><strong>Offline:</strong> recall at a fixed precision for each kind, for example "how much hate do we find if 95% of removals must be right?"</li>
+</ul>
+<h2 id="plan-b">Plan B</h2>
+<p>If the large model is down, publish posts and queue them for later, but hold back those from new accounts. New types of attack are first answered with a rule, and with a trained model some days later.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/ml-design/09-harmful-content.html">Mark as read</button></div>
+<nav class="band pn"><a href="08-fraud-detection.html"><span>Previous</span>ML design 8: fraud detection</a><a href="10-arrival-time.html"><span>Next</span>ML design 10: predicting arrival time</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

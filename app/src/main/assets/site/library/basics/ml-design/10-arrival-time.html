@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ML design 10: predicting arrival time</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 5 · Other rounds: machine learning design</p><h1>ML design 10: predicting arrival time</h1></header>
+<main class="band doc"><blockquote>
+<p>Show "your food arrives in 32 minutes" or "the car is there in 6".</p>
+</blockquote>
+<h2 id="the-goal">The goal</h2>
+<p>People want a time they can <strong>trust</strong>. Arriving 5 minutes early is nice, and 5 minutes late is annoying. So the two errors do not cost the same. Also used inside: matching drivers, setting prices. About 100 ms, and very many requests.</p>
+<h2 id="as-an-ml-problem">As an ML problem</h2>
+<p>A <strong>regression</strong>: predict minutes. For food, split it, because each part has other causes and its own data:</p>
+<pre><code>total = accept + cook + courier arrives
+        + handover + drive to customer
+(cooking and the courier's trip overlap)
+</code></pre>
+<h2 id="start-with-what-is-known">Start with what is known</h2>
+<p>The map service already gives a time from road speeds. Do not throw that away. Let the model learn only the <strong>correction</strong>:</p>
+<blockquote>
+<p>arrival = route time + model(route time, hour, rain, area, …)</p>
+</blockquote>
+<p>The baseline is good from the first day, and the model needs to learn much less. If the model is down, the route time remains.</p>
+<h2 id="data">Data</h2>
+<p>Finished trips: planned time, real time, and all facts <strong>known at the start</strong>.</p>
+<ul>
+<li><strong>Trap:</strong> using the real route or the real traffic during the trip. At prediction time you do not know them (<strong>leakage</strong>).</li>
+<li><strong>Cancelled trips are missing:</strong> people cancel when it takes long. So the slow trips are under-represented, and the model is too hopeful. At least measure it.</li>
+<li><strong>Bad times:</strong> the courier presses "delivered" five minutes too late. Use GPS to find the real moment.</li>
+</ul>
+<h2 id="features">Features</h2>
+<ul>
+<li><strong>Route:</strong> distance, planned time, number of turns, motorway share.</li>
+<li><strong>Time and place:</strong> hour, weekday, holiday, area as an embedding.</li>
+<li><strong>Right now:</strong> speed on these roads in the last 10 minutes, open orders at the restaurant, free couriers nearby, rain.</li>
+<li><strong>Restaurant:</strong> usual cooking time <strong>at this hour</strong>, number of dishes.</li>
+</ul>
+<h2 id="the-model">The model</h2>
+<p>Boosted trees are strong here and quick. With enormous amounts of data, a neural network with embeddings for areas can win.</p>
+<p><strong>The loss decides the promise.</strong> If you train for the average error, half of the orders come late, roughly. Use a <strong>quantile loss</strong> instead: train for the time that is enough in 80% of cases. Show the customer that, or a range: "28 to 36 min". For matching couriers, use the middle value.</p>
+<h2 id="the-design">The design</h2>
+<pre><code>Request -&gt; map service: route time
+        -&gt; feature store: live + history
+        -&gt; model -&gt; 32 min (28 to 36)
+             |
+             +-&gt; log: features, prediction
+                          |
+        real arrival -&gt;  join -&gt; training
+</code></pre>
+<p>During the trip, calculate again every minute, with the present position. But do not let the number jump: 6, 9, 5, 8 looks broken. Change it only when the difference is clear.</p>
+<h2 id="measuring">Measuring</h2>
+<ul>
+<li><strong>Offline:</strong> average error in minutes, and <strong>share that came later than promised</strong>. Look at each city, at peak hours, in rain, and for long trips. The average hides the bad evenings.</li>
+<li><strong>Online:</strong> cancelled orders, complaints, orders finished. Note the effect in the other direction: a longer promise is kept more easily, but fewer people order.</li>
+</ul>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>Unusual days:</strong> snow, a big match. The model has seen few. Let the live features weigh more, and allow a person to add minutes for a city.</li>
+<li><strong>New restaurant:</strong> use the average of similar ones nearby, until it has some 50 orders.</li>
+<li><strong>The circle:</strong> the prediction changes who orders and which courier goes, and so the data. Keep a small group with the simple baseline for comparison.</li>
+<li><strong>Drift:</strong> new roads, new seasons. Train weekly, and raise an alarm if the average error over the last hour jumps.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/ml-design/10-arrival-time.html">Mark as read</button></div>
+<nav class="band pn"><a href="09-harmful-content.html"><span>Previous</span>ML design 9: finding harmful content</a><a href="../low-level-design/01-the-low-level-round.html"><span>Next</span>Low-level design 1: how the round works</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

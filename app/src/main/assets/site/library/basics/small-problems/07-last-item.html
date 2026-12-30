@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Small problem 6: the last item</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 2 · Small problems</p><h1>Small problem 6: the last item</h1></header>
+<main class="band doc"><blockquote>
+<p>One pair of shoes is left. Asha and Omar press "buy" at the same moment. Asha presses twice.</p>
+</blockquote>
+<p><strong>You combine:</strong> transactions, atomic updates, idempotency keys.</p>
+<h2 id="first-try">First try</h2>
+<pre><code>if SELECT stock FROM items ... &gt; 0:
+    UPDATE items SET stock = stock - 1
+    INSERT INTO orders ...
+</code></pre>
+<p>Both read 1. Both go on. The stock is now -1, and two people own one pair. This is <strong>check, then act</strong>: between the two, the world changed.</p>
+<h2 id="asha-and-omar-check-while-changing">Asha and Omar: check while changing</h2>
+<pre><code>BEGIN
+  UPDATE items SET stock = stock - 1
+  WHERE id = 5 AND stock &gt; 0
+  -- how many rows changed?
+  -- 0: ROLLBACK, &quot;sold out&quot;
+  INSERT INTO orders ...
+COMMIT
+</code></pre>
+<p>The update locks the row. Omar's waits for Asha's, and then checks <code>stock &gt; 0</code> again with the new value. It changes no row, so he hears "sold out".</p>
+<p><strong>Other ways to the same goal:</strong></p>
+<ul>
+<li><strong>Lock first:</strong> <code>SELECT ... FOR UPDATE</code>, look, then change. Useful when the rule is too complicated for one condition.</li>
+<li><strong>Version number:</strong> <code>WHERE id = 5 AND version = 12</code>. If someone was faster, read again and repeat. Good when clashes are rare.</li>
+</ul>
+<h2 id="asha-twice-a-key">Asha twice: a key</h2>
+<p>The two clicks are two honest requests. The server cannot know that they mean the same. So the page creates a random key when it opens, and sends it with each click:</p>
+<pre><code>orders(id, idem_key UNIQUE, ...)
+</code></pre>
+<p>The second insert fails, and the server returns the first order. This also covers a phone that repeats a request because the network broke.</p>
+<p>A disabled button is nice, but it is no protection.</p>
+<h2 id="and-the-payment">And the payment?</h2>
+<p>Do not keep the transaction open while the card company thinks for five seconds: the row stays locked and everyone waits. Reserve the item with an expiry, commit, take the payment, then confirm.</p>
+<h2 id="what-it-teaches">What it teaches</h2>
+<ul>
+<li>Never check first and act later. Put the condition <strong>in</strong> the change.</li>
+<li>Two different people at once and one person twice are <strong>two problems</strong> with two solutions.</li>
+</ul>
+<h2 id="your-turn">Your turn</h2>
+<p>The reservation ends after ten minutes. The payment succeeds after eleven, and the shoes have gone to Omar. What now?</p>
+<details>
+<summary>Answer</summary>
+<p>The confirming step checks <code>WHERE reservation = Asha's</code>. It changes no row, so the system knows. Give the money back automatically and tell her. To make it rare, only <em>authorise</em> the card first, and take the money after the confirmation. Also let the payment page end a minute before the reservation does.</p>
+</details></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/small-problems/07-last-item.html">Mark as read</button></div>
+<nav class="band pn"><a href="06-staying-signed-in.html"><span>Previous</span>Small problem 5: staying signed in</a><a href="08-endless-list.html"><span>Next</span>Small problem 7: an endless list</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

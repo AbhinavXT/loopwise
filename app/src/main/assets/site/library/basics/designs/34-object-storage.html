@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>34. Design object storage (S3)</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: harder</p><h1>34. Design object storage (S3)</h1></header>
+<main class="band doc"><blockquote>
+<p>Store any file under a name, for ever, and give it back when asked.</p>
+</blockquote>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li><code>PUT</code>, <code>GET</code>, <code>DELETE</code>, list by beginning of the name. Files from 1 KB to TB.</li>
+<li><strong>Durability of 99.999999999%</strong> (eleven nines): with 10 million objects, expect to lose one in 10,000 years.</li>
+<li>100 PB. After a successful PUT, a GET sees it.</li>
+</ul>
+<h2 id="estimate">Estimate</h2>
+<p>100 PB with an average of 1 MB is 100 billion objects. Details of 1 KB each are 100 TB: a large database in itself. With disks of 20 TB, 5,000 disks before copies. If 2% of disks fail in a year, that is one every few days. Failure is daily business.</p>
+<h2 id="the-main-idea-names-apart-from-bytes">The main idea: names apart from bytes</h2>
+<pre><code>Client -&gt; API servers
+            |        |
+            v        v
+      Metadata    Data service
+      (name -&gt;      |  |  |
+       where, size, v  v  v
+       checksum)   storage machines
+</code></pre>
+<ul>
+<li><strong>Metadata:</strong> small, changes, must be consistent. A sharded database.</li>
+<li><strong>Bytes:</strong> huge, and never change. A simple service that writes once and reads often.</li>
+</ul>
+<p><strong>PUT:</strong> write the bytes, wait until they are safe, <strong>then</strong> write the name. If it breaks in between, there are bytes without a name, which a clean-up job removes. A reader never sees half a file.</p>
+<h2 id="not-losing-anything">Not losing anything</h2>
+<ul>
+<li><strong>Three copies:</strong> in three buildings. Simple, quick to read, costs 3 times the space.</li>
+<li><strong>Erasure coding:</strong> cut the object into, say, 8 parts, compute 4 extra ones, and store the 12 on different machines. <strong>Any 8</strong> bring everything back, so 4 may fail. Costs only 1.5 times the space, and survives more than three copies do. Reading and repairing are more work.</li>
+</ul>
+<p>Use copies for small or new files, and erasure coding for the large mass.</p>
+<ul>
+<li><strong>Checksums:</strong> disks sometimes change bits silently. Store a checksum with each part, compare it on every read, and let a job read everything slowly, all the time, to find rotten parts.</li>
+<li><strong>Fast repair:</strong> the danger is a second and third failure before the first is repaired. Each disk's parts are spread over hundreds of others, so all of them help to rebuild it, in an hour and not a day.</li>
+</ul>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>Small files:</strong> a billion little files on a normal disk waste space and need several reads each. Pack them into large files of about 1 GB, and note the position of each.</li>
+<li><strong>Deleting:</strong> remove the name first. The bytes stay in the packed file. When half of it is rubbish, copy the rest to a new one.</li>
+<li><strong>Huge uploads:</strong> in parts of about 100 MB, side by side. If one fails, repeat only that. At the end, "complete" joins them in the metadata.</li>
+<li><strong>Listing:</strong> names are sorted, so "everything beginning with <code>photos/2026/</code>" is one range. If the metadata is split by hash, listing must ask all shards. Splitting by name range helps, but new names with today's date all go to one shard, which must then be split.</li>
+<li><strong>Read after write:</strong> the metadata must answer with the newest version, so read it from the leader, or from a quorum.</li>
+</ul>
+<h2 id="what-you-give-up">What you give up</h2>
+<p>You cannot change the middle of an object. You write a new one. This one limit makes copies, caches and repairs simple.</p>
+<h2 id="if-they-ask-for-more">If they ask for more</h2>
+<ul>
+<li><strong>Versions:</strong> never overwrite, add a new version. Deleting adds a marker.</li>
+<li><strong>Cheap storage:</strong> old objects move to slower disks with more parts per object.</li>
+</ul>
+<p>Go deeper: <a href="../../notes/24/index.html">chapter 24</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/34-object-storage.html">Mark as read</button></div>
+<nav class="band pn"><a href="33-message-queue.html"><span>Previous</span>33. Design a distributed message queue (Kafka)</a><a href="35-stock-exchange.html"><span>Next</span>35. Design a stock exchange</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

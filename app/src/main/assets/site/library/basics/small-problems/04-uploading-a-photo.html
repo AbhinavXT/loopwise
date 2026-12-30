@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Small problem 3: uploading a photo</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 2 · Small problems</p><h1>Small problem 3: uploading a photo</h1></header>
+<main class="band doc"><blockquote>
+<p>Users upload photos of up to 20 MB. Show small versions in lists.</p>
+</blockquote>
+<p><strong>You combine:</strong> object storage, queues, a CDN.</p>
+<h2 id="first-try">First try</h2>
+<p>The phone sends the photo to your app server. The server makes three sizes, saves them in the database, and answers.</p>
+<p>What goes wrong:</p>
+<ul>
+<li>The server is busy for ten seconds with each photo. Twenty users at once, and nobody else gets an answer.</li>
+<li>The database fills with pictures. Backups take hours, and it is the most expensive place to store them.</li>
+<li>On a poor connection, the upload breaks at 90%, and starts again from zero.</li>
+</ul>
+<h2 id="the-solution">The solution</h2>
+<pre><code>Phone -- 1. &quot;I want to upload&quot; --&gt; App
+Phone &lt;-- 2. a presigned URL ----- App
+Phone -- 3. the photo ----------&gt; Object
+                                  storage
+                                    | event
+                                    v
+                                  Queue
+                                    |
+                                    v
+                      Workers: check, resize
+                                    |
+         photos.status = ready &lt;----+
+</code></pre>
+<ol>
+<li>The app checks that the user may upload, creates a row with status <code>waiting</code>, and gives out a <strong>presigned URL</strong>: a link that allows exactly one upload for ten minutes.</li>
+<li>The phone uploads <strong>straight to the storage</strong>. Your servers never touch the bytes.</li>
+<li>The storage reports the new file on a queue.</li>
+<li>A worker makes the sizes and sets the status to <code>ready</code>.</li>
+<li>The pictures are shown through a CDN.</li>
+</ol>
+<p>Meanwhile the app shows the photo from the phone itself, so the user sees no delay.</p>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>Is it really a photo?</strong> The worker opens it and refuses anything else. Never trust the file's name. Also remove the hidden position data.</li>
+<li><strong>The worker runs twice:</strong> it writes the same files under the same names, so nothing changes. Good: <strong>repeatable by design</strong>.</li>
+<li><strong>Never finished:</strong> delete rows still <code>waiting</code> after a day.</li>
+</ul>
+<h2 id="what-it-teaches">What it teaches</h2>
+<ul>
+<li>Large files go around your servers, not through them.</li>
+<li>Slow work goes behind a queue, and the user sees a state: waiting, ready, failed.</li>
+</ul>
+<h2 id="your-turn">Your turn</h2>
+<p>The user changes the profile photo, but friends still see the old one for a day. Why, and what is the clean solution?</p>
+<details>
+<summary>Answer</summary>
+<p>The CDN and browsers keep the file under its address, and you put the new photo under the same one. Give every version its own name, such as <code>asha-v7.jpg</code>, or the hash of the content. The page then points to the new address, and the old copy no longer matters. You can now also allow caching for a year.</p>
+</details></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/small-problems/04-uploading-a-photo.html">Mark as read</button></div>
+<nav class="band pn"><a href="03-counting-likes.html"><span>Previous</span>Small problem 2: counting likes</a><a href="05-welcome-email.html"><span>Next</span>Small problem 4: the welcome email</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>19. The patterns that solve most designs</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 2 · Small problems</p><h1>19. The patterns that solve most designs</h1></header>
+<main class="band doc"><p>Interview questions look different, but the hard part is usually one of these eight. Learn to recognise them.</p>
+<h2 id="scaling-reads">Scaling reads</h2>
+<p><strong>You see it when</strong> many more people look than write: feeds, products, short links.</p>
+<p>Go in this order, and stop when it is enough:</p>
+<ol>
+<li>Index the query.</li>
+<li>Store the answer in the shape it is read (denormalise).</li>
+<li>Cache it.</li>
+<li>Add read replicas.</li>
+<li>Put public content on a CDN.</li>
+</ol>
+<p><strong>Watch for:</strong> old data, stampedes, one very hot item.</p>
+<h2 id="scaling-writes">Scaling writes</h2>
+<p><strong>You see it when</strong> there are endless events: clicks, locations, messages, metrics.</p>
+<ul>
+<li><strong>Batch:</strong> one write of 1,000 rows is far cheaper than 1,000 writes.</li>
+<li><strong>Buffer:</strong> a queue absorbs the peak.</li>
+<li><strong>Shard:</strong> split by a key that spreads the load.</li>
+<li><strong>Choose storage for writing:</strong> an LSM-based database.</li>
+<li><strong>Drop or combine:</strong> do you need every location update, or one every few seconds?</li>
+</ul>
+<p><strong>Sharded counter:</strong> a million likes on one post would all lock the same row. Keep, say, 20 counters for it, add to a random one, and sum them to read.</p>
+<h2 id="contention-many-want-the-same-thing">Contention: many want the same thing</h2>
+<p><strong>You see it when</strong> there is one seat, one last item, one auction.</p>
+<ul>
+<li><strong>One database:</strong> an atomic update, or a lock on the row.</li>
+<li><strong>Holding a seat while the user pays:</strong> mark it reserved with an expiry, such as 10 minutes. If payment does not come, it is free again.</li>
+<li><strong>Very high demand:</strong> put people in a <strong>virtual waiting room</strong>, and let in as many as you can serve.</li>
+<li><strong>One at a time:</strong> send all requests for one item through one queue partition.</li>
+</ul>
+<p><strong>Watch for:</strong> a payment that arrives after the hold has expired. Check the hold in the same transaction that confirms the sale.</p>
+<h2 id="fan-out-one-event-many-receivers">Fan-out: one event, many receivers</h2>
+<p><strong>You see it when</strong> one post must appear in many feeds.</p>
+<ul>
+<li><strong>Push (fan-out on write):</strong> when somebody posts, add it to every follower's ready-made feed. Reading is instant; a post by someone with 50 million followers means 50 million writes.</li>
+<li><strong>Pull (fan-out on read):</strong> build the feed when it is opened, by asking everyone the reader follows. Writing is cheap; reading is slow.</li>
+<li><strong>Hybrid:</strong> push for normal people, pull for celebrities, and merge when reading. The usual answer.</li>
+</ul>
+<p>Push or pull is a general choice, not only for feeds: a monitoring system can pull numbers from servers, or servers can push them.</p>
+<h2 id="real-time-updates">Real-time updates</h2>
+<p><strong>You see it when</strong> users must see changes without refreshing: chat, live location, scores.</p>
+<p>There are two halves:</p>
+<ol>
+<li><strong>Server to phone:</strong> polling, SSE or WebSocket (<a href="03-apis.html">lesson 3</a>).</li>
+<li><strong>Finding the right server:</strong> Asha is connected to server 3, and Omar, on server 8, writes to her. Either keep a table of who is connected where, or let server 3 subscribe to Asha's channel in a pub/sub system.</li>
+</ol>
+<p><strong>Watch for:</strong> missed messages after a lost connection. Store messages, and let the phone ask for "everything after number 812".</p>
+<h2 id="large-files">Large files</h2>
+<p><strong>You see it when</strong> users upload photos, video or documents.</p>
+<ul>
+<li><strong>Do not send files through your app servers.</strong> Give the client a <strong>presigned URL</strong>: a temporary permission to upload straight to object storage.</li>
+<li><strong>Chunks:</strong> cut a large file into parts, such as 5–10 MB. A failed part is sent again alone, and an upload can resume.</li>
+<li><strong>Checksum:</strong> a short number calculated from the content. If it differs after transfer, the data was damaged.</li>
+<li><strong>Deduplication:</strong> name each chunk by its hash, and store the same chunk only once.</li>
+<li><strong>Download</strong> through a CDN, with signed links for private files.</li>
+</ul>
+<p><strong>Watch for:</strong> the database saying "uploaded" while the file is not there. Let the storage system's own event confirm it.</p>
+<h2 id="long-running-tasks">Long-running tasks</h2>
+<p><strong>You see it when</strong> something takes longer than a user will wait: video, exports, reports.</p>
+<ol>
+<li>The API saves a job as "pending", puts it on a queue, and answers <strong>202</strong> with a job id.</li>
+<li>A worker takes it, and updates the status.</li>
+<li>The client polls the status, or is told when it is done.</li>
+</ol>
+<p><strong>Watch for:</strong> a worker that dies in the middle. The queue gives the job to another after a time limit, so jobs must be safe to repeat. Give long and short jobs separate queues, or the short ones wait behind the long.</p>
+<h2 id="multi-step-processes">Multi-step processes</h2>
+<p><strong>You see it when</strong> several services must all do their part: order, payment, stock, delivery.</p>
+<ul>
+<li><strong>Saga:</strong> each step has an undo (<a href="14-consistency.html">lesson 14</a>).</li>
+<li><strong>Choreography:</strong> each service reacts to the previous one's event. Nothing in the centre, but it is hard to see the whole.</li>
+<li><strong>Orchestration:</strong> one coordinator tells each service what to do. Easy to follow and to repair.</li>
+<li><strong>Workflow engine (such as Temporal or AWS Step Functions):</strong> an orchestrator that saves progress after each step, so after a crash it continues where it was, even days later.</li>
+</ul>
+<p><strong>When to use what:</strong> choreography for two or three simple steps. Orchestration when there are more steps, waiting or money.</p>
+<h2 id="finding-the-pattern">Finding the pattern</h2>
+<table>
+<thead>
+<tr>
+<th>The question says</th>
+<th>Pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Millions view it</td>
+<td>Scaling reads</td>
+</tr>
+<tr>
+<td>Millions of events per second</td>
+<td>Scaling writes</td>
+</tr>
+<tr>
+<td>Only one can have it</td>
+<td>Contention</td>
+</tr>
+<tr>
+<td>Followers, subscribers</td>
+<td>Fan-out</td>
+</tr>
+<tr>
+<td>Live, instantly</td>
+<td>Real-time updates</td>
+</tr>
+<tr>
+<td>Upload, video, backup</td>
+<td>Large files</td>
+</tr>
+<tr>
+<td>Processing, export, generate</td>
+<td>Long-running tasks</td>
+</tr>
+<tr>
+<td>Order, booking, transfer</td>
+<td>Multi-step processes</td>
+</tr>
+</tbody>
+</table>
+<p>Uber, for example, is scaling writes (locations), real-time updates (the map), contention (one driver, one ride) and a multi-step process (the trip).</p>
+<p>This ends the stage of small problems. Next comes the first whole system: <a href="20-putting-it-together.html">estimate, then design</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/system-design/19-patterns.html">Mark as read</button></div>
+<nav class="band pn"><a href="../small-problems/16-one-shop-seven-steps.html"><span>Previous</span>One shop, seven steps</a><a href="20-putting-it-together.html"><span>Next</span>20. Putting it together: estimate, then design</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

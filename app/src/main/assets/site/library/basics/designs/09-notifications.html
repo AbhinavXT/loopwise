@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>9. Design a notification system</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: easier</p><h1>9. Design a notification system</h1></header>
+<main class="band doc"><blockquote>
+<p>Other services ask to notify a user. Deliver by push, SMS or email, reliably and without annoying people.</p>
+</blockquote>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>Three channels: phone push, SMS, email. Templates and languages.</li>
+<li>Users choose what they get, and quiet hours.</li>
+<li>Urgent ones (login codes) within seconds. Marketing may take hours.</li>
+<li>At least once, and as few duplicates as possible.</li>
+</ul>
+<h2 id="estimate">Estimate</h2>
+<p>100 million a day is 1,000 per second on average. But a campaign may send 10 million at once, and login codes must not wait behind it.</p>
+<p><strong>What it tells you:</strong> the peaks matter. Use queues, and separate the urgent from the rest.</p>
+<h2 id="api-and-data">API and data</h2>
+<pre><code>POST /notifications
+  {event_id, user_id, type, data}
+
+preferences(user_id, type, channel, on)
+devices(user_id, token, platform)
+deliveries(event_id, channel, status,
+           tries)  unique(event_id, channel)
+</code></pre>
+<h2 id="the-design">The design</h2>
+<pre><code>Services -&gt; Notification service
+              | check preferences,
+              | fill in template
+              v
+     queues: urgent / normal / bulk
+             (per channel)
+              |
+      +-------+-------+
+      v       v       v
+    push     SMS    email   workers
+      |       |       |
+    Apple,  SMS     email
+    Google  company company
+</code></pre>
+<ol>
+<li>The service saves the request, then looks up preferences, devices and language.</li>
+<li>It puts one job per channel on the right queue.</li>
+<li>Workers call the outside company and record the result.</li>
+</ol>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>No duplicates:</strong> each request has an <code>event_id</code>. The unique key on <code>(event_id, channel)</code> stops the second one. A worker can still crash after sending but before recording it, so a rare duplicate remains. Say so.</li>
+<li><strong>Nothing lost:</strong> save the request before you answer. Remove a job from its queue only after it is done.</li>
+<li><strong>Failures:</strong> retry with growing pauses. After some tries, move it to a <strong>dead letter queue</strong> and raise an alarm. A login code that is ten minutes late is useless, so give jobs an expiry too.</li>
+<li><strong>The SMS company is down:</strong> a circuit breaker stops the calls, and a second company takes over. Only this channel's queue grows; the others go on.</li>
+<li><strong>Dead devices:</strong> Apple and Google tell you when a token is no longer valid. Delete it.</li>
+<li><strong>Annoying people:</strong> cap the number per day, join several into one ("Omar and 12 others liked…"), and respect quiet hours in the user's own time zone.</li>
+</ul>
+<h2 id="what-you-give-up">What you give up</h2>
+<p>Separate queues per channel and importance mean more parts to run. In return, a slow email company cannot delay a login code.</p>
+<h2 id="if-they-ask-for-more">If they ask for more</h2>
+<ul>
+<li><strong>A campaign to 10 million users:</strong> a job reads users in pages and fills the bulk queue at a steady speed, under the companies' limits.</li>
+<li><strong>Scheduled notifications:</strong> see <a href="24-job-scheduler.html">the job scheduler</a>.</li>
+<li><strong>Did it work?</strong> Delivery reports and opens arrive as events; store them apart from the main tables.</li>
+</ul>
+<p>Go deeper: <a href="../../notes/10/index.html">chapter 10</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/09-notifications.html">Mark as read</button></div>
+<nav class="band pn"><a href="08-hotel-booking.html"><span>Previous</span>8. Design hotel booking (Booking.com)</a><a href="10-distributed-cache.html"><span>Next</span>10. Design a distributed cache</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

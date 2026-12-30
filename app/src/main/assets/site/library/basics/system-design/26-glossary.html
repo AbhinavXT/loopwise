@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>26. When to use what, and glossary</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Glossary, and when to use what</p><h1>26. When to use what, and glossary</h1></header>
+<main class="band doc"><h2 id="when-to-use-what">When to use what</h2>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>First thing to try</th>
+<th>Lesson</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One query is slow</td>
+<td>An index</td>
+<td><a href="07-indexes-and-storage.html">7</a></td>
+</tr>
+<tr>
+<td>Same data read again and again</td>
+<td>Cache</td>
+<td><a href="12-caching-and-cdns.html">12</a></td>
+</tr>
+<tr>
+<td>App servers are full</td>
+<td>More stateless servers behind a load balancer</td>
+<td><a href="04-scaling.html">4</a>, <a href="05-load-balancers.html">5</a></td>
+</tr>
+<tr>
+<td>Database has too many reads</td>
+<td>Cache, then read replicas</td>
+<td><a href="10-replication.html">10</a></td>
+</tr>
+<tr>
+<td>Database has too many writes</td>
+<td>Bigger machine, then sharding</td>
+<td><a href="11-sharding.html">11</a></td>
+</tr>
+<tr>
+<td>Data does not fit on one machine</td>
+<td>Move old data away, then sharding</td>
+<td><a href="11-sharding.html">11</a></td>
+</tr>
+<tr>
+<td>Users far away find it slow</td>
+<td>CDN, then servers in their region</td>
+<td><a href="12-caching-and-cdns.html">12</a></td>
+</tr>
+<tr>
+<td>User waits for slow work</td>
+<td>Queue and workers</td>
+<td><a href="13-queues-and-events.html">13</a></td>
+</tr>
+<tr>
+<td>Several services need the same event</td>
+<td>Pub/sub or an event stream</td>
+<td><a href="13-queues-and-events.html">13</a></td>
+</tr>
+<tr>
+<td>Sudden bursts of traffic</td>
+<td>Queue, rate limit, spare room</td>
+<td><a href="13-queues-and-events.html">13</a>, <a href="15-reliability.html">15</a></td>
+</tr>
+<tr>
+<td>One machine's failure stops everything</td>
+<td>A second one, and health checks</td>
+<td><a href="15-reliability.html">15</a></td>
+</tr>
+<tr>
+<td>Another service is slow or down</td>
+<td>Timeout, backoff, circuit breaker</td>
+<td><a href="15-reliability.html">15</a></td>
+</tr>
+<tr>
+<td>Users are charged twice</td>
+<td>Idempotency key</td>
+<td><a href="03-apis.html">3</a></td>
+</tr>
+<tr>
+<td>Two people buy the last item</td>
+<td>Atomic update or a lock</td>
+<td><a href="06-relational-databases.html">6</a></td>
+</tr>
+<tr>
+<td>Large files</td>
+<td>Object storage and a CDN</td>
+<td><a href="08-nosql-databases.html">8</a></td>
+</tr>
+<tr>
+<td>A search box</td>
+<td>Search engine fed from the database</td>
+<td><a href="08-nosql-databases.html">8</a></td>
+</tr>
+<tr>
+<td>Live updates</td>
+<td>Polling, SSE or WebSocket</td>
+<td><a href="03-apis.html">3</a></td>
+</tr>
+<tr>
+<td>One post, millions of followers</td>
+<td>Hybrid fan-out</td>
+<td><a href="19-patterns.html">19</a></td>
+</tr>
+<tr>
+<td>Uploads overload the servers</td>
+<td>Presigned URLs and chunks</td>
+<td><a href="19-patterns.html">19</a></td>
+</tr>
+<tr>
+<td>Steps across several services</td>
+<td>Saga or a workflow engine</td>
+<td><a href="19-patterns.html">19</a></td>
+</tr>
+<tr>
+<td>Find things nearby</td>
+<td>Geohash or quadtree</td>
+<td><a href="23-special-data-structures.html">22</a></td>
+</tr>
+<tr>
+<td>Count unique visitors</td>
+<td>HyperLogLog</td>
+<td><a href="23-special-data-structures.html">22</a></td>
+</tr>
+<tr>
+<td>Reports over huge data</td>
+<td>A warehouse</td>
+<td><a href="24-big-data.html">23</a></td>
+</tr>
+<tr>
+<td>An AI must know your documents</td>
+<td>RAG</td>
+<td><a href="25-ai-systems.html">24</a></td>
+</tr>
+<tr>
+<td>Which database?</td>
+<td>PostgreSQL, unless you can name why not</td>
+<td><a href="09-choosing-a-database.html">9</a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="pairs-people-mix-up">Pairs people mix up</h2>
+<table>
+<thead>
+<tr>
+<th>Pair</th>
+<th>The difference</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Latency / throughput</td>
+<td>Time for one / how many per second</td>
+</tr>
+<tr>
+<td>Replication / sharding</td>
+<td>Copies of all the data / a part on each machine</td>
+</tr>
+<tr>
+<td>Load balancer / API gateway</td>
+<td>Shares traffic / also knows your API, logins and limits</td>
+</tr>
+<tr>
+<td>Forward / reverse proxy</td>
+<td>Acts for clients / acts for servers</td>
+</tr>
+<tr>
+<td>Authentication / authorization</td>
+<td>Who you are / what you may do</td>
+</tr>
+<tr>
+<td>Hashing / encryption</td>
+<td>One-way / can be undone with a key</td>
+</tr>
+<tr>
+<td>Queue / stream</td>
+<td>A job for one worker / a record many can read</td>
+</tr>
+<tr>
+<td>Replica / backup</td>
+<td>Follows every change / a saved moment in the past</td>
+</tr>
+<tr>
+<td>SLO / SLA</td>
+<td>Your target / a contract</td>
+</tr>
+<tr>
+<td>Availability / durability</td>
+<td>Can I reach it now / will it still exist</td>
+</tr>
+<tr>
+<td>Concurrency / parallelism</td>
+<td>Juggling many tasks / doing them at the same instant</td>
+</tr>
+</tbody>
+</table>
+<h2 id="glossary-al">Glossary A–L</h2>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ACID</td>
+<td>Promises of a transaction: atomic, consistent, isolated, durable</td>
+</tr>
+<tr>
+<td>Adaptive bitrate</td>
+<td>Changing video quality to fit the connection</td>
+</tr>
+<tr>
+<td>Anycast</td>
+<td>Many places share one IP address; the network picks a near one</td>
+</tr>
+<tr>
+<td>API</td>
+<td>The contract through which programs talk</td>
+</tr>
+<tr>
+<td>Availability</td>
+<td>Share of time the system works</td>
+</tr>
+<tr>
+<td>Back pressure</td>
+<td>Telling senders to slow down</td>
+</tr>
+<tr>
+<td>Bandwidth</td>
+<td>The most data a link can carry per second</td>
+</tr>
+<tr>
+<td>Bloom filter</td>
+<td>Small structure that says "definitely not" or "maybe"</td>
+</tr>
+<tr>
+<td>Cache</td>
+<td>Fast store of data likely to be needed again</td>
+</tr>
+<tr>
+<td>CAP</td>
+<td>When the network splits, choose consistency or availability</td>
+</tr>
+<tr>
+<td>CDC</td>
+<td>Publishing every change made in a database</td>
+</tr>
+<tr>
+<td>CDN</td>
+<td>Cache servers near users around the world</td>
+</tr>
+<tr>
+<td>Checksum</td>
+<td>Short value that reveals damaged data</td>
+</tr>
+<tr>
+<td>Circuit breaker</td>
+<td>Stops calls to a service that keeps failing</td>
+</tr>
+<tr>
+<td>Cold start</td>
+<td>Delay when nothing is running or cached yet</td>
+</tr>
+<tr>
+<td>Connection pool</td>
+<td>Open connections kept ready to share</td>
+</tr>
+<tr>
+<td>Consensus</td>
+<td>Several machines agreeing on one value</td>
+</tr>
+<tr>
+<td>Consistent hashing</td>
+<td>Spreading keys so few move when machines change</td>
+</tr>
+<tr>
+<td>Container</td>
+<td>A program packed with everything it needs</td>
+</tr>
+<tr>
+<td>CQRS</td>
+<td>Separate models for reading and writing</td>
+</tr>
+<tr>
+<td>CRDT</td>
+<td>Data whose copies always merge to the same result</td>
+</tr>
+<tr>
+<td>Data lake</td>
+<td>All raw data in cheap storage</td>
+</tr>
+<tr>
+<td>Denormalisation</td>
+<td>Storing copies of data to read faster</td>
+</tr>
+<tr>
+<td>DNS</td>
+<td>Turns names into IP addresses</td>
+</tr>
+<tr>
+<td>Embedding</td>
+<td>Numbers that stand for meaning</td>
+</tr>
+<tr>
+<td>ETL</td>
+<td>Extract, transform, load</td>
+</tr>
+<tr>
+<td>Event sourcing</td>
+<td>Storing every change instead of the current state</td>
+</tr>
+<tr>
+<td>Eventual consistency</td>
+<td>Copies become equal after a while</td>
+</tr>
+<tr>
+<td>Failover</td>
+<td>Switching to the spare</td>
+</tr>
+<tr>
+<td>Fan-out</td>
+<td>One event becoming many, such as a post to all followers</td>
+</tr>
+<tr>
+<td>Federation</td>
+<td>One database per feature area</td>
+</tr>
+<tr>
+<td>Geohash</td>
+<td>Text name for a square on the map</td>
+</tr>
+<tr>
+<td>Gossip</td>
+<td>Machines spreading news by telling random others</td>
+</tr>
+<tr>
+<td>Heartbeat</td>
+<td>A regular "I am alive" message</td>
+</tr>
+<tr>
+<td>Horizontal scaling</td>
+<td>More machines</td>
+</tr>
+<tr>
+<td>Hot spot</td>
+<td>One part that gets far more load than the rest</td>
+</tr>
+<tr>
+<td>HyperLogLog</td>
+<td>Estimates how many different items</td>
+</tr>
+<tr>
+<td>Idempotent</td>
+<td>Doing it twice equals doing it once</td>
+</tr>
+<tr>
+<td>Index</td>
+<td>Sorted structure for finding rows fast</td>
+</tr>
+<tr>
+<td>Inverted index</td>
+<td>From each word to its documents</td>
+</tr>
+<tr>
+<td>JWT</td>
+<td>Signed token saying who you are</td>
+</tr>
+<tr>
+<td>Latency</td>
+<td>Time one request takes</td>
+</tr>
+<tr>
+<td>Leader</td>
+<td>The copy that accepts writes</td>
+</tr>
+<tr>
+<td>Load balancer</td>
+<td>Shares requests among servers</td>
+</tr>
+</tbody>
+</table>
+<h2 id="glossary-mz">Glossary M–Z</h2>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Backoff</td>
+<td>Waiting longer after each failed try</td>
+</tr>
+<tr>
+<td>Byzantine fault</td>
+<td>A machine that gives wrong answers instead of stopping</td>
+</tr>
+<tr>
+<td>Canary release</td>
+<td>Trying a new version on a few users first</td>
+</tr>
+<tr>
+<td>Chain replication</td>
+<td>Copies in a row: write at the head, read at the tail</td>
+</tr>
+<tr>
+<td>Commit wait</td>
+<td>Waiting until a time has passed on every clock</td>
+</tr>
+<tr>
+<td>Cursor</td>
+<td>A marker for the place in a list, instead of a page number</td>
+</tr>
+<tr>
+<td>Double entry</td>
+<td>Each money movement is written as lines that add up to zero</td>
+</tr>
+<tr>
+<td>Drift</td>
+<td>The world changes, and a model gets worse</td>
+</tr>
+<tr>
+<td>Erasure coding</td>
+<td>Data in parts plus spare parts; some may be lost</td>
+</tr>
+<tr>
+<td>Feature (in ML)</td>
+<td>One fact a model looks at</td>
+</tr>
+<tr>
+<td>Feature flag</td>
+<td>A switch that turns new code on or off</td>
+</tr>
+<tr>
+<td>Fencing token</td>
+<td>A growing number, so storage can refuse an old holder</td>
+</tr>
+<tr>
+<td>Hedged request</td>
+<td>Asking a second server when the first is slow</td>
+</tr>
+<tr>
+<td>Lease</td>
+<td>Ownership that ends by itself</td>
+</tr>
+<tr>
+<td>Ledger</td>
+<td>A list of money movements that is only added to</td>
+</tr>
+<tr>
+<td>Linearizable</td>
+<td>Every read sees the newest finished write</td>
+</tr>
+<tr>
+<td>MapReduce</td>
+<td>Split the work, regroup, combine</td>
+</tr>
+<tr>
+<td>Materialised view</td>
+<td>A saved query result</td>
+</tr>
+<tr>
+<td>Merkle tree</td>
+<td>Checksums of checksums, to compare copies</td>
+</tr>
+<tr>
+<td>Message queue</td>
+<td>Holds jobs until a worker takes them</td>
+</tr>
+<tr>
+<td>Metastable failure</td>
+<td>Overload that keeps itself going after its cause is gone</td>
+</tr>
+<tr>
+<td>Microservices</td>
+<td>Many small programs instead of one</td>
+</tr>
+<tr>
+<td>Monolith</td>
+<td>The whole application as one program</td>
+</tr>
+<tr>
+<td>mTLS</td>
+<td>TLS in which both sides prove who they are</td>
+</tr>
+<tr>
+<td>N+1 problem</td>
+<td>One query for a list, then one more for each item</td>
+</tr>
+<tr>
+<td>Normalisation</td>
+<td>Storing each fact once</td>
+</tr>
+<tr>
+<td>Object storage</td>
+<td>Cheap store for files, such as S3</td>
+</tr>
+<tr>
+<td>OLTP / OLAP</td>
+<td>Everyday transactions / large analysis</td>
+</tr>
+<tr>
+<td>Operational transformation</td>
+<td>Adjusting edits so that everyone gets the same text</td>
+</tr>
+<tr>
+<td>Orchestration</td>
+<td>One coordinator runs the steps</td>
+</tr>
+<tr>
+<td>Outbox</td>
+<td>Events saved in the same transaction as the data, sent later</td>
+</tr>
+<tr>
+<td>p99</td>
+<td>The time 99% of requests beat</td>
+</tr>
+<tr>
+<td>Partition</td>
+<td>A part of the data; also a break in the network</td>
+</tr>
+<tr>
+<td>Paxos, Raft</td>
+<td>Ways for machines to agree although some fail</td>
+</tr>
+<tr>
+<td>Precision, recall</td>
+<td>How many hits were right; how many of the right ones were found</td>
+</tr>
+<tr>
+<td>Presigned URL</td>
+<td>Temporary permission to use a file directly</td>
+</tr>
+<tr>
+<td>Primary key</td>
+<td>What identifies a row</td>
+</tr>
+<tr>
+<td>Pub/sub</td>
+<td>A message goes to every subscriber</td>
+</tr>
+<tr>
+<td>QPS</td>
+<td>Queries per second</td>
+</tr>
+<tr>
+<td>Quadtree</td>
+<td>Map squares that split when full</td>
+</tr>
+<tr>
+<td>Quorum</td>
+<td>How many machines must agree, often a majority</td>
+</tr>
+<tr>
+<td>Race condition</td>
+<td>The result depends on who gets there first</td>
+</tr>
+<tr>
+<td>RAG</td>
+<td>Finding facts and giving them to an AI model</td>
+</tr>
+<tr>
+<td>Rate limiter</td>
+<td>Caps requests per user</td>
+</tr>
+<tr>
+<td>Replica</td>
+<td>A copy of a database</td>
+</tr>
+<tr>
+<td>Reverse proxy</td>
+<td>Stands in front of servers</td>
+</tr>
+<tr>
+<td>Saga</td>
+<td>Steps across services, each with an undo</td>
+</tr>
+<tr>
+<td>Serverless</td>
+<td>Functions the cloud runs on demand</td>
+</tr>
+<tr>
+<td>Service mesh</td>
+<td>Helpers beside every service, managed together</td>
+</tr>
+<tr>
+<td>SFU</td>
+<td>A server that forwards video streams without opening them</td>
+</tr>
+<tr>
+<td>Shard</td>
+<td>One machine's part of split data</td>
+</tr>
+<tr>
+<td>Sidecar</td>
+<td>A helper program beside a service</td>
+</tr>
+<tr>
+<td>Single point of failure</td>
+<td>A part whose failure stops everything</td>
+</tr>
+<tr>
+<td>Sorted set</td>
+<td>Members kept in order of a score, as in Redis</td>
+</tr>
+<tr>
+<td>Split brain</td>
+<td>Two machines both think they lead</td>
+</tr>
+<tr>
+<td>Stateless</td>
+<td>Keeps nothing between requests</td>
+</tr>
+<tr>
+<td>Strangler fig</td>
+<td>Replacing an old system bit by bit</td>
+</tr>
+<tr>
+<td>Tenant</td>
+<td>One customer in a shared system</td>
+</tr>
+<tr>
+<td>Throughput</td>
+<td>Work done per second</td>
+</tr>
+<tr>
+<td>TLS</td>
+<td>Encryption for connections; the S in HTTPS</td>
+</tr>
+<tr>
+<td>Token</td>
+<td>A piece of text a language model works with</td>
+</tr>
+<tr>
+<td>Tombstone</td>
+<td>A marker that says: this was deleted</td>
+</tr>
+<tr>
+<td>Transaction</td>
+<td>Steps that all happen or none do</td>
+</tr>
+<tr>
+<td>TTL</td>
+<td>How long something is kept before it expires</td>
+</tr>
+<tr>
+<td>Vertical scaling</td>
+<td>A bigger machine</td>
+</tr>
+<tr>
+<td>Visibility timeout</td>
+<td>How long a queue hides a job that a worker took</td>
+</tr>
+<tr>
+<td>Waiting room</td>
+<td>A line in front of a site during a rush</td>
+</tr>
+<tr>
+<td>Watermark</td>
+<td>A guess that all events up to a time have arrived</td>
+</tr>
+<tr>
+<td>Webhook</td>
+<td>A call to your URL when something happens</td>
+</tr>
+<tr>
+<td>WebRTC</td>
+<td>Video and sound between browsers</td>
+</tr>
+<tr>
+<td>WebSocket</td>
+<td>An open two-way connection</td>
+</tr>
+<tr>
+<td>Workflow engine</td>
+<td>Runs long processes and remembers progress</td>
+</tr>
+<tr>
+<td>Write-ahead log</td>
+<td>Changes written down before they are applied</td>
+</tr>
+</tbody>
+</table></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/system-design/26-glossary.html">Mark as read</button></div>
+<nav class="band pn"><a href="../low-level-design/15-pub-sub.html"><span>Previous</span>Low-level design 15: publish and subscribe</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

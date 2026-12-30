@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>33. Design a distributed message queue (Kafka)</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: harder</p><h1>33. Design a distributed message queue (Kafka)</h1></header>
+<main class="band doc"><blockquote>
+<p>Producers write messages, consumers read them, possibly much later. Nothing is lost, and it handles millions per second.</p>
+</blockquote>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>Topics, many producers, many independent readers.</li>
+<li>Messages stay for days, and can be read again.</li>
+<li>Order within a key. At least once.</li>
+<li>1 million messages of 1 KB per second.</li>
+</ul>
+<h2 id="estimate">Estimate</h2>
+<p>1 GB per second in. With 3 copies, 3 GB per second to disk. 7 days: 600 TB, and 1.8 PB with copies. If one machine writes 200 MB per second comfortably, 15 machines for speed; with 50 TB each, 36 for space. Space decides.</p>
+<h2 id="the-main-idea-a-log">The main idea: a log</h2>
+<p>A <strong>topic</strong> is split into <strong>partitions</strong>. A partition is a file that is only added to. Each message has a number, its <strong>offset</strong>.</p>
+<pre><code>partition 0:  [0][1][2][3][4][5] &lt;- append
+                     ^        ^
+             reader B at 2   reader A at 5
+</code></pre>
+<p>The queue does not keep track of each message. A reader only remembers its offset. So a thousand readers cost little, and reading again means setting the offset back.</p>
+<p><strong>Why is it fast?</strong> Adding at the end is what disks do best. The operating system keeps recent data in memory, and sends it to the network without copying it through the program (<strong>zero copy</strong>). And messages travel in <strong>batches</strong>, compressed together.</p>
+<h2 id="the-design">The design</h2>
+<pre><code>Producer -&gt; leader of partition 3
+              |        |
+              v        v
+          follower  follower
+
+Consumer group:  reader 1 &lt;- partitions 0,1
+                 reader 2 &lt;- partitions 2,3
+
+Controller (Raft): who leads what
+</code></pre>
+<ol>
+<li>The producer picks the partition by hashing the key, so one customer's messages stay in order.</li>
+<li>The leader writes it down, and the followers copy it.</li>
+<li>With <code>acks=all</code>, the answer comes only when all copies that are keeping up have it.</li>
+<li>In a consumer group, each partition has <strong>one</strong> reader.</li>
+</ol>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>Nothing lost:</strong> <code>acks=all</code> alone is not enough: if the followers have all fallen behind, "all" may be only the leader. Set <code>min.insync.replicas=2</code>, and refuse writes when fewer keep up.</li>
+<li><strong>A leader dies:</strong> the controller picks one of the copies that was up to date. Readers only ever see messages that all those copies have, so nothing they saw can vanish.</li>
+<li><strong>Lost or double at the reader:</strong> store the offset <strong>after</strong> the work: a crash means doing it twice. Store it <strong>before</strong>: a crash means losing it. Choose after, and make the work safe to repeat.</li>
+<li><strong>Double at the producer:</strong> it did not get the answer, and sent again. The leader remembers the producer's number and drops the repeat.</li>
+<li><strong>More readers than partitions:</strong> the extra ones do nothing. Plan enough partitions at the start, since adding more later sends keys to other partitions and breaks the order.</li>
+<li><strong>A slow reader:</strong> it falls behind (<strong>lag</strong>), without disturbing anyone. Raise an alarm before its messages reach their end of life.</li>
+<li><strong>Readers come and go:</strong> the partitions are shared out again (<strong>rebalance</strong>). Move as few as possible, because reading pauses for those.</li>
+</ul>
+<h2 id="what-you-give-up">What you give up</h2>
+<p>Order exists only within a partition. There is no priority and no "delete this one message", and one stuck message holds up those behind it. For separate jobs with retries, a queue such as SQS or RabbitMQ fits better.</p>
+<h2 id="if-they-ask-for-more">If they ask for more</h2>
+<ul>
+<li><strong>Keeping months:</strong> move old parts to object storage.</li>
+<li><strong>Only the latest per key:</strong> <strong>compaction</strong> removes older messages with the same key. Good for rebuilding a table.</li>
+</ul>
+<p>Go deeper: <a href="../../notes/19/index.html">chapter 19</a> and <a href="../../reading/09-1-kafka.html">Kafka notes</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/33-message-queue.html">Mark as read</button></div>
+<nav class="band pn"><a href="32-metrics-monitoring.html"><span>Previous</span>32. Design metrics monitoring (Datadog, Prometheus)</a><a href="34-object-storage.html"><span>Next</span>34. Design object storage (S3)</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

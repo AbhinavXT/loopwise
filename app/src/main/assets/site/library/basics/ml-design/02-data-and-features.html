@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ML design 2: data and features</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 5 · Other rounds: machine learning design</p><h1>ML design 2: data and features</h1></header>
+<main class="band doc"><p>Better data usually helps more than a better model. Spend time here.</p>
+<h2 id="where-labels-come-from">Where labels come from</h2>
+<ul>
+<li><strong>From behaviour (implicit):</strong> clicks, watch time, purchases. Endless and free, but noisy: no click may mean "not interested" or "never saw it".</li>
+<li><strong>From users directly (explicit):</strong> stars, "report", "not interested". Clear, but rare.</li>
+<li><strong>From people you pay:</strong> correct if the instructions are good. Slow and costly, so keep them for the hard cases.</li>
+<li><strong>From time:</strong> did the customer pay back the loan? True, but known only after months.</li>
+</ul>
+<h2 id="what-is-usually-wrong-with-the-data">What is usually wrong with the data</h2>
+<ul>
+<li><strong>Bias by position:</strong> the first result gets clicks because it is first. Store the position with each example, teach the model about it, and at prediction give every item the same position.</li>
+<li><strong>You only see what you showed:</strong> the model learns only about videos it chose. Show something new in a small share of the places (<strong>exploration</strong>).</li>
+<li><strong>Few positives:</strong> one fraud in 1,000. Take all of the frauds and only a part of the rest for training, then correct the predicted chances.</li>
+<li><strong>Late labels:</strong> a card holder reports fraud after 40 days. Yesterday's payments are not "good" yet, only "not reported".</li>
+<li><strong>People change the data by reacting:</strong> fraudsters try something else when you catch them.</li>
+</ul>
+<h2 id="splitting-the-data">Splitting the data</h2>
+<p>Train on one part, choose settings on a second (<strong>validation</strong>), and judge once on a third (<strong>test</strong>).</p>
+<p><strong>Split by time</strong>, not at random: train on January to October, test on November. At random, the model sees the future in training, and looks better than it is.</p>
+<h2 id="features">Features</h2>
+<p>Four kinds cover most designs:</p>
+<ul>
+<li><strong>The user:</strong> country, age of the account, what they liked in the last 30 days.</li>
+<li><strong>The item:</strong> topic, length, age, how others liked it.</li>
+<li><strong>Both together:</strong> how often this user watched this maker. Usually the strongest.</li>
+<li><strong>The situation:</strong> time of day, device, connection.</li>
+</ul>
+<p>How they become numbers:</p>
+<ul>
+<li><strong>Numbers:</strong> bring them to a similar size. For very uneven ones such as "number of followers", take the logarithm.</li>
+<li><strong>Few categories (country):</strong> one yes/no column each (<strong>one-hot</strong>).</li>
+<li><strong>Millions of categories (video id):</strong> an <strong>embedding</strong>, a short list of numbers learned so that similar things get similar numbers.</li>
+<li><strong>Text and pictures:</strong> embeddings from a model that was already trained on much data.</li>
+</ul>
+<h2 id="leakage-the-classic-mistake">Leakage: the classic mistake</h2>
+<p>A feature that secretly contains the answer. "Number of calls from the fraud department" predicts fraud perfectly, but only <strong>after</strong> the fraud was found. Ask about every feature: <strong>did we know this at that moment?</strong></p>
+<h2 id="the-feature-store">The feature store</h2>
+<pre><code>Events --stream--&gt; fresh features --+
+                                    v
+Tables --nightly-&gt; slow features -&gt; online store
+                       |            (Redis)
+                       v               |
+                 offline store         v
+                       |           prediction
+                       v
+                   training
+</code></pre>
+<p>Training reads months of old values. Prediction needs the present value within milliseconds. If two teams calculate the same feature in two programs, small differences creep in, and the model becomes worse for no visible reason. This is <strong>training-serving skew</strong>.</p>
+<p>A <strong>feature store</strong> calculates each feature once, and gives it to both. For training, it returns the value <strong>as it was at the time</strong> of each example. A simple alternative that works very well: when predicting, <strong>write down the features you used</strong>, and train on this log later.</p>
+<h2 id="good-to-say">Good to say</h2>
+<p>"Which features may we use at all?" Leave out things such as religion or health. Watch for stand-ins too: a postcode can stand for origin. Compare the results for different groups.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/ml-design/02-data-and-features.html">Mark as read</button></div>
+<nav class="band pn"><a href="01-the-ml-design-round.html"><span>Previous</span>ML design 1: how the round works</a><a href="03-models-and-measuring.html"><span>Next</span>ML design 3: choosing and measuring a model</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

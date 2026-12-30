@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Low-level design 2: objects and principles</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 5 · Other rounds: low-level design</p><h1>Low-level design 2: objects and principles</h1></header>
+<main class="band doc"><h2 id="the-four-words">The four words</h2>
+<ul>
+<li><strong>Encapsulation:</strong> data is private, and is changed only through methods that keep the rules. Nobody can set a balance to -5.</li>
+<li><strong>Abstraction:</strong> show <strong>what</strong> something does, and hide <strong>how</strong>.</li>
+<li><strong>Inheritance:</strong> a class takes over from another. Use it only if "is a" is really true.</li>
+<li><strong>Polymorphism:</strong> the same call does different things, depending on the object. This replaces long chains of <code>if</code>.</li>
+</ul>
+<pre><code class="language-cpp">struct Shape {
+    virtual ~Shape() = default;
+    virtual double area() const = 0;
+};
+struct Square : Shape {
+    double side;
+    explicit Square(double s) : side(s) {}
+    double area() const override {
+        return side * side;
+    }
+};
+struct Circle : Shape {
+    double r;
+    explicit Circle(double r) : r(r) {}
+    double area() const override {
+        return 3.14159265 * r * r;
+    }
+};
+
+double total(
+    const vector&lt;unique_ptr&lt;Shape&gt;&gt;&amp; shapes) {
+    double sum = 0;
+    for (auto&amp; s : shapes) sum += s-&gt;area();
+    return sum;
+}
+</code></pre>
+<p><code>total</code> does not know which shapes exist. A triangle can come later, and <code>total</code> stays as it is.</p>
+<p>In C++, a class with virtual methods needs a <strong>virtual destructor</strong>, or deleting through the base pointer is an error.</p>
+<h2 id="has-a-or-is-a">Has a, or is a?</h2>
+<p><strong>Prefer "has a"</strong> (composition) to "is a" (inheritance). A car <strong>has</strong> an engine. If you want an electric car, give it another engine, and not a new family of classes. Inheritance ties two classes together for ever; a part can be swapped.</p>
+<h2 id="solid-in-plain-words">SOLID, in plain words</h2>
+<ul>
+<li><strong>S, single responsibility:</strong> a class has one reason to change. An <code>Invoice</code> that calculates, prints and saves itself has three.</li>
+<li><strong>O, open/closed:</strong> add new behaviour by <strong>adding</strong> a class, not by changing old ones that work.</li>
+<li><strong>L, Liskov substitution:</strong> a subclass must be usable wherever the base is expected. A <code>Penguin</code> that throws an error at <code>fly()</code> breaks this. So <code>Bird</code> should not promise <code>fly()</code>.</li>
+<li><strong>I, interface segregation:</strong> several small interfaces instead of one large one. A simple printer should not have to offer <code>fax()</code>.</li>
+<li><strong>D, dependency inversion:</strong> depend on an interface, not on a certain class. The order service knows <code>PaymentMethod</code>, and not <code>VisaCard</code>. For tests, you then hand it a false one.</li>
+</ul>
+<p>The aim behind all five: <strong>a change should touch few places</strong>.</p>
+<h2 id="other-good-habits">Other good habits</h2>
+<ul>
+<li><strong>Make wrong states impossible.</strong> An <code>enum class</code> instead of a text such as "actve".</li>
+<li><strong>Few public methods.</strong> Everything public is a promise.</li>
+<li><strong>Money in whole cents</strong>, never in <code>double</code>.</li>
+<li><strong>Give time in from outside</strong> (<code>now</code> as a parameter). Then you can test "after three hours" without waiting.</li>
+<li><strong>Errors:</strong> return "not possible" for expected things (the lot is full), and throw for mistakes in the program.</li>
+</ul>
+<h2 id="do-not-overdo-it">Do not overdo it</h2>
+<p>An interface with a single implementation, "just in case", is ballast. Add it when the second case is there, or when the interviewer announces it. Being able to say "I would put an interface here <strong>if</strong> a second kind of payment came" is worth as much as writing it.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/low-level-design/02-principles.html">Mark as read</button></div>
+<nav class="band pn"><a href="01-the-low-level-round.html"><span>Previous</span>Low-level design 1: how the round works</a><a href="03-patterns.html"><span>Next</span>Low-level design 3: the patterns worth knowing</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

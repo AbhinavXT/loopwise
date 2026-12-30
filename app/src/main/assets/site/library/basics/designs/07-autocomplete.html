@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>7. Design search autocomplete</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: easier</p><h1>7. Design search autocomplete</h1></header>
+<main class="band doc"><blockquote>
+<p>While the user types, show the ten best ways to finish the search.</p>
+</blockquote>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>Answers in under 100 ms, for each letter.</li>
+<li>The most popular searches first. New trends within an hour or so.</li>
+<li>Nothing offensive.</li>
+</ul>
+<h2 id="estimate">Estimate</h2>
+<p>100 million users × 10 searches × some 6 requests while typing is 6 billion a day: 60,000 per second, and twice that at peak. 100 million different searches of 25 letters are only 2.5 GB.</p>
+<p><strong>What it tells you:</strong> the data fits in memory. The number of requests is the problem, so do as little as possible for each.</p>
+<h2 id="the-main-idea-prepare-the-answers">The main idea: prepare the answers</h2>
+<p>A <strong>trie</strong> stores words letter by letter. To answer "sys", walk three steps down, and look for the best searches below. But "s" may have millions below it. So <strong>store the ten best at each node</strong> beforehand. The answer is then one look.</p>
+<p>It can be even simpler, a key-value table:</p>
+<pre><code>&quot;s&quot;    -&gt; [spotify, ...]
+&quot;sy&quot;   -&gt; [sydney, ...]
+&quot;sys&quot;  -&gt; [system design, ...]
+</code></pre>
+<h2 id="the-design">The design</h2>
+<pre><code>Typing -&gt; CDN / cache -&gt; Suggest service
+                             |
+                             v
+                      prefix table (memory,
+                      with replicas)
+                             ^ new version
+                             |
+Searches -&gt; log -&gt; hourly job: count,
+                   filter, take top 10
+</code></pre>
+<p><strong>Reading:</strong> <code>GET /suggest?q=sys</code> looks in the browser's cache, then the CDN, then the table.</p>
+<p><strong>Writing:</strong> searches go to a log. A job counts them, gives newer ones more weight, removes bad words, builds the ten best for each beginning, and publishes a new version. Servers load it and switch over at once.</p>
+<p>Never update the trie on each search. It would need locks, and one search changes nothing anyway.</p>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>Fewer requests:</strong> wait until the user pauses for about 100 ms (<strong>debounce</strong>). Keep earlier answers in the browser. Do not ask for a single letter; send those answers with the page.</li>
+<li><strong>Late answers:</strong> the answer for "sy" may arrive after the one for "sys". The app must drop answers that do not fit the present text.</li>
+<li><strong>Trends:</strong> something happens, and all search for it. A stream job counts the last minutes, and the service mixes in its small list of rising searches.</li>
+<li><strong>Splitting:</strong> if one machine is not enough, do not split evenly by first letter: far more searches begin with "s" than with "x". Choose the ranges by real traffic. Replicas alone are often enough.</li>
+<li><strong>Bad words:</strong> remove them when building. Also keep a small block list that is checked on each answer, so that you can remove something within a minute.</li>
+<li><strong>Rare searches:</strong> do not store those made by one person only. They could reveal private things.</li>
+</ul>
+<h2 id="what-you-give-up">What you give up</h2>
+<p>The list is up to an hour old, and only popular searches are found. That is fine, because the user can always finish typing.</p>
+<h2 id="if-they-ask-for-more">If they ask for more</h2>
+<ul>
+<li><strong>Typing mistakes:</strong> also look at beginnings one letter away, or keep a table of common mistakes.</li>
+<li><strong>Personal suggestions:</strong> the user's own last searches are on the device. Mix them in there, without a server.</li>
+<li><strong>Languages:</strong> a table for each language and country.</li>
+</ul>
+<p>Go deeper: <a href="../../notes/13/index.html">chapter 13</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/07-autocomplete.html">Mark as read</button></div>
+<nav class="band pn"><a href="06-nearby-places.html"><span>Previous</span>6. Design Yelp (nearby places)</a><a href="08-hotel-booking.html"><span>Next</span>8. Design hotel booking (Booking.com)</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

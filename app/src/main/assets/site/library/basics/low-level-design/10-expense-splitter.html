@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Low-level design 10: sharing expenses (Splitwise)</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 5 · Other rounds: low-level design</p><h1>Low-level design 10: sharing expenses (Splitwise)</h1></header>
+<main class="band doc"><blockquote>
+<p>Friends pay for each other. Who owes whom how much, and how do they settle with few payments?</p>
+</blockquote>
+<h2 id="questions-first">Questions first</h2>
+<ul>
+<li>How may one divide? Equally, by exact amounts, by per cent.</li>
+<li>Currency? Only one, in whole cents.</li>
+<li>Do we need the history? Yes: a balance without its reasons leads to quarrels.</li>
+</ul>
+<h2 id="the-thought">The thought</h2>
+<p>Do not store "A owes B 5, B owes C 3". For each person, a single number is enough: the <strong>balance</strong>. Positive: gets money. Negative: owes. <strong>The sum over all is always 0.</strong> This is a good check in every test.</p>
+<h2 id="the-code">The code</h2>
+<pre><code class="language-cpp">struct Expense {
+    string what, payer;
+    int cents;
+    map&lt;string, int&gt; shares;   // person -&gt; cents
+};
+struct Payment { string from, to; int cents; };
+
+// 100 over 3 is 34 + 33 + 33, never 99.
+map&lt;string, int&gt; equalShares(
+    int cents, const vector&lt;string&gt;&amp; people) {
+    if (people.empty())
+        throw invalid_argument(&quot;nobody&quot;);
+    int n = people.size();
+    map&lt;string, int&gt; out;
+    for (int i = 0; i &lt; n; i++)
+        out[people[i]] +=
+            cents / n + (i &lt; cents % n);
+    return out;
+}
+
+class Group {
+    vector&lt;Expense&gt; history;
+    map&lt;string, int&gt; balance;
+public:
+    void add(Expense e) {
+        int sum = 0;
+        for (auto&amp; [who, c] : e.shares) {
+            if (c &lt; 0)
+                throw invalid_argument(&quot;negative&quot;);
+            sum += c;
+        }
+        if (e.cents &lt;= 0 || sum != e.cents)
+            throw invalid_argument(&quot;does not add up&quot;);
+        balance[e.payer] += e.cents;
+        for (auto&amp; [who, c] : e.shares)
+            balance[who] -= c;
+        history.push_back(std::move(e));
+    }
+    const map&lt;string, int&gt;&amp; balances() const {
+        return balance;
+    }
+
+    vector&lt;Payment&gt; settle() const {
+        // largest amount on top
+        priority_queue&lt;pair&lt;int, string&gt;&gt; get, owe;
+        for (auto&amp; [who, c] : balance) {
+            if (c &gt; 0) get.push({c, who});
+            if (c &lt; 0) owe.push({-c, who});
+        }
+        vector&lt;Payment&gt; out;
+        while (!get.empty()) {
+            auto [g, a] = get.top(); get.pop();
+            auto [o, b] = owe.top(); owe.pop();
+            int pay = min(g, o);
+            out.push_back({b, a, pay});
+            if (g &gt; pay) get.push({g - pay, a});
+            if (o &gt; pay) owe.push({o - pay, b});
+        }
+        return out;
+    }
+};
+</code></pre>
+<h2 id="why-like-this">Why like this</h2>
+<ul>
+<li><strong>The missing cent:</strong> 100 divided by 3 is 33, and 1 is left. Give the rest to the first ones, one cent each. This is what interviewers look for.</li>
+<li><strong>One rule for all ways of dividing:</strong> each way produces <code>shares</code>, and <code>add</code> only checks that the sum is right. A new way is a new <strong>function</strong>, and <code>Group</code> does not change.</li>
+<li><strong>Check first, then change</strong>, as with every matter of money.</li>
+<li><strong><code>settle</code></strong> always brings together the largest creditor and the largest debtor. After each payment at least one of them is finished, so n people need at most n - 1 payments.</li>
+</ul>
+<p><strong>Honest addition:</strong> that is few, but not always the fewest. The true minimum is a hard problem (NP-hard): you would have to find groups that add up to exactly 0 among themselves. For ten friends, trying is possible; nobody needs it in daily life.</p>
+<h2 id="if-they-change-something">If they change something</h2>
+<ul>
+<li><strong>By per cent:</strong> calculate the shares, round down, and distribute the cents left over as above.</li>
+<li><strong>Correct an expense:</strong> do not overwrite it. Add the opposite one, then the right one. The history stays honest.</li>
+<li><strong>Several currencies:</strong> one balance per person <strong>and</strong> currency. Convert only when settling, with the rate of that day.</li>
+<li><strong>As an app with a server:</strong> each expense gets an id from the phone, so that sending it twice does not count twice.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/low-level-design/10-expense-splitter.html">Mark as read</button></div>
+<nav class="band pn"><a href="09-tic-tac-toe.html"><span>Previous</span>Low-level design 9: tic-tac-toe, and on to chess</a><a href="11-movie-booking.html"><span>Next</span>Low-level design 11: booking cinema seats</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

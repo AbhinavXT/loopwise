@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Low-level design 9: tic-tac-toe, and on to chess</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 5 · Other rounds: low-level design</p><h1>Low-level design 9: tic-tac-toe, and on to chess</h1></header>
+<main class="band doc"><blockquote>
+<p>Two players on an n × n board. Who first fills a row, column or diagonal wins.</p>
+</blockquote>
+<h2 id="questions-first">Questions first</h2>
+<ul>
+<li>Is the size fixed? No, n × n.</li>
+<li>Computer player? Not now, but maybe later.</li>
+</ul>
+<h2 id="the-thought">The thought</h2>
+<p>After each move, the simple way looks through the whole board. That costs n² steps. But a move changes only its own row, its own column, and perhaps the diagonals. So <strong>count along</strong>: +1 for player X, -1 for O. If a counter reaches n or -n, somebody has won. Each move is O(1).</p>
+<h2 id="the-code">The code</h2>
+<pre><code class="language-cpp">class TicTacToe {
+public:
+    enum class State { Playing, XWins, OWins, Draw };
+private:
+    int n, moves = 0, diag = 0, anti = 0;
+    vector&lt;int&gt; rows, cols;
+    vector&lt;vector&lt;char&gt;&gt; board;
+    State state = State::Playing;
+public:
+    explicit TicTacToe(int size)
+        : n(size), rows(size), cols(size),
+          board(size, vector&lt;char&gt;(size, ' ')) {}
+
+    char turn() const {
+        return moves % 2 == 0 ? 'X' : 'O';
+    }
+    State current() const { return state; }
+
+    State play(int r, int c) {
+        if (state != State::Playing)
+            throw logic_error(&quot;game is over&quot;);
+        if (r &lt; 0 || c &lt; 0 || r &gt;= n || c &gt;= n)
+            throw out_of_range(&quot;off the board&quot;);
+        if (board[r][c] != ' ')
+            throw invalid_argument(&quot;taken&quot;);
+
+        int d = turn() == 'X' ? 1 : -1;
+        board[r][c] = turn();
+        moves++;
+        rows[r] += d;
+        cols[c] += d;
+        if (r == c) diag += d;
+        if (r + c == n - 1) anti += d;
+
+        for (int s : {rows[r], cols[c], diag, anti})
+            if (s == n * d)
+                return state = d == 1 ? State::XWins
+                                      : State::OWins;
+        if (moves == n * n) state = State::Draw;
+        return state;
+    }
+};
+</code></pre>
+<h2 id="why-like-this">Why like this</h2>
+<ul>
+<li><strong>Whose turn it is</strong> follows from the number of moves. A separate field could contradict it.</li>
+<li><strong>All checks before the first change.</strong> A refused move leaves the game untouched.</li>
+<li><strong>The game does not print.</strong> Whoever uses it draws the board. So the same class serves a website and a test.</li>
+</ul>
+<h2 id="from-here-to-chess">From here to chess</h2>
+<p>Chess is the same question with more rules. The new thought: <strong>each piece knows how it moves</strong>.</p>
+<pre><code>Piece (colour)
+  canMove(board, from, to)
+   |-- Rook    straight, path empty
+   |-- Bishop  diagonal, path empty
+   |-- Knight  2+1, may jump
+   ...
+Board   8 x 8, who stands where
+Game    whose turn, history, check, end
+</code></pre>
+<ul>
+<li><strong>Polymorphism</strong> fits here, as pieces truly behave differently. In the parking lot, vehicles did not.</li>
+<li><strong>Who checks what?</strong> The piece: is this <strong>shape</strong> of move allowed? The game: is it your turn, and is your own king safe afterwards? No piece can know that alone.</li>
+<li><strong>Is the king safe?</strong> Make the move, see whether any enemy piece can reach the king, and take it back if so. This simple way is quick enough.</li>
+<li><strong>Undo:</strong> store each move with what it captured (<strong>command</strong>).</li>
+<li><strong>Special moves</strong> (castling, en passant, promotion) need the history. Name them, and build them last.</li>
+</ul>
+<h2 id="if-they-change-something">If they change something</h2>
+<ul>
+<li><strong>Computer player:</strong> an interface <code>Player</code> with <code>nextMove(game)</code>. A human, a random player, or a search for the best move.</li>
+<li><strong>k in a row on a large board (Gomoku):</strong> the counters no longer work. From the new stone, count equal neighbours in the four directions, at most k steps.</li>
+<li><strong>Watching online:</strong> each move is an event, and the server is the only one that decides whether it is allowed.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/low-level-design/09-tic-tac-toe.html">Mark as read</button></div>
+<nav class="band pn"><a href="08-elevator.html"><span>Previous</span>Low-level design 8: an elevator</a><a href="10-expense-splitter.html"><span>Next</span>Low-level design 10: sharing expenses (Splitwise)</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>11. How the basics come together: ten small problems</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA course / Stage 2 · Putting them together</p><h1>11. How the basics come together: ten small problems</h1></header>
+<main class="band doc"><p>You know the parts. Real problems use <strong>two or three of them together</strong>. In each of these, one structure alone is too slow, and a second one repairs exactly that.</p>
+<p>Cover the solution, and ask: <strong>what is slow, and which structure makes just that quick?</strong></p>
+<h2 id="1-two-numbers-with-a-given-sum">1. Two numbers with a given sum</h2>
+<p><strong>Together:</strong> array + hash map. For each number, you need its partner. Searching the array costs O(n). A map of the numbers seen so far answers at once. The code is in <a href="04-stacks-queues-hashing.html">lesson 4</a>. Total O(n).</p>
+<h2 id="2-the-k-most-frequent-words">2. The k most frequent words</h2>
+<p><strong>Together:</strong> hash map + heap. The map counts. Sorting everything would work, but a heap that keeps only k entries is enough: O(n log k).</p>
+<pre><code class="language-cpp">vector&lt;string&gt; topWords(const vector&lt;string&gt;&amp; words,
+                        int k) {
+    unordered_map&lt;string, int&gt; count;
+    for (auto&amp; w : words) count[w]++;
+    // smallest count on top
+    priority_queue&lt;pair&lt;int, string&gt;,
+                   vector&lt;pair&lt;int, string&gt;&gt;,
+                   greater&lt;&gt;&gt; best;
+    for (auto&amp; [w, c] : count) {
+        best.push({c, w});
+        if ((int)best.size() &gt; k) best.pop();
+    }
+    vector&lt;string&gt; out;
+    for (; !best.empty(); best.pop())
+        out.push_back(best.top().second);
+    reverse(out.begin(), out.end());
+    return out;
+}
+</code></pre>
+<p>It returns in system design as "top K videos".</p>
+<h2 id="3-a-cache-that-forgets-the-oldest">3. A cache that forgets the oldest</h2>
+<p><strong>Together:</strong> hash map + linked list. The map finds, the list keeps the order of use. Both O(1). The full code is in <a href="../low-level-design/06-lru-cache.html">the LRU cache</a>.</p>
+<h2 id="4-a-piece-of-an-array-with-a-given-sum">4. A piece of an array with a given sum</h2>
+<p>How many pieces of the array have the sum k, with negative numbers too?</p>
+<p><strong>Together:</strong> prefix sums + hash map. The sum from i to j is <code>prefix[j] - prefix[i]</code>. So for each place ask: how often have I seen <code>prefix - k</code>?</p>
+<pre><code class="language-cpp">int countSum(const vector&lt;int&gt;&amp; a, int k) {
+    unordered_map&lt;long long, int&gt; seen{{0, 1}};
+    long long sum = 0;
+    int count = 0;
+    for (int x : a) {
+        sum += x;
+        auto it = seen.find(sum - k);
+        if (it != seen.end()) count += it-&gt;second;
+        seen[sum]++;
+    }
+    return count;
+}
+</code></pre>
+<p>The start value <code>{0, 1}</code> is the empty beginning. Without it you miss pieces that begin at the first number. A sliding window does not work here, because negative numbers make the sum go up and down.</p>
+<h2 id="5-how-many-meeting-rooms">5. How many meeting rooms?</h2>
+<p><strong>Together:</strong> sorting + heap. Sort by start. The heap holds the end times of the meetings going on, the earliest on top. If the earliest has ended, reuse its room.</p>
+<pre><code class="language-cpp">int rooms(vector&lt;pair&lt;int, int&gt;&gt; meetings) {
+    sort(meetings.begin(), meetings.end());
+    priority_queue&lt;int, vector&lt;int&gt;, greater&lt;&gt;&gt; ends;
+    for (auto [start, end] : meetings) {
+        if (!ends.empty() &amp;&amp; ends.top() &lt;= start)
+            ends.pop();
+        ends.push(end);
+    }
+    return ends.size();
+}
+</code></pre>
+<h2 id="6-join-many-sorted-lists">6. Join many sorted lists</h2>
+<p><strong>Together:</strong> linked lists + heap. The next number is always the front of one of the k lists. The heap tells which, in log k steps.</p>
+<pre><code class="language-cpp">vector&lt;int&gt; mergeAll(const vector&lt;vector&lt;int&gt;&gt;&amp; in) {
+    using Item = tuple&lt;int, int, int&gt;;
+    priority_queue&lt;Item, vector&lt;Item&gt;, greater&lt;&gt;&gt; h;
+    for (int i = 0; i &lt; (int)in.size(); i++)
+        if (!in[i].empty()) h.push({in[i][0], i, 0});
+    vector&lt;int&gt; out;
+    while (!h.empty()) {
+        auto [value, list, pos] = h.top();
+        h.pop();
+        out.push_back(value);
+        if (pos + 1 &lt; (int)in[list].size())
+            h.push({in[list][pos + 1], list,
+                    pos + 1});
+    }
+    return out;
+}
+</code></pre>
+<p>A database does the same when it merges its sorted files.</p>
+<h2 id="7-in-which-order-can-i-take-the-courses">7. In which order can I take the courses?</h2>
+<p><strong>Together:</strong> graph + queue + counting. Count how many conditions each course still has. Those with zero go into the queue. Taking one lowers the count of those that depend on it.</p>
+<pre><code class="language-cpp">// need[i] = {a, b}: b must come before a
+vector&lt;int&gt; courseOrder(
+    int n, const vector&lt;pair&lt;int, int&gt;&gt;&amp; need) {
+    vector&lt;vector&lt;int&gt;&gt; after(n);
+    vector&lt;int&gt; open(n, 0);
+    for (auto [a, b] : need) {
+        after[b].push_back(a);
+        open[a]++;
+    }
+    queue&lt;int&gt; ready;
+    for (int i = 0; i &lt; n; i++)
+        if (!open[i]) ready.push(i);
+    vector&lt;int&gt; order;
+    while (!ready.empty()) {
+        int c = ready.front();
+        ready.pop();
+        order.push_back(c);
+        for (int next : after[c])
+            if (--open[next] == 0) ready.push(next);
+    }
+    if ((int)order.size() &lt; n) return {};  // circle
+    return order;
+}
+</code></pre>
+<h2 id="8-the-largest-value-in-every-window">8. The largest value in every window</h2>
+<p><strong>Together:</strong> sliding window + deque. The deque holds only candidates, falling in size. A smaller number that came before a larger one can never win again, so throw it out. Each number enters once and leaves once: O(n).</p>
+<pre><code class="language-cpp">vector&lt;int&gt; windowMax(const vector&lt;int&gt;&amp; a, int k) {
+    deque&lt;int&gt; d;    // positions
+    vector&lt;int&gt; out;
+    for (int i = 0; i &lt; (int)a.size(); i++) {
+        while (!d.empty() &amp;&amp; a[d.back()] &lt;= a[i])
+            d.pop_back();
+        d.push_back(i);
+        if (d.front() == i - k) d.pop_front();
+        if (i &gt;= k - 1) out.push_back(a[d.front()]);
+    }
+    return out;
+}
+</code></pre>
+<h2 id="9-the-smallest-speed-that-is-enough">9. The smallest speed that is enough</h2>
+<p>Koko has h hours for some piles of bananas. How slowly may she eat?</p>
+<p><strong>Together:</strong> binary search + a simple check. You do not search in an array but in the <strong>answers</strong>: 1, 2, 3 and so on. If speed 6 is enough, so is 7. This "no no no yes yes yes" is all that binary search needs.</p>
+<pre><code class="language-cpp">int slowest(const vector&lt;int&gt;&amp; piles, int h) {
+    int lo = 1;
+    int hi = *max_element(piles.begin(),
+                          piles.end());
+    while (lo &lt; hi) {
+        int mid = lo + (hi - lo) / 2;
+        long long hours = 0;
+        for (int p : piles)
+            hours += (p + mid - 1) / mid;
+        if (hours &lt;= h) hi = mid;
+        else lo = mid + 1;
+    }
+    return lo;
+}
+</code></pre>
+<p>It assumes that h is at least the number of piles; otherwise no speed is enough. Ask about it.</p>
+<h2 id="10-the-nearest-exit-in-a-maze">10. The nearest exit in a maze</h2>
+<p><strong>Together:</strong> grid + graph + queue. A grid <strong>is</strong> a graph: each cell is a node, and its neighbours are the four cells around it. "Fewest steps" means BFS.</p>
+<pre><code class="language-cpp">int steps(vector&lt;string&gt; maze, int r, int c) {
+    int rows = maze.size(), cols = maze[0].size();
+    queue&lt;tuple&lt;int, int, int&gt;&gt; q;
+    q.push({r, c, 0});
+    maze[r][c] = '#';        // mark as visited
+    while (!q.empty()) {
+        auto [y, x, d] = q.front();
+        q.pop();
+        if (d &gt; 0 &amp;&amp; (y == 0 || x == 0 ||
+                      y == rows - 1 || x == cols - 1))
+            return d;
+        for (auto [dy, dx] :
+             {pair{0, 1}, {1, 0}, {0, -1}, {-1, 0}}) {
+            int ny = y + dy, nx = x + dx;
+            if (ny &lt; 0 || nx &lt; 0 || ny &gt;= rows ||
+                nx &gt;= cols || maze[ny][nx] == '#')
+                continue;
+            maze[ny][nx] = '#';
+            q.push({ny, nx, d + 1});
+        }
+    }
+    return -1;
+}
+</code></pre>
+<p>Mark a cell when you <strong>put it in</strong> the queue, not when you take it out. Otherwise the same cell is added many times.</p>
+<h2 id="the-table-to-remember">The table to remember</h2>
+<table>
+<thead>
+<tr>
+<th>Slow part</th>
+<th>Make it quick with</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Searching for a value</td>
+<td>Hash map</td>
+</tr>
+<tr>
+<td>Finding the smallest again and again</td>
+<td>Heap</td>
+</tr>
+<tr>
+<td>Adding up a range</td>
+<td>Prefix sums</td>
+</tr>
+<tr>
+<td>Finding again after moving</td>
+<td>Map that points into a list</td>
+</tr>
+<tr>
+<td>Trying all answers</td>
+<td>Binary search over the answers</td>
+</tr>
+<tr>
+<td>Looking at old candidates</td>
+<td>Monotonic stack or deque</td>
+</tr>
+</tbody>
+</table></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/dsa/11-putting-it-together-small.html">Mark as read</button></div>
+<nav class="band pn"><a href="10-what-to-use-when.html"><span>Previous</span>10. What to use when, and how to solve a problem</a><a href="12-a-whole-problem.html"><span>Next</span>12. A whole problem, from first thought to finished code</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

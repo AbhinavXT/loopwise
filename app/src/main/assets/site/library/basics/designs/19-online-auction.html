@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>19. Design an online auction (eBay)</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: medium</p><h1>19. Design an online auction (eBay)</h1></header>
+<main class="band doc"><blockquote>
+<p>Sellers list an item with an end time. The highest bid wins, and everyone sees the current price.</p>
+</blockquote>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>List an item, bid, watch the price live.</li>
+<li>A bid counts only if it is higher than the current one and comes before the end.</li>
+<li><strong>All bids are kept</strong>, including refused ones, in case of a dispute.</li>
+</ul>
+<h2 id="estimate">Estimate</h2>
+<p>10 million auctions at once, 100 million bids a day: about 1,000 per second. The load is uneven: most bids come in the last minute, and one famous item may get hundreds per second.</p>
+<h2 id="api-and-data">API and data</h2>
+<pre><code>POST /auctions {item, start_price, ends_at}
+POST /auctions/{id}/bids {amount, bid_id}
+GET  /auctions/{id}/live   (SSE)
+
+auctions(id, seller, ends_at, status,
+         top_bid, top_bidder)
+bids(bid_id, auction_id, user, amount,
+     result, at)
+</code></pre>
+<p>The current price is stored <strong>in the auction's row</strong>. Otherwise each bid would need the highest of all earlier bids, and two bids could both think they are the highest.</p>
+<h2 id="the-design">The design</h2>
+<pre><code>Bidder -&gt; Bid service -&gt; Kafka
+                        (key: auction)
+                           |
+                           v
+                      Bid workers -&gt; DB
+                           |
+                           v
+                        pub/sub
+                           |
+                           v
+Watchers &lt;- SSE &lt;- live servers
+</code></pre>
+<p>The bid is first saved to Kafka, so it cannot be lost, even if the workers are down. All bids of one auction go to one partition, so one worker handles them <strong>in order</strong>. It then runs:</p>
+<pre><code>UPDATE auctions
+SET top_bid=:amount, top_bidder=:user
+WHERE id=:id AND top_bid &lt; :amount
+  AND status='open'
+</code></pre>
+<p>One row changed means accepted. None means refused. In both cases it writes the bid with its result.</p>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>What counts as in time?</strong> The bid gets its time when it <strong>arrives</strong> at the service, not when a worker reaches it. A bid from 11:59:59 counts, even if it is handled at 12:00:03.</li>
+<li><strong>Closing:</strong> at the end time, put a "close" message on the <strong>same partition</strong>, a few seconds later. It comes after all bids that were in time, so the worker closes the auction with the right winner. A simple job that changes the status could overtake waiting bids.</li>
+<li><strong>Clocks differ:</strong> two servers may disagree by milliseconds. Say so. Some auctions add two minutes after a late bid, which also ends the last-second fight.</li>
+<li><strong>Watchers:</strong> after each accepted bid, publish the new price to the servers with watchers of this auction. If 100 bids come per second, send at most a few updates.</li>
+<li><strong>Answering the bidder:</strong> through Kafka it takes perhaps 100 ms. Show "sent", then the result over the live connection.</li>
+</ul>
+<h2 id="simpler-version">Simpler version</h2>
+<p>For 1,000 bids per second in total, the update directly in the database is enough, without Kafka. Start there. Add the queue because of the "never lose a bid" rule and the last-minute peak, not for looks.</p>
+<h2 id="what-you-give-up">What you give up</h2>
+<p>One worker per auction gives order, but limits one auction to some thousands of bids per second. No real auction reaches that.</p>
+<h2 id="if-they-ask-for-more">If they ask for more</h2>
+<ul>
+<li><strong>Automatic bids up to a limit:</strong> store each person's limit in secret. The worker raises the price just above the second-highest limit, all in one step.</li>
+<li><strong>After the end:</strong> a workflow asks the winner to pay within two days, and then offers the item to the next.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/19-online-auction.html">Mark as read</button></div>
+<nav class="band pn"><a href="18-flash-sale.html"><span>Previous</span>18. Design a flash sale</a><a href="20-payments.html"><span>Next</span>20. Design a payment system</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

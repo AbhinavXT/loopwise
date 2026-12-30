@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>20. Design a payment system</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: medium</p><h1>20. Design a payment system</h1></header>
+<main class="band doc"><blockquote>
+<p>A shop charges customers through an outside card company. Money must neither vanish nor be taken twice.</p>
+</blockquote>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>Charge a customer, refund, pay out to sellers.</li>
+<li><strong>Never charge twice</strong> and never lose track of a payment.</li>
+<li>Every cent can be explained years later.</li>
+<li>Speed is secondary. Correctness is not.</li>
+</ul>
+<h2 id="estimate">Estimate</h2>
+<p>1 million payments a day is about 10 per second, perhaps 100 on a busy day. One relational database is plenty.</p>
+<p><strong>What it tells you:</strong> do not talk about scale. Talk about failure.</p>
+<h2 id="api-and-data">API and data</h2>
+<pre><code>POST /payments
+Idempotency-Key: order-981
+{amount: 4999, currency: &quot;EUR&quot;, token}
+
+payments(id, idem_key unique, amount,
+         currency, status, provider_ref)
+ledger(id, payment_id, account, amount,
+       at)   -- only added to
+</code></pre>
+<ul>
+<li>Amounts are <strong>whole numbers of cents</strong>. Decimals in a computer are not exact: 0.1 + 0.2 is not 0.3.</li>
+<li>Card numbers never touch your servers. The card company's form gives you a <strong>token</strong>.</li>
+</ul>
+<h2 id="the-design">The design</h2>
+<pre><code>Shop -&gt; Payment service -&gt; card company
+           |     ^              |
+           v     +-- webhook ---+
+        database
+        (payments, ledger, outbox)
+           |
+           v
+        events -&gt; orders, emails
+</code></pre>
+<ol>
+<li>Save the payment as <code>created</code>, with its key. A second request with the same key gets the first one's result.</li>
+<li>Set it to <code>processing</code>, <strong>then</strong> call the card company, with the same key.</li>
+<li>On the answer, in one transaction: set <code>succeeded</code>, write the ledger lines, and write the event.</li>
+</ol>
+<h2 id="the-ledger">The ledger</h2>
+<p>Every movement has at least two lines that add up to zero (<strong>double entry</strong>):</p>
+<pre><code>payment 77  customer      -4999
+payment 77  seller        +4499
+payment 77  our fee        +500
+</code></pre>
+<p>Never change or delete a line. To correct a mistake, add the opposite lines. The sum over everything must always be zero, which is an easy alarm to build.</p>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>The call times out:</strong> the hardest case. Was the card charged? You <strong>do not know</strong>, so do not call it failed. Leave it <code>processing</code> and ask the card company about this key, or send the same key again. A new key could charge twice.</li>
+<li><strong>You crash after the call:</strong> the row says <code>processing</code>. A job looks for payments stuck for some minutes, asks the company, and finishes them. That is why you save <strong>before</strong> you call.</li>
+<li><strong>Webhooks:</strong> the company also reports results by calling you. These may come twice, late, or in the wrong order. Check their signature, ignore states that go backwards, and make handling them repeatable.</li>
+<li><strong>The nightly check (reconciliation):</strong> get the company's list of all payments, and compare it line by line with yours. It finds what everything else missed. A person looks at each difference.</li>
+<li><strong>Refund:</strong> a new payment in the other direction, with its own key. It must never exceed what was paid, so check and write in one transaction.</li>
+</ul>
+<h2 id="what-you-give-up">What you give up</h2>
+<p>When in doubt, the system stops and waits, so some customers see "we are checking your payment". That is the right side to fail on.</p>
+<h2 id="if-they-ask-for-more">If they ask for more</h2>
+<ul>
+<li><strong>Several card companies:</strong> choose by price and success rate. Never move an unclear payment to a second one.</li>
+<li><strong>Fraud:</strong> score it before charging. See <a href="../ml-design/08-fraud-detection.html">fraud detection</a>.</li>
+<li><strong>Paying sellers:</strong> add up their ledger lines once a day and make one payout each.</li>
+</ul>
+<p>Go deeper: <a href="../../notes/26/index.html">chapter 26</a> and <a href="../../reading/10-1-idempotency-keys.html">idempotency keys</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/20-payments.html">Mark as read</button></div>
+<nav class="band pn"><a href="19-online-auction.html"><span>Previous</span>19. Design an online auction (eBay)</a><a href="21-web-crawler.html"><span>Next</span>21. Design a web crawler</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

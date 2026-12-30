@@ -11,7 +11,8 @@ SOURCE_ROOT defaults to ~/abh/codehall/learn/sysdesign and must contain
 system-design-notes/, system-design-primer/, dsa/patterns/ and reading/.
 
 reading/notes/ holds our own notes on the course's weekly reading (papers, blogs, docs),
-written in our own words, each with a front matter list of its sources. reading/mirrors/
+written in our own words, each with a front matter list of its sources. reading/basics/ holds our
+beginner courses, shown first, in the order of COURSES below. reading/mirrors/
 holds open-licensed docs fetched by scripts/fetch-reading.py; each page carries its credit
 and licence (MIRRORS below).
 
@@ -122,6 +123,30 @@ NOTE_CREDIT = ('<p class="note credit">Written for Loopwise in our own words. Th
 
 
 # ---- collect sources ------------------------------------------------------------
+# The beginner courses: (section, stage, folder, first number, last number), in reading order.
+COURSES = [
+    ("System design course", "Stage 1 · The basics", "system-design", 1, 18),
+    ("System design course", "Stage 2 · Small problems", "small-problems", 1, 99),
+    ("System design course", "Stage 2 · Small problems", "system-design", 19, 19),
+    ("System design course", "Stage 3 · Whole systems: start here", "system-design", 20, 20),
+    ("System design course", "Stage 3 · Whole systems: start here", "designs", 1, 1),
+    ("System design course", "Stage 3 · Whole systems: easier", "designs", 2, 9),
+    ("System design course", "Stage 3 · Whole systems: medium", "designs", 10, 25),
+    ("System design course", "Stage 3 · Whole systems: harder", "designs", 26, 99),
+    ("System design course", "Stage 3 · Whole systems: recap", "system-design", 21, 21),
+    ("System design course", "Stage 4 · Going deeper", "system-design", 22, 25),
+    ("System design course", "Stage 4 · Going deeper: research", "research", 1, 99),
+    ("System design course", "Stage 5 · Other rounds: machine learning design", "ml-design", 1, 99),
+    ("System design course", "Stage 5 · Other rounds: low-level design", "low-level-design", 1, 99),
+    ("System design course", "Glossary, and when to use what", "system-design", 26, 99),
+    ("DSA course", "Stage 1 · The basics", "dsa", 1, 8),
+    ("DSA course", "Stage 2 · Putting them together", "dsa", 9, 11),
+    ("DSA course", "Stage 3 · A whole problem", "dsa", 12, 99),
+]
+for section, group, folder, first, last in COURSES:
+    for f in sorted((READING / "basics" / folder).glob("*.md")):
+        if first <= int(f.name[:2]) <= last:
+            add(f, f"basics/{folder}/{f.stem}.html", section, group)
 for d in ([] if SITE else sorted(NOTES.iterdir())):
     m = re.match(r"(\d+)\.\s+(.*)", d.name)
     md = d / "Readme.md"
@@ -398,6 +423,9 @@ def build_page(i, p):
     root = "" if root == "./" else root
     if p["kind"] == "md":
         text = p["src"].read_text(encoding="utf-8", errors="replace")
+        if SITE and p["out"].startswith("basics/"):  # the website has no chapter notes to point to
+            text = re.sub(r"(, or | and )?\[chapter [^\]]*\]\(<[^>]*>\)(, or | and )?", "", text)
+            text = re.sub(r"^(Go deeper|Compare with the full version): *\.$", "", text, flags=re.M)
         text = re.sub(r"\A\ufeff?---\s*\n.*?\n---\s*\n", "", text, count=1, flags=re.S)  # YAML front matter: blog metadata, not text
         licence = ""
         if p.get("credit"):  # a mirrored doc's licence header comment, shown with its credit
@@ -420,7 +448,7 @@ def build_page(i, p):
         lis = "".join(f'<li><a href="{html.escape(u)}">{html.escape(t)}</a></li>' for t, u in p["sources"])
         body = body + (f'<h2 id="sources">Sources and further reading</h2><ul>{lis}</ul>' if lis else "") + NOTE_CREDIT
     body = fix_urls(body, p)
-    if p["section"] in ("System design notes", "System design reading notes") or (p["section"] == "System design primer" and p["group"] != "Object-oriented design"):
+    if p["section"] in ("System design course", "System design notes", "System design reading notes") or (p["section"] == "System design primer" and p["group"] != "Object-oriented design"):
         section_cards(p, body)
     same = [q for q in pages if q["section"] == p["section"]]
     k = same.index(p)
@@ -931,7 +959,7 @@ def build_index():
             items = [p for p in pages if p["section"] == section and p["group"] == group]
             lis = "".join(f'<li><a href="{html.escape(p["out"])}" data-page="{html.escape(p["out"])}">{html.escape(p["title"])}</a></li>' for p in items)
             parts.append(f"<details><summary>{html.escape(group)} <span class=\"note\" data-count>· {len(items)}</span></summary><ul>{lis}</ul></details>")
-    intro = ("Free reading: notes on the system design course's papers and blogs, The System Design Primer (CC BY 4.0, by Donne Martin "
+    intro = ("Free reading: a system design course from the basics to whole systems, a DSA course, notes on the system design course's papers and blogs, The System Design Primer (CC BY 4.0, by Donne Martin "
              "and contributors), open-licensed references (Kafka, vLLM, Triton, the Google SRE book, Karan Pratap Singh's course) and DSA pattern guides. "
              "Pages you open are kept for offline reading. The Android app also has chapter notes on the System Design Interview books."
              if SITE else "Everything here, diagrams included, is stored in the app and readable offline.")

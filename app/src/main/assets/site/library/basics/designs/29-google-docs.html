@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>29. Design Google Docs</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: harder</p><h1>29. Design Google Docs</h1></header>
+<main class="band doc"><blockquote>
+<p>Several people edit one document at the same time, and all end with the same text.</p>
+</blockquote>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>See others' changes within some 100 ms, and their cursors.</li>
+<li>Everyone ends with the <strong>same document</strong>, and nobody's typing disappears.</li>
+<li>Up to 100 editors in one document. Documents survive any crash. Old versions are available.</li>
+</ul>
+<h2 id="estimate">Estimate</h2>
+<p>10 million documents open at once, 2 editors each: 20 million connections. An active writer sends about 2 to 5 small changes a second.</p>
+<p><strong>What it tells you:</strong> the total is large, but each document is tiny. One server can easily handle one document, and that is the key to the design.</p>
+<h2 id="the-core-problem">The core problem</h2>
+<p>The text is <code>CAT</code>. At the same moment Asha inserts <code>S</code> at the end (position 3) and Omar deletes the <code>C</code> (position 0). Omar's change makes the text <code>AT</code>. If Asha's "insert at 3" is now applied as it is, position 3 no longer exists. Her change must become "insert at 2".</p>
+<ul>
+<li><strong>Operational transformation (OT):</strong> a server puts all changes in one order and <strong>adjusts</strong> each by the ones that came before it. Little extra data; the adjusting rules are hard to get right. It needs a central server. Google Docs uses OT.</li>
+<li><strong>CRDT:</strong> every letter gets its own lasting id, and changes say "after letter X". They can arrive in any order and give the same result. No central server needed, good offline, but more data to keep.</li>
+</ul>
+<p>Pick OT for a central service. Pick a CRDT for offline-first apps.</p>
+<h2 id="api-and-data">API and data</h2>
+<pre><code>WebSocket
+  -&gt; change {base_rev: 41, op}
+  &lt;- change {rev: 43, op, user}
+  &lt;- ack    {rev: 42}
+  &lt;&gt; cursor {position}
+
+ops(doc_id, rev, user, op)
+snapshots(doc_id, rev, content)
+</code></pre>
+<h2 id="the-design">The design</h2>
+<pre><code>Asha =ws=\
+          Document server &lt;-&gt; ops log
+Omar =ws=/  (owns this doc)      |
+                 |               v
+            who owns which   snapshots
+            document (etcd)
+</code></pre>
+<ol>
+<li>A document id leads to <strong>one</strong> document server. All editors of the document connect to it.</li>
+<li>Asha's change appears on her screen at once, and goes to the server with the revision she had.</li>
+<li>The server adjusts it, gives it the next number, <strong>saves it to the log</strong>, and sends it to everyone.</li>
+<li>The others' browsers adjust it against their own unsent changes and show it.</li>
+</ol>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>The server dies:</strong> another takes over the document, loads the last snapshot and replays the log. Clients reconnect and send again what was not acknowledged. Each change has an id, so none is applied twice.</li>
+<li><strong>Two servers think they own it:</strong> ownership is a lease with a growing number. The log refuses writes with an older number (<strong>fencing</strong>). Also, <code>(doc_id, rev)</code> is unique, so two different changes cannot both be revision 42.</li>
+<li><strong>Opening a long document:</strong> replaying a million changes is slow. Save a snapshot every few hundred changes, and replay only the rest.</li>
+<li><strong>Cursors:</strong> do not save them. They are out of date in a second, so send them through memory only.</li>
+<li><strong>One famous document:</strong> let at most 100 people edit. Others read, through servers that only pass changes on.</li>
+</ul>
+<h2 id="what-you-give-up">What you give up</h2>
+<p>One server per document is simple and gives a clear order, but while ownership moves, editing pauses for some seconds. Typing continues locally meanwhile.</p>
+<h2 id="if-they-ask-for-more">If they ask for more</h2>
+<ul>
+<li><strong>Offline editing:</strong> keep changes in the browser and send them on return. With OT, a long absence means much adjusting. This is where CRDTs shine.</li>
+<li><strong>Comments:</strong> attach them to a place that moves with the text, not to a fixed position.</li>
+<li><strong>History:</strong> snapshots with names. Going back means adding a new change that restores the old text, so nothing is erased.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/29-google-docs.html">Mark as read</button></div>
+<nav class="band pn"><a href="28-food-delivery.html"><span>Previous</span>28. Design food delivery (DoorDash, Zomato)</a><a href="30-zoom.html"><span>Next</span>30. Design Zoom (video calls)</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

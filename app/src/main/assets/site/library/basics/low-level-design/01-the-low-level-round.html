@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Low-level design 1: how the round works</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 5 · Other rounds: low-level design</p><h1>Low-level design 1: how the round works</h1></header>
+<main class="band doc"><p>"Design a parking lot." "Design an elevator." In this round nobody asks about servers. You design the <strong>classes</strong> of one program: which objects exist, what each knows and does, and how they work together. Then you often write the code.</p>
+<p>It is also called <strong>object-oriented design</strong> or machine coding.</p>
+<h2 id="how-it-differs-from-system-design">How it differs from system design</h2>
+<table>
+<thead>
+<tr>
+<th>System design</th>
+<th>Low-level design</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Machines, databases, queues</td>
+<td>Classes, methods, data structures</td>
+</tr>
+<tr>
+<td>Millions of users</td>
+<td>One program</td>
+</tr>
+<tr>
+<td>Boxes and arrows</td>
+<td>Real code</td>
+</tr>
+<tr>
+<td>"What if a server dies?"</td>
+<td>"What if we add a new kind of vehicle?"</td>
+</tr>
+</tbody>
+</table>
+<h2 id="what-is-judged">What is judged</h2>
+<ul>
+<li>Does it <strong>work</strong>, also in the odd cases?</li>
+<li>Is each class responsible for <strong>one</strong> thing?</li>
+<li>Can something new be added <strong>without rewriting</strong> the old?</li>
+<li>Is it as <strong>simple</strong> as possible? Ten patterns for a parking lot are a bad sign.</li>
+</ul>
+<h2 id="six-steps-45-minutes">Six steps, 45 minutes</h2>
+<ol>
+<li><strong>Requirements (5 min).</strong> Ask, write down, and name what you leave out. "Several floors: yes. Payment: only the amount."</li>
+<li><strong>Things (3 min).</strong> Underline the nouns: lot, spot, vehicle, ticket. Not every noun needs a class. Something with neither rules nor state is a simple value.</li>
+<li><strong>Classes (10 min).</strong> For each: what does it <strong>know</strong>, what can it <strong>do</strong>? Begin at the top with the class that the outside talks to.</li>
+<li><strong>Code (15 min).</strong> The main path first, such as "park" and "leave". Then the errors.</li>
+<li><strong>Play it through (5 min)</strong> aloud, with a real example.</li>
+<li><strong>Extend (5 min).</strong> The interviewer changes a requirement. Now it shows whether the design is good.</li>
+</ol>
+<h2 id="how-to-find-the-classes">How to find the classes</h2>
+<p>Give a rule to the class that <strong>has the facts</strong> for it. The spot knows its size, so the spot answers "does this vehicle fit?". If a method keeps asking another object for its data and then decides, it probably belongs over there: <strong>tell, don't ask</strong>.</p>
+<h2 id="common-mistakes">Common mistakes</h2>
+<ul>
+<li>Beginning to code without questions.</li>
+<li>One <code>Manager</code> class that does everything.</li>
+<li>Inheritance everywhere. <code>RedCar</code> is no class: colour is a value.</li>
+<li>Forgetting the errors: the lot is full, the ticket does not exist.</li>
+<li>Building for wishes that nobody has.</li>
+</ul>
+<h2 id="the-order-of-these-pages">The order of these pages</h2>
+<p>Pages 2 to 4 are the tools: principles, patterns, threads. Then come eleven problems with C++ code that compiles, from easy to harder. The <a href="../../primer/index.html">primer</a> in the Library has six more in Python.</p>
+<p>Try each one yourself for 30 minutes before you read the solution. In this round, reading helps little and writing helps much.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/low-level-design/01-the-low-level-round.html">Mark as read</button></div>
+<nav class="band pn"><a href="../ml-design/10-arrival-time.html"><span>Previous</span>ML design 10: predicting arrival time</a><a href="02-principles.html"><span>Next</span>Low-level design 2: objects and principles</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

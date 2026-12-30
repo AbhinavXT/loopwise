@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Low-level design 12: a logging library</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 5 · Other rounds: low-level design</p><h1>Low-level design 12: a logging library</h1></header>
+<main class="band doc"><blockquote>
+<p><code>log(Level, text)</code> from everywhere in a program, to the screen, a file, or both. It must not slow the program down.</p>
+</blockquote>
+<h2 id="questions-first">Questions first</h2>
+<ul>
+<li>Levels? Debug, Info, Warning, Error. Each output has its own minimum.</li>
+<li>Formats? One text line, but it should be exchangeable.</li>
+<li>What if the disk is slow? The program must go on.</li>
+</ul>
+<h2 id="the-classes">The classes</h2>
+<ul>
+<li><strong>Sink:</strong> a place where lines go. Screen, file, network. An interface, because here there really are several.</li>
+<li><strong>Logger:</strong> takes messages, and hands them to the sinks from <strong>one</strong> thread of its own.</li>
+</ul>
+<h2 id="the-code">The code</h2>
+<pre><code class="language-cpp">enum class Level { Debug, Info, Warning, Error };
+
+struct Record {
+    Level level;
+    string text;
+};
+
+struct Sink {
+    virtual ~Sink() = default;
+    virtual void write(const Record&amp; r) = 0;
+};
+
+class Logger {
+    struct Output {
+        Level min;
+        unique_ptr&lt;Sink&gt; sink;
+    };
+    vector&lt;Output&gt; outputs;
+    queue&lt;Record&gt; waiting;
+    size_t limit;
+    size_t dropped = 0;
+    bool closing = false;
+    mutex m;
+    condition_variable wake;
+    thread writer;     // last: starts when the
+                       // rest is ready
+    void run() {
+        unique_lock&lt;mutex&gt; hold(m);
+        while (true) {
+            wake.wait(hold, [&amp;] {
+                return closing || !waiting.empty();
+            });
+            if (waiting.empty()) return;
+            queue&lt;Record&gt; batch;
+            swap(batch, waiting);
+            hold.unlock();    // write without lock
+            for (; !batch.empty(); batch.pop())
+                for (auto&amp; o : outputs)
+                    if (batch.front().level &gt;= o.min)
+                        o.sink-&gt;write(batch.front());
+            hold.lock();
+        }
+    }
+public:
+    explicit Logger(vector&lt;Output&gt; outs,
+                    size_t max = 10000)
+        : outputs(std::move(outs)), limit(max),
+          writer([this] { run(); }) {}
+
+    ~Logger() {
+        {
+            lock_guard&lt;mutex&gt; hold(m);
+            closing = true;
+        }
+        wake.notify_one();
+        writer.join();        // write the rest
+    }
+
+    void log(Level l, string text) {
+        {
+            lock_guard&lt;mutex&gt; hold(m);
+            if (waiting.size() &gt;= limit &amp;&amp;
+                l &lt; Level::Error) {
+                dropped++;
+                return;
+            }
+            waiting.push({l, std::move(text)});
+        }
+        wake.notify_one();
+    }
+    size_t droppedCount() {
+        lock_guard&lt;mutex&gt; hold(m);
+        return dropped;
+    }
+
+    static Output to(Level min,
+                     unique_ptr&lt;Sink&gt; s) {
+        return {min, std::move(s)};
+    }
+};
+</code></pre>
+<h2 id="why-like-this">Why like this</h2>
+<ul>
+<li><strong>Its own thread writes.</strong> The caller only puts a line on the queue, which takes less than a microsecond, instead of waiting for the disk.</li>
+<li><strong>The whole queue at once</strong> (<code>swap</code>): the lock is held for a moment only, and writing happens without it.</li>
+<li><strong>A limit.</strong> If the disk stands still, the queue would otherwise eat all the memory. When it is full, unimportant lines are dropped <strong>and counted</strong>. Errors always get through.</li>
+<li><strong>The destructor writes the rest.</strong> Otherwise the last lines would be missing after a normal end, and those are often the interesting ones.</li>
+<li><strong><code>writer</code> stands last</strong> in the class. Members are created in order, so the thread starts when everything it needs exists. A popular trap.</li>
+</ul>
+<p><strong>What you give up:</strong> if the program <strong>crashes</strong>, lines in the queue are lost. For errors you may write directly, at the price of time.</p>
+<h2 id="if-they-change-something">If they change something</h2>
+<ul>
+<li><strong>Format:</strong> give the sink a function <code>string(const Record&amp;)</code>: a strategy, for text or JSON.</li>
+<li><strong>A new file every day, or after 100 MB:</strong> a sink that does only this. The logger does not change.</li>
+<li><strong>Logger for each module:</strong> <code>log("payment", …)</code>, with a minimum level for each name.</li>
+<li><strong>Request id in each line:</strong> put it into the record, or you will never find what belongs together.</li>
+<li><strong>Only one logger:</strong> a singleton is common here. It is still better to hand it over, so that tests can use a sink that collects lines.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/low-level-design/12-logger.html">Mark as read</button></div>
+<nav class="band pn"><a href="11-movie-booking.html"><span>Previous</span>Low-level design 11: booking cinema seats</a><a href="13-file-system.html"><span>Next</span>Low-level design 13: a file system in memory</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

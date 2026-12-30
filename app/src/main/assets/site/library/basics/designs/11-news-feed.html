@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>11. Design a news feed (Twitter, Instagram)</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: medium</p><h1>11. Design a news feed (Twitter, Instagram)</h1></header>
+<main class="band doc"><blockquote>
+<p>Users post, follow each other, and see a feed of new posts from people they follow.</p>
+</blockquote>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>Post text and pictures. Follow. See a feed, newest or best first.</li>
+<li>200 million daily users. The feed opens in under 200 ms.</li>
+<li>A post may take some seconds to reach everyone. The author must see it at once.</li>
+</ul>
+<h2 id="estimate">Estimate</h2>
+<ul>
+<li><strong>Reads:</strong> 200 million × 10 feed views is 2 billion a day: 20,000 per second, 60,000 at peak.</li>
+<li><strong>Writes:</strong> 200 million × 0.5 posts is 100 million a day: 1,000 per second.</li>
+<li><strong>Fan-out:</strong> at 200 followers on average, 200,000 feed entries per second.</li>
+</ul>
+<p><strong>What it tells you:</strong> reads win, so prepare the feeds beforehand.</p>
+<h2 id="api-and-data">API and data</h2>
+<pre><code>POST /posts   {text, media_ids}
+GET  /feed?cursor=...
+POST /users/{id}/follow
+
+posts(id, author_id, text, media, created)
+follows(follower_id, followee_id)
+   + index the other way round
+feed:{user} -&gt; list of post ids (Redis)
+</code></pre>
+<h2 id="the-design">The design</h2>
+<pre><code>Post -&gt; Post service -&gt; database
+              |
+              v
+            queue -&gt; fan-out workers
+                         |
+                         v
+                feed lists in Redis
+                         ^
+Feed &lt;- Feed service ----+--&gt; post cache
+</code></pre>
+<ol>
+<li><strong>Post:</strong> save it, put an event on a queue, and answer.</li>
+<li><strong>Fan-out:</strong> workers look up the followers and add the post id to each one's list, keeping only the newest 800 or so.</li>
+<li><strong>Read:</strong> take 20 ids from the list, fetch the posts and authors from the cache in one batch, and return them.</li>
+</ol>
+<p>The list holds only ids. If a post is edited or deleted, nothing in the feeds needs changing: a missing post is skipped.</p>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>Celebrities:</strong> 50 million followers means 50 million additions for one post. Do not push those. When a user opens the feed, fetch the newest posts of the few celebrities they follow and merge them in. This is the <strong>hybrid</strong>, and the main point of the question.</li>
+<li><strong>Inactive users:</strong> do not build feeds for people who have not opened the app in a month. Build one when they return.</li>
+<li><strong>Paging:</strong> use a cursor ("posts older than this id"), not page numbers. New posts arriving would shift the pages and show repeats.</li>
+<li><strong>Seeing your own post:</strong> the author's app adds it to the screen at once, or the feed service merges in the user's own latest posts.</li>
+<li><strong>Ranking:</strong> fetch some 500 candidates, score them with a model, and show the best. See <a href="../ml-design/06-feed-and-ad-ranking.html">feed ranking</a>.</li>
+<li><strong>Pictures:</strong> upload to object storage with a presigned URL, make several sizes in the background, and serve from a CDN.</li>
+</ul>
+<h2 id="what-you-give-up">What you give up</h2>
+<p>The same post id is stored in hundreds of lists: more storage and later delivery, in return for instant reads. If Redis loses a list, rebuild it by pulling.</p>
+<h2 id="if-they-ask-for-more">If they ask for more</h2>
+<ul>
+<li><strong>Unfollow:</strong> filter on read at once, and clean the list later.</li>
+<li><strong>Private accounts and blocks:</strong> check permission when reading as well. The follow may have ended after the fan-out.</li>
+<li><strong>Counting likes:</strong> sharded counters, or events added up in batches.</li>
+</ul>
+<p>Go deeper: <a href="../../notes/11/index.html">chapter 11</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/11-news-feed.html">Mark as read</button></div>
+<nav class="band pn"><a href="10-distributed-cache.html"><span>Previous</span>10. Design a distributed cache</a><a href="12-chat.html"><span>Next</span>12. Design a chat app (WhatsApp)</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

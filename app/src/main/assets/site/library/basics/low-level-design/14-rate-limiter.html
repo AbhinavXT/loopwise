@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Low-level design 14: a rate limiter in one program</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 5 · Other rounds: low-level design</p><h1>Low-level design 14: a rate limiter in one program</h1></header>
+<main class="band doc"><blockquote>
+<p><code>allow(user)</code> says yes at most 5 times in 10 seconds for each user. Other rules may come later.</p>
+</blockquote>
+<p>The version for many servers is <a href="../designs/03-rate-limiter.html">among the designs</a>. Here it is about the class.</p>
+<h2 id="questions-first">Questions first</h2>
+<ul>
+<li>For each user? Yes, by a key.</li>
+<li>Exact, or are short bursts fine? Both are wanted, so the method must be exchangeable.</li>
+<li>Several threads? Yes.</li>
+</ul>
+<h2 id="the-code">The code</h2>
+<pre><code class="language-cpp">struct Limiter {
+    virtual ~Limiter() = default;
+    // now in milliseconds
+    virtual bool allow(long now) = 0;
+};
+
+// Exact: remember the times of the last calls.
+class SlidingWindow : public Limiter {
+    size_t limit;
+    long window;
+    deque&lt;long&gt; times;
+public:
+    SlidingWindow(size_t n, long ms)
+        : limit(n), window(ms) {}
+    bool allow(long now) override {
+        while (!times.empty() &amp;&amp;
+               times.front() &lt;= now - window)
+            times.pop_front();
+        if (times.size() &gt;= limit) return false;
+        times.push_back(now);
+        return true;
+    }
+};
+
+// Small: only a number and a time.
+class TokenBucket : public Limiter {
+    double size, perMs, tokens;
+    long last = 0;
+public:
+    TokenBucket(double size, double perSecond)
+        : size(size), perMs(perSecond / 1000),
+          tokens(size) {}
+    bool allow(long now) override {
+        tokens = min(size,
+                     tokens + (now - last) * perMs);
+        last = now;
+        if (tokens &lt; 1) return false;
+        tokens -= 1;
+        return true;
+    }
+};
+
+class RateLimiter {
+    function&lt;unique_ptr&lt;Limiter&gt;()&gt; make;
+    unordered_map&lt;string, unique_ptr&lt;Limiter&gt;&gt; users;
+    mutex m;
+public:
+    explicit RateLimiter(
+        function&lt;unique_ptr&lt;Limiter&gt;()&gt; f)
+        : make(std::move(f)) {}
+
+    bool allow(const string&amp; user, long now) {
+        lock_guard&lt;mutex&gt; hold(m);
+        auto&amp; l = users[user];
+        if (!l) l = make();
+        return l-&gt;allow(now);
+    }
+};
+</code></pre>
+<p>Use:</p>
+<pre><code class="language-cpp">RateLimiter fivePerTenSeconds() {
+    return RateLimiter([] {
+        return make_unique&lt;SlidingWindow&gt;(5, 10000);
+    });
+}
+</code></pre>
+<h2 id="why-like-this">Why like this</h2>
+<ul>
+<li><strong>Two real variants</strong> make the interface worthwhile. <code>RateLimiter</code> knows neither of them (<strong>strategy</strong>).</li>
+<li><strong>A factory function</strong> goes in, because each user needs a fresh limiter of their own.</li>
+<li><strong>Refused calls are not stored</strong> in the sliding window. Otherwise somebody who keeps knocking would lock themselves out for ever. Ask whether that is wanted: at login, it might be.</li>
+<li><strong>Nothing runs in the background.</strong> Tokens are calculated when somebody asks. A thread that refills a million buckets every second would be a waste.</li>
+</ul>
+<h2 id="what-each-costs">What each costs</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Memory per user</th>
+<th>Bursts</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sliding window</td>
+<td>One time for each allowed call</td>
+<td>Exactly at most n in any window</td>
+</tr>
+<tr>
+<td>Token bucket</td>
+<td>Two numbers</td>
+<td>Up to the full bucket at once</td>
+</tr>
+</tbody>
+</table>
+<h2 id="if-they-change-something">If they change something</h2>
+<ul>
+<li><strong>Memory grows for ever:</strong> users who come once stay in the map. Remove those who have been silent for longer than a window: a full bucket is the same as a new one. Or keep the users in an <a href="06-lru-cache.html">LRU cache</a>.</li>
+<li><strong>Everyone waits for one lock:</strong> split the users into 16 groups by hash, each with its own map and lock.</li>
+<li><strong>Tell when to try again:</strong> return the waiting time instead of only no. For the bucket: <code>(1 - tokens) / perMs</code>.</li>
+<li><strong>Different limits for paying customers:</strong> give the key to the factory function, which then looks up the plan.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/low-level-design/14-rate-limiter.html">Mark as read</button></div>
+<nav class="band pn"><a href="13-file-system.html"><span>Previous</span>Low-level design 13: a file system in memory</a><a href="15-pub-sub.html"><span>Next</span>Low-level design 15: publish and subscribe</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

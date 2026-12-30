@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>20. Putting it together: estimate, then design</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: start here</p><h1>20. Putting it together: estimate, then design</h1></header>
+<main class="band doc"><h2 id="numbers-worth-knowing">Numbers worth knowing</h2>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Rough time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Read from memory</td>
+<td>100 ns</td>
+</tr>
+<tr>
+<td>Read from an SSD</td>
+<td>100 µs</td>
+</tr>
+<tr>
+<td>Round trip inside a data centre</td>
+<td>0.5 ms</td>
+</tr>
+<tr>
+<td>Seek on a spinning disk</td>
+<td>10 ms</td>
+</tr>
+<tr>
+<td>Round trip between continents</td>
+<td>150 ms</td>
+</tr>
+</tbody>
+</table>
+<p>Memory is about a thousand times faster than an SSD, and crossing an ocean costs more than nearly anything you do on the server.</p>
+<p>What one machine can roughly do, for simple operations on good hardware:</p>
+<table>
+<thead>
+<tr>
+<th>Machine</th>
+<th>Rough limit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Relational database</td>
+<td>Up to tens of thousands of operations per second</td>
+</tr>
+<tr>
+<td>Redis</td>
+<td>100,000 or more per second</td>
+</tr>
+<tr>
+<td>Kafka broker</td>
+<td>Hundreds of thousands of small messages per second, or more</td>
+</tr>
+</tbody>
+</table>
+<p>Older books give much smaller numbers. Check them before you shard: many designs fit on one good database.</p>
+<p>Handy sizes: a character is about 1 byte, a small record 1 KB, a photo 1 MB or more, a minute of video tens of MB. A thousand is KB, a million MB, a billion GB, a trillion TB.</p>
+<h2 id="estimating-load">Estimating load</h2>
+<p>A day has 86,400 seconds. Call it <strong>100,000</strong>.</p>
+<blockquote>
+<p>requests per second = users per day × actions each ÷ 100,000</p>
+</blockquote>
+<p><strong>Example:</strong> 10 million daily users, each reading 20 posts and writing 1.</p>
+<ul>
+<li>Reads: 200 million a day, about <strong>2,000 per second</strong>. At peak, say three times that: 6,000.</li>
+<li>Writes: 10 million a day, about <strong>100 per second</strong>, or 300 at peak.</li>
+<li>Storage: 10 million posts × 1 KB = 10 GB a day, about <strong>3.6 TB a year</strong>, and three times that with three copies.</li>
+</ul>
+<p>What it tells you: reads outnumber writes 20 to 1, so caching and replicas matter. 300 writes a second needs no sharding for speed. The aim is a decision, not an exact number.</p>
+<h2 id="the-interview-in-five-steps">The interview in five steps</h2>
+<ol>
+<li><strong>Requirements (5 min):</strong> choose two or three features. Ask about users, speed and freshness.</li>
+<li><strong>Estimate (2–3 min):</strong> only the numbers that change a decision.</li>
+<li><strong>API and data (5 min):</strong> the main endpoints and tables.</li>
+<li><strong>High-level design (10–15 min):</strong> the simplest boxes that work, following one request from start to end.</li>
+<li><strong>Deep dive (10–15 min):</strong> find the weak spots and fix them, with the costs.</li>
+</ol>
+<p>Talk while you work, and start simple. Adding a part because of a problem shows more than drawing everything at once.</p>
+<h2 id="worked-example-a-url-shortener">Worked example: a URL shortener</h2>
+<p><strong>Requirements.</strong> Turn a long link into a short one; send visitors of the short link to the long one. 100 million new links a month, 100 reads for each write. Redirects must be quick and nearly always up.</p>
+<p><strong>Estimate.</strong> 100 million ÷ 30 days ÷ 100,000 is about 33 writes per second; with the exact 86,400 seconds it is 39, so call it 40. Reads are 100 times that: about 4,000 per second. At 500 bytes each, that is 50 GB a month, about 3 TB in five years.</p>
+<p><strong>API.</strong></p>
+<pre><code>POST /links     {&quot;url&quot;: &quot;https://...&quot;}
+     201        {&quot;code&quot;: &quot;aZ3k9Qx&quot;}
+GET  /aZ3k9Qx
+     302        Location: https://...
+</code></pre>
+<p><strong>Data.</strong> One table: <code>code</code> (primary key), <code>long_url</code>, <code>user_id</code>, <code>created_at</code>.</p>
+<p><strong>Making the code.</strong> Letters and digits give 62 characters. Seven of them give 62⁷, about 3.5 trillion, which is plenty. Take a unique number from a counter and write it in base 62. No clashes; the cost is that codes can be guessed, so shuffle the number if that matters. To avoid one overloaded counter, each server takes a block of 1,000 numbers at a time.</p>
+<p><strong>Design.</strong></p>
+<pre><code> Client -&gt; Load balancer -&gt; App servers
+                             |       |
+                             v       v
+                           Redis   Database
+                                      |
+                                   Replicas
+</code></pre>
+<p>A redirect looks in Redis first, then in the database.</p>
+<p><strong>Choices and costs.</strong></p>
+<ul>
+<li><strong>Database:</strong> every read is one key, so either kind works. PostgreSQL with replicas is enough at 40 writes a second; a key-value store such as DynamoDB is a fair choice if we expect much more.</li>
+<li><strong>Cache:</strong> links never change, so there is no stale data problem. A few popular links get most clicks, so the hit rate is high.</li>
+<li><strong>301 or 302:</strong> browsers remember a 301, which lowers our load but hides later clicks from us. If we count clicks, 302.</li>
+<li><strong>Counting clicks:</strong> do not slow down the redirect. Put an event on a queue and count later.</li>
+<li><strong>Failure:</strong> two or more app servers in separate zones; if Redis dies, the database must survive the full 4,000 reads per second, so use replicas and limits.</li>
+<li><strong>Abuse:</strong> limit new links per user, and check links against lists of harmful sites.</li>
+</ul>
+<p>Compare with the full version: <a href="../../notes/08/index.html">chapter 8, URL Shortener</a>, or <a href="../../primer/solutions/pastebin/index.html">the primer's Pastebin</a>.</p>
+<h2 id="growing-from-one-user-to-millions">Growing from one user to millions</h2>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>What hurts</th>
+<th>What you add</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 server</td>
+<td>Everything on one machine</td>
+<td>Move the database to its own machine</td>
+</tr>
+<tr>
+<td>Thousands of users</td>
+<td>One app server is a risk</td>
+<td>Load balancer, two stateless app servers</td>
+</tr>
+<tr>
+<td>Tens of thousands</td>
+<td>Repeated database reads</td>
+<td>Cache, and a CDN for files</td>
+</tr>
+<tr>
+<td>Hundreds of thousands</td>
+<td>Slow jobs, more reads</td>
+<td>Queue and workers, read replicas</td>
+</tr>
+<tr>
+<td>Millions</td>
+<td>Writes or data size</td>
+<td>Sharding, separate stores for special data</td>
+</tr>
+<tr>
+<td>Worldwide</td>
+<td>Distance, losing a region</td>
+<td>Several regions</td>
+</tr>
+</tbody>
+</table>
+<p>The user counts are only a rough guide. Let measurements, not the table, tell you when to move.</p>
+<h2 id="practise-like-this">Practise like this</h2>
+<p>You have now seen one whole design. The <a href="../designs/01-how-to-use-these-designs.html">next page</a> lists 35 more, from easy to hard, and how to learn from them.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/system-design/20-putting-it-together.html">Mark as read</button></div>
+<nav class="band pn"><a href="19-patterns.html"><span>Previous</span>19. The patterns that solve most designs</a><a href="../designs/01-how-to-use-these-designs.html"><span>Next</span>Whole systems: how to use the 36 designs</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

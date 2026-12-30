@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>32. Design metrics monitoring (Datadog, Prometheus)</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: harder</p><h1>32. Design metrics monitoring (Datadog, Prometheus)</h1></header>
+<main class="band doc"><blockquote>
+<p>Collect numbers from all servers, draw charts, and raise an alarm when something is wrong.</p>
+</blockquote>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>Processor, memory, requests, errors, from 100,000 servers.</li>
+<li>Charts over minutes or a year. Alarms within a minute.</li>
+<li>It must work <strong>especially when everything else is broken</strong>.</li>
+<li>Losing a few points is allowed.</li>
+</ul>
+<h2 id="estimate">Estimate</h2>
+<p>100,000 servers × 100 metrics every 10 seconds is <strong>1 million points per second</strong>. Raw, at 16 bytes, 1.4 TB a day. Compressed to about 2 bytes, 170 GB a day.</p>
+<p><strong>What it tells you:</strong> all writes, few reads. And neighbouring points are nearly equal, so they compress very well.</p>
+<h2 id="the-data">The data</h2>
+<pre><code>http_requests{host=&quot;a7&quot;, status=&quot;500&quot;}
+   10:00:00  12
+   10:00:10  15
+</code></pre>
+<p>A name plus <strong>labels</strong> makes one <strong>series</strong>: a long list of (time, value). A time-series database stores each series together. It writes the <strong>difference</strong> to the last time and value, which is often zero. That is how 16 bytes become 1 or 2.</p>
+<h2 id="the-design">The design</h2>
+<pre><code>Servers -&gt; Collectors -&gt; Kafka
+                          |
+              +-----------+--------+
+              v                    v
+       time-series DB          Alarm rules
+       hot: memory, days           |
+       cold: object storage        v
+              |              Alarm manager
+              v              (group, silence)
+          Charts                   |
+                                   v
+                             phone, chat
+</code></pre>
+<ul>
+<li><strong>Pull:</strong> the collector asks each server for its numbers. You notice at once when a server is silent. Prometheus does this.</li>
+<li><strong>Push:</strong> servers send them. Better for short jobs and behind firewalls. Datadog does this.</li>
+</ul>
+<p>Kafka in between holds the data when the database is slow.</p>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>Too many series:</strong> if someone adds the label <code>user_id</code>, one metric becomes a million series, and the index no longer fits in memory. This <strong>cardinality</strong> problem kills most monitoring systems. Limit the series per metric, and refuse such labels. Details about single users belong in logs.</li>
+<li><strong>A year in one chart:</strong> nobody can see 3 million points. Make averages, maxima and counts per minute and per hour beforehand (<strong>downsampling</strong>). Keep raw data for two weeks, minutes for some months, hours for years.</li>
+<li><strong>Averages lie:</strong> if 99 requests take 10 ms and one takes 5 s, the average looks fine. Show <strong>percentiles</strong> (p99). You cannot average the p99 of ten servers; send <strong>histograms</strong> (counts per range) and add those up.</li>
+<li><strong>Good alarms:</strong> "errors above 2% for 5 minutes", not "one error". Group a hundred alarms with one cause into one message. An alarm at night should mean that somebody must act now.</li>
+<li><strong>Who watches the watcher?</strong> Run it apart from the systems it observes. A second, tiny check outside tests that the alarms work: it expects a regular sign of life.</li>
+</ul>
+<h2 id="what-you-give-up">What you give up</h2>
+<p>Some lost points, and rough old data, for an enormous saving. For billing, use another system.</p>
+<h2 id="if-they-ask-for-more">If they ask for more</h2>
+<ul>
+<li><strong>Logs and traces:</strong> metrics say <strong>that</strong> something is wrong, traces say <strong>where</strong>, logs say <strong>why</strong>. Put the same request id in all of them.</li>
+<li><strong>Splitting:</strong> by hash of the series, so that one series stays on one machine.</li>
+</ul>
+<p>Go deeper: <a href="../../notes/20/index.html">chapter 20</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/32-metrics-monitoring.html">Mark as read</button></div>
+<nav class="band pn"><a href="31-google-maps.html"><span>Previous</span>31. Design Google Maps</a><a href="33-message-queue.html"><span>Next</span>33. Design a distributed message queue (Kafka)</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

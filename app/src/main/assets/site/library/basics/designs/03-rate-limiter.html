@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3. Design a rate limiter</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: easier</p><h1>3. Design a rate limiter</h1></header>
+<main class="band doc"><blockquote>
+<p>Allow each user at most, say, 100 requests a minute. Refuse the rest.</p>
+</blockquote>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>Rules such as "100 a minute per user" and "10 logins an hour per address".</li>
+<li>Refused requests get status 429 and a hint when to try again.</li>
+<li>It runs on every request, so it may add only a few milliseconds.</li>
+<li>It must work across all servers together. If the limiter fails, the site must not.</li>
+</ul>
+<h2 id="estimate">Estimate</h2>
+<p>100,000 requests per second at peak, and 10 million active users. Each user needs a count and a time, perhaps 100 bytes with overhead: 1 GB in all.</p>
+<p><strong>What it tells you:</strong> memory is easy. The speed of 100,000 atomic updates per second is the limit, so plan for a few Redis shards.</p>
+<h2 id="the-choice-of-algorithm">The choice of algorithm</h2>
+<ul>
+<li><strong>Fixed window:</strong> count per clock minute. Simple, but a user can send 100 at 10:00:59 and 100 more at 10:01:00.</li>
+<li><strong>Sliding window log:</strong> keep the time of each request. Exact, but uses much memory.</li>
+<li><strong>Sliding window counter:</strong> mix this minute's count with a share of the last one. Nearly exact and small.</li>
+<li><strong>Token bucket:</strong> tokens drip in at a steady rate, and each request takes one. It allows short bursts, which real users make. A good default.</li>
+</ul>
+<h2 id="the-design">The design</h2>
+<pre><code>Client -&gt; API gateway -&gt; App servers
+              |
+              v
+        Redis (sharded by user)
+              ^
+              |
+        Rules (config, refreshed)
+</code></pre>
+<p>For each request the gateway finds the rule, and asks Redis to do this as <strong>one atomic step</strong>, in a small script:</p>
+<pre><code>tokens = min(size, tokens +
+             (now - last) * rate)
+if tokens &gt;= 1:
+    tokens = tokens - 1; allow
+else:
+    refuse
+save tokens, last = now
+</code></pre>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>The race:</strong> if two servers each read "1 token left" and both write 0, both requests pass. That is why the read and the write must be one step inside Redis.</li>
+<li><strong>Redis is down:</strong> for a normal API, <strong>fail open</strong> (allow), and fall back to a rough limit inside each server. For logins and payments, <strong>fail closed</strong> (refuse).</li>
+<li><strong>Speed:</strong> one round trip to Redis is under a millisecond in the same data centre. For very hot users, let each server take a batch of tokens at once and spend them locally.</li>
+<li><strong>What to count by:</strong> user id or API key when signed in. Many people can share one address, so limit addresses more loosely.</li>
+<li><strong>Several regions:</strong> keep a separate limit in each region. A single worldwide count costs 100 ms or more on every request.</li>
+</ul>
+<h2 id="what-to-send-back">What to send back</h2>
+<pre><code>HTTP/1.1 429 Too Many Requests
+Retry-After: 12
+</code></pre>
+<p>Clients should wait, with some randomness, before they retry.</p>
+<h2 id="what-you-give-up">What you give up</h2>
+<p>Local batches and regional limits are not exact: a user may get slightly more than the rule says. Protecting the system rarely needs an exact number. Billing does, so do not bill from the limiter.</p>
+<h2 id="if-they-ask-for-more">If they ask for more</h2>
+<ul>
+<li><strong>Different prices for requests:</strong> a heavy search takes 10 tokens, a light read takes 1.</li>
+<li><strong>Changing rules without a release:</strong> keep them in a config store, which gateways check every few seconds.</li>
+<li><strong>A flood attack:</strong> a limiter in your data centre is too late. Block floods at the CDN or network edge.</li>
+</ul>
+<p>Go deeper: <a href="../../notes/04/index.html">chapter 4</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/03-rate-limiter.html">Mark as read</button></div>
+<nav class="band pn"><a href="02-pastebin.html"><span>Previous</span>2. Design Pastebin</a><a href="04-unique-id-generator.html"><span>Next</span>4. Design a unique id generator</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

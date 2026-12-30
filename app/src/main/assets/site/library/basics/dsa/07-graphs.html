@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>7. Graphs</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA course / Stage 1 · The basics</p><h1>7. Graphs</h1></header>
+<main class="band doc"><p>A <strong>graph</strong> is things and the connections between them: cities and roads, people and friendships, web pages and links. A tree is a special graph with no loops.</p>
+<ul>
+<li><strong>Node (vertex):</strong> a thing.</li>
+<li><strong>Edge:</strong> a connection.</li>
+<li><strong>Directed:</strong> edges have a direction. Following someone is directed; being friends is undirected.</li>
+<li><strong>Weighted:</strong> edges have a cost, such as distance.</li>
+<li><strong>Path:</strong> a way from one node to another along edges.</li>
+<li><strong>Cycle:</strong> a path that comes back to its start.</li>
+<li><strong>Connected component:</strong> a group of nodes that can all reach each other.</li>
+</ul>
+<p>The costs use <strong>V</strong> for the number of nodes and <strong>E</strong> for the number of edges.</p>
+<h2 id="storing-a-graph">Storing a graph</h2>
+<pre><code> 0 --- 1
+ |     |
+ 2 --- 3
+</code></pre>
+<ul>
+<li><strong>Adjacency list:</strong> for each node, a list of its neighbours. Uses O(V + E) memory. The usual choice.</li>
+<li><strong>Adjacency matrix:</strong> a V × V table of yes or no. Uses O(V²) memory, but answers "are these two connected?" at once. For small graphs with many edges.</li>
+</ul>
+<pre><code class="language-cpp">vector&lt;vector&lt;int&gt;&gt; buildGraph(
+        int n, const vector&lt;pair&lt;int,int&gt;&gt;&amp; edges) {
+    vector&lt;vector&lt;int&gt;&gt; g(n);
+    for (auto [a, b] : edges) {
+        g[a].push_back(b);
+        g[b].push_back(a); // omit if directed
+    }
+    return g;
+}
+</code></pre>
+<p>A <strong>grid</strong> is a graph too: every cell is a node, and its neighbours are up, down, left and right.</p>
+<h2 id="breadth-first-search-bfs">Breadth-first search (BFS)</h2>
+<p>Explore in rings: first everything one step away, then two steps, like ripples in water. Uses a <strong>queue</strong>.</p>
+<pre><code class="language-cpp">vector&lt;int&gt; bfs(const vector&lt;vector&lt;int&gt;&gt;&amp; g,
+                int start) {
+    vector&lt;int&gt; dist(g.size(), -1);
+    queue&lt;int&gt; q;
+    dist[start] = 0;
+    q.push(start);
+    while (!q.empty()) {
+        int u = q.front(); q.pop();
+        for (int v : g[u]) {
+            if (dist[v] != -1) continue;
+            dist[v] = dist[u] + 1;
+            q.push(v);
+        }
+    }
+    return dist; // -1 = cannot be reached
+}
+</code></pre>
+<p>The first time BFS reaches a node is by a shortest path. <strong>Use it for the fewest steps</strong> when all edges cost the same.</p>
+<h2 id="depth-first-search-dfs">Depth-first search (DFS)</h2>
+<p>Go as far as you can, then step back and try another way, like exploring a maze. Uses recursion, or a stack.</p>
+<pre><code class="language-cpp">void dfs(const vector&lt;vector&lt;int&gt;&gt;&amp; g, int u,
+         vector&lt;bool&gt;&amp; seen) {
+    seen[u] = true;
+    for (int v : g[u])
+        if (!seen[v]) dfs(g, v, seen);
+}
+</code></pre>
+<p><strong>Use it to</strong> see everything reachable, count separate groups ("how many islands?"), find cycles and order tasks.</p>
+<p>Both cost O(V + E). Both need a record of <strong>visited</strong> nodes, or a cycle keeps you going for ever. Forgetting it is the most common graph bug.</p>
+<h2 id="algorithms-to-know-by-name">Algorithms to know by name</h2>
+<ul>
+<li><strong>Dijkstra:</strong> shortest path when edges have different costs, none negative. BFS with a heap in place of the queue. O(E log V).</li>
+<li><strong>Bellman-Ford:</strong> shortest path that also allows negative costs. Slower: O(V × E).</li>
+<li><strong>Topological sort:</strong> an order in which every task comes after the ones it depends on, such as courses and prerequisites. Possible only if there is no cycle.</li>
+<li><strong>Union-find:</strong> keeps track of groups that merge, and quickly answers "are these in the same group?"</li>
+<li><strong>Minimum spanning tree:</strong> the cheapest set of edges that connects everything. Kruskal's and Prim's algorithms.</li>
+</ul>
+<h2 id="which-one">Which one?</h2>
+<table>
+<thead>
+<tr>
+<th>The question</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fewest steps, or shortest path in a maze</td>
+<td>BFS</td>
+</tr>
+<tr>
+<td>Shortest path with different costs</td>
+<td>Dijkstra</td>
+</tr>
+<tr>
+<td>Can I get there? How many groups?</td>
+<td>DFS, BFS or union-find</td>
+</tr>
+<tr>
+<td>In what order do I do these tasks?</td>
+<td>Topological sort</td>
+</tr>
+<tr>
+<td>Groups that merge over time</td>
+<td>Union-find</td>
+</tr>
+<tr>
+<td>Cheapest way to connect everything</td>
+<td>Minimum spanning tree</td>
+</tr>
+</tbody>
+</table>
+<p>Practise: <a href="../../dsa/graphs/part1.html">graphs</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/dsa/07-graphs.html">Mark as read</button></div>
+<nav class="band pn"><a href="06-trees-heaps-tries.html"><span>Previous</span>6. Trees, heaps and tries</a><a href="08-searching-and-sorting.html"><span>Next</span>8. Searching and sorting</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

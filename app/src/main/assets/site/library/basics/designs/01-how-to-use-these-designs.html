@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Whole systems: how to use the 36 designs</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: start here</p><h1>Whole systems: how to use the 36 designs</h1></header>
+<main class="band doc"><p>Number 1 is the URL shortener, which you have just read in <a href="../system-design/20-putting-it-together.html">lesson 20</a>. The other 35 have the same shape:</p>
+<ol>
+<li><strong>Requirements:</strong> what it must do, and how well.</li>
+<li><strong>Estimate</strong>, and what the numbers tell you.</li>
+<li><strong>API and data.</strong></li>
+<li><strong>The design:</strong> a picture, and one request followed through it.</li>
+<li><strong>The hard parts:</strong> this is where interviews are decided.</li>
+<li><strong>What you give up.</strong></li>
+<li><strong>If they ask for more.</strong></li>
+</ol>
+<h2 id="how-to-practise">How to practise</h2>
+<ol>
+<li>Read only the line with the question.</li>
+<li>Set 35 minutes. Design on paper, and <strong>speak aloud</strong>.</li>
+<li>Compare. Write down the two most important things you missed.</li>
+<li>Three days later, draw the same design from memory in ten minutes.</li>
+</ol>
+<p>Reading a design feels like understanding it. Only drawing it yourself shows whether you do. Ten designs done this way help more than 36 read.</p>
+<p>These are <strong>good</strong> answers, not the only ones. If yours differs and you can say why, it may be just as good. The numbers in the estimates are assumptions for practice, not facts about the real companies.</p>
+<h2 id="easier-one-main-idea-each">Easier: one main idea each</h2>
+<table>
+<thead>
+<tr>
+<th>Design</th>
+<th>What it teaches</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="02-pastebin.html">2. Pastebin</a></td>
+<td>Two stores, order of writing</td>
+</tr>
+<tr>
+<td><a href="03-rate-limiter.html">3. A rate limiter</a></td>
+<td>One atomic step</td>
+</tr>
+<tr>
+<td><a href="04-unique-id-generator.html">4. A unique id generator</a></td>
+<td>No coordination, clocks</td>
+</tr>
+<tr>
+<td><a href="05-leaderboard.html">5. A game leaderboard</a></td>
+<td>The right data structure</td>
+</tr>
+<tr>
+<td><a href="06-nearby-places.html">6. Yelp (nearby places)</a></td>
+<td>Finding things on a map</td>
+</tr>
+<tr>
+<td><a href="07-autocomplete.html">7. Search autocomplete</a></td>
+<td>Preparing answers</td>
+</tr>
+<tr>
+<td><a href="08-hotel-booking.html">8. Hotel booking (Booking.com)</a></td>
+<td>Correct transactions</td>
+</tr>
+<tr>
+<td><a href="09-notifications.html">9. A notification system</a></td>
+<td>Queues and retries</td>
+</tr>
+</tbody>
+</table>
+<h2 id="medium-several-parts-working-together">Medium: several parts working together</h2>
+<table>
+<thead>
+<tr>
+<th>Design</th>
+<th>What it teaches</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="10-distributed-cache.html">10. A distributed cache</a></td>
+<td>Hot keys, stampedes</td>
+</tr>
+<tr>
+<td><a href="11-news-feed.html">11. A news feed (Twitter, Instagram)</a></td>
+<td>Fan-out, hybrid</td>
+</tr>
+<tr>
+<td><a href="12-chat.html">12. A chat app (WhatsApp)</a></td>
+<td>Open connections, order</td>
+</tr>
+<tr>
+<td><a href="13-live-comments.html">13. Live comments</a></td>
+<td>Sending less</td>
+</tr>
+<tr>
+<td><a href="14-tinder.html">14. Tinder</a></td>
+<td>Two at the same moment</td>
+</tr>
+<tr>
+<td><a href="15-dropbox.html">15. Dropbox or Google Drive</a></td>
+<td>Chunks, conflicts</td>
+</tr>
+<tr>
+<td><a href="16-youtube.html">16. YouTube or Netflix</a></td>
+<td>Pipelines, CDN</td>
+</tr>
+<tr>
+<td><a href="17-ticketmaster.html">17. Ticketmaster</a></td>
+<td>Holding with expiry</td>
+</tr>
+<tr>
+<td><a href="18-flash-sale.html">18. A flash sale</a></td>
+<td>A funnel</td>
+</tr>
+<tr>
+<td><a href="19-online-auction.html">19. An online auction (eBay)</a></td>
+<td>Order through one partition</td>
+</tr>
+<tr>
+<td><a href="20-payments.html">20. A payment system</a></td>
+<td>Failure without loss</td>
+</tr>
+<tr>
+<td><a href="21-web-crawler.html">21. A web crawler</a></td>
+<td>Politeness, repeats</td>
+</tr>
+<tr>
+<td><a href="22-post-search.html">22. Post search</a></td>
+<td>Inverted index</td>
+</tr>
+<tr>
+<td><a href="23-top-k.html">23. Top K (trending videos)</a></td>
+<td>Counting in windows</td>
+</tr>
+<tr>
+<td><a href="24-job-scheduler.html">24. A job scheduler</a></td>
+<td>Leases, due times</td>
+</tr>
+<tr>
+<td><a href="25-online-judge.html">25. An online judge (LeetCode)</a></td>
+<td>Running strangers' code</td>
+</tr>
+</tbody>
+</table>
+<h2 id="harder-a-difficult-core-or-very-many-parts">Harder: a difficult core, or very many parts</h2>
+<table>
+<thead>
+<tr>
+<th>Design</th>
+<th>What it teaches</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="26-key-value-store.html">26. A distributed key-value store</a></td>
+<td>Quorum, repair</td>
+</tr>
+<tr>
+<td><a href="27-uber.html">27. Uber</a></td>
+<td>A flood of positions, matching</td>
+</tr>
+<tr>
+<td><a href="28-food-delivery.html">28. Food delivery (DoorDash, Zomato)</a></td>
+<td>Three sides, saga</td>
+</tr>
+<tr>
+<td><a href="29-google-docs.html">29. Google Docs</a></td>
+<td>Merging edits</td>
+</tr>
+<tr>
+<td><a href="30-zoom.html">30. Zoom (video calls)</a></td>
+<td>UDP, forwarding</td>
+</tr>
+<tr>
+<td><a href="31-google-maps.html">31. Google Maps</a></td>
+<td>Tiles, routes</td>
+</tr>
+<tr>
+<td><a href="32-metrics-monitoring.html">32. Metrics monitoring (Datadog, Prometheus)</a></td>
+<td>Endless series</td>
+</tr>
+<tr>
+<td><a href="33-message-queue.html">33. A distributed message queue (Kafka)</a></td>
+<td>The log</td>
+</tr>
+<tr>
+<td><a href="34-object-storage.html">34. Object storage (S3)</a></td>
+<td>Erasure coding</td>
+</tr>
+<tr>
+<td><a href="35-stock-exchange.html">35. A stock exchange</a></td>
+<td>Sequence, determinism</td>
+</tr>
+<tr>
+<td><a href="36-chatgpt.html">36. ChatGPT</a></td>
+<td>Scarce GPUs</td>
+</tr>
+</tbody>
+</table>
+<h2 id="when-you-have-little-time">When you have little time</h2>
+<p>Take the rate limiter, news feed, chat, Ticketmaster, YouTube, Uber and payments. Together they contain nearly every idea that the others use.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/01-how-to-use-these-designs.html">Mark as read</button></div>
+<nav class="band pn"><a href="../system-design/20-putting-it-together.html"><span>Previous</span>20. Putting it together: estimate, then design</a><a href="02-pastebin.html"><span>Next</span>2. Design Pastebin</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

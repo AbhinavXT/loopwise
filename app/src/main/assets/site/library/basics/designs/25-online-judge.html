@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>25. Design an online judge (LeetCode)</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: medium</p><h1>25. Design an online judge (LeetCode)</h1></header>
+<main class="band doc"><blockquote>
+<p>Users send code. Run it against tests, and say whether it is right, too slow or crashes.</p>
+</blockquote>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>Show problems, run code in several languages, give a result in a few seconds.</li>
+<li>Contests with 100,000 people and a live ranking.</li>
+<li>The code comes from <strong>strangers</strong>. It must not harm anything.</li>
+</ul>
+<h2 id="estimate">Estimate</h2>
+<p>A contest: 100,000 people, 4 problems, mostly at the start and the end. Say 10,000 submissions in the busiest minute: about 170 per second. Each runs for about 2 seconds of processor time: 340 cores. Reading problems is light and can be cached.</p>
+<p><strong>What it tells you:</strong> the traffic is small. Processor time and safety are the subject.</p>
+<h2 id="api-and-data">API and data</h2>
+<pre><code>GET  /problems/{id}
+POST /submissions {problem, language, code}
+     -&gt; 202 {submission_id}
+GET  /submissions/{id}
+
+problems(id, text, limits, tests_url)
+submissions(id, user, problem, code,
+            status, result, ms, memory)
+</code></pre>
+<h2 id="the-design">The design</h2>
+<pre><code>Client -&gt; API -&gt; submissions DB
+           |
+           v
+         queue (per language)
+           |
+           v
+       Runner machine
+        +-- sandbox: code + tests --+
+           |
+           v
+      result -&gt; DB -&gt; client asks again
+                 |
+                 v
+           ranking (Redis sorted set)
+</code></pre>
+<ol>
+<li>Save the submission, queue it, answer 202.</li>
+<li>A runner takes it, starts a sandbox, compiles, and runs the tests.</li>
+<li>It writes the result. The page asks every second until it is there. That is enough; a WebSocket is not needed for one short wait.</li>
+</ol>
+<h2 id="the-sandbox">The sandbox</h2>
+<p>Expect the worst: endless loops, using all memory, starting a million processes, reading other people's code, attacking your network.</p>
+<ul>
+<li><strong>Container or micro virtual machine:</strong> a new one for each run, thrown away afterwards. Containers share the machine's kernel, so for strangers' code a stronger wall is better: <strong>gVisor</strong> or <strong>Firecracker</strong>.</li>
+<li><strong>No network</strong> at all.</li>
+<li><strong>Limits</strong> on processor time, real time, memory, number of processes and size of output.</li>
+<li><strong>Read-only files</strong>, except one small temporary folder, and a user without rights.</li>
+<li><strong>Few system calls</strong> allowed (seccomp).</li>
+<li>The runner machines hold no secrets and cannot reach your database. They hand results to a small service.</li>
+</ul>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>Starting quickly:</strong> a new container takes a second. Keep some warm ones ready for each language.</li>
+<li><strong>Fair timing:</strong> if five programs share one core, all look slow. Give each its own core, and set limits per language: Python gets more time than C++.</li>
+<li><strong>Hidden tests:</strong> the code must not be able to print them to the user. Show only the first failing test, or none in a contest. Compare the output <strong>outside</strong> the sandbox, so that code cannot fake "passed".</li>
+<li><strong>Contest peak:</strong> you know the time, so start machines before. The queue absorbs the rest, and the user sees the place in line.</li>
+<li><strong>A runner dies:</strong> the job returns to the queue. Running the same code again is harmless.</li>
+<li><strong>Live ranking:</strong> update only when someone solves a problem, and let browsers load it every 5 seconds from a cache.</li>
+</ul>
+<h2 id="what-you-give-up">What you give up</h2>
+<p>A new sandbox for each run costs start-up time. Reusing one would be faster and is dangerous: the next user might find something left by the last.</p>
+<h2 id="if-they-ask-for-more">If they ask for more</h2>
+<ul>
+<li><strong>"Run" and "Submit":</strong> "Run" uses two example tests and has priority.</li>
+<li><strong>Copied solutions:</strong> compare the structure of the programs after the contest, in a batch job.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/25-online-judge.html">Mark as read</button></div>
+<nav class="band pn"><a href="24-job-scheduler.html"><span>Previous</span>24. Design a job scheduler</a><a href="26-key-value-store.html"><span>Next</span>26. Design a distributed key-value store</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

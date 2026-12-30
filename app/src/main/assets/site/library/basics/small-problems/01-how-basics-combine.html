@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How the basics come together</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 2 · Small problems</p><h1>How the basics come together</h1></header>
+<main class="band doc"><p>You now know the parts: load balancers, databases, caches, queues and so on. Nobody asks you to explain them one by one. They ask you to solve a problem, and the solution is usually <strong>two or three parts working together</strong>.</p>
+<p>This stage has 14 small problems. Each is something a real team meets in an ordinary week, and each later turns up inside a big design.</p>
+<h2 id="how-to-use-a-page">How to use a page</h2>
+<ol>
+<li>Read the problem, and stop.</li>
+<li>Take five minutes and draw your own answer. A bad one is fine.</li>
+<li>Read "First try", which is what most people do, and what goes wrong with it.</li>
+<li>Compare the solution with yours.</li>
+<li>Do the exercise at the end before you open its answer.</li>
+</ol>
+<h2 id="what-each-problem-combines">What each problem combines</h2>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Parts it uses</th>
+<th>Returns later in</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="02-slow-page.html">A slow page</a></td>
+<td>Index, joins, cache</td>
+<td>Every design</td>
+</tr>
+<tr>
+<td><a href="03-counting-likes.html">Counting likes</a></td>
+<td>Atomic update, sharding, queue</td>
+<td>News feed, top K</td>
+</tr>
+<tr>
+<td><a href="04-uploading-a-photo.html">Uploading a photo</a></td>
+<td>Object storage, queue, CDN</td>
+<td>YouTube, Dropbox</td>
+</tr>
+<tr>
+<td><a href="05-welcome-email.html">The welcome email</a></td>
+<td>Queue, retries, outbox</td>
+<td>Notifications</td>
+</tr>
+<tr>
+<td><a href="06-staying-signed-in.html">Staying signed in</a></td>
+<td>Stateless servers, Redis, tokens</td>
+<td>Every design</td>
+</tr>
+<tr>
+<td><a href="07-last-item.html">The last item</a></td>
+<td>Transactions, idempotency</td>
+<td>Ticketmaster, payments</td>
+</tr>
+<tr>
+<td><a href="08-endless-list.html">An endless list</a></td>
+<td>Index, cursor</td>
+<td>News feed, chat</td>
+</tr>
+<tr>
+<td><a href="09-who-is-online.html">Who is online?</a></td>
+<td>Heartbeat, expiry</td>
+<td>Chat, Uber</td>
+</tr>
+<tr>
+<td><a href="10-search-box.html">A search box</a></td>
+<td>Inverted index, change stream</td>
+<td>Post search, Yelp</td>
+</tr>
+<tr>
+<td><a href="11-slow-report.html">A slow report</a></td>
+<td>Queue, workers, leases</td>
+<td>Job scheduler, YouTube</td>
+</tr>
+<tr>
+<td><a href="12-partner-that-fails.html">A partner that fails</a></td>
+<td>Timeouts, retries, circuit breaker</td>
+<td>Payments</td>
+</tr>
+<tr>
+<td><a href="13-live-score.html">A live score</a></td>
+<td>Polling, SSE, pub/sub</td>
+<td>Live comments, auction</td>
+</tr>
+<tr>
+<td><a href="14-busy-database.html">A database that is too busy</a></td>
+<td>Replicas, cache, sharding</td>
+<td>Every large design</td>
+</tr>
+<tr>
+<td><a href="15-changing-a-live-table.html">Changing a live table</a></td>
+<td>Migrations, deploys</td>
+<td>Real work, senior rounds</td>
+</tr>
+</tbody>
+</table>
+<p>After these, <a href="16-one-shop-seven-steps.html">one shop, seven steps</a> puts many of them into one growing system. Then <a href="../system-design/19-patterns.html">the patterns</a> give names to what you have seen, and you are ready for whole designs.</p>
+<h2 id="the-question-to-ask-each-time">The question to ask each time</h2>
+<blockquote>
+<p>What happens if two of these run at the same moment, or if one stops half way?</p>
+</blockquote>
+<p>Most of the mistakes in this stage come from forgetting that question.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/small-problems/01-how-basics-combine.html">Mark as read</button></div>
+<nav class="band pn"><a href="../system-design/18-data-modelling.html"><span>Previous</span>18. Data modelling, and changing data safely</a><a href="02-slow-page.html"><span>Next</span>Small problem 1: a slow page</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

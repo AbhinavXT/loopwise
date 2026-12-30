@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>22. Design post search</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: medium</p><h1>22. Design post search</h1></header>
+<main class="band doc"><blockquote>
+<p>Search all posts of a social network by words, newest or most liked first.</p>
+</blockquote>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>Words, several words, sort by time or likes.</li>
+<li>A new post can be found within a minute. Answers in under 500 ms.</li>
+<li>All posts ever written, but old ones may be slower.</li>
+</ul>
+<h2 id="estimate">Estimate</h2>
+<p>1 billion posts a day at 1 KB is 1 TB a day. 10 years are 3.6 PB. Writes: 10,000 per second. Searches: 1 billion a day, also 10,000 per second. Likes: 10 billion a day, 100,000 per second.</p>
+<p><strong>What it tells you:</strong> you cannot look through posts when someone asks. And likes change ten times as often as posts are made, which will hurt the index.</p>
+<h2 id="the-main-idea-an-inverted-index">The main idea: an inverted index</h2>
+<p>As at the back of a book: for each word, the list of posts that contain it.</p>
+<pre><code>&quot;coffee&quot; -&gt; [981, 975, 902, 640, ...]
+&quot;paris&quot;  -&gt; [977, 975, 811, 640, ...]
+both     -&gt; [975, 640]
+</code></pre>
+<p>The lists are sorted by post id. If ids grow with time, this is also newest first, and two lists are combined by walking along both.</p>
+<h2 id="the-design">The design</h2>
+<pre><code>Post service -&gt; DB -&gt; CDC -&gt; Kafka
+                              |
+                              v
+                          Indexers
+              (split words, small letters,
+               drop endings)
+                              |
+                              v
+                     index shards, by time
+                      hot: last weeks (RAM)
+                      cold: older (disk)
+                              ^
+Client -&gt; cache -&gt; Search service
+</code></pre>
+<ol>
+<li>New posts reach the indexers through a stream, so posting is never slowed by search.</li>
+<li>A search goes to all shards of the newest period. Each returns its best 20, and the search service merges them.</li>
+<li>If there are not enough, go on to older periods.</li>
+<li>Load the posts themselves by id, and drop those that the user may not see.</li>
+</ol>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>How to split:</strong> by <strong>document</strong>, each shard has a full index of its own posts. Every search asks all shards, but writes are simple. By <strong>word</strong>, a search asks few shards, but "the" lives on one overloaded machine, and one post touches many. Almost everybody splits by document, and first by time.</li>
+<li><strong>Sorting by likes:</strong> updating the index for 100,000 likes per second is too much. Update only when the count reaches 10, 100, 1,000 and so on. For a search, take the best few hundred by this rough number, then read the exact counts and sort again.</li>
+<li><strong>The slowest shard decides:</strong> with 100 shards, one is always slow. Ask a second replica when the first takes too long, and answer without a shard after a time limit.</li>
+<li><strong>Very common words:</strong> the list for "the" is endless. Leave such words out, or stop after enough results.</li>
+<li><strong>Edits and deletes:</strong> index files are never changed. Mark the post as deleted, hide it when answering, and clean up when files are merged. Deleted posts must also be removed from the cache.</li>
+</ul>
+<h2 id="what-you-give-up">What you give up</h2>
+<p>Search shows a slightly old world: a post from seconds ago is missing, and the like order is rough. Say this at the start, when you agree on the requirements.</p>
+<h2 id="if-they-ask-for-more">If they ask for more</h2>
+<ul>
+<li><strong>Exact phrases:</strong> store the position of each word in the post too. The index grows a lot.</li>
+<li><strong>Meaning, not words:</strong> add a vector search and mix both lists.</li>
+<li><strong>Would you build this?</strong> No, take Elasticsearch or OpenSearch. But you should know what is inside.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/22-post-search.html">Mark as read</button></div>
+<nav class="band pn"><a href="21-web-crawler.html"><span>Previous</span>21. Design a web crawler</a><a href="23-top-k.html"><span>Next</span>23. Design top K (trending videos)</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

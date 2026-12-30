@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>14. Consistency, CAP and agreement</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 1 · The basics</p><h1>14. Consistency, CAP and agreement</h1></header>
+<main class="band doc"><p>Once data lives on several machines, they can disagree. This lesson is about how much disagreement you accept.</p>
+<h2 id="strong-and-eventual-consistency">Strong and eventual consistency</h2>
+<ul>
+<li><strong>Strong consistency:</strong> after a write succeeds, every read sees it. It behaves as if there were one copy. Slower, because machines must talk first.</li>
+<li><strong>Linearizability:</strong> the exact name for the strongest form: every operation seems to happen at one instant, in real-time order.</li>
+<li><strong>Eventual consistency:</strong> reads may be old for a while, but all copies become equal once writes stop. Fast, and keeps working when machines cannot talk.</li>
+<li><strong>Causal consistency:</strong> in between. Things that depend on each other are seen in order, so nobody sees a reply before the message it answers.</li>
+</ul>
+<p><strong>When to use what:</strong> ask what happens if a user sees old data. For balances, stock at checkout, seat booking and permissions, it does real harm: use strong. For likes, view counts, feeds and profile photos, nobody is hurt: use eventual.</p>
+<p>One system can use both. Choose per feature, not per company.</p>
+<h2 id="the-cap-theorem">The CAP theorem</h2>
+<ul>
+<li><strong>Consistency (C):</strong> every read sees the latest write.</li>
+<li><strong>Availability (A):</strong> every working machine gives an answer, not an error.</li>
+<li><strong>Partition tolerance (P):</strong> the system keeps going when the network between machines breaks.</li>
+</ul>
+<p>People say "pick two of three", but that misleads. Networks do break, so P is not optional. The real question is: <strong>when the link is broken, do you refuse to answer (CP), or answer with data that may be old (AP)?</strong></p>
+<p>Two bank branches lose their phone line. A customer wants to withdraw money. <strong>CP</strong>: "Sorry, not until the line is back." <strong>AP</strong>: "Here you are", and risk both branches paying out the same money.</p>
+<ul>
+<li><strong>CP examples:</strong> ZooKeeper, etcd, HBase, and most systems that need a majority to agree.</li>
+<li><strong>AP examples:</strong> Cassandra and DynamoDB in their default settings. Both let you ask for stronger reads.</li>
+</ul>
+<p>The C in CAP is not the C in ACID. In CAP it means "all copies look the same"; in ACID it means "the rules on the data hold".</p>
+<h2 id="pacelc-the-rest-of-the-story">PACELC: the rest of the story</h2>
+<p>Most of the time the network is fine. <strong>PACELC</strong> adds: if there is a <strong>P</strong>artition, choose <strong>A</strong> or <strong>C</strong>; <strong>E</strong>lse, choose <strong>L</strong>atency or <strong>C</strong>onsistency. Even on a good day, waiting for copies to agree costs time.</p>
+<h2 id="consensus">Consensus</h2>
+<p>How do five machines agree who the leader is, when messages get lost and any machine may die? A <strong>consensus algorithm</strong> solves this. The well-known ones are <strong>Paxos</strong> and <strong>Raft</strong>.</p>
+<p>The central idea is the <strong>majority</strong>. With five machines, any decision needs three votes. Two different majorities always share a machine, so two conflicting decisions cannot both pass. Five machines survive two failures; three survive one. An even number adds nothing: four also survive only one.</p>
+<p>Raft and Paxos assume machines may crash but do not lie. If some may send false messages, you need <strong>Byzantine fault tolerance</strong>, which takes more machines (four to survive one liar). Blockchains care about this; systems inside one company usually do not.</p>
+<p>You will rarely write this yourself. You use <strong>etcd</strong> or <strong>ZooKeeper</strong> for leader election, shared settings and locks.</p>
+<h2 id="distributed-transactions">Distributed transactions</h2>
+<p>An order must take payment in one service and reserve stock in another. No single database covers both.</p>
+<ul>
+<li><strong>Two-phase commit (2PC):</strong> a coordinator asks everyone "can you?", and if all say yes, tells them "do it". Correct, but slow, and if the coordinator dies in the middle, the others are stuck holding locks.</li>
+<li><strong>Saga:</strong> a chain of ordinary local transactions, each with an undo step. If reserving stock fails, refund the payment. Nothing is locked for long, but for a while others can see a half-finished order, and you must write the undo steps.</li>
+</ul>
+<p><strong>When to use what:</strong> first try to keep things that change together in one database. Between services, use a saga. 2PC mostly lives inside database products.</p>
+<h2 id="time-is-not-reliable">Time is not reliable</h2>
+<p>Clocks on different machines differ by milliseconds or more, so "latest timestamp wins" can throw away the newer write. Where order matters, use a version number or counter from one place, or <strong>logical clocks</strong> (Lamport clocks, vector clocks), which track what happened before what.</p>
+<h2 id="distributed-locks">Distributed locks</h2>
+<p>Sometimes only one machine should do a job. A lock in etcd or Redis can do it, with an expiry time in case the owner dies. The danger: the owner only pauses, its lock expires, another machine starts, and then the first wakes up and carries on. Use a <strong>fencing token</strong>, a number that rises with each lock, and have the storage refuse older numbers.</p>
+<p>Go deeper: <a href="../../reading/04-2-consistency-consensus.html">consistency and consensus</a> and <a href="../../reading/04-3-raft.html">Raft</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/system-design/14-consistency.html">Mark as read</button></div>
+<nav class="band pn"><a href="13-queues-and-events.html"><span>Previous</span>13. Queues, events and background work</a><a href="15-reliability.html"><span>Next</span>15. Reliability: staying up when things break</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

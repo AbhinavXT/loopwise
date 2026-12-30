@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research 6: transactions across many machines</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 4 · Going deeper: research</p><h1>Research 6: transactions across many machines</h1></header>
+<main class="band doc"><p>You move 50 from Asha (shard 1) to Omar (shard 7). Both or neither, and nobody may see the moment in between.</p>
+<h2 id="the-base-two-phase-commit">The base: two-phase commit</h2>
+<p>A <strong>coordinator</strong> asks all shards: "can you do it?" Each locks its rows, writes its answer to disk, and says yes. If all say yes, the coordinator says "commit".</p>
+<p><strong>The weakness:</strong> a shard said yes, and the coordinator dies. The shard may not decide alone: perhaps the others have already committed. It waits, with its locks held.</p>
+<p><strong>The usual remedy:</strong> make the coordinator and every shard not a single machine but a <strong>Paxos or Raft group</strong>. Then none of them "dies". Spanner does this.</p>
+<h2 id="two-ways-to-keep-transactions-apart">Two ways to keep transactions apart</h2>
+<ul>
+<li><strong>Locks (pessimistic):</strong> take what you touch, and keep it until the end. Good when many want the same thing.</li>
+<li><strong>Optimistic (OCC):</strong> work without locks, remember which versions you read, and check at the end whether they are still the newest. If not, start again. Good when clashes are rare, bad when all want the same row.</li>
+</ul>
+<h2 id="spanner-waiting-for-the-clock">Spanner: waiting for the clock</h2>
+<p>Google's database spans continents. It wants this: if transaction 2 begins after transaction 1 has ended, <strong>anywhere in the world</strong>, then 2 gets a later time. This is <strong>external consistency</strong>.</p>
+<p><a href="02-time-and-order.html">TrueTime</a> gives a time with its possible error. The rule is <strong>commit wait</strong>:</p>
+<ol>
+<li>Choose as the commit time the <strong>latest</strong> possible value of now.</li>
+<li>Hold the locks until this time has surely passed <strong>everywhere</strong>.</li>
+<li>Then report success.</li>
+</ol>
+<p>With an error of some milliseconds, the wait is a few milliseconds too. In return, reading as of a certain time needs <strong>no locks</strong>, on any copy that is up to date to that time. The lesson: with better clocks, you replace messages by a short wait. See the <a href="../../reading/04-4-spanner.html">Spanner notes</a>.</p>
+<h2 id="percolator-transactions-on-top-of-a-simple-store">Percolator: transactions on top of a simple store</h2>
+<p>Google needed transactions in Bigtable, which knows only single rows. Percolator (2010) stores the locks <strong>next to the data</strong>, in extra columns. One of the changed rows is the <strong>primary</strong>. The moment its lock is replaced by a commit note, the whole transaction counts. If the client dies, anybody who meets a leftover lock looks at the primary and either finishes or undoes the work. TiDB works this way.</p>
+<h2 id="calvin-order-first-then-do">Calvin: order first, then do</h2>
+<p>Why do machines have to vote at all? Because one might want to stop half way. Calvin (2012) decides the <strong>order</strong> of all transactions beforehand, in a replicated log. Then every machine carries them out in this order, always with the same result. No voting is needed at the end.</p>
+<p>The price: you must know beforehand which rows a transaction touches. "Read, think, then decide" over several requests does not fit.</p>
+<h2 id="farm-when-the-network-is-nearly-as-quick-as-memory">FaRM: when the network is nearly as quick as memory</h2>
+<p>Microsoft Research built FaRM (2015) for one data centre with all data in memory. Special network cards read another machine's memory <strong>without disturbing its processor</strong> (<strong>RDMA</strong>). The transactions are optimistic:</p>
+<ol>
+<li>Read everything, and remember the versions.</li>
+<li><strong>Lock</strong> the rows you want to write. If a version has changed, stop.</li>
+<li><strong>Validate:</strong> check whether the rows you only read are unchanged. This needs just a remote look into memory.</li>
+<li><strong>Commit</strong> to the backups, then to the primaries.</li>
+</ol>
+<p>The paper reports 140 million simple transactions per second on 90 machines, and recovery from a failure in under 50 ms. Its data must fit into memory, everything must be in one place, and many clashes mean many restarts.</p>
+<h2 id="comparison">Comparison</h2>
+<table>
+<thead>
+<tr>
+<th>System</th>
+<th>Idea</th>
+<th>Good for</th>
+<th>Weakness</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Spanner</td>
+<td>Good clocks, locks</td>
+<td>The whole world</td>
+<td>A few ms per write, more across regions</td>
+</tr>
+<tr>
+<td>Percolator</td>
+<td>Locks in the table</td>
+<td>On top of existing stores</td>
+<td>Many round trips</td>
+</tr>
+<tr>
+<td>Calvin</td>
+<td>Order before doing</td>
+<td>Much contention</td>
+<td>Rows known beforehand</td>
+</tr>
+<tr>
+<td>FaRM</td>
+<td>RDMA, optimistic</td>
+<td>One data centre</td>
+<td>Memory, special network</td>
+</tr>
+</tbody>
+</table>
+<h2 id="in-an-interview">In an interview</h2>
+<p>First try to <strong>avoid</strong> the problem: choose the shard key so that things that change together live together. If that fails, and seconds of delay are acceptable: a <strong>saga</strong>. Only then: "a database with distributed transactions, such as Spanner or CockroachDB, and I pay for it with slower writes."</p>
+<h2 id="sources">Sources</h2>
+<ul>
+<li><a href="https://pdos.csail.mit.edu/6.824/papers/spanner.pdf">Corbett and others: Spanner (2012)</a></li>
+<li><a href="https://pdos.csail.mit.edu/6.824/papers/farm-2015.pdf">Dragojević and others: No Compromises, FaRM (2015)</a></li>
+<li><a href="https://cs.yale.edu/homes/thomson/publications/calvin-sigmod12.pdf">Thomson and others: Calvin (2012)</a></li>
+<li><a href="https://research.google/pubs/large-scale-incremental-processing-using-distributed-transactions-and-notifications/">Peng and Dabek: Percolator (2010)</a></li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/research/06-transactions-at-scale.html">Mark as read</button></div>
+<nav class="band pn"><a href="05-coordination.html"><span>Previous</span>Research 5: ZooKeeper and Chubby</a><a href="07-separating-storage.html"><span>Next</span>Research 7: separating computing from storage</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

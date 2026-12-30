@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>16. Design YouTube or Netflix</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: medium</p><h1>16. Design YouTube or Netflix</h1></header>
+<main class="band doc"><blockquote>
+<p>Upload videos, and let millions watch them smoothly on any device.</p>
+</blockquote>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>Upload up to tens of GB. Watch within a second or two of pressing play, without stopping.</li>
+<li>Works on a slow phone connection and on a large TV.</li>
+<li>An upload may take minutes to appear. Watching must nearly always work.</li>
+</ul>
+<h2 id="estimate">Estimate</h2>
+<ul>
+<li><strong>Uploads:</strong> 1 million a day × 500 MB is 500 TB a day. All versions together may double that.</li>
+<li><strong>Watching:</strong> 100 million users × 5 videos × 50 MB is 25 PB a day, about 300 GB per second.</li>
+</ul>
+<p><strong>What it tells you:</strong> 300 GB per second cannot come from your own servers. The CDN is the design, and the biggest cost.</p>
+<h2 id="api-and-data">API and data</h2>
+<pre><code>POST /videos            -&gt; presigned URLs
+GET  /videos/{id}       -&gt; details +
+                           manifest URL
+videos(id, owner, title, status, length)
+renditions(video_id, quality, url)
+</code></pre>
+<h2 id="the-design">The design</h2>
+<pre><code>Uploader -&gt; object storage (original)
+               | event
+               v
+        workflow: split -&gt; convert -&gt; check
+               |        (many workers)
+               v
+        object storage (segments)
+               |
+               v
+Player &lt;----- CDN
+   |
+   +---&gt; Video service (details, manifest)
+</code></pre>
+<ol>
+<li>Upload in parts, straight to object storage. A lost connection repeats only one part.</li>
+<li>A workflow splits the video into pieces, converts each to many qualities on many machines <strong>at the same time</strong>, and joins the results.</li>
+<li>The result is short <strong>segments</strong> of 2 to 10 seconds in each quality, and a <strong>manifest</strong>, a list of them all.</li>
+<li>The player reads the manifest and asks for one segment after the other.</li>
+</ol>
+<h2 id="adaptive-bitrate">Adaptive bitrate</h2>
+<p>The player measures how fast the last segment arrived and how much is buffered. It then picks the quality of the <strong>next</strong> segment. If the train enters a tunnel, the picture gets blurry instead of stopping. The server does nothing special: these are plain files, so a CDN can hold them. HLS and DASH are the two common formats.</p>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>Conversion is heavy:</strong> split into pieces so that 200 workers do one film together. Each step saves its result, so a crash repeats one piece and not the film. A workflow engine keeps track.</li>
+<li><strong>CDN cost:</strong> a few videos get most of the views. Put those near the viewers everywhere. Serve the long tail from fewer, larger places.</li>
+<li><strong>New release at 20:00:</strong> copy the film to the CDN hours before.</li>
+<li><strong>Starting fast:</strong> begin with a low quality and small segments, and preload the first segment of likely next videos.</li>
+<li><strong>View counts:</strong> events into a stream, added up in windows. An exact count is needed only for paying the makers, and is calculated later in a batch.</li>
+</ul>
+<h2 id="what-you-give-up">What you give up</h2>
+<p>Storing each video in ten versions costs storage to save conversion time and make playback smooth. For videos nobody watches, make only two or three versions, and the rest when wanted.</p>
+<h2 id="if-they-ask-for-more">If they ask for more</h2>
+<ul>
+<li><strong>Live video:</strong> the same segments, made as it happens. Shorter segments mean less delay and more risk of stopping.</li>
+<li><strong>Paid films:</strong> encrypt the segments; the player gets a key from a licence server (DRM).</li>
+<li><strong>Stolen videos:</strong> compare a fingerprint of the picture and sound with a list from the owners.</li>
+</ul>
+<p>Go deeper: <a href="../../notes/14/index.html">chapter 14</a> and <a href="../../reading/07-2-video-delivery.html">video delivery notes</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/16-youtube.html">Mark as read</button></div>
+<nav class="band pn"><a href="15-dropbox.html"><span>Previous</span>15. Design Dropbox or Google Drive</a><a href="17-ticketmaster.html"><span>Next</span>17. Design Ticketmaster</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

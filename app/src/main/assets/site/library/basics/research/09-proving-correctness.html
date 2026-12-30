@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research 9: proving that it is right</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 4 · Going deeper: research</p><h1>Research 9: proving that it is right</h1></header>
+<main class="band doc"><h2 id="why-tests-are-not-enough">Why tests are not enough</h2>
+<p>Three machines, ten messages, and any of them may be lost, late or in another order, and a machine may stop at any moment. That makes millions of possible runs. Your test tries a few hundred. The error sleeps in the one you did not try, and wakes up in the third month.</p>
+<p>There are several answers, from cheap to very dear.</p>
+<h2 id="1-say-precisely-what-right-means">1. Say precisely what "right" means</h2>
+<p><strong>Linearizability</strong> (Herlihy and Wing, 1990) is such a definition: every operation seems to happen at <strong>one moment</strong> between its start and its end. So you can take the notes of a real run and ask: is there an order that explains all the answers?</p>
+<pre><code>A: |--write 1--|
+B:       |--read: 1--|
+C:                      |--read: 0--|
+</code></pre>
+<p>C began after B had ended. B saw the 1, but C saw the old 0. No order explains this, so the system is <strong>not</strong> linearizable.</p>
+<h2 id="2-break-it-on-purpose">2. Break it on purpose</h2>
+<p><strong>Jepsen</strong> (Kyle Kingsbury) runs a real database, cuts the network, stops machines, moves clocks, and records everything that clients see. Then a program checks whether the promise was kept. It has found errors in many well-known databases. <strong>Porcupine</strong> is a similar checker for your own notes.</p>
+<p>It can only find errors, never prove that there are none.</p>
+<h2 id="3-simulate-everything">3. Simulate everything</h2>
+<p><strong>FoundationDB</strong> (and TigerBeetle, and others) runs the <strong>whole cluster in one single thread</strong>, with an invented network, invented disks and invented time. All chance comes from one starting number.</p>
+<ul>
+<li>A simulated day passes in minutes, full of failures.</li>
+<li>If something breaks, start again with the same number, and the <strong>same error</strong> comes back. Anyone who has hunted an error that appears once a month knows what this is worth.</li>
+</ul>
+<p>The price: the program must be written for it from the beginning. Nothing may ask the real clock. See the <a href="../../reading/91-1-foundationdb.html">FoundationDB notes</a>.</p>
+<h2 id="4-check-the-plan">4. Check the plan</h2>
+<p>Many errors are not in the program but in the <strong>idea</strong>. <strong>TLA+</strong> (Lamport) is a language for describing an idea precisely: which states exist, which steps are possible, what must always hold ("never two leaders in one term"). A program, the <strong>model checker</strong>, then tries out <strong>all</strong> states of a small version, such as 3 machines and 2 requests.</p>
+<p>It is surprisingly practical: a few hundred lines, one or two weeks. Amazon reported in 2015 that it had found serious errors in S3, DynamoDB and other systems in this way. One needed 35 steps in the right order to appear, which a test would hardly ever hit.</p>
+<p>Its limit: the plan is checked, and not your program.</p>
+<h2 id="5-prove-the-program">5. Prove the program</h2>
+<p><strong>IronFleet</strong> (Microsoft Research, 2015) went all the way: a Paxos library and a sharded key-value store, whose <strong>real code</strong> was proved by machine to be right. Not only "nothing bad happens" but also "something good happens at some point". The speed was comparable to normal systems.</p>
+<p>How? In three layers:</p>
+<pre><code>What it should do    (a simple table)
+      ^ proof
+The protocol         (machines, messages)
+      ^ proof
+The program          (real code)
+</code></pre>
+<p>Each layer is shown to be a faithful version of the one above it (<strong>refinement</strong>). The dearest part is the effort: several lines of proof for each line of code. And you still trust something: that the description says what you meant, and that the compiler and the hardware work.</p>
+<p>Today people prove small, central pieces: cryptography, the kernel seL4, parts of file systems.</p>
+<h2 id="what-to-use-when">What to use when</h2>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Effort</th>
+<th>Finds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ordinary tests</td>
+<td>Low</td>
+<td>Ordinary errors</td>
+</tr>
+<tr>
+<td>Break it (Jepsen)</td>
+<td>Medium</td>
+<td>Broken promises</td>
+</tr>
+<tr>
+<td>Simulation</td>
+<td>High, from the start</td>
+<td>Rare orders, repeatable</td>
+</tr>
+<tr>
+<td>TLA+</td>
+<td>One or two weeks</td>
+<td>Errors in the idea</td>
+</tr>
+<tr>
+<td>Full proof</td>
+<td>Very high</td>
+<td>Everything you described</td>
+</tr>
+</tbody>
+</table>
+<h2 id="in-an-interview">In an interview</h2>
+<p>If you invent a protocol of your own ("then the servers agree on…"), a good interviewer asks: "and if the message is lost?" A better answer than inventing: use a <strong>known</strong> one. If you must invent, say what must always hold, and that you would check it with TLA+ before building it.</p>
+<h2 id="sources">Sources</h2>
+<ul>
+<li><a href="https://pdos.csail.mit.edu/6.824/papers/ironfleet.pdf">Hawblitzel and others: IronFleet (2015)</a></li>
+<li><a href="https://cacm.acm.org/research/how-amazon-web-services-uses-formal-methods/">Newcombe and others: How Amazon Web Services Uses Formal Methods (2015)</a></li>
+<li><a href="https://pdos.csail.mit.edu/6.824/papers/p463-herlihy.pdf">Herlihy and Wing: Linearizability (1990)</a></li>
+<li><a href="https://jepsen.io/analyses">Jepsen</a></li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/research/09-proving-correctness.html">Mark as read</button></div>
+<nav class="band pn"><a href="08-machines-that-lie.html"><span>Previous</span>Research 8: when machines lie</a><a href="10-big-computation.html"><span>Next</span>Research 10: one program on a thousand machines</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

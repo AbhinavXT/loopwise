@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1. Start here: what system design is</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 1 · The basics</p><h1>1. Start here: what system design is</h1></header>
+<main class="band doc"><p>You can build an app that works for you on your laptop. System design is about keeping it working when a million people use it, machines break, and the data no longer fits on one disk.</p>
+<p>This course assumes you know nothing about it. Read it in order: each part uses only words explained earlier. The <a href="26-glossary.html">glossary</a> has every term in one place.</p>
+<h2 id="the-whole-field-in-one-story">The whole field in one story</h2>
+<p>You build a photo-sharing app. It is one program and one database on one computer.</p>
+<ol>
+<li><strong>More users arrive</strong> and the computer is too slow. You run the program on several computers and put a <strong>load balancer</strong> in front to share out the work.</li>
+<li><strong>The database is now the slow part</strong>, because every page asks it the same questions. You keep popular answers in memory: a <strong>cache</strong>.</li>
+<li><strong>Reads still grow.</strong> You keep copies of the database and read from the copies: <strong>replication</strong>.</li>
+<li><strong>The data outgrows one machine.</strong> You split it, so each machine holds a part: <strong>sharding</strong>.</li>
+<li><strong>Users far away complain it is slow.</strong> You keep copies of the photos near them: a <strong>CDN</strong>.</li>
+<li><strong>Resizing photos makes uploads slow.</strong> You answer the user at once and resize later: a <strong>message queue</strong>.</li>
+<li><strong>A machine dies at night.</strong> Because you had spares and automatic checks, nobody notices: <strong>high availability</strong>.</li>
+</ol>
+<p>Every box in a system design diagram exists because of a problem like these. Learn the problem first and the box makes sense.</p>
+<h2 id="the-picture-to-remember">The picture to remember</h2>
+<pre><code>   Phone / browser
+         |
+         v
+   DNS  (name -&gt; address)
+         |
+         v
+   CDN  (images, video, scripts)
+         |
+         v
+   Load balancer
+     |     |     |
+     v     v     v
+   App   App   App   (stateless)
+     |     |     |
+     +-----+-----+--&gt; Queue --&gt; Workers
+     |           |
+     v           v
+   Cache      Database
+              |      |
+          Replica  Replica
+</code></pre>
+<p>Most designs in interviews are this picture with one or two parts changed.</p>
+<h2 id="the-questions-behind-every-design">The questions behind every design</h2>
+<ul>
+<li><strong>What must it do?</strong> The features: "post a photo", "see a feed". These are the <strong>functional requirements</strong>.</li>
+<li><strong>How well must it do it?</strong> How many users, how fast, how reliable, how fresh the data. These are the <strong>non-functional requirements</strong>, and they decide the architecture.</li>
+<li><strong>What happens when a part fails?</strong> Everything fails eventually. A design is good when one failure does not stop it.</li>
+<li><strong>What are we giving up?</strong> Every choice has a cost. A cache is fast but can be out of date. Naming the cost is what interviewers listen for.</li>
+</ul>
+<h2 id="the-one-habit-to-build">The one habit to build</h2>
+<p>Never say "I would add a cache" on its own. Say: <strong>problem, choice, cost</strong>.</p>
+<blockquote>
+<p>"Product pages are read far more than they change (problem), so I would cache them for five minutes (choice). A price could be up to five minutes old (cost), so checkout reads the database directly."</p>
+</blockquote>
+<h2 id="the-course-in-five-stages">The course in five stages</h2>
+<p>First the single parts, then small problems that need two or three of them, then whole systems.</p>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>What you do</th>
+<th>When you are done, you can</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>1. The basics</strong> (lessons 1–18)</td>
+<td>Learn each part alone: what it is, why it exists, what it costs</td>
+<td>Explain a load balancer, an index or a queue to a friend</td>
+</tr>
+<tr>
+<td><strong>2. Small problems</strong> (14 problems, lesson 19)</td>
+<td>Combine two or three parts: a slow page, the last item in stock, an upload</td>
+<td>Repair a system that hurts in one place</td>
+</tr>
+<tr>
+<td><strong>3. Whole systems</strong> (lesson 20, 36 designs, lesson 21)</td>
+<td>Design everything, from easy to hard: Pastebin to Uber to ChatGPT</td>
+<td>Answer a system design interview</td>
+</tr>
+<tr>
+<td><strong>4. Going deeper</strong> (lessons 22–25, research)</td>
+<td>Special structures, big data, AI, and the ideas behind famous papers</td>
+<td>Hold your own in a senior round</td>
+</tr>
+<tr>
+<td><strong>5. Other rounds</strong></td>
+<td>Machine learning design, and low-level (class) design</td>
+<td>Take part in the rounds with similar names</td>
+</tr>
+</tbody>
+</table>
+<p>The "Next" link at the end of each page leads you through all of it.</p>
+<h2 id="the-basics-lesson-by-lesson">The basics, lesson by lesson</h2>
+<table>
+<thead>
+<tr>
+<th>Lessons</th>
+<th>What you learn</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2–3</td>
+<td>How computers talk: networks, HTTP, APIs</td>
+</tr>
+<tr>
+<td>4–5</td>
+<td>Handling more users: scaling, load balancers</td>
+</tr>
+<tr>
+<td>6–11</td>
+<td>Storing data: databases, indexes, NoSQL, choosing, replication, sharding</td>
+</tr>
+<tr>
+<td>12–13</td>
+<td>Going faster: caches, CDNs, queues</td>
+</tr>
+<tr>
+<td>14–16</td>
+<td>Staying correct, up and safe: consistency, reliability, security</td>
+</tr>
+<tr>
+<td>17–18</td>
+<td>Inside a computer, and how to shape your data</td>
+</tr>
+</tbody>
+</table>
+<h2 id="how-much-time">How much time?</h2>
+<ul>
+<li><strong>You have time:</strong> one lesson a day, and use the recall check at the end of each section. Do not go on to a new stage before the last one feels easy.</li>
+<li><strong>Interview in four weeks:</strong> stage 1 in the first ten days, stage 2 in the next five, then one design a day from the "easier" and "medium" groups.</li>
+<li><strong>Interview in one week:</strong> lessons 4–6 and 9–15, the small problems 6, 7, 10 and 13, lesson 20, and then the designs for the news feed, chat, Ticketmaster and the rate limiter.</li>
+</ul>
+<p>Stages 4 and 5 can wait until you need them.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/system-design/01-start-here.html">Mark as read</button></div>
+<nav class="band pn"><a href="02-how-the-web-works.html"><span>Next</span>2. How computers talk: IP, DNS, TCP, HTTP</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

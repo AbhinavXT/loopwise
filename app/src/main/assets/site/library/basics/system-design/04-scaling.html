@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4. Scaling: handling more users</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 1 · The basics</p><h1>4. Scaling: handling more users</h1></header>
+<main class="band doc"><p><strong>Scalability</strong> is the ability to handle more work by adding resources, without redesigning everything.</p>
+<h2 id="latency-and-throughput">Latency and throughput</h2>
+<ul>
+<li><strong>Latency:</strong> how long one request takes, for example 80 milliseconds. How fast it feels.</li>
+<li><strong>Throughput:</strong> how many requests are handled per second, often written QPS or RPS. How much it can carry.</li>
+</ul>
+<p>A motorway makes the difference clear. Latency is how long your drive takes. Throughput is how many cars pass per hour. More lanes raise throughput, but your drive is not shorter, unless there was a traffic jam.</p>
+<p>As a server gets close to full, requests start waiting in line and latency climbs steeply. So plan to run servers at perhaps 50–70% load, not 100%.</p>
+<h2 id="averages-lie-percentiles">Averages lie: percentiles</h2>
+<p>If 99 requests take 10 ms and one takes 5 seconds, the average is about 60 ms, which describes nobody.</p>
+<ul>
+<li><strong>p50 (median):</strong> half of requests are faster than this.</li>
+<li><strong>p95:</strong> 95% are faster; 1 in 20 is slower.</li>
+<li><strong>p99:</strong> 1 in 100 is slower. This is the "tail".</li>
+</ul>
+<p>The tail matters because one page may make 50 calls, so many users hit at least one slow one.</p>
+<h2 id="vertical-and-horizontal-scaling">Vertical and horizontal scaling</h2>
+<ul>
+<li><strong>Vertical scaling (scale up):</strong> buy a bigger machine. No code changes and no new problems. But there is a biggest machine, prices rise steeply, and it is still one machine that can die.</li>
+<li><strong>Horizontal scaling (scale out):</strong> add more machines. Almost no upper limit, and one can die without stopping you. But you now need load balancing, and state shared between machines becomes hard.</li>
+</ul>
+<p><strong>When to use what:</strong> scale up first, because it is simple and modern machines are large. Scale out when you need to survive failures or approach the limit. App servers are easy to scale out; databases are hard, so they are often scaled up for longer.</p>
+<h2 id="stateless-servers">Stateless servers</h2>
+<p><strong>State</strong> is anything remembered between requests, such as who is logged in or what is in the basket.</p>
+<p>If server A keeps your basket in its own memory, your next request must go to A, and if A dies your basket is gone. That server is <strong>stateful</strong>.</p>
+<p>Move the state to a shared place, such as a database or Redis, and every app server becomes identical. Any of them can serve anyone, and you can add or remove them freely. That is <strong>stateless</strong>, and it is what makes horizontal scaling easy.</p>
+<blockquote>
+<p>Rule: keep app servers stateless; push state down into systems built to hold it.</p>
+</blockquote>
+<h2 id="autoscaling">Autoscaling</h2>
+<p>When servers are identical, the cloud can add more when load is high and remove them when it is low. New servers take from seconds to minutes to start, so autoscaling helps with daily patterns but not with a sudden spike. Keep some spare room for spikes.</p>
+<h2 id="find-the-bottleneck-first">Find the bottleneck first</h2>
+<p>A system is as fast as its slowest part. Adding app servers does nothing if the database is full. Ask which resource runs out first:</p>
+<ul>
+<li><strong>CPU:</strong> heavy calculation, such as resizing images or encryption.</li>
+<li><strong>Memory:</strong> large caches, many open connections.</li>
+<li><strong>Disk:</strong> a database reading or writing more than the disk can manage.</li>
+<li><strong>Network:</strong> sending video or large files.</li>
+</ul>
+<p>Most web apps hit the database first.</p>
+<h2 id="monolith-and-microservices">Monolith and microservices</h2>
+<ul>
+<li><strong>Monolith:</strong> the whole application is one program, deployed together. Simple to build, test and debug; a call between parts is just a function call. With hundreds of engineers, releases get in each other's way.</li>
+<li><strong>Microservices:</strong> many small programs, each owning one job and its own data, talking over the network. Teams release alone, and each part scales alone. But every call can now fail or be slow, data is spread out, and you need much more tooling.</li>
+</ul>
+<p><strong>When to use what:</strong> start with a well-organised monolith. Split out a service when a part has clearly different scaling needs, or teams keep blocking each other. "Microservices from day one" is a common mistake.</p>
+<p>With many services, they need to find each other. <strong>Service discovery</strong> is a live list of which services run at which addresses.</p>
+<p>Go deeper: <a href="../../notes/01/index.html">chapter 1, Scaling</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/system-design/04-scaling.html">Mark as read</button></div>
+<nav class="band pn"><a href="03-apis.html"><span>Previous</span>3. APIs: how programs ask each other for things</a><a href="05-load-balancers.html"><span>Next</span>5. Load balancers and proxies</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

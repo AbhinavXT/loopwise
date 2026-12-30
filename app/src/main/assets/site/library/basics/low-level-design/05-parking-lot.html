@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Low-level design 5: a parking lot</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 5 · Other rounds: low-level design</p><h1>Low-level design 5: a parking lot</h1></header>
+<main class="band doc"><blockquote>
+<p>Cars, motorcycles and trucks drive in, get a ticket, and pay by the hour when they leave.</p>
+</blockquote>
+<h2 id="questions-first">Questions first</h2>
+<ul>
+<li>Sizes of spots? Small, medium, large. A vehicle may also use a <strong>larger</strong> spot.</li>
+<li>Which spot? The smallest that fits.</li>
+<li>Price? Per hour begun, by the size of the vehicle.</li>
+<li>Several floors? Yes, but it changes nothing in the rules: a floor is part of the spot's number.</li>
+</ul>
+<p>Left out: payment by card, reservations.</p>
+<h2 id="the-classes">The classes</h2>
+<ul>
+<li><strong>ParkingLot:</strong> the entrance. Has the free spots and the open tickets.</li>
+<li><strong>Ticket:</strong> which vehicle, which spot, since when.</li>
+<li><strong>Size:</strong> an <code>enum</code>. A class <code>Truck</code> would have no behaviour of its own, so it is not needed. Say this aloud, because many draw a tree of vehicles here.</li>
+</ul>
+<h2 id="the-code">The code</h2>
+<pre><code class="language-cpp">enum class Size { Small, Medium, Large };
+
+struct Ticket {
+    int id;
+    string plate;
+    Size vehicle, spotSize;
+    int spot;
+    long enteredAt;          // seconds
+};
+
+class ParkingLot {
+    map&lt;Size, set&lt;int&gt;&gt; open;   // free spots
+    map&lt;int, Ticket&gt; active;
+    map&lt;Size, int&gt; centsPerHour;
+    int nextId = 1;
+    mutex m;
+public:
+    ParkingLot(map&lt;Size, set&lt;int&gt;&gt; spots,
+               map&lt;Size, int&gt; prices)
+        : open(std::move(spots)),
+          centsPerHour(std::move(prices)) {}
+
+    // nullopt: no spot that fits
+    optional&lt;Ticket&gt; enter(string plate, Size v,
+                           long now) {
+        lock_guard&lt;mutex&gt; hold(m);
+        // map is sorted: smallest size first
+        for (auto it = open.lower_bound(v);
+             it != open.end(); ++it) {
+            auto&amp; [size, spots] = *it;
+            if (spots.empty()) continue;
+            int s = *spots.begin();
+            spots.erase(spots.begin());
+            Ticket t{nextId++, std::move(plate), v,
+                     size, s, now};
+            active[t.id] = t;
+            return t;
+        }
+        return nullopt;
+    }
+
+    int leave(int ticketId, long now) {
+        lock_guard&lt;mutex&gt; hold(m);
+        auto it = active.find(ticketId);
+        if (it == active.end())
+            throw invalid_argument(&quot;no such ticket&quot;);
+        Ticket t = it-&gt;second;
+        long secs = max(1L, now - t.enteredAt);
+        long hours = (secs + 3599) / 3600;
+        int price = hours * centsPerHour.at(t.vehicle);
+        open[t.spotSize].insert(t.spot);
+        active.erase(it);
+        return price;
+    }
+};
+</code></pre>
+<h2 id="why-like-this">Why like this</h2>
+<ul>
+<li><strong><code>set</code> of free spots:</strong> finding one takes no search through all spots. With a list of 5,000 spots and a flag each, every entrance would walk through them.</li>
+<li><strong>The ticket stores the spot's size,</strong> because a small car may stand in a large spot, and it must go back to the right set.</li>
+<li><strong><code>now</code> comes from outside,</strong> so you can test three hours in a moment.</li>
+<li><strong>An unknown ticket is an error.</strong> The same ticket twice, too: after the first time it is gone.</li>
+<li><strong>One lock:</strong> two entrances cannot give away the same spot.</li>
+</ul>
+<h2 id="if-they-change-something">If they change something</h2>
+<ul>
+<li><strong>Price with a limit per day, or cheaper at night:</strong> make the price a <strong>strategy</strong>, a function from (enter, leave, size) to cents.</li>
+<li><strong>Spot near the entrance:</strong> give the spots numbers in order of distance. The <code>set</code> already gives the smallest.</li>
+<li><strong>Electric cars with charging:</strong> charging is a property and not a size. Use a kind <code>(size, charging)</code> as the key.</li>
+<li><strong>Display "12 free":</strong> the size of the set.</li>
+<li><strong>Several entrances, each with its own computer:</strong> now it is a distributed system, and the database gives out the spots.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/low-level-design/05-parking-lot.html">Mark as read</button></div>
+<nav class="band pn"><a href="04-threads.html"><span>Previous</span>Low-level design 4: several threads at once</a><a href="06-lru-cache.html"><span>Next</span>Low-level design 6: an LRU cache</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

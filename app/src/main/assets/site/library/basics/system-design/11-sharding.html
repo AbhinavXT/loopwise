@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>11. Sharding: splitting the data</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 1 · The basics</p><h1>11. Sharding: splitting the data</h1></header>
+<main class="band doc"><h2 id="what-it-is">What it is</h2>
+<p>An encyclopedia in 26 volumes: to look up "Tiger" you take volume T and ignore the rest. <strong>Sharding</strong> (or partitioning across machines) splits one large set of data so each machine, a <strong>shard</strong>, holds a part.</p>
+<pre><code>          Router
+        /    |    \
+   users   users   users
+   1-1M    1M-2M   2M-3M
+  Shard A  Shard B  Shard C
+</code></pre>
+<p>It is the answer when <strong>writes</strong> or <strong>data size</strong> outgrow one machine. Each shard usually also has its own replicas.</p>
+<p><strong>Vertical partitioning</strong> is different: it splits by columns or features, such as moving the messages table to its own database. It is simpler and often comes first.</p>
+<h2 id="do-it-last">Do it last</h2>
+<p>Sharding makes everything harder. Before it, try:</p>
+<ol>
+<li>add missing indexes and fix slow queries</li>
+<li>a bigger machine</li>
+<li>a cache</li>
+<li>read replicas</li>
+<li>move old data to cheap storage</li>
+<li>give a large feature its own database</li>
+</ol>
+<h2 id="the-shard-key">The shard key</h2>
+<p>The <strong>shard key</strong> is the column that decides where a row lives. It is the most important choice, and very hard to change later. A good key:</p>
+<ul>
+<li><strong>has many different values</strong>, so there is something to spread</li>
+<li><strong>spreads the traffic evenly</strong>, with no single busy shard</li>
+<li><strong>appears in most queries</strong>, so each goes to one shard</li>
+</ul>
+<p>For a chat app, <code>conversation_id</code> is good: one conversation is on one shard. <code>country</code> is poor: a few values, very uneven. <code>created_at</code> is poor: all new writes hit the newest shard.</p>
+<h2 id="ways-to-assign-rows">Ways to assign rows</h2>
+<ul>
+<li><strong>Range:</strong> A–F here, G–M there. Easy to scan a range, but popular ranges get overloaded.</li>
+<li><strong>Hash:</strong> run the key through a hash function, which turns it into an evenly spread number. Even load, but neighbouring keys end up apart, so range scans must ask every shard.</li>
+<li><strong>Directory:</strong> a lookup table says where each key lives. Flexible, but it is one more thing that must be fast and never down.</li>
+<li><strong>Geographic:</strong> European users in Europe. Good for speed and data laws, but uneven.</li>
+</ul>
+<h2 id="why-hash-n-hurts">Why <code>hash % N</code> hurts</h2>
+<p>The simple way is <code>shard = hash(key) % 4</code>. Add a fifth machine and it becomes <code>% 5</code>, and about 80% of keys now belong somewhere else. All that data must move at once.</p>
+<h2 id="consistent-hashing">Consistent hashing</h2>
+<p>Imagine a circle. Place each machine at points on the circle by hashing its name. Hash each key onto the same circle, and walk clockwise to the first machine: that is its owner.</p>
+<p>Add a machine and it takes over only the keys just before it. Everything else stays. On average only about 1/N of the keys move.</p>
+<p>With few machines the gaps on the circle are uneven, so each machine is placed at many points, called <strong>virtual nodes</strong>. That evens out the load, and when one machine dies its keys are shared among many others.</p>
+<p>A simpler option used by Redis Cluster and others: fix a large number of slots (Redis uses 16,384), and give each machine a set of slots. Adding a machine moves some whole slots.</p>
+<h2 id="hot-spots">Hot spots</h2>
+<p>Even a good key can have one very busy value: the <strong>celebrity problem</strong>. Fixes:</p>
+<ul>
+<li>cache that item heavily</li>
+<li>split the key: <code>post_9#0</code> to <code>post_9#9</code>, and add the parts when reading</li>
+<li>give the busiest customers their own shard</li>
+</ul>
+<h2 id="what-you-lose">What you lose</h2>
+<ul>
+<li><strong>Joins across shards:</strong> the data is on different machines. Keep related data together with the same shard key, or copy it.</li>
+<li><strong>Transactions across shards:</strong> need special protocols (<a href="14-consistency.html">lesson 14</a>).</li>
+<li><strong>Queries without the shard key:</strong> must ask every shard and combine the answers, which is called <strong>scatter-gather</strong>. The slowest shard sets the speed.</li>
+<li><strong>Automatic numbering:</strong> two shards would both create id 1. Use unique ids made without coordination, such as UUIDs or <strong>Snowflake ids</strong> (time + machine number + counter), which also sort by time.</li>
+<li><strong>Easy operations:</strong> backups, schema changes and moving data (<strong>rebalancing</strong>) all become projects.</li>
+</ul>
+<h2 id="replication-or-sharding">Replication or sharding?</h2>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Too many reads</td>
+<td>Cache, then replicas</td>
+</tr>
+<tr>
+<td>Too many writes</td>
+<td>Sharding</td>
+</tr>
+<tr>
+<td>Too much data for one disk</td>
+<td>Sharding</td>
+</tr>
+<tr>
+<td>Must survive a dead machine</td>
+<td>Replication</td>
+</tr>
+<tr>
+<td>All of these</td>
+<td>Shards, each with replicas</td>
+</tr>
+</tbody>
+</table>
+<p>Go deeper: <a href="../../reading/03-3-partitioning.html">partitioning notes</a> and <a href="../../notes/05/index.html">chapter 5, Consistent Hashing</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/system-design/11-sharding.html">Mark as read</button></div>
+<nav class="band pn"><a href="10-replication.html"><span>Previous</span>10. Replication: keeping copies</a><a href="12-caching-and-cdns.html"><span>Next</span>12. Caching and CDNs</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

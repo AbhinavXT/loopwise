@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Small problem 1: a slow page</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 2 · Small problems</p><h1>Small problem 1: a slow page</h1></header>
+<main class="band doc"><blockquote>
+<p>The "my orders" page took 50 ms last year. Now it takes 4 seconds. Fix it.</p>
+</blockquote>
+<p><strong>You combine:</strong> indexes, joins, caching.</p>
+<h2 id="first-try">First try</h2>
+<p>"Add a cache." It hides the problem for the second visit. The first visit is still slow, and now orders can be out of date too. <strong>Find the cause before adding a part.</strong></p>
+<h2 id="look-first">Look first</h2>
+<p>Measure where the time goes. Suppose the log shows:</p>
+<ul>
+<li>one query for the user's orders: 900 ms,</li>
+<li>then <strong>one query per order</strong> for its product: 60 queries of 50 ms.</li>
+</ul>
+<p>Two separate faults.</p>
+<h2 id="the-solution">The solution</h2>
+<p><strong>1. An index for the first query.</strong> Without one, the database reads all 20 million orders to find 60.</p>
+<pre><code>SELECT * FROM orders
+WHERE user_id = 7
+ORDER BY created_at DESC LIMIT 20
+
+CREATE INDEX ON orders
+  (user_id, created_at)
+</code></pre>
+<p>The index has both columns in this order: go to user 7, where the dates are already sorted. 900 ms becomes about 1 ms.</p>
+<p><strong>2. One query instead of sixty.</strong> This is the <strong>N+1 problem</strong>: one query for the list, and N for its items. Fetch all products together:</p>
+<pre><code>SELECT * FROM products
+WHERE id IN (11, 52, 97, ...)
+</code></pre>
+<p><strong>3. Only show 20.</strong> Nobody reads 400 orders at once.</p>
+<p><strong>4. A cache only if it is still needed.</strong> Product names are the same for everyone and change rarely: cache them for ten minutes. The user's own orders are read by one person, so caching them helps little.</p>
+<h2 id="what-it-teaches">What it teaches</h2>
+<ul>
+<li>The order is: measure, index, fewer queries, less data, and then a cache.</li>
+<li>An index costs a little on each write. For a table read this often, it is worth it.</li>
+</ul>
+<h2 id="your-turn">Your turn</h2>
+<p>The page also shows "orders in total: 1,204,533" for the shop owner, and that count takes 3 seconds. What do you do?</p>
+<details>
+<summary>Answer</summary>
+<p>Counting must walk over every entry, so an index alone does not save it. Nobody needs the exact number at this moment. Cache it for a few minutes, or keep a counter that you raise with each order. Ask how fresh it must be, and choose the simplest thing that satisfies that.</p>
+</details></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/small-problems/02-slow-page.html">Mark as read</button></div>
+<nav class="band pn"><a href="01-how-basics-combine.html"><span>Previous</span>How the basics come together</a><a href="03-counting-likes.html"><span>Next</span>Small problem 2: counting likes</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

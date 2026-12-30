@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research 4: chain replication</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 4 · Going deeper: research</p><h1>Research 4: chain replication</h1></header>
+<main class="band doc"><h2 id="the-problem">The problem</h2>
+<p>You want copies on several machines, and every read must see the newest write. With Raft, the leader does everything: it sends each write to all others and answers all reads. The followers are half idle.</p>
+<h2 id="the-idea">The idea</h2>
+<p>Put the copies in a <strong>chain</strong> (van Renesse and Schneider, 2004):</p>
+<pre><code>writes                          reads
+  |                               |
+  v                               v
+HEAD ----&gt; middle ----&gt; middle -&gt; TAIL
+                                  |
+                       answer &lt;---+
+</code></pre>
+<ul>
+<li>A <strong>write</strong> goes to the head, and each machine passes it on to the next.</li>
+<li>When the <strong>tail</strong> has it, all have it. Now it counts as done, and the client gets the answer.</li>
+<li>A <strong>read</strong> goes only to the tail.</li>
+</ul>
+<p>The tail knows only finished writes. So a read never sees something that could still be lost, and the result is <strong>linearizable</strong>, without voting.</p>
+<h2 id="why-it-is-quicker">Why it is quicker</h2>
+<p>The head sends each write to <strong>one</strong> machine, whereas a Raft leader sends it to all. The work is spread evenly, and reads and writes meet at different ends.</p>
+<h2 id="when-a-machine-fails">When a machine fails</h2>
+<p>A separate, small service watches the chain (itself safe through Paxos or Raft).</p>
+<ul>
+<li><strong>Head fails:</strong> the second becomes the head. Writes that only the old head knew are lost, but nobody was told that they were done.</li>
+<li><strong>Tail fails:</strong> the one before it becomes the tail. It knows everything that the old tail knew, and perhaps more.</li>
+<li><strong>Middle fails:</strong> its neighbours connect, and the earlier one sends what the later one missed.</li>
+</ul>
+<p>Repairs are easy to understand. That is a big advantage over other methods.</p>
+<h2 id="compared-with-raft">Compared with Raft</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Chain</th>
+<th>Raft</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Copies to survive f failures</td>
+<td>f + 1</td>
+<td>2f + 1</td>
+</tr>
+<tr>
+<td>Work of the first machine</td>
+<td>Send to one</td>
+<td>Send to all</td>
+</tr>
+<tr>
+<td>Delay of a write</td>
+<td>All in turn</td>
+<td>The quicker half</td>
+</tr>
+<tr>
+<td>One slow machine</td>
+<td>Slows every write</td>
+<td>Is ignored</td>
+</tr>
+<tr>
+<td>One failure</td>
+<td>Writes stop until repaired</td>
+<td>Goes on at once</td>
+</tr>
+</tbody>
+</table>
+<p>So a chain is good for <strong>much data</strong> inside one data centre. Raft is good for the small, important service that decides who is in the chain. Many systems use both, in just this way.</p>
+<h2 id="craq-reading-from-everyone">CRAQ: reading from everyone</h2>
+<p>In a plain chain, only the tail answers reads, so a popular item is limited to one machine. <strong>CRAQ</strong> (Terrace and Freedman, 2009) lets <strong>every</strong> machine answer:</p>
+<ul>
+<li>A new version is <strong>dirty</strong> as long as it is still on its way to the tail.</li>
+<li>When it reaches the tail, a confirmation runs back, and each machine marks it as <strong>clean</strong>.</li>
+<li><strong>Read at any machine:</strong> is the newest version clean? Answer at once. Is it dirty? Ask the tail for the <strong>number</strong> of the last finished version, and return that one.</li>
+</ul>
+<p>Even in the second case, the tail sends only a small number and not the data. For data that is read often and rarely changed, the speed grows with every machine in the chain, and it is still linearizable.</p>
+<h2 id="a-trap">A trap</h2>
+<p>What if the watching service believes that the tail is dead, but it is only cut off? Some clients might still read old data from the old tail. MIT's course notes suggest a remedy: the tail has a <strong>lease</strong>, and a new one may only begin when the old lease has run out. The same thought returns everywhere, from leaders to workers.</p>
+<h2 id="in-an-interview">In an interview</h2>
+<blockquote>
+<p>"For the large files, I would copy in a chain: f + 1 copies are enough, and no machine must send everything three times. Who belongs to the chain is decided by a small Raft group."</p>
+</blockquote>
+<h2 id="sources">Sources</h2>
+<ul>
+<li><a href="https://pdos.csail.mit.edu/6.824/papers/cr-osdi04.pdf">van Renesse and Schneider: Chain Replication (2004)</a></li>
+<li><a href="https://www.cs.princeton.edu/~mfreed/docs/craq-usenix09.pdf">Terrace and Freedman: Object Storage on CRAQ (2009)</a></li>
+<li><a href="https://pdos.csail.mit.edu/6.824/papers/cr-faq.txt">MIT 6.5840: questions on chain replication</a></li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/research/04-chain-replication.html">Mark as read</button></div>
+<nav class="band pn"><a href="03-consensus.html"><span>Previous</span>Research 3: consensus, from Paxos to Raft</a><a href="05-coordination.html"><span>Next</span>Research 5: ZooKeeper and Chubby</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

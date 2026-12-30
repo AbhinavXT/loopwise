@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ML design 7: search ranking</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 5 · Other rounds: machine learning design</p><h1>ML design 7: search ranking</h1></header>
+<main class="band doc"><blockquote>
+<p>A shop with 50 million products. Someone types "red running shoes". Put the best first.</p>
+</blockquote>
+<h2 id="the-goal">The goal</h2>
+<p>The customer finds and buys the right thing. 300 ms, and new products appear within minutes.</p>
+<h2 id="understanding-the-search">Understanding the search</h2>
+<p>Before searching at all:</p>
+<ul>
+<li>Correct mistakes: "runing" becomes "running".</li>
+<li>Recognise parts: colour = red, category = running shoes.</li>
+<li>Add words of similar meaning: "trainers".</li>
+</ul>
+<p>The most frequent searches make up most of the traffic, so results for them can be prepared.</p>
+<h2 id="the-design">The design</h2>
+<pre><code>&quot;red running shoes&quot;
+       |
+  understand the words
+       |
+   +---+----------------+
+   v                    v
+word search          meaning search
+(inverted index)     (vector index)
+   500                  500
+   +---------+----------+
+             v
+       ranking model -&gt; 100
+             v
+       rules: in stock, variety -&gt; 20
+</code></pre>
+<ul>
+<li><strong>Word search</strong> finds exact things: a model number, a brand.</li>
+<li><strong>Meaning search</strong> finds "shoes for jogging" too. One network turns the search text into numbers, and another turns products into numbers.</li>
+<li>Together they find more than either alone.</li>
+</ul>
+<h2 id="as-an-ml-problem">As an ML problem</h2>
+<p><strong>Learning to rank.</strong> Three ways to train:</p>
+<ul>
+<li><strong>Each alone (pointwise):</strong> predict the chance of a purchase. Simple.</li>
+<li><strong>In pairs (pairwise):</strong> of two products, which should be higher?</li>
+<li><strong>The whole list (listwise):</strong> improve NDCG directly. LambdaMART, with boosted trees, is the well-known method and a strong choice here.</li>
+</ul>
+<h2 id="labels">Labels</h2>
+<ul>
+<li><strong>From behaviour:</strong> purchase = 4, basket = 3, click with a long look = 2, click = 1, ignored = 0. Much data, with the position bias.</li>
+<li><strong>From judges:</strong> people rate pairs of search and product. Clean, few, and used mainly for <strong>measuring</strong>.</li>
+<li><strong>Position bias:</strong> in a small share of searches, swap neighbouring results at random. This shows how much the place alone brings, and you can weight clicks accordingly.</li>
+</ul>
+<h2 id="features">Features</h2>
+<ul>
+<li><strong>Search and product:</strong> do the words match in the title? BM25 score, distance in meaning, does the category fit?</li>
+<li><strong>Product:</strong> stars, sales, price, delivery time, returns.</li>
+<li><strong>Customer:</strong> usual size, brands, price range. Careful: someone who types "gift for grandpa" is not searching for themselves.</li>
+</ul>
+<h2 id="measuring">Measuring</h2>
+<ul>
+<li><strong>Offline:</strong> NDCG at 10, on judged searches, <strong>separately for frequent and rare ones</strong>.</li>
+<li><strong>Online:</strong> share of searches that lead to a purchase. Guards: searches without results, searches typed again (a sign that the first failed), speed.</li>
+</ul>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>Rare searches:</strong> no clicks at all. Here the meaning search and the general features carry the load.</li>
+<li><strong>New products:</strong> without sales they never rise. Use a value from the brand or category, plus a small bonus for some weeks.</li>
+<li><strong>Two aims:</strong> relevance and profit. Relevance first, and profit only between nearly equal results. Otherwise customers stop trusting the search.</li>
+<li><strong>Sellers who cheat:</strong> titles full of keywords, bought stars. Watch for unusual patterns.</li>
+</ul>
+<h2 id="plan-b">Plan B</h2>
+<p>If the model does not answer in time, sort by the word score, multiplied by sales. It is a decent search, and the baseline that your model must beat.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/ml-design/07-search-ranking.html">Mark as read</button></div>
+<nav class="band pn"><a href="06-feed-and-ad-ranking.html"><span>Previous</span>ML design 6: ranking a feed, and ads</a><a href="08-fraud-detection.html"><span>Next</span>ML design 8: fraud detection</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

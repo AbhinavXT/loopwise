@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Low-level design 15: publish and subscribe</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 5 · Other rounds: low-level design</p><h1>Low-level design 15: publish and subscribe</h1></header>
+<main class="band doc"><blockquote>
+<p>Parts of a program publish messages under a topic. Others subscribe. A slow subscriber must not hold up the rest.</p>
+</blockquote>
+<h2 id="questions-first">Questions first</h2>
+<ul>
+<li>Does everyone get each message? Yes, everyone who is subscribed at that moment.</li>
+<li>In order? For each subscriber: yes.</li>
+<li>Slow subscribers? Each has a queue of its own, with a limit. When it is full, the oldest message goes.</li>
+</ul>
+<h2 id="two-ways">Two ways</h2>
+<p><strong>Direct:</strong> <code>publish</code> calls each listener itself (the observer from <a href="03-patterns.html">the patterns</a>). Simple, and right for a user interface. But if one listener takes a second, the sender waits for a second.</p>
+<p><strong>With queues:</strong> <code>publish</code> only puts the message into each mailbox. Every subscriber fetches its messages in its own thread, at its own pace. That is what is asked for here.</p>
+<h2 id="the-code">The code</h2>
+<pre><code class="language-cpp">class Mailbox {
+    deque&lt;string&gt; q;
+    size_t limit, lost = 0;
+    bool closed = false;
+    mutex m;
+    condition_variable wake;
+public:
+    explicit Mailbox(size_t n) : limit(n) {}
+
+    void deliver(const string&amp; msg) {
+        {
+            lock_guard&lt;mutex&gt; hold(m);
+            if (closed) return;
+            if (q.size() == limit) {
+                q.pop_front();
+                lost++;
+            }
+            q.push_back(msg);
+        }
+        wake.notify_one();
+    }
+    // Waits. nullopt: closed and empty.
+    optional&lt;string&gt; next() {
+        unique_lock&lt;mutex&gt; hold(m);
+        wake.wait(hold, [&amp;] {
+            return closed || !q.empty();
+        });
+        if (q.empty()) return nullopt;
+        string msg = std::move(q.front());
+        q.pop_front();
+        return msg;
+    }
+    void close() {
+        {
+            lock_guard&lt;mutex&gt; hold(m);
+            closed = true;
+        }
+        wake.notify_all();
+    }
+    size_t lostCount() {
+        lock_guard&lt;mutex&gt; hold(m);
+        return lost;
+    }
+};
+
+class Broker {
+    map&lt;string, vector&lt;weak_ptr&lt;Mailbox&gt;&gt;&gt; topics;
+    mutex m;
+public:
+    shared_ptr&lt;Mailbox&gt; subscribe(
+        const string&amp; topic, size_t limit = 100) {
+        auto box = make_shared&lt;Mailbox&gt;(limit);
+        lock_guard&lt;mutex&gt; hold(m);
+        topics[topic].push_back(box);
+        return box;
+    }
+    void publish(const string&amp; topic,
+                 const string&amp; msg) {
+        lock_guard&lt;mutex&gt; hold(m);
+        auto it = topics.find(topic);
+        if (it == topics.end()) return;
+        auto&amp; boxes = it-&gt;second;
+        for (size_t i = 0; i &lt; boxes.size();) {
+            if (auto box = boxes[i].lock()) {
+                box-&gt;deliver(msg);
+                i++;
+            } else {          // subscriber gone
+                boxes.erase(boxes.begin() + i);
+            }
+        }
+    }
+};
+</code></pre>
+<h2 id="why-like-this">Why like this</h2>
+<ul>
+<li><strong><code>weak_ptr</code>:</strong> the broker does not keep mailboxes alive. If a subscriber throws its box away, the next <code>publish</code> notices and tidies up. Forgetting to unsubscribe is the most frequent memory leak with observers.</li>
+<li><strong>A limit for each box.</strong> Without one, a single stuck subscriber fills the memory.</li>
+<li><strong><code>publish</code> holds the broker's lock</strong> while delivering. That is fine, because delivering is only an entry in a list, and it gives all subscribers the <strong>same order</strong>. No foreign code runs under this lock.</li>
+<li><strong><code>close</code></strong> wakes everyone who waits, so that threads can end. A thread that waits for ever keeps a program from stopping.</li>
+</ul>
+<h2 id="what-to-do-when-a-box-is-full">What to do when a box is full?</h2>
+<table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Good for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Drop the oldest</td>
+<td>Prices, positions: only the newest counts</td>
+</tr>
+<tr>
+<td>Drop the newest</td>
+<td>Rarely</td>
+</tr>
+<tr>
+<td>Sender waits</td>
+<td>Nothing may be lost; one slow one holds up all</td>
+</tr>
+<tr>
+<td>Close the connection</td>
+<td>Network clients: they come back and ask again</td>
+</tr>
+</tbody>
+</table>
+<p>It is a question for the requirements. Ask it aloud.</p>
+<h2 id="if-they-change-something">If they change something</h2>
+<ul>
+<li><strong>Many threads share the work:</strong> they all read from the same mailbox, and each message goes to one of them (<strong>consumer group</strong>).</li>
+<li><strong>Read again from yesterday:</strong> keep the messages in a list, and let each subscriber have only a position. You have just invented <a href="../designs/33-message-queue.html">Kafka</a>.</li>
+<li><strong>Topics with patterns such as <code>orders.*</code>:</strong> a trie over the parts of the name.</li>
+<li><strong>Survive a restart:</strong> write to disk before delivering. Then it is no longer a class, but a system.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/low-level-design/15-pub-sub.html">Mark as read</button></div>
+<nav class="band pn"><a href="14-rate-limiter.html"><span>Previous</span>Low-level design 14: a rate limiter in one program</a><a href="../system-design/26-glossary.html"><span>Next</span>26. When to use what, and glossary</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

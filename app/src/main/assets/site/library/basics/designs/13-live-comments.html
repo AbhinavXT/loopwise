@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>13. Design live comments</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: medium</p><h1>13. Design live comments</h1></header>
+<main class="band doc"><blockquote>
+<p>During a live video, viewers write comments, and everyone watching sees them at once.</p>
+</blockquote>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>Post a comment on a live video. See new ones within a second or so. See some of the earlier ones on joining.</li>
+<li>The largest video has 1 million viewers, with thousands of smaller ones at the same time.</li>
+<li>Losing a rare comment is acceptable. Delay is worse.</li>
+</ul>
+<h2 id="estimate">Estimate</h2>
+<p>A big stream: 1 million viewers and 1,000 comments per second. Sent to everyone, that is <strong>1 billion deliveries per second</strong>. Nobody can read 1,000 comments a second anyway.</p>
+<p><strong>What it tells you:</strong> the writing is easy. The sending is the whole problem, and you must send less.</p>
+<h2 id="api-and-data">API and data</h2>
+<pre><code>POST /videos/{id}/comments  {text}
+GET  /videos/{id}/comments?before=...
+GET  /videos/{id}/stream    (SSE)
+
+comments(video_id, comment_id, user_id,
+         text)  partition key: video_id
+</code></pre>
+<p><strong>SSE</strong> is enough: comments flow from server to viewer, and posting is a normal request. A WebSocket would also work, but its two-way traffic is not needed.</p>
+<h2 id="the-design">The design</h2>
+<pre><code>Viewer posts -&gt; Comment service -&gt; DB
+                     |
+                     v
+              pub/sub: channel per video
+               |        |        |
+               v        v        v
+            stream   stream   stream
+            server   server   server
+            | | |    | | |    | | |
+             viewers (10,000s on each)
+</code></pre>
+<p>A stream server subscribes to a video's channel only while it has a viewer of it. A comment travels <strong>once to each server</strong>, which passes it to its own viewers. With 100 servers, that is 100 messages through pub/sub and not a million.</p>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>Too many servers per video:</strong> if viewers are spread at random, every server needs every channel. Send viewers of one video to the same group of servers, by hashing the video id. A giant video gets a larger group.</li>
+<li><strong>Too many comments:</strong> above about 10 a second, show a <strong>sample</strong>: friends, verified users and a random few. Send them as one bundle every 300 ms or so.</li>
+<li><strong>Joining late:</strong> load the last 50 from the database, then connect. Ask for anything after the last id you have, so there is no gap between the two.</li>
+<li><strong>Reconnecting:</strong> SSE sends the last id it received by itself. The server fills in from a short list in memory.</li>
+<li><strong>A hot partition:</strong> one huge video means one busy partition in the database. Add a time bucket to its key, such as <code>video_id + minute</code>.</li>
+<li><strong>Bad comments:</strong> quick checks (rate limit, blocked words) before publishing. A slower model runs afterwards and sends a "remove this" event.</li>
+</ul>
+<h2 id="what-you-give-up">What you give up</h2>
+<p>Viewers of a busy stream do not all see the same comments. That is the trade that makes the system possible, so say it openly. Redis pub/sub also forgets: a server that is briefly cut off misses messages. The database copy covers that.</p>
+<h2 id="if-they-ask-for-more">If they ask for more</h2>
+<ul>
+<li><strong>Kafka instead of Redis pub/sub?</strong> It keeps messages, but it is heavy when thousands of videos start and stop and servers keep changing what they follow.</li>
+<li><strong>Reactions (hearts):</strong> do not send each one. Add them up and send "+340 hearts" once a second.</li>
+<li><strong>Watching the replay:</strong> store each comment with its time in the video, and load them in pieces.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/13-live-comments.html">Mark as read</button></div>
+<nav class="band pn"><a href="12-chat.html"><span>Previous</span>12. Design a chat app (WhatsApp)</a><a href="14-tinder.html"><span>Next</span>14. Design Tinder</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

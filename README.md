@@ -6,7 +6,8 @@ it works offline.
 
 - Pages are served from `https://appassets.androidplatform.net/site/` with
   `WebViewAssetLoader`, so `localStorage` (your ticks and stories) persists.
-- A **Library** holds the 28 system design chapter notes with diagrams, the system
+- A **Library** starts with two step-by-step courses (system design and DSA, from zero to
+  whole systems and problems), then holds the 28 system design chapter notes with diagrams, the system
   design primer and its worked designs, our notes on the course's weekly papers and
   blogs, open-licensed references (Google SRE book chapters, Karan Pratap Singh's
   course, Kafka, vLLM and Triton docs), and the DSA guides and checklists, readable
@@ -43,7 +44,9 @@ missing `platform.js`). Edit those sources, not the copies under `assets/site/`.
 The library is built from `~/abh/codehall/learn/sysdesign` (system-design-notes,
 system-design-primer, dsa/patterns, reading); it needs Python's `markdown` package and
 ImageMagick (`magick`) to convert images to WebP. `reading/notes/` holds our own notes on
-the course's reading, each listing its sources in front matter; `reading/mirrors/` holds
+the course's reading, each listing its sources in front matter; `reading/basics/` holds the
+two step-by-step courses, one page per file (`COURSES` in `build-library.py` sets the stages
+and their order); `reading/mirrors/` holds
 open-licensed docs, downloaded again with `scripts/fetch-reading.py` (credits and licences
 are in `MIRRORS` and `MIRROR_CREDITS` in `build-library.py`). For the website, run
 `python3 scripts/build-library.py --site <interview-prep>` (it writes `<interview-prep>/library`),
@@ -263,3 +266,19 @@ Also fixed: the Library's Aa panel showed even when closed.
   showed week 5 to someone who had not started. The DSA page marks no current week until it is set.
 - Device tests: the reminder tests wait for a page closed by an earlier test to finish writing
   its numbers, which made one of them fail now and then on CI.
+
+## Version 1.6
+
+The Library now starts with two courses that go from single parts, through small problems that
+combine them, to whole systems. "Next" at the end of each page leads through all stages.
+
+- **System design course** (114 pages): 18 lessons on the basics; 14 small problems with exercises
+  and one shop that grows in seven steps; 36 worked designs from easy to hard (the URL shortener
+  in lesson 20, the others a page each); deeper topics, with 11 pages on the ideas behind research
+  papers (consensus, chain replication, transactions, Byzantine faults, formal verification and
+  more, with their sources); and the other interview rounds: machine learning design (4 lessons,
+  6 worked designs) and low-level design (4 lessons, 11 problems in C++).
+- **DSA course** (12 lessons): the structures one by one, then ten small problems that need two at
+  once, then one hard problem from first thought to finished code.
+- All pages have recall checks, flashcards (system design) and offline search, as the rest of the
+  Library does.

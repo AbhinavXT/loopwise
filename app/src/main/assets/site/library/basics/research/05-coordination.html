@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research 5: ZooKeeper and Chubby</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 4 · Going deeper: research</p><h1>Research 5: ZooKeeper and Chubby</h1></header>
+<main class="band doc"><h2 id="the-problem">The problem</h2>
+<p>Every large system has a few small questions with exactly one right answer: Who is the leader? Which machine owns shard 7? What is the present configuration? If every team builds its own Paxos for this, every team gets it wrong. So build it <strong>once</strong>, as a service.</p>
+<h2 id="chubby-a-lock-service">Chubby: a lock service</h2>
+<p>Google's Chubby (2006) looks like a small file system. A program takes a <strong>lock</strong> on a file, and becomes the leader. The team chose locks because developers already understand them. Five copies, agreed by Paxos.</p>
+<h2 id="zookeeper-small-pieces-no-locks">ZooKeeper: small pieces, no locks</h2>
+<p>ZooKeeper (2010, from Yahoo) went another way. It offers no locks. It offers simple pieces from which you build locks, leaders and more yourself. Nothing on the server ever waits, so a slow client cannot hold up a quick one.</p>
+<p>The data is a tree of small nodes, as in a file system:</p>
+<pre><code>/app/leader        &quot;server-3&quot;
+/app/config        {...}
+/app/workers/w-001
+/app/workers/w-002
+</code></pre>
+<ul>
+<li><strong>Ephemeral node:</strong> disappears when the client that made it is gone. That is how you notice deaths.</li>
+<li><strong>Sequential node:</strong> gets a growing number.</li>
+<li><strong>Watch:</strong> "tell me once, when this changes." Saves constant asking.</li>
+<li><strong>Version:</strong> change something only if it still has version 5.</li>
+</ul>
+<h2 id="what-it-promises">What it promises</h2>
+<ul>
+<li>All <strong>writes</strong> are linearizable, in one order through a leader.</li>
+<li>Each client's own requests are done in the order in which it sent them.</li>
+<li><strong>Reads</strong> are answered by any server, from its own memory. They may be a little <strong>old</strong>.</li>
+</ul>
+<p>The last point surprises people. It is a deliberate trade: most requests are reads, and this way each additional server adds read speed. If you need the newest, call <code>sync</code> first.</p>
+<h2 id="building-a-lock">Building a lock</h2>
+<p>The naive way: all try to create <code>/lock</code>, and the losers watch it. When it goes, 1,000 clients wake up at once and one of them wins. This is the <strong>herd effect</strong>.</p>
+<p>Better:</p>
+<ol>
+<li>Create an ephemeral, sequential node: <code>/lock/n-0007</code>.</li>
+<li>Do you have the lowest number? You have the lock.</li>
+<li>Otherwise watch only the one <strong>just before you</strong>.</li>
+</ol>
+<p>When a node goes, exactly one client wakes up. The queue is fair, and if a holder dies, its node disappears by itself.</p>
+<h2 id="a-lock-is-not-enough">A lock is not enough</h2>
+<p>A client gets the lock, then pauses for a minute (memory cleaning). Its session ends, and another gets the lock. The first wakes up and <strong>still believes</strong> that it holds it. Both write.</p>
+<p>ZooKeeper cannot prevent that, because it does not control the storage. The remedy is a <strong>fencing token</strong>: use the growing number of the lock, send it with each write, and let the storage refuse a lower number than it has already seen.</p>
+<blockquote>
+<p>A lock service tells you who <strong>should</strong> be working. Only the storage can prevent the other one.</p>
+</blockquote>
+<h2 id="when-to-use-such-a-service">When to use such a service</h2>
+<ul>
+<li><strong>Yes:</strong> leader election, membership, small configuration, owners of shards. Kilobytes, and few changes.</li>
+<li><strong>No:</strong> as a database, a queue, or for a lock on each customer order. Every write goes through one leader and a majority.</li>
+</ul>
+<p>Today, <strong>etcd</strong> plays this part in Kubernetes. Kafka used ZooKeeper for years, and then replaced it by its own Raft group, to have one system less to run.</p>
+<h2 id="in-an-interview">In an interview</h2>
+<p>You rarely need to design this. Say "ownership of shards is in etcd, with leases", and explain what happens when a lease runs out while its owner is still working.</p>
+<h2 id="sources">Sources</h2>
+<ul>
+<li><a href="https://pdos.csail.mit.edu/6.824/papers/zookeeper.pdf">Hunt and others: ZooKeeper (2010)</a></li>
+<li><a href="https://research.google/pubs/the-chubby-lock-service-for-loosely-coupled-distributed-systems/">Burrows: The Chubby Lock Service (2006)</a></li>
+<li><a href="https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html">Kleppmann: How to do distributed locking</a></li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/research/05-coordination.html">Mark as read</button></div>
+<nav class="band pn"><a href="04-chain-replication.html"><span>Previous</span>Research 4: chain replication</a><a href="06-transactions-at-scale.html"><span>Next</span>Research 6: transactions across many machines</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

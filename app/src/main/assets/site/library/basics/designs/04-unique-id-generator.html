@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4. Design a unique id generator</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: easier</p><h1>4. Design a unique id generator</h1></header>
+<main class="band doc"><blockquote>
+<p>Many servers need new ids at the same time. No two may ever be equal.</p>
+</blockquote>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>Unique across all servers, and 64 bits, so they fit a normal number column.</li>
+<li>Roughly in order of time, so new rows go at the end of an index.</li>
+<li>10,000 per second or more in total, with no single point of failure.</li>
+</ul>
+<h2 id="the-options">The options</h2>
+<ul>
+<li><strong>Database auto-increment:</strong> simple, but one database gives out every id. With several databases, you must split the numbers between them.</li>
+<li><strong>Ticket server:</strong> a service hands out ranges ("you may use 5,000 to 5,999"). Fast, and the ids are roughly in order. A server that crashes loses the rest of its range, which is harmless.</li>
+<li><strong>UUID v4:</strong> 128 bits, nearly all random. No coordination at all, but large and in no order, which slows down B-tree inserts.</li>
+<li><strong>UUID v7:</strong> the time first, then random bits. In order, no coordination, still 128 bits. A good default when size does not matter.</li>
+<li><strong>Snowflake:</strong> the time, the machine number and a counter in 64 bits. The usual interview answer.</li>
+</ul>
+<h2 id="the-design-snowflake">The design: Snowflake</h2>
+<pre><code>| 1 |    41 bits    | 10 bits | 12 bits |
+| 0 | milliseconds  | machine | counter |
+</code></pre>
+<ul>
+<li><strong>41 bits of milliseconds:</strong> about 69 years from a start date you choose.</li>
+<li><strong>10 bits of machine number:</strong> 1,024 machines.</li>
+<li><strong>12 bits of counter:</strong> 4,096 ids per millisecond on each machine, about 4 million a second.</li>
+</ul>
+<p>Each server makes ids in its own memory, without asking anyone:</p>
+<pre><code>now = milliseconds()
+if now == last:
+    counter = (counter + 1) mod 4096
+    if counter == 0: wait for next ms
+else:
+    counter = 0
+last = now
+id = (now - start) &lt;&lt; 22
+     | machine &lt;&lt; 12 | counter
+</code></pre>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>The clock jumps back:</strong> time servers correct clocks, and then the same milliseconds come again. If <code>now &lt; last</code>, refuse or wait until the clock catches up. For a large jump, stop the server and raise an alarm. Set the clock service to correct slowly.</li>
+<li><strong>Machine numbers must be unique:</strong> two machines with the number 7 will make equal ids. Take the number from a coordination service such as ZooKeeper or etcd, with a lease, or from the fixed number of a stateful pod.</li>
+<li><strong>After a restart:</strong> the server does not remember <code>last</code>. Wait a few milliseconds, or save the last time to disk now and then.</li>
+<li><strong>Order is only rough:</strong> two machines' clocks differ by a few milliseconds. Never use the ids to prove which event came first.</li>
+</ul>
+<h2 id="what-you-give-up">What you give up</h2>
+<ul>
+<li>The id shows when it was made and how busy you are. Use random ids in public links if that matters.</li>
+<li>JavaScript cannot hold whole numbers above 2^53 exactly, so send 64-bit ids as <strong>text</strong> in JSON.</li>
+</ul>
+<h2 id="if-they-ask-for-more">If they ask for more</h2>
+<ul>
+<li><strong>More machines:</strong> take bits from the counter. 12 machine bits and 10 counter bits give 4,096 machines with 1,024 ids per millisecond each.</li>
+<li><strong>Strictly increasing ids:</strong> you need one place that decides the order, such as one database or a consensus group. Say what it costs: speed, and a leader to replace when it dies.</li>
+</ul>
+<p>Go deeper: <a href="../../notes/07/index.html">chapter 7</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/04-unique-id-generator.html">Mark as read</button></div>
+<nav class="band pn"><a href="03-rate-limiter.html"><span>Previous</span>3. Design a rate limiter</a><a href="05-leaderboard.html"><span>Next</span>5. Design a game leaderboard</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

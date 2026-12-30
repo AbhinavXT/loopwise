@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10. Design a distributed cache</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: medium</p><h1>10. Design a distributed cache</h1></header>
+<main class="band doc"><blockquote>
+<p>Build something like Memcached or Redis Cluster: very fast, in memory, over many machines.</p>
+</blockquote>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li><code>get</code>, <code>set</code> with a time to live, and <code>delete</code>, in about a millisecond.</li>
+<li>1 TB of data and 1 million requests per second.</li>
+<li>Losing data is allowed: the database still has it. Being slow is not.</li>
+</ul>
+<h2 id="estimate">Estimate</h2>
+<p>1 TB with 64 GB usable per machine is 16 machines. At 1 million requests per second, each handles about 60,000, which is comfortable. With one spare copy of each shard, 32 machines.</p>
+<h2 id="one-machine-inside">One machine inside</h2>
+<ul>
+<li><strong>Hash map:</strong> finds the entry in one step.</li>
+<li><strong>Doubly linked list:</strong> keeps the entries in order of use. When memory is full, drop the one at the end: <strong>LRU</strong>, least recently used.</li>
+<li><strong>Expiry:</strong> check the time on read. In the background, test a few random keys and delete the expired ones, so that dead entries do not fill the memory.</li>
+</ul>
+<p>Redis does not keep an exact list. It samples a few keys and drops the oldest of those, which is nearly as good and saves memory.</p>
+<h2 id="the-design">The design</h2>
+<pre><code>App + cache library
+   |  hash(key) -&gt; which shard
+   +--&gt; shard 1  (+ replica)
+   +--&gt; shard 2  (+ replica)
+   +--&gt; shard 3  (+ replica)
+        ^
+   config service: the list of shards
+</code></pre>
+<p>The library in the app picks the shard by <strong>consistent hashing</strong>, so losing one machine moves only its own keys. A proxy could do this instead: simpler apps, one more step on the way.</p>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>A shard dies:</strong> its keys are gone, and all those reads hit the database. A replica takes over at once. Without replicas, make sure the database can stand the loss of one shard's hits.</li>
+<li><strong>Stampede:</strong> a popular entry expires, and 5,000 requests all go to the database. Let one request rebuild it while the others wait or use the old value. Add a little randomness to expiry times.</li>
+<li><strong>Hot key:</strong> one key gets 100,000 requests per second, all on one shard. Keep a tiny cache inside each app for a second or two, or store copies under <code>key#1</code> to <code>key#10</code> and read one at random.</li>
+<li><strong>Old data:</strong> after a database write, <strong>delete</strong> the cache entry rather than update it. Two updates can arrive in the wrong order and leave the old value.</li>
+<li><strong>Split brain:</strong> a cut-off primary may still take writes, which are lost when it returns. For a cache this is fine. That is why a cache should not be your lock service for money.</li>
+</ul>
+<h2 id="what-you-give-up">What you give up</h2>
+<p>The copy to the replica happens in the background, so a crash loses the last few writes. Waiting for the replica would be safer and slower, and here speed wins.</p>
+<h2 id="if-they-ask-for-more">If they ask for more</h2>
+<ul>
+<li><strong>Big values:</strong> split them or keep them elsewhere. One 10 MB value blocks a single-threaded server for everyone.</li>
+<li><strong>Which eviction?</strong> LRU suits most. LFU (least often used) is better when a scan of old items keeps pushing out popular ones.</li>
+<li><strong>Warm-up:</strong> copy hot keys into a new machine before it takes traffic.</li>
+</ul>
+<p>Read next: <a href="../system-design/12-caching-and-cdns.html">caching lesson</a> and <a href="../../reading/06-1-memcache-facebook.html">Memcache at Facebook</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/10-distributed-cache.html">Mark as read</button></div>
+<nav class="band pn"><a href="09-notifications.html"><span>Previous</span>9. Design a notification system</a><a href="11-news-feed.html"><span>Next</span>11. Design a news feed (Twitter, Instagram)</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

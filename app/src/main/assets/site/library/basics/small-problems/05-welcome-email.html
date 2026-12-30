@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Small problem 4: the welcome email</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 2 · Small problems</p><h1>Small problem 4: the welcome email</h1></header>
+<main class="band doc"><blockquote>
+<p>When someone signs up, send a welcome email. Never forget one, and do not send five.</p>
+</blockquote>
+<p><strong>You combine:</strong> transactions, queues, retries.</p>
+<h2 id="first-try">First try</h2>
+<pre><code>save the user
+call the email company
+answer &quot;welcome&quot;
+</code></pre>
+<ul>
+<li>The email company is slow today: signing up takes 20 seconds.</li>
+<li>It is down: the user sees an error, though the account exists.</li>
+<li>Your server stops between the two lines: no email, and nobody knows.</li>
+</ul>
+<h2 id="better-a-queue">Better: a queue</h2>
+<pre><code>save the user
+put &quot;send welcome&quot; on a queue
+answer &quot;welcome&quot;
+</code></pre>
+<p>A worker sends the email and tries again if it fails. Signing up is now quick, and does not depend on the email company.</p>
+<p>But look between the first two lines. If the server stops there, the message was never put on the queue. The other order is no better: then a message may exist for a user who was not saved. These are two systems, and no transaction covers both. It is called the <strong>dual write</strong> problem.</p>
+<h2 id="the-solution-an-outbox">The solution: an outbox</h2>
+<p>Write the message into <strong>your own database</strong>, in the same transaction as the user:</p>
+<pre><code>BEGIN
+  INSERT INTO users ...
+  INSERT INTO outbox (id, kind, user_id)
+COMMIT
+</code></pre>
+<p>Both or neither. A small program then reads the outbox, puts each entry on the queue, and marks it as sent.</p>
+<pre><code>Sign-up -&gt; [users + outbox]
+                    |
+                    v
+                 sender -&gt; queue -&gt; worker
+                                      |
+                                      v
+                               email company
+</code></pre>
+<h2 id="not-five-emails">Not five emails</h2>
+<p>The sender or the worker may stop after doing the work and before noting it. Then the work is done again. So the message has an id, and the worker checks a table of handled ids. If the email company accepts an idempotency key, pass on the same id.</p>
+<p>One small gap remains: the email went out, and the worker stopped before writing it down. <strong>At least once</strong> with rare repeats is the honest promise. For a welcome email that is fine.</p>
+<h2 id="what-it-teaches">What it teaches</h2>
+<ul>
+<li>A database and a queue cannot change together. The outbox is the standard answer.</li>
+<li>"At least once, and safe to repeat" is what real systems offer.</li>
+</ul>
+<h2 id="your-turn">Your turn</h2>
+<p>The email company is down for two hours. What happens to your queue, and what should the worker do?</p>
+<details>
+<summary>Answer</summary>
+<p>The queue grows; nothing is lost. The worker should not try again as fast as it can. It waits longer after each failure, with some randomness. After several failures a circuit breaker stops all calls for a minute at a time. When the company returns, send at a limited speed. Put a message that fails for its own reason (a wrong address) in a dead letter queue, so that it does not block the others.</p>
+</details></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/small-problems/05-welcome-email.html">Mark as read</button></div>
+<nav class="band pn"><a href="04-uploading-a-photo.html"><span>Previous</span>Small problem 3: uploading a photo</a><a href="06-staying-signed-in.html"><span>Next</span>Small problem 5: staying signed in</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

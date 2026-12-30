@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>8. Non-relational (NoSQL) databases</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 1 · The basics</p><h1>8. Non-relational (NoSQL) databases</h1></header>
+<main class="band doc"><p>"NoSQL" means "not only SQL": databases that do not use the classic table model. They appeared because very large websites needed to spread data over many machines, and gave up some features, mostly joins and wide transactions, to do it.</p>
+<p>There is no single NoSQL. There are families, each built for one shape of question.</p>
+<h2 id="key-value-stores">Key-value stores</h2>
+<p>A giant dictionary: give a key, get a value. The database does not look inside the value.</p>
+<pre><code>session:8f3a  -&gt; {user: 7, expires: ...}
+cart:7        -&gt; [12, 98, 40]
+</code></pre>
+<ul>
+<li><strong>Examples:</strong> Redis and Memcached (in memory), DynamoDB (on disk, managed by AWS).</li>
+<li><strong>Good for:</strong> sessions, caches, counters, baskets, feature flags.</li>
+<li><strong>Bad for:</strong> "find all baskets containing item 12". You can only look up by key.</li>
+</ul>
+<h2 id="document-databases">Document databases</h2>
+<p>Each record is a document, usually JSON-like, that can contain lists and nested objects. Documents in one collection may have different fields, and you can search and index the fields.</p>
+<pre><code>{ &quot;_id&quot;: 7,
+  &quot;name&quot;: &quot;Asha&quot;,
+  &quot;addresses&quot;: [
+    {&quot;type&quot;: &quot;home&quot;, &quot;city&quot;: &quot;Pune&quot;}
+  ] }
+</code></pre>
+<ul>
+<li><strong>Examples:</strong> MongoDB, Firestore, Couchbase.</li>
+<li><strong>Good for:</strong> data you read as one whole, such as product catalogues with different attributes, content and user profiles.</li>
+<li><strong>Bad for:</strong> data with many relationships between documents, where you keep needing joins.</li>
+</ul>
+<p>"No schema" really means that your code must cope with every shape ever saved. The schema has moved into the application.</p>
+<h2 id="wide-column-stores">Wide-column stores</h2>
+<p>Rows are grouped by a <strong>partition key</strong>, which decides the machine, and sorted inside the group by a <strong>clustering key</strong>. You design a table for each query.</p>
+<pre><code>partition: chat_55
+   10:01  Asha: hi
+   10:02  Omar: hello
+partition: chat_56
+   09:12  Lena: lunch?
+</code></pre>
+<ul>
+<li><strong>Examples:</strong> Cassandra, ScyllaDB, HBase, Bigtable.</li>
+<li><strong>Good for:</strong> enormous write volume with known queries, such as chat messages, event history and sensor readings.</li>
+<li><strong>Bad for:</strong> new kinds of question later. No joins, and searching without the partition key is slow.</li>
+</ul>
+<h2 id="graph-databases">Graph databases</h2>
+<p>Store <strong>nodes</strong> (people, places) and <strong>edges</strong> (follows, bought). Walking from node to node is cheap.</p>
+<ul>
+<li><strong>Examples:</strong> Neo4j, Amazon Neptune.</li>
+<li><strong>Good for:</strong> many-step connections: friends of friends, fraud rings, recommendations.</li>
+<li><strong>Bad for:</strong> ordinary records and heavy simple traffic. A relational table of edges is enough for one or two steps.</li>
+</ul>
+<h2 id="search-engines">Search engines</h2>
+<p>Built on the inverted index from the last lesson. They split text into words, handle spelling and word forms, and rank results by how well they match.</p>
+<ul>
+<li><strong>Examples:</strong> Elasticsearch, OpenSearch.</li>
+<li><strong>Good for:</strong> a search box, filters with counts, searching logs.</li>
+<li><strong>Bad for:</strong> being your only copy of the data. Keep the truth in a main database and copy it here; search will be slightly behind.</li>
+</ul>
+<h2 id="time-series-databases">Time-series databases</h2>
+<p>For numbers with a time: CPU use every ten seconds, prices, temperatures. They compress well, drop or summarise old data, and answer "average per minute over the last day" quickly.</p>
+<ul>
+<li><strong>Examples:</strong> Prometheus, InfluxDB, TimescaleDB.</li>
+<li><strong>Good for:</strong> monitoring, sensors, market data.</li>
+</ul>
+<h2 id="vector-databases">Vector databases</h2>
+<p>AI models turn text or images into long lists of numbers called <strong>embeddings</strong>, where similar meanings are close together. A vector database finds the nearest ones, usually approximately, for speed.</p>
+<ul>
+<li><strong>Examples:</strong> Pinecone, Milvus, and the pgvector extension for PostgreSQL.</li>
+<li><strong>Good for:</strong> search by meaning, "similar images", and giving an AI model relevant documents (RAG).</li>
+</ul>
+<h2 id="object-storage-not-a-database-but-always-nearby">Object storage (not a database, but always nearby)</h2>
+<p>For files: photos, videos, backups. Each file has a key and is read over HTTP. Very cheap, almost unlimited and very durable.</p>
+<ul>
+<li><strong>Examples:</strong> Amazon S3, Google Cloud Storage.</li>
+<li><strong>Rule:</strong> put the file in object storage and only its address and details in the database.</li>
+</ul>
+<p>Two neighbours to know: <strong>block storage</strong> is a virtual hard disk attached to one machine (databases run on it), and <strong>file storage</strong> is a shared folder used by several machines.</p>
+<h2 id="base">BASE</h2>
+<p>NoSQL systems are often described as <strong>BASE</strong>, a play on ACID:</p>
+<ul>
+<li><strong>Basically available:</strong> it answers, even when some machines are down.</li>
+<li><strong>Soft state:</strong> copies may differ for a while.</li>
+<li><strong>Eventual consistency:</strong> if writes stop, all copies become the same.</li>
+</ul>
+<p>This is a tendency, not a law. MongoDB and DynamoDB offer transactions, and PostgreSQL stores JSON well. Judge the product, not the label.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/system-design/08-nosql-databases.html">Mark as read</button></div>
+<nav class="band pn"><a href="07-indexes-and-storage.html"><span>Previous</span>7. Indexes: how databases find things fast</a><a href="09-choosing-a-database.html"><span>Next</span>9. Which database, and when</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

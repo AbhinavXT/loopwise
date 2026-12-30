@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Low-level design 4: several threads at once</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 5 · Other rounds: low-level design</p><h1>Low-level design 4: several threads at once</h1></header>
+<main class="band doc"><p>"And what if two people do that at the same time?" is the most frequent extra question.</p>
+<h2 id="the-problem">The problem</h2>
+<p>A <strong>thread</strong> is one line of work inside a program. Several run at once and share memory.</p>
+<pre><code>Thread A: is spot 5 free? yes
+Thread B: is spot 5 free? yes
+Thread A: park in 5
+Thread B: park in 5     &lt;- broken
+</code></pre>
+<p>It is the same mistake as with <a href="../small-problems/07-last-item.html">the last item</a>: <strong>check, then act</strong>, with a gap in between.</p>
+<h2 id="the-lock">The lock</h2>
+<p>A <strong>mutex</strong> lets only one thread in.</p>
+<pre><code class="language-cpp">class Spots {
+    mutable mutex m;
+    set&lt;int&gt; open;
+public:
+    explicit Spots(int n) {
+        for (int i = 0; i &lt; n; i++) open.insert(i);
+    }
+    optional&lt;int&gt; take() {
+        lock_guard&lt;mutex&gt; hold(m);
+        if (open.empty()) return nullopt;
+        int s = *open.begin();
+        open.erase(open.begin());
+        return s;
+    }
+    void giveBack(int s) {
+        lock_guard&lt;mutex&gt; hold(m);
+        open.insert(s);
+    }
+};
+</code></pre>
+<ul>
+<li><code>lock_guard</code> lets go by itself at the end of the block, even after an error. Never call <code>lock()</code> and <code>unlock()</code> by hand.</li>
+<li>Checking <strong>and</strong> acting are under the same lock. Two methods <code>isFree()</code> and <code>take()</code>, each with its own lock, would again have the gap.</li>
+</ul>
+<h2 id="waiting-the-queue-with-a-limit">Waiting: the queue with a limit</h2>
+<p>Producers put work in, consumers take it out. If it is empty, the consumer waits; if it is full, the producer waits. This is asked very often.</p>
+<pre><code class="language-cpp">template &lt;class T&gt;
+class BlockingQueue {
+    queue&lt;T&gt; q;
+    size_t limit;
+    mutex m;
+    condition_variable notEmpty, notFull;
+public:
+    explicit BlockingQueue(size_t n) : limit(n) {}
+
+    void put(T x) {
+        unique_lock&lt;mutex&gt; hold(m);
+        notFull.wait(hold,
+            [&amp;] { return q.size() &lt; limit; });
+        q.push(std::move(x));
+        notEmpty.notify_one();
+    }
+    T take() {
+        unique_lock&lt;mutex&gt; hold(m);
+        notEmpty.wait(hold,
+            [&amp;] { return !q.empty(); });
+        T x = std::move(q.front());
+        q.pop();
+        notFull.notify_one();
+        return x;
+    }
+};
+</code></pre>
+<p>A <strong>condition variable</strong> lets a thread sleep until something changes. Always give the condition with it (the function in <code>wait</code>): a thread can wake up without a reason, or another one may have been quicker.</p>
+<h2 id="deadlock">Deadlock</h2>
+<p>Thread A holds lock 1 and wants 2. Thread B holds 2 and wants 1. Both wait for ever.</p>
+<ul>
+<li><strong>Always lock in the same order</strong>, for example by account number.</li>
+<li>Or take both at once: <code>scoped_lock both(a.m, b.m);</code></li>
+<li>Do not call foreign code, such as a listener, while you hold a lock.</li>
+</ul>
+<h2 id="other-tools">Other tools</h2>
+<ul>
+<li><strong><code>atomic&lt;int&gt;</code>:</strong> for a single counter. <code>count++</code> is then safe without a lock.</li>
+<li><strong><code>shared_mutex</code>:</strong> many may read at the same time, only one may write. Pays off if reading is frequent and takes a while.</li>
+<li><strong>One lock for each thing:</strong> one for each show instead of one for the whole cinema. Quicker, but more to think about. Begin with one lock.</li>
+</ul>
+<h2 id="in-an-interview">In an interview</h2>
+<ol>
+<li>Say which data is <strong>shared</strong>.</li>
+<li>Say which steps must be <strong>inseparable</strong>.</li>
+<li>Begin with one lock around them.</li>
+<li>Only then speak about finer locks, with a reason: "bookings for different films would wait for each other."</li>
+</ol>
+<p>And when there are several machines, a lock in the program does not help. Then the database has to decide.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/low-level-design/04-threads.html">Mark as read</button></div>
+<nav class="band pn"><a href="03-patterns.html"><span>Previous</span>Low-level design 3: the patterns worth knowing</a><a href="05-parking-lot.html"><span>Next</span>Low-level design 5: a parking lot</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

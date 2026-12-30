@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4. Stacks, queues and hash tables</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA course / Stage 1 · The basics</p><h1>4. Stacks, queues and hash tables</h1></header>
+<main class="band doc"><h2 id="stack-last-in-first-out">Stack: last in, first out</h2>
+<p>A stack of plates: you add to the top and take from the top. All operations are O(1).</p>
+<pre><code class="language-cpp">void stackBasics() {
+    stack&lt;int&gt; s;
+    s.push(1);
+    s.push(2);
+    cout &lt;&lt; s.top();   // 2
+    s.pop();           // removes 2
+    cout &lt;&lt; s.empty(); // 0, still has 1
+}
+</code></pre>
+<p><strong>Use it when</strong> the most recent thing must be handled first: undo, the browser's back button, matching brackets, and the computer's own record of function calls.</p>
+<p>Matching brackets shows the idea. Push each opening bracket. Each closing bracket must match the one on top.</p>
+<pre><code class="language-cpp">bool validBrackets(const string&amp; s) {
+    stack&lt;char&gt; st;
+    for (char c : s) {
+        if (c == '(') st.push(')');
+        else if (c == '[') st.push(']');
+        else if (c == '{') st.push('}');
+        else {
+            if (st.empty() || st.top() != c)
+                return false;
+            st.pop();
+        }
+    }
+    return st.empty();
+}
+</code></pre>
+<h2 id="queue-first-in-first-out">Queue: first in, first out</h2>
+<p>A line at a shop. Join at the back, leave from the front, both O(1).</p>
+<pre><code class="language-cpp">void queueBasics() {
+    queue&lt;int&gt; q;
+    q.push(1);
+    q.push(2);
+    cout &lt;&lt; q.front(); // 1
+    q.pop();           // removes 1
+}
+</code></pre>
+<p><strong>Use it when</strong> things are handled in order of arrival: print jobs, messages, and breadth-first search (<a href="07-graphs.html">lesson 7</a>).</p>
+<p>A <strong>deque</strong> ("deck") adds and removes at both ends in O(1). Do not remove from the front of a <code>vector</code>: that shifts everything and costs O(n).</p>
+<h2 id="hash-tables-find-anything-at-once">Hash tables: find anything at once</h2>
+<p>The most useful structure in interviews. It finds a value by its key in O(1) on average.</p>
+<p>How it works:</p>
+<ol>
+<li>A <strong>hash function</strong> turns the key into a number: <code>"asha"</code> becomes, say, 8,274,113.</li>
+<li>That number, modulo the number of boxes, picks a box (a <strong>bucket</strong>).</li>
+<li>The item goes into that box. To look it up, calculate the same box and go straight there.</li>
+</ol>
+<p>Two keys can land in the same box, called a <strong>collision</strong>. One fix keeps a small list in each box (<strong>chaining</strong>); another looks for the next free box (<strong>open addressing</strong>). When the table gets too full it grows, and everything is placed again.</p>
+<p>If every key fell in one box, lookups would be O(n). Good hash functions make that very unlikely.</p>
+<ul>
+<li><strong>Hash map:</strong> key to value. C++: <code>unordered_map</code>.</li>
+<li><strong>Hash set:</strong> only keys, to answer "have I seen this?" C++: <code>unordered_set</code>.</li>
+</ul>
+<pre><code class="language-cpp">void mapBasics() {
+    unordered_map&lt;string, int&gt; age;
+    age[&quot;asha&quot;] = 30;
+    if (age.count(&quot;omar&quot;) == 0)
+        cout &lt;&lt; &quot;not there&quot;;
+    cout &lt;&lt; age[&quot;asha&quot;];
+}
+</code></pre>
+<p><strong>Careful in C++:</strong> reading <code>age["omar"]</code> with <code>[]</code> when the key is missing <strong>creates</strong> it with 0. Use <code>count</code> or <code>find</code> to check.</p>
+<h2 id="the-most-famous-use-two-sum">The most famous use: two sum</h2>
+<p>Find two numbers that add up to a target. Comparing all pairs is O(n²). Instead, for each number ask the map: "have I already seen what I need?"</p>
+<pre><code class="language-cpp">vector&lt;int&gt; twoSum(const vector&lt;int&gt;&amp; a, int target) {
+    unordered_map&lt;int, int&gt; seen; // value -&gt; index
+    for (int i = 0; i &lt; (int)a.size(); i++) {
+        auto it = seen.find(target - a[i]);
+        if (it != seen.end())
+            return {it-&gt;second, i};
+        seen[a[i]] = i;
+    }
+    return {};
+}
+</code></pre>
+<p>O(n) time, O(n) memory. Remember the pattern: <strong>a hash map replaces the inner loop</strong>.</p>
+<h2 id="what-hash-tables-are-used-for">What hash tables are used for</h2>
+<ul>
+<li><strong>Counting:</strong> how many times does each word occur?</li>
+<li><strong>Seen before:</strong> duplicates, visited places.</li>
+<li><strong>Grouping:</strong> put words with the same sorted letters together (anagrams).</li>
+<li><strong>Remembering answers:</strong> caches, and dynamic programming.</li>
+</ul>
+<h2 id="hash-map-or-ordered-map">Hash map or ordered map?</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><code>unordered_map</code></th>
+<th><code>map</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Inside</td>
+<td>Hash table</td>
+<td>Balanced tree</td>
+</tr>
+<tr>
+<td>Find, add, remove</td>
+<td>O(1) average</td>
+<td>O(log n)</td>
+</tr>
+<tr>
+<td>Keys in order</td>
+<td>No</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Next larger key</td>
+<td>No</td>
+<td>Yes, <code>lower_bound</code></td>
+</tr>
+</tbody>
+</table>
+<p>Use <code>unordered_map</code> unless you need the order.</p>
+<p>Practise: <a href="../../dsa/stacks-guide/part1.html">stacks</a> and <a href="../../dsa/hashing-guide/part1.html">hashing</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/dsa/04-stacks-queues-hashing.html">Mark as read</button></div>
+<nav class="band pn"><a href="03-arrays-strings-linked-lists.html"><span>Previous</span>3. Arrays, strings and linked lists</a><a href="05-recursion.html"><span>Next</span>5. Recursion</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

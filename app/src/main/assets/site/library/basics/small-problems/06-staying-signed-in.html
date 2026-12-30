@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Small problem 5: staying signed in</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 2 · Small problems</p><h1>Small problem 5: staying signed in</h1></header>
+<main class="band doc"><blockquote>
+<p>With one server, sign-in worked. With three behind a load balancer, users are thrown out at random.</p>
+</blockquote>
+<p><strong>You combine:</strong> load balancing, stateless servers, a shared store.</p>
+<h2 id="what-happened">What happened</h2>
+<p>Server 1 kept "session 8f3a is Asha" in its own memory. The next request goes to server 2, which has never heard of it.</p>
+<h2 id="first-try-sticky-sessions">First try: sticky sessions</h2>
+<p>The load balancer sends Asha to server 1 each time. It works until server 1 restarts for an update: then all its users are signed out. Load is also uneven, because some servers keep the busy users.</p>
+<h2 id="solution-a-a-shared-session-store">Solution A: a shared session store</h2>
+<pre><code>Browser --cookie: 8f3a--&gt; any server
+                             |
+                             v
+                Redis: 8f3a -&gt; user 7,
+                       expires in 30 days
+</code></pre>
+<p>Any server can answer. To sign somebody out, delete the entry, and it works at once. The cost is one look in Redis for each request, under a millisecond. Redis must now have a replica: if it is down, nobody is signed in.</p>
+<h2 id="solution-b-a-signed-token">Solution B: a signed token</h2>
+<p>The server gives the browser a small text: "user 7, valid until 10:15", with a <strong>signature</strong> that only your servers can make. Any server checks it by calculation alone, without a look-up. A JWT is such a token.</p>
+<p>The catch: you cannot take it back. If a laptop is stolen, the token is valid until it ends. So it lives for only some 10 minutes, and a second, long-lived <strong>refresh token</strong>, which is kept in a database, gets the next one. To sign somebody out, delete the refresh token: they are out within 10 minutes.</p>
+<h2 id="which-one">Which one?</h2>
+<ul>
+<li><strong>One website, normal size:</strong> A. Simple, and signing out works at once.</li>
+<li><strong>Many services that all need to know the user:</strong> B, so that not every service has to ask one store.</li>
+</ul>
+<h2 id="either-way">Either way</h2>
+<ul>
+<li>Cookies are <code>HttpOnly</code> (scripts cannot read them), <code>Secure</code> (only over HTTPS) and <code>SameSite</code>.</li>
+<li>After signing in, give out a <strong>new</strong> session id.</li>
+<li>Store passwords only as slow hashes, such as Argon2 or bcrypt.</li>
+</ul>
+<h2 id="what-it-teaches">What it teaches</h2>
+<p>Servers that remember nothing can be added, restarted and replaced freely. Put what must be remembered into a shared place, or let the client carry it with a signature.</p>
+<h2 id="your-turn">Your turn</h2>
+<p>With solution B, a user changes their password because of a thief. What must happen?</p>
+<details>
+<summary>Answer</summary>
+<p>Delete all refresh tokens of this user, so nobody can get new short tokens. The thief's present one still works for up to 10 minutes. If that is too long, for a bank for example, also keep a small list of "users whose tokens before 10:07 are not valid" in Redis, and check it. This brings back a look-up, but only in a tiny list.</p>
+</details></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/small-problems/06-staying-signed-in.html">Mark as read</button></div>
+<nav class="band pn"><a href="05-welcome-email.html"><span>Previous</span>Small problem 4: the welcome email</a><a href="07-last-item.html"><span>Next</span>Small problem 6: the last item</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

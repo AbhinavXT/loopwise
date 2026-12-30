@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Low-level design 3: the patterns worth knowing</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 5 · Other rounds: low-level design</p><h1>Low-level design 3: the patterns worth knowing</h1></header>
+<main class="band doc"><p>A <strong>design pattern</strong> is a proven answer to a problem that keeps returning. There are over twenty in the well-known book. These seven cover most interviews. Learn <strong>when</strong>, not only how.</p>
+<h2 id="strategy-exchange-the-rule">Strategy: exchange the rule</h2>
+<p><strong>When:</strong> there are several ways to do one step, and you want to choose.</p>
+<pre><code class="language-cpp">using PriceRule = function&lt;int(int hours)&gt;;
+
+PriceRule perHour(int cents) {
+    return [=](int h) { return h * cents; };
+}
+PriceRule withDayLimit(PriceRule r, int limit) {
+    return [=](int h) { return min(r(h), limit); };
+}
+</code></pre>
+<p>In modern C++, a function is often enough and no class is needed. You see it in: prices, sorting, choosing a spot, matching.</p>
+<h2 id="state-behaviour-depends-on-the-phase">State: behaviour depends on the phase</h2>
+<p><strong>When:</strong> the same button does different things. A vending machine without a coin, with a coin, and during output. See <a href="07-vending-machine.html">the vending machine</a>. For few states, a <code>switch</code> over an <code>enum</code> is simpler and fine.</p>
+<h2 id="observer-tell-everyone-who-is-interested">Observer: tell everyone who is interested</h2>
+<p><strong>When:</strong> something happens, and others want to know, without the sender knowing them.</p>
+<pre><code class="language-cpp">class PriceFeed {
+    vector&lt;function&lt;void(int)&gt;&gt; listeners;
+public:
+    void subscribe(function&lt;void(int)&gt; f) {
+        listeners.push_back(std::move(f));
+    }
+    void publish(int price) {
+        for (auto&amp; f : listeners) f(price);
+    }
+};
+</code></pre>
+<p>You see it in: notifications, score boards, user interfaces.</p>
+<h2 id="factory-one-place-that-creates">Factory: one place that creates</h2>
+<p><strong>When:</strong> which class to create depends on input.</p>
+<pre><code class="language-cpp">struct Piece {
+    virtual ~Piece() = default;
+    virtual char letter() const = 0;
+};
+struct Rook : Piece {
+    char letter() const override { return 'R'; }
+};
+struct Knight : Piece {
+    char letter() const override { return 'N'; }
+};
+
+unique_ptr&lt;Piece&gt; makePiece(char c) {
+    switch (c) {
+        case 'R': return make_unique&lt;Rook&gt;();
+        case 'N': return make_unique&lt;Knight&gt;();
+    }
+    throw invalid_argument(&quot;unknown piece&quot;);
+}
+</code></pre>
+<p>The <code>switch</code> then exists only once.</p>
+<h2 id="decorator-put-something-around-it">Decorator: put something around it</h2>
+<p><strong>When:</strong> you want to add abilities freely: coffee with milk, with sugar, with both. Each wrapper has the same interface as what it wraps, does its bit and passes on. <code>withDayLimit</code> above is one: a price rule around a price rule.</p>
+<h2 id="singleton-only-one-of-it">Singleton: only one of it</h2>
+<p><strong>When:</strong> there may truly be only one, such as a log.</p>
+<pre><code class="language-cpp">class Config {
+    Config() = default;
+public:
+    static Config&amp; get() {
+        static Config c;   // made once,
+        return c;          // thread-safe
+    }
+    Config(const Config&amp;) = delete;
+    int maxUsers = 100;
+};
+</code></pre>
+<p><strong>Careful:</strong> it is a global variable in fine clothes. It hides who depends on it, and makes testing hard. Usually better: create one object at the start, and hand it to those who need it.</p>
+<h2 id="command-an-action-as-an-object">Command: an action as an object</h2>
+<p><strong>When:</strong> you want to undo, repeat, or put actions in a line. Each action knows how to do <strong>and</strong> undo itself. A stack of them is an undo function.</p>
+<h2 id="which-one">Which one?</h2>
+<table>
+<thead>
+<tr>
+<th>The question says</th>
+<th>Think of</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"Different ways to calculate"</td>
+<td>Strategy</td>
+</tr>
+<tr>
+<td>"First this, then that is allowed"</td>
+<td>State</td>
+</tr>
+<tr>
+<td>"Inform everyone"</td>
+<td>Observer</td>
+</tr>
+<tr>
+<td>"Several types, chosen by input"</td>
+<td>Factory</td>
+</tr>
+<tr>
+<td>"Combine extras"</td>
+<td>Decorator</td>
+</tr>
+<tr>
+<td>"Undo"</td>
+<td>Command</td>
+</tr>
+</tbody>
+</table>
+<h2 id="in-an-interview">In an interview</h2>
+<p>Do not begin with a pattern. Begin with the problem, write it simply, and when a second case comes, say: "there are now two ways to choose a spot, so I make this a strategy." The pattern is the result, and not the aim.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/low-level-design/03-patterns.html">Mark as read</button></div>
+<nav class="band pn"><a href="02-principles.html"><span>Previous</span>Low-level design 2: objects and principles</a><a href="04-threads.html"><span>Next</span>Low-level design 4: several threads at once</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

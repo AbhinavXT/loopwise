@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>27. Design Uber</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: harder</p><h1>27. Design Uber</h1></header>
+<main class="band doc"><blockquote>
+<p>A rider asks for a trip. Find a nearby driver, quickly, and never give one driver to two riders.</p>
+</blockquote>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>Price estimate, request a ride, match with a driver, follow the car live.</li>
+<li>A match within a minute, and an offer to <strong>one driver at a time</strong>.</li>
+<li>A driver gets <strong>one offer at a time</strong>.</li>
+<li>Must hold on New Year's Eve.</li>
+</ul>
+<h2 id="estimate">Estimate</h2>
+<ul>
+<li>5 million drivers online, each sending a position every 5 seconds: <strong>1 million writes per second</strong>.</li>
+<li>20 million rides a day: 200 per second, perhaps 2,000 at the peak.</li>
+</ul>
+<p><strong>What it tells you:</strong> positions are the load, and old ones are worthless. Rides are few, and worth money. Treat the two in opposite ways.</p>
+<h2 id="api-and-data">API and data</h2>
+<pre><code>POST  /fares    {from, to} -&gt; {fare_id, price}
+POST  /rides    {fare_id}
+POST  /drivers/location {lat, lng}
+PATCH /rides/{id} {accept | decline}
+
+rides(id, rider, driver, status, fare_id,
+      created_at)
+drivers(id, car, status)
+positions: in Redis, by region
+</code></pre>
+<p>A ride moves only along fixed states: <code>requested -&gt; matched -&gt; arriving -&gt; riding -&gt; finished</code>, or <code>cancelled</code>. Each change is an update that also checks the old state.</p>
+<h2 id="the-design">The design</h2>
+<pre><code>Driver -&gt; Location service -&gt; Redis geo
+                                index
+                                  ^
+Rider -&gt; Ride service -&gt; queue -&gt; Matching
+             |                      |
+             v                      v
+         rides database      driver lock +
+         (relational)        push the offer
+</code></pre>
+<ol>
+<li><strong>Estimate:</strong> a map service gives distance and time, and the price is stored with an expiry.</li>
+<li><strong>Request:</strong> the ride is saved as <code>requested</code> and goes on a queue for its region.</li>
+<li><strong>Match:</strong> find free drivers nearby, sort by <strong>driving time</strong> and not by distance (a river may lie between), and offer to the best one.</li>
+<li>The driver has 10 seconds. On no or no answer, go to the next.</li>
+<li><strong>Accept:</strong> one transaction sets the ride to <code>matched</code> and the driver to busy.</li>
+</ol>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>1 million positions per second:</strong> keep them in Redis, split by region, never in the main database. A lost position is replaced in 5 seconds. Let the phone send less often when the car stands still. Keep a copy in a stream, if you need the route later.</li>
+<li><strong>Drivers who vanished:</strong> a position has no expiry inside a geo set, so also keep the time of each driver's last message, and skip and remove those silent for 30 seconds.</li>
+<li><strong>One driver, one offer:</strong> set a lock <code>driver:42</code> with an expiry of about 10 seconds, only if it does not exist. If a server crashes, the lock ends by itself.</li>
+<li><strong>The lock is not the final word:</strong> it may expire while the driver's answer is on its way. So the database decides: <code>UPDATE rides SET driver=42, status='matched' WHERE id=7 AND status='requested'</code>, and the same for the driver's row. If nothing changed, somebody was faster.</li>
+<li><strong>A crash during matching:</strong> the ride stays on the queue until matching finishes. Another worker continues. A workflow engine does this well, because of the many waits.</li>
+<li><strong>Following the car:</strong> the driver's position goes to the rider's connection server every few seconds. The app draws the movement in between.</li>
+</ul>
+<h2 id="what-you-give-up">What you give up</h2>
+<p>Offering to one driver at a time is fair and clean, but slower than asking ten at once. With ten, nine get annoyed. In quiet areas, a second offer may start early.</p>
+<h2 id="if-they-ask-for-more">If they ask for more</h2>
+<ul>
+<li><strong>Better matching:</strong> collect requests for a few seconds and solve the whole group together. Somebody waits slightly longer, and the total wait falls.</li>
+<li><strong>Surge price:</strong> count requests and free drivers per hexagon of the map every minute, and raise the price where drivers are short.</li>
+<li><strong>Sharding:</strong> by region. Rides over a border belong to the region where they start.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/27-uber.html">Mark as read</button></div>
+<nav class="band pn"><a href="26-key-value-store.html"><span>Previous</span>26. Design a distributed key-value store</a><a href="28-food-delivery.html"><span>Next</span>28. Design food delivery (DoorDash, Zomato)</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

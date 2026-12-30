@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3. APIs: how programs ask each other for things</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 1 · The basics</p><h1>3. APIs: how programs ask each other for things</h1></header>
+<main class="band doc"><p>An <strong>API</strong> (application programming interface) is a contract: "send me this, and I will send you that". Your mobile app does not touch the database. It calls the API, and the API decides what is allowed.</p>
+<h2 id="rest">REST</h2>
+<p>The most common style. Everything is a <strong>resource</strong> with a URL, and HTTP methods act on it.</p>
+<pre><code>GET    /users/7          read user 7
+GET    /users/7/posts    list their posts
+POST   /posts            create a post
+PATCH  /posts/99         change post 99
+DELETE /posts/99         delete post 99
+</code></pre>
+<p>Use nouns in URLs, not verbs: <code>/posts</code>, not <code>/createPost</code>. Data is usually <strong>JSON</strong>, a text format people can read.</p>
+<h2 id="rest-grpc-and-graphql">REST, gRPC and GraphQL</h2>
+<ul>
+<li><strong>REST:</strong> simple, works everywhere, easy to cache. A screen may need several calls, and responses may carry fields you do not need.</li>
+<li><strong>gRPC:</strong> you call a function on another machine as if it were local. Data is sent in a compact binary format (Protocol Buffers) over HTTP/2. Fast and strictly typed, but browsers need a proxy for it.</li>
+<li><strong>GraphQL:</strong> the client writes a query naming exactly the fields it wants, and gets them in one call. Flexible for many different screens, but harder to cache and easy to write expensive queries with.</li>
+</ul>
+<p><strong>When to use what:</strong> REST for public APIs and by default. gRPC between your own services. GraphQL when many clients need different shapes of the same data.</p>
+<h2 id="getting-live-updates">Getting live updates</h2>
+<p>In plain HTTP the client always asks first. For chat, live scores or notifications, the server must reach the client.</p>
+<ul>
+<li><strong>Polling:</strong> the client asks "anything new?" every few seconds. Easiest, but most answers are "no", and updates arrive late.</li>
+<li><strong>Long polling:</strong> the client asks, and the server holds the request open until there is news. Fewer wasted requests, but each waiting client keeps a connection.</li>
+<li><strong>Server-sent events (SSE):</strong> one open HTTP connection on which the server keeps sending. One direction only. Good for feeds, progress and streamed AI answers.</li>
+<li><strong>WebSocket:</strong> one open connection on which both sides send at any time. Good for chat, games and shared editing. The server must remember its connections, which makes scaling harder.</li>
+<li><strong>Webhook:</strong> for servers, not phones. "Call this URL of mine when something happens." Payment providers use it to tell you a payment succeeded.</li>
+</ul>
+<p><strong>When to use what:</strong> start with polling if a delay of some seconds is fine. SSE when only the server talks. WebSocket when both sides talk often.</p>
+<h2 id="pagination">Pagination</h2>
+<p>Never return a million rows. Return a page at a time.</p>
+<ul>
+<li><strong>Offset pagination:</strong> "skip 100, give me 20". Easy, and lets users jump to page 6. Slow for deep pages, because the database still walks over the skipped rows, and items shift when new ones arrive.</li>
+<li><strong>Cursor pagination:</strong> "give me 20 after this item". Fast at any depth and stable while data changes. You cannot jump to page 6. Best for feeds.</li>
+</ul>
+<h2 id="idempotency-keys">Idempotency keys</h2>
+<p>A user taps "Pay". The payment succeeds but the reply is lost, so the app tries again. Did they pay twice?</p>
+<p>The fix: the client creates a unique <strong>idempotency key</strong> for the action and sends it with every try. The server stores the key with the result. If it sees the key again, it returns the stored result instead of paying again.</p>
+<p>Mention this in any design that involves money, orders or bookings.</p>
+<h2 id="versioning">Versioning</h2>
+<p>Old app versions stay on phones for years. Add new fields freely, but do not remove or rename old ones. When you must break the contract, publish a new version, such as <code>/v2/posts</code>.</p>
+<h2 id="api-gateway">API gateway</h2>
+<p>With many services, clients should not need to know them all. An <strong>API gateway</strong> is one front door that routes each request to the right service, and handles shared work: checking logins, rate limits, logging.</p>
+<p>Go deeper: <a href="../../reading/10-3-api-design.html">API design notes</a> and <a href="../../reading/10-1-idempotency-keys.html">idempotency keys</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/system-design/03-apis.html">Mark as read</button></div>
+<nav class="band pn"><a href="02-how-the-web-works.html"><span>Previous</span>2. How computers talk: IP, DNS, TCP, HTTP</a><a href="04-scaling.html"><span>Next</span>4. Scaling: handling more users</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

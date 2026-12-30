@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>18. Data modelling, and changing data safely</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 1 · The basics</p><h1>18. Data modelling, and changing data safely</h1></header>
+<main class="band doc"><h2 id="from-words-to-tables">From words to tables</h2>
+<ol>
+<li><strong>Underline the nouns</strong> in the requirements. "Users post photos and follow users" gives User, Photo, Follow. These are the <strong>entities</strong>.</li>
+<li><strong>Find the relationships.</strong> A user has many photos. Users follow many users.</li>
+<li><strong>List the questions</strong> the app will ask: a user's photos, newest first; who does Asha follow?</li>
+<li><strong>Choose keys and indexes</strong> that answer those questions.</li>
+</ol>
+<pre><code>users    id (PK), name
+photos   id (PK), user_id, url, created_at
+         index (user_id, created_at)
+follows  follower_id, followee_id
+         PK (follower_id, followee_id)
+         index (followee_id)
+</code></pre>
+<p>In an interview, writing only the important columns is enough.</p>
+<h2 id="modelling-for-nosql-is-backwards">Modelling for NoSQL is backwards</h2>
+<p>In a relational database you model the <strong>things</strong> and ask any question later. In a key-value or wide-column database you start from the <strong>questions</strong> and make one table or key for each. The same message may be stored twice, by chat and by user, because you cannot join.</p>
+<h2 id="choosing-ids">Choosing ids</h2>
+<ul>
+<li><strong>Auto-increment (1, 2, 3):</strong> small and sorted. Shows how many you have, and does not work across shards.</li>
+<li><strong>Random UUID:</strong> can be made anywhere. Long, and its random order makes B-tree inserts slower.</li>
+<li><strong>Time-ordered (UUIDv7, Snowflake):</strong> made anywhere and roughly sorted by time. A good default for large systems.</li>
+</ul>
+<h2 id="useful-habits">Useful habits</h2>
+<ul>
+<li>Store money as a whole number of the smallest unit (cents), never as a floating-point number, which cannot hold 0.1 exactly.</li>
+<li>Store times in UTC, and convert when you display them. For a future event, also keep the place's time zone, because its rules can change.</li>
+<li><strong>Soft delete:</strong> mark a row as deleted instead of removing it. Easy to undo, but every query must remember to skip such rows, and privacy laws may require real deletion.</li>
+</ul>
+<h2 id="views-and-materialised-views">Views and materialised views</h2>
+<ul>
+<li><strong>View:</strong> a saved query. Nothing is stored; it runs each time.</li>
+<li><strong>Materialised view:</strong> the saved <strong>result</strong>. Fast to read, but must be refreshed. Good for dashboards and totals.</li>
+</ul>
+<h2 id="turning-data-into-bytes">Turning data into bytes</h2>
+<p>To send or store an object, you <strong>serialise</strong> it.</p>
+<ul>
+<li><strong>JSON:</strong> readable and works everywhere. Large, because every record repeats the field names.</li>
+<li><strong>Protocol Buffers, Thrift:</strong> compact and fast. Fields are numbers, defined in a schema.</li>
+<li><strong>Avro:</strong> compact, with the schema kept separately. Popular with Kafka and data files.</li>
+<li><strong>Parquet:</strong> column storage in a file. For analysis.</li>
+</ul>
+<p><strong>When to use what:</strong> JSON for public APIs, Protocol Buffers between services, Avro for events, Parquet for analytics.</p>
+<h2 id="old-and-new-at-the-same-time">Old and new at the same time</h2>
+<p>During a rolling release, old and new code run side by side, and phones keep old versions for years.</p>
+<ul>
+<li><strong>Backward compatible:</strong> new code can read old data.</li>
+<li><strong>Forward compatible:</strong> old code can read new data, ignoring what it does not know.</li>
+</ul>
+<p>Safe changes: add an optional field with a default. Unsafe: rename, remove or change the type of a field, or reuse an old field number.</p>
+<p>A <strong>schema registry</strong> stores the schemas of your events and refuses changes that would break readers.</p>
+<h2 id="changing-a-live-table">Changing a live table</h2>
+<p>Renaming a column while the app is running breaks the old code. Use <strong>expand and contract</strong>:</p>
+<ol>
+<li>Add the new column.</li>
+<li>Write to both.</li>
+<li>Copy the old data across in small batches (<strong>backfill</strong>).</li>
+<li>Read from the new one.</li>
+<li>Stop writing to the old one, then remove it.</li>
+</ol>
+<p>Each step can be undone. The same plan works for moving to another database: write to both, copy, compare, switch.</p>
+<h2 id="splitting-by-feature-federation">Splitting by feature: federation</h2>
+<p><strong>Federation</strong> gives each area its own database: users, products, orders. Each is smaller and can grow alone. The cost is no joins between them. It usually comes before sharding.</p>
+<h2 id="many-customers-in-one-system">Many customers in one system</h2>
+<p>In business software, each customer company is a <strong>tenant</strong>.</p>
+<ul>
+<li><strong>Shared tables with a <code>tenant_id</code>:</strong> cheapest. One forgotten filter shows a customer somebody else's data.</li>
+<li><strong>A schema or database for each:</strong> better separated, more to manage.</li>
+<li><strong>Separate everything:</strong> for customers who demand it. Expensive.</li>
+</ul>
+<p>A <strong>noisy neighbour</strong> is one tenant whose heavy use slows down the rest. Fix it with limits per tenant, or move them to their own machines.</p>
+<h2 id="keeping-and-deleting">Keeping and deleting</h2>
+<ul>
+<li><strong>Hot, warm, cold:</strong> recent data on fast disks, old data in cheap storage.</li>
+<li><strong>Retention:</strong> decide how long each kind is kept, and delete it automatically.</li>
+<li><strong>Privacy laws</strong> such as GDPR give people the right to see and delete their data. Know every place it is copied to, including caches, search, analytics and backups.</li>
+<li><strong>Data residency:</strong> some data must stay in a certain country, which affects how you shard.</li>
+</ul>
+<p>You now know all the single parts. Next: <a href="../small-problems/01-how-basics-combine.html">how they come together in small problems</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/system-design/18-data-modelling.html">Mark as read</button></div>
+<nav class="band pn"><a href="17-inside-a-computer.html"><span>Previous</span>17. Inside a computer: CPU, memory, threads, containers</a><a href="../small-problems/01-how-basics-combine.html"><span>Next</span>How the basics come together</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

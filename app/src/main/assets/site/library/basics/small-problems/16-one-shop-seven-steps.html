@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One shop, seven steps</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 2 · Small problems</p><h1>One shop, seven steps</h1></header>
+<main class="band doc"><p>This is the bridge to whole systems. We take one small online shop and let it grow. At each step something hurts, and one or two of the small solutions remove the pain. Cover the text and guess the next step.</p>
+<h2 id="step-1-one-machine">Step 1: one machine</h2>
+<pre><code>Browser -&gt; [ app + database ]
+</code></pre>
+<p>100 customers a day. Backups every night. This is the <strong>right</strong> design for this size.</p>
+<p><strong>What hurts:</strong> when the machine breaks, everything is gone until tomorrow.</p>
+<h2 id="step-2-two-app-servers-separate-database">Step 2: two app servers, separate database</h2>
+<pre><code>Browser -&gt; Load balancer -&gt; app, app
+                              |
+                              v
+                       database + standby
+</code></pre>
+<p>Sessions move to Redis, so either server can answer (<a href="06-staying-signed-in.html">staying signed in</a>). A standby copy of the database takes over if the first fails.</p>
+<p><strong>What hurts:</strong> product pages with photos are slow.</p>
+<h2 id="step-3-photos-leave-the-house">Step 3: photos leave the house</h2>
+<p>Photos go to object storage and a CDN (<a href="04-uploading-a-photo.html">uploading a photo</a>). Indexes and a cache for product pages (<a href="02-slow-page.html">a slow page</a>). Now 90% of the traffic never reaches the servers.</p>
+<p><strong>What hurts:</strong> ordering takes 8 seconds, because it waits for the email, the invoice and the warehouse.</p>
+<h2 id="step-4-a-queue">Step 4: a queue</h2>
+<pre><code>Order -&gt; database + outbox -&gt; queue
+                               |-&gt; email
+                               |-&gt; invoice
+                               |-&gt; warehouse
+</code></pre>
+<p>Only stock, order and payment remain in the request (<a href="07-last-item.html">the last item</a>, <a href="05-welcome-email.html">the welcome email</a>). The rest happens a moment later.</p>
+<p><strong>What hurts:</strong> customers cannot find anything among 500,000 products.</p>
+<h2 id="step-5-search">Step 5: search</h2>
+<p>A search engine, fed by the changes of the database (<a href="10-search-box.html">a search box</a>). Search may be seconds behind; the price at checkout comes from the database.</p>
+<p><strong>What hurts:</strong> in December, the payment company was slow, and the whole shop stood still.</p>
+<h2 id="step-6-failures-stay-small">Step 6: failures stay small</h2>
+<p>Timeouts, circuit breakers and separate limits (<a href="12-partner-that-fails.html">a partner that fails</a>). Alarms on "orders per minute", not only on processor load: a shop that sells nothing is broken, even if all machines look healthy.</p>
+<p><strong>What hurts:</strong> the database is full every evening.</p>
+<h2 id="step-7-the-database-grows">Step 7: the database grows</h2>
+<p>First replicas for reading, and an archive for old orders (<a href="14-busy-database.html">a busy database</a>). Much later, shards by customer.</p>
+<pre><code>         CDN
+          |
+     Load balancer
+          |
+         apps ----&gt; Redis, search
+          |
+          v
+   database + replicas --changes--&gt; queue
+                                     |
+                                  workers
+</code></pre>
+<h2 id="look-at-the-last-picture">Look at the last picture</h2>
+<p>It is almost the picture from <a href="../system-design/01-start-here.html">lesson 1</a>. You did not learn it by heart. You arrived there because of seven problems.</p>
+<p>That is exactly how to answer in an interview: <strong>start with step 1 or 2, find what hurts under the numbers you were given, and repair it.</strong> Someone who draws the last picture at once cannot say why the parts are there.</p>
+<h2 id="your-turn">Your turn</h2>
+<p>The shop wants to sell in India as well as in Europe. The machines are in Frankfurt. What do you do first, second and third?</p>
+<details>
+<summary>Answer</summary>
+<p>First: nothing new for the photos and public pages, since the CDN already has places in India. Measure what is still slow. Second: a read replica and app servers in India, for browsing and search. Orders still go to Frankfurt, about 150 ms per round trip, which is fine for one click on "buy". Third, only if there is a reason, such as a law about where data is kept or much larger numbers: a separate database for Indian customers, so each customer has one home region. Two databases that both take writes for the same customer are the last thing to try, because of conflicts.</p>
+</details></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/small-problems/16-one-shop-seven-steps.html">Mark as read</button></div>
+<nav class="band pn"><a href="15-changing-a-live-table.html"><span>Previous</span>Small problem 14: changing a live table</a><a href="../system-design/19-patterns.html"><span>Next</span>19. The patterns that solve most designs</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>28. Design food delivery (DoorDash, Zomato)</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: harder</p><h1>28. Design food delivery (DoorDash, Zomato)</h1></header>
+<main class="band doc"><blockquote>
+<p>A customer orders, a restaurant cooks, a courier delivers. All three must agree on what is happening.</p>
+</blockquote>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>Browse open restaurants that deliver to me. Order and pay. Follow the order.</li>
+<li>The restaurant accepts, the system finds a courier, and the food arrives hot.</li>
+<li>An order must never be lost, paid twice or forgotten.</li>
+</ul>
+<h2 id="estimate">Estimate</h2>
+<p>10 million orders a day is 100 per second on average. But people eat at the same time, so expect ten times that at dinner: 1,000 per second. 500,000 couriers sending a position every 5 seconds make 100,000 writes per second. Browsing is 50 times the orders.</p>
+<p><strong>What it tells you:</strong> the system is mostly about peaks at noon and at seven.</p>
+<h2 id="api-and-data">API and data</h2>
+<pre><code>GET  /restaurants?lat=..&amp;lng=..
+POST /orders  {restaurant, items, address}
+     + Idempotency-Key
+POST /orders/{id}/events {accepted|ready|..}
+
+menus(restaurant_id, item_id, price, on)
+orders(id, customer, restaurant, courier,
+       status, total)
+order_items(order_id, name, price, count)
+order_events(order_id, seq, kind, at)
+</code></pre>
+<p>Order lines <strong>copy</strong> the name and price. If the menu changes tomorrow, yesterday's order must not.</p>
+<h2 id="the-orders-states">The order's states</h2>
+<pre><code>placed -&gt; paid -&gt; accepted -&gt; cooking
+   -&gt; ready -&gt; picked up -&gt; delivered
+(or: rejected / cancelled -&gt; refunded)
+</code></pre>
+<p>Each step is allowed only from the right step before it: <code>UPDATE orders SET status='accepted' WHERE id=7 AND status='paid'</code>.</p>
+<h2 id="the-design">The design</h2>
+<pre><code>Customer -&gt; Search (geo index + cache)
+         -&gt; Order service -&gt; orders DB
+                 |  events (outbox)
+                 v
+               Kafka
+          +------+-------+---------+
+          v      v       v         v
+     Restaurant Dispatch Notify  Analytics
+      tablet     |
+                 v
+             couriers (Redis geo)
+</code></pre>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>When to send the courier:</strong> not when the order is placed, or the courier waits in the restaurant for 20 minutes. Estimate the cooking time and the way there, and offer the job so that both end together.</li>
+<li><strong>Who gets it:</strong> as in <a href="27-uber.html">Uber</a>, a courier gets one offer at a time through a short lock. New here: one courier may carry <strong>two orders</strong> from the same street. Collect orders for some seconds and match them as a group.</li>
+<li><strong>Paying and ordering together:</strong> there is no transaction across your database and the card company. Run it as a <strong>saga</strong>: reserve the money, ask the restaurant, and take the money on acceptance. If they reject, release it.</li>
+<li><strong>A silent restaurant:</strong> the tablet lost its connection. If there is no answer in 5 minutes, the system calls, and then cancels and refunds. Every waiting state needs such a <strong>timeout</strong>.</li>
+<li><strong>Database and event must agree:</strong> write the order and the event in the same transaction (<strong>outbox</strong>), and send the event afterwards.</li>
+<li><strong>Item sold out:</strong> the restaurant marks it on the tablet. The menu in the cache may be a minute old, so check again when the order is placed.</li>
+</ul>
+<h2 id="what-you-give-up">What you give up</h2>
+<p>Waiting some seconds to match in groups delays the first offer, and shortens the trips. At dinner it pays; at 3 in the afternoon, assign at once.</p>
+<h2 id="if-they-ask-for-more">If they ask for more</h2>
+<ul>
+<li><strong>Too few couriers:</strong> show longer times, shrink the delivery area, or raise the courier's pay, before orders pile up.</li>
+<li><strong>The arrival time:</strong> cooking + waiting + driving, each with its own estimate. Promising slightly late is better than arriving after the promise.</li>
+<li><strong>Sharding:</strong> by city. Nearly nothing crosses cities, and a problem in one does not reach the others.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/28-food-delivery.html">Mark as read</button></div>
+<nav class="band pn"><a href="27-uber.html"><span>Previous</span>27. Design Uber</a><a href="29-google-docs.html"><span>Next</span>29. Design Google Docs</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

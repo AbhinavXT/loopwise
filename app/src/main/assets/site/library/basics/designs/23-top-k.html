@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>23. Design top K (trending videos)</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: medium</p><h1>23. Design top K (trending videos)</h1></header>
+<main class="band doc"><blockquote>
+<p>Show the 100 most watched videos of the last hour, day and month.</p>
+</blockquote>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>K up to 1,000. Windows: hour, day, all time.</li>
+<li>At most a minute old. Answers in some 50 ms.</li>
+<li>Ask first: <strong>exact, or is an estimate enough?</strong> That decides the design.</li>
+</ul>
+<h2 id="estimate">Estimate</h2>
+<p>70 billion views a day is 700,000 per second. 100 million different videos in a day. A count with id at 16 bytes is 1.6 GB; in a hash map, perhaps 5 GB.</p>
+<p><strong>What it tells you:</strong> the counts fit in memory. The number of events is what must be split.</p>
+<h2 id="the-basic-tool">The basic tool</h2>
+<p>To find the top 100 of many counts, do not sort everything. Keep a <strong>min-heap</strong> of 100: compare each new count with the smallest in the heap, and swap it if larger.</p>
+<h2 id="the-design-exact">The design (exact)</h2>
+<pre><code>Views -&gt; Kafka (key: video id)
+          |        |        |
+          v        v        v
+       counter  counter  counter
+       (each has its own videos,
+        with its own top 100)
+          \        |       /
+           v       v      v
+              Merger  -&gt; Redis
+                           ^
+Client -&gt; Top service -----+
+</code></pre>
+<ol>
+<li>Each view goes to the partition of its video. So <strong>one</strong> counter sees all views of a video, and its count is complete.</li>
+<li>Each counter keeps counts and its own best 100.</li>
+<li>Every few seconds, the merger joins the lists. This is exact: a video in the overall top 100 must be in the top 100 of its own counter.</li>
+<li>The result is one small list in Redis.</li>
+</ol>
+<p>This works only because each video lives in one place. If views were spread at random, a video could be 101st everywhere and still be first overall.</p>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>Sliding windows:</strong> "the last hour" loses its oldest minute every minute. Keep a count <strong>per minute</strong> for each video. Every minute, add the newest and subtract the one that has dropped out. For a day, use hours in the same way.</li>
+<li><strong>One giant video:</strong> a single partition gets 50,000 views per second. Add them up in the servers that receive the views, and send "+312 for video 7" once a second. This makes all later steps lighter too.</li>
+<li><strong>A counter dies:</strong> save a snapshot of its counts together with its place in Kafka. The next one loads it and reads on from there. Apache Flink does this for you.</li>
+<li><strong>Late events:</strong> a phone was offline. Accept events for some minutes, then ignore them for the live list. A nightly batch job has the final truth.</li>
+<li><strong>Repeats and cheating:</strong> one user reloading 1,000 times. Give each view an id, and count at most some per user.</li>
+</ul>
+<h2 id="if-an-estimate-is-enough">If an estimate is enough</h2>
+<p>A <strong>count-min sketch</strong> counts in a few MB, however many videos there are. It may count too high, never too low. Combine it with a heap for the best ones. Good for hot words or addresses with endless variety, but here the exact version fits in memory, so why accept errors?</p>
+<h2 id="what-you-give-up">What you give up</h2>
+<p>Adding up in batches makes the result some seconds old. Fixed windows ("this hour") would be simpler than sliding ones; ask whether they are enough.</p>
+<h2 id="if-they-ask-for-more">If they ask for more</h2>
+<ul>
+<li><strong>Top per country:</strong> a second key, <code>country + video</code>, and one list for each country.</li>
+<li><strong>Trending is not the same as most watched:</strong> compare with what is normal for this video. A jump from 10 to 10,000 is news; a steady million is not.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/23-top-k.html">Mark as read</button></div>
+<nav class="band pn"><a href="22-post-search.html"><span>Previous</span>22. Design post search</a><a href="24-job-scheduler.html"><span>Next</span>24. Design a job scheduler</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

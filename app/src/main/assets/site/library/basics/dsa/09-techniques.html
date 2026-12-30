@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>9. The main problem-solving techniques</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA course / Stage 2 · Putting them together</p><h1>9. The main problem-solving techniques</h1></header>
+<main class="band doc"><p>Most interview problems are one of these ideas in disguise. Learn what each is for; the pattern guides then go deep.</p>
+<h2 id="brute-force">Brute force</h2>
+<p>Try everything. Nearly always your first step, because it proves that you understand the problem, and its waste shows what to improve. Ask: <strong>what work am I repeating?</strong></p>
+<h2 id="two-pointers">Two pointers</h2>
+<p>Two positions moving through an array, often from both ends. In a <strong>sorted</strong> array, find two numbers with a given sum: if the sum is too small, move the left one up; too large, move the right one down.</p>
+<pre><code class="language-cpp">bool hasPairSum(const vector&lt;int&gt;&amp; a, int target) {
+    int i = 0, j = (int)a.size() - 1;
+    while (i &lt; j) {
+        int s = a[i] + a[j];
+        if (s == target) return true;
+        if (s &lt; target) i++; else j--;
+    }
+    return false;
+}
+</code></pre>
+<p>O(n) in place of O(n²). <strong>Clues:</strong> sorted data, pairs, palindromes, changing an array in place.</p>
+<h2 id="sliding-window">Sliding window</h2>
+<p>A range that moves along the array. Extend the right side, and pull in the left side when a rule is broken. Example: the longest piece of a string with no repeated letter.</p>
+<pre><code class="language-cpp">int longestUnique(const string&amp; s) {
+    vector&lt;int&gt; count(256, 0);
+    int best = 0, left = 0;
+    for (int r = 0; r &lt; (int)s.size(); r++) {
+        count[(unsigned char)s[r]]++;
+        while (count[(unsigned char)s[r]] &gt; 1)
+            count[(unsigned char)s[left++]]--;
+        best = max(best, r - left + 1);
+    }
+    return best;
+}
+</code></pre>
+<p>It looks like a loop in a loop, but each letter enters once and leaves once, so it is O(n). <strong>Clues:</strong> "longest", "shortest" or "how many" with <strong>substring</strong> or <strong>subarray</strong>.</p>
+<h2 id="divide-and-conquer">Divide and conquer</h2>
+<p>Split the problem into separate parts, solve each, combine. Merge sort is the model. <strong>Clues:</strong> the halves do not affect each other.</p>
+<h2 id="greedy">Greedy</h2>
+<p>Always take what looks best now, and never go back. To attend the most meetings, always take the one that <strong>ends</strong> first.</p>
+<p>Quick and short, but often wrong. With coins of 1, 3 and 4, make 6: greedy takes 4 + 1 + 1, three coins, but 3 + 3 is two. Look for a counterexample before you trust it.</p>
+<h2 id="backtracking">Backtracking</h2>
+<p>Build an answer step by step. When it cannot work, undo the last step and try another. For all combinations, permutations, sudoku.</p>
+<pre><code class="language-cpp">void subsets(const vector&lt;int&gt;&amp; a, int i,
+             vector&lt;int&gt;&amp; cur,
+             vector&lt;vector&lt;int&gt;&gt;&amp; out) {
+    if (i == (int)a.size()) {
+        out.push_back(cur);
+        return;
+    }
+    subsets(a, i + 1, cur, out);   // skip a[i]
+    cur.push_back(a[i]);           // choose
+    subsets(a, i + 1, cur, out);   // explore
+    cur.pop_back();                // undo
+}
+</code></pre>
+<p><strong>Clues:</strong> "all possible", and a very small n, about 20 or less.</p>
+<h2 id="dynamic-programming">Dynamic programming</h2>
+<p>For problems made of smaller problems that <strong>repeat</strong>. Solve each once and remember it. You saw this with Fibonacci.</p>
+<p>Example: climb n stairs, taking 1 or 2 at a time. How many ways? Your last move came from step n−1 or n−2, so <code>ways(n) = ways(n-1) + ways(n-2)</code>.</p>
+<pre><code class="language-cpp">long long climb(int n) {
+    long long a = 1, b = 1;
+    for (int i = 2; i &lt;= n; i++) {
+        long long c = a + b;
+        a = b;
+        b = c;
+    }
+    return b;
+}
+</code></pre>
+<p>The method:</p>
+<ol>
+<li><strong>State:</strong> say in words what <code>dp[i]</code> means.</li>
+<li><strong>Transition:</strong> how does it follow from smaller answers?</li>
+<li><strong>Base case:</strong> the smallest answers.</li>
+<li><strong>Order:</strong> calculate small ones first.</li>
+</ol>
+<p><strong>Top-down</strong> is recursion with memory. <strong>Bottom-up</strong> is a loop that fills a table. Start with whichever you find clearer. <strong>Clues:</strong> "how many ways", "least" or "most", with choices that affect later ones.</p>
+<h2 id="bit-manipulation">Bit manipulation</h2>
+<p>Numbers are stored as 0s and 1s, and you can work on those directly.</p>
+<ul>
+<li><code>x &amp; 1</code> is 1 if x is odd.</li>
+<li><code>x &lt;&lt; 1</code> doubles x, and <code>x &gt;&gt; 1</code> halves it.</li>
+<li><code>x &amp; (x - 1)</code> removes the lowest 1.</li>
+<li><code>x ^ x</code> is 0. So XOR-ing a list in which every number occurs twice but one leaves just that one.</li>
+</ul>
+<h2 id="greedy-backtracking-or-dp">Greedy, backtracking or DP?</h2>
+<p>All three make choices one after another.</p>
+<table>
+<thead>
+<tr>
+<th>Technique</th>
+<th>What it does</th>
+<th>Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Greedy</td>
+<td>One choice, never looks back</td>
+<td>Quickest, needs a proof</td>
+</tr>
+<tr>
+<td>Dynamic programming</td>
+<td>All choices, each smaller problem once</td>
+<td>Middle</td>
+</tr>
+<tr>
+<td>Backtracking</td>
+<td>All choices, every full answer</td>
+<td>Slowest, but can list them all</td>
+</tr>
+</tbody>
+</table>
+<p>Practise: <a href="../../dsa/dynamic_programming/part1.html">dynamic programming</a>, <a href="../../dsa/backtracking/part1.html">backtracking</a>, <a href="../../dsa/greedy-guide/part1.html">greedy</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/dsa/09-techniques.html">Mark as read</button></div>
+<nav class="band pn"><a href="08-searching-and-sorting.html"><span>Previous</span>8. Searching and sorting</a><a href="10-what-to-use-when.html"><span>Next</span>10. What to use when, and how to solve a problem</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

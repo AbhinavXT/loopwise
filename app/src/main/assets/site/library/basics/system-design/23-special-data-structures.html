@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>23. Clever data structures behind big systems</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 4 · Going deeper</p><h1>23. Clever data structures behind big systems</h1></header>
+<main class="band doc"><p>Each answers a question that would be too slow or too large the ordinary way. You do not need to write them; you need to know <strong>when to name one</strong>.</p>
+<h2 id="is-it-in-the-set-bloom-filter">Is it in the set? Bloom filter</h2>
+<p>A row of bits, all 0. To add an item, run it through a few hash functions and set those bits to 1. To check, look at the same bits.</p>
+<ul>
+<li>Any bit is 0: <strong>definitely not</strong> in the set.</li>
+<li>All are 1: <strong>probably</strong> in the set. Other items may have set them.</li>
+</ul>
+<p>About 10 bits per item gives roughly 1% wrong "maybe" answers. You cannot remove items from the basic version.</p>
+<p><strong>Used for:</strong> skipping files that do not hold a key (Cassandra), "have I crawled this address?", "is this username surely free?"</p>
+<h2 id="how-many-different-hyperloglog">How many different? HyperLogLog</h2>
+<p>Counting unique visitors exactly means remembering every one. <strong>HyperLogLog</strong> estimates it with a few kilobytes, about 1% off, even for billions.</p>
+<p>The idea: hash each item and look for rare patterns. If you have seen a hash starting with 20 zeros, you have probably seen about a million different items. Redis has it built in.</p>
+<p><strong>Used for:</strong> unique views, daily active users.</p>
+<h2 id="how-often-count-min-sketch">How often? Count-min sketch</h2>
+<p>A small table of counters. Each item adds one to a counter in every row, chosen by a hash per row. Its estimate is the <strong>smallest</strong> of its counters. It may be too high, never too low.</p>
+<p><strong>Used for:</strong> the top 100 videos or searches in a huge stream, with a small heap holding the current leaders.</p>
+<h2 id="what-is-near-me-geohash-and-quadtree">What is near me? Geohash and quadtree</h2>
+<p>An ordinary index sorts by one thing. A place has two: latitude and longitude.</p>
+<ul>
+<li><strong>Geohash:</strong> divides the world into squares, and names each with text. Longer text means a smaller square, and places close together usually share a beginning, so an ordinary index works. Neighbours can sit on two sides of a border, so also search the 8 squares around.</li>
+<li><strong>Quadtree:</strong> splits a square into four whenever it holds too many places. Small squares in cities, large ones at sea. Good when places are unevenly spread; usually kept in memory.</li>
+<li><strong>R-tree:</strong> groups nearby shapes in rectangles. Used by PostGIS, also for areas and roads.</li>
+<li><strong>S2 and H3:</strong> libraries by Google and Uber that divide the globe into cells.</li>
+</ul>
+<p><strong>When to use what:</strong> geohash for simple and fast-changing positions. Quadtree or R-tree for uneven or rarely changing places.</p>
+<h2 id="which-documents-contain-this-word-inverted-index">Which documents contain this word? Inverted index</h2>
+<p>"cat" → documents 3, 9, 12. For "cat dog", take both lists and keep what is in both. The base of every search engine.</p>
+<h2 id="what-words-start-with-this-trie">What words start with this? Trie</h2>
+<p>A tree of letters, often with the best suggestions stored at each node, so autocomplete does not need to search. See <a href="../dsa/06-trees-heaps-tries.html">DSA lesson 6</a>.</p>
+<h2 id="who-is-first-sorted-set">Who is first? Sorted set</h2>
+<p>A <strong>skip list</strong> is a sorted linked list with express lanes above it, so finding and inserting are O(log n). Redis sorted sets combine one with a hash map: update a score and ask for a rank quickly. The usual answer for leaderboards.</p>
+<h2 id="has-it-changed-checksum-and-merkle-tree">Has it changed? Checksum and Merkle tree</h2>
+<ul>
+<li><strong>Checksum:</strong> a short value calculated from data. Compare before and after to find damage.</li>
+<li><strong>Merkle tree:</strong> checksums of checksums, up to one at the top. If two copies have the same top, everything matches. If not, go down only where they differ. Finds one wrong block among millions with few comparisons. Used by Cassandra, Git and Bitcoin.</li>
+</ul>
+<h2 id="who-is-alive-heartbeats-and-gossip">Who is alive? Heartbeats and gossip</h2>
+<ul>
+<li><strong>Heartbeat:</strong> "I am alive", every few seconds. Miss several and you are treated as dead. But silence can also mean a slow network, so you can never be completely sure.</li>
+<li><strong>Gossip:</strong> each machine tells a few random others what it knows. News reaches everybody quickly, with no central machine.</li>
+</ul>
+<h2 id="editing-together-ot-and-crdt">Editing together: OT and CRDT</h2>
+<p>Two people type in one document at once. Whose version wins? Both.</p>
+<ul>
+<li><strong>Operational transformation (OT):</strong> a server adjusts each change to fit the ones before it. If you inserted 3 letters ahead of mine, my position moves by 3. Google Docs uses it.</li>
+<li><strong>CRDT:</strong> data designed so that changes can be applied in any order and all copies end the same. Works offline and without a central server, but stores more.</li>
+</ul>
+<h2 id="quick-reference">Quick reference</h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Structure</th>
+<th>Exact?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Seen before?</td>
+<td>Bloom filter</td>
+<td>"No" is certain, "yes" is not</td>
+</tr>
+<tr>
+<td>How many different?</td>
+<td>HyperLogLog</td>
+<td>About 1% off</td>
+</tr>
+<tr>
+<td>How often? Top K?</td>
+<td>Count-min sketch and heap</td>
+<td>May be too high</td>
+</tr>
+<tr>
+<td>Nearby?</td>
+<td>Geohash, quadtree, R-tree</td>
+<td>Yes, after checking distance</td>
+</tr>
+<tr>
+<td>Contains the word?</td>
+<td>Inverted index</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Starts with?</td>
+<td>Trie</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Rank?</td>
+<td>Sorted set</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Copies the same?</td>
+<td>Merkle tree</td>
+<td>Yes, in practice</td>
+</tr>
+</tbody>
+</table>
+<p>"An estimate is fine here" is a strong thing to say in an interview: it often makes a design a thousand times smaller.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/system-design/23-special-data-structures.html">Mark as read</button></div>
+<nav class="band pn"><a href="22-architecture-styles.html"><span>Previous</span>22. Architecture styles and cloud patterns</a><a href="24-big-data.html"><span>Next</span>24. Big data: batch, streams, warehouses</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

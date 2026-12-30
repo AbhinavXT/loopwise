@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research 8: when machines lie</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 4 · Going deeper: research</p><h1>Research 8: when machines lie</h1></header>
+<main class="band doc"><p>Raft and Paxos assume that a broken machine <strong>stops</strong>. But it could also send wrong answers: through an error, or because somebody took it over. Such failures are called <strong>Byzantine</strong>, after a story about generals, some of whom are traitors.</p>
+<h2 id="how-many-honest-ones-do-you-need">How many honest ones do you need?</h2>
+<p>To survive f liars you need <strong>3f + 1</strong> machines, not 2f + 1. For one liar, four.</p>
+<p><strong>Why?</strong> You may wait for only 3 of the 4 answers, since the fourth machine may be dead. But perhaps the silent one was honest and only slow, and one of the three is the liar. Then two honest answers remain against one lie. With only 3 machines you would have 2 answers: one honest, one lie, and no way to tell.</p>
+<h2 id="pbft-practical-in-1999">PBFT: practical, in 1999</h2>
+<p>Castro and Liskov showed that this can be quick. A leader gives each request a number, then:</p>
+<ol>
+<li><strong>Pre-prepare:</strong> the leader tells everyone: "request X is number 7."</li>
+<li><strong>Prepare:</strong> all tell all: "I also heard that X is number 7." With 2f + 1 matching voices, it is certain that the leader did not tell others something different.</li>
+<li><strong>Commit:</strong> all tell all: "I know that enough know it." Then it is done, even if the leader is replaced.</li>
+</ol>
+<p>The client waits for <strong>f + 1</strong> equal answers. At least one of them is from an honest machine.</p>
+<p>In their test, a file system built this way was only 3% slower than a normal one. The cost is in the number of messages: all talk to all, so with n machines about n² messages. Good for 4 to some dozen, not for thousands.</p>
+<p><strong>Who uses it?</strong> Inside a company, hardly anybody. There you protect the machines instead. It returned with blockchains, where the participants do not trust each other.</p>
+<h2 id="bitcoin-anyone-may-take-part">Bitcoin: anyone may take part</h2>
+<p>PBFT needs a fixed list of members. In an open network, somebody could invent a million of them. Bitcoin (2008) counts not heads but <strong>work</strong>.</p>
+<ul>
+<li>Transactions are packed into <strong>blocks</strong>. Each contains the hash of the one before, so a change in an old block breaks all later ones.</li>
+<li>To add a block, you must find a number that gives the hash many zeros at the start. That is pure trial and error. The difficulty is adjusted so that a block is found about every 10 minutes.</li>
+<li>If two chains exist, the one with the <strong>most work</strong> counts.</li>
+</ul>
+<p>To change the past, you would have to redo the work of all blocks since, and be quicker than all others together. After about six blocks this is considered practically impossible, as long as nobody holds the majority of the power.</p>
+<p><strong>The difference to consensus as you know it:</strong> nothing is ever quite final, only less and less likely to change. In return, anybody may join. It is slow, a handful of transactions per second, and uses much electricity. <strong>Proof of stake</strong> replaces work by a deposit of money that a cheater loses.</p>
+<h2 id="sundr-storage-you-do-not-trust">SUNDR: storage you do not trust</h2>
+<p>Your files are on somebody else's server. It may be hacked. SUNDR (2004) does not prevent that. It makes sure that you <strong>notice</strong>.</p>
+<ul>
+<li>Each user signs the state of their files, over a <strong>tree of hashes</strong>. If the server changes anything, the signature no longer fits.</li>
+<li>What the server <strong>can</strong> still do: show Asha and Omar different pasts, by hiding Asha's newest change from Omar.</li>
+<li>But then it must keep up this lie for ever. It can never again show either of them the other's later changes. This is <strong>fork consistency</strong>. As soon as the two compare notes, even by phone, it is discovered.</li>
+</ul>
+<p>Git works in a similar way: each commit contains the hash of the one before. <strong>Certificate Transparency</strong>, the public list of website certificates, uses the same thought: public logs that can only grow, compared by many observers.</p>
+<h2 id="remember">Remember</h2>
+<table>
+<thead>
+<tr>
+<th>You fear</th>
+<th>You use</th>
+<th>Price</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Machines stop</td>
+<td>Raft, 2f + 1</td>
+<td>Small</td>
+</tr>
+<tr>
+<td>Members lie</td>
+<td>PBFT, 3f + 1</td>
+<td>Many messages</td>
+</tr>
+<tr>
+<td>Anybody may join</td>
+<td>Proof of work or stake</td>
+<td>Slow, never quite final</td>
+</tr>
+<tr>
+<td>The server lies</td>
+<td>Signatures, hash trees</td>
+<td>You notice, but cannot prevent</td>
+</tr>
+</tbody>
+</table>
+<p>In a normal interview: "I assume our own servers stop, but do not lie. Requests from outside I do not trust at all."</p>
+<h2 id="sources">Sources</h2>
+<ul>
+<li><a href="https://pdos.csail.mit.edu/6.824/papers/castro-practicalbft.pdf">Castro and Liskov: Practical Byzantine Fault Tolerance (1999)</a></li>
+<li><a href="https://pdos.csail.mit.edu/6.824/papers/bitcoin.pdf">Nakamoto: Bitcoin (2008)</a></li>
+<li><a href="https://pdos.csail.mit.edu/6.824/papers/li-sundr.pdf">Li and others: SUNDR (2004)</a></li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/research/08-machines-that-lie.html">Mark as read</button></div>
+<nav class="band pn"><a href="07-separating-storage.html"><span>Previous</span>Research 7: separating computing from storage</a><a href="09-proving-correctness.html"><span>Next</span>Research 9: proving that it is right</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

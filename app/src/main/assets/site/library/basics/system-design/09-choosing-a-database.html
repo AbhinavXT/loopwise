@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>9. Which database, and when</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 1 · The basics</p><h1>9. Which database, and when</h1></header>
+<main class="band doc"><h2 id="the-short-answer">The short answer</h2>
+<p><strong>Start with a relational database such as PostgreSQL.</strong> It handles most applications for a long time. Choose something else when you can name the reason.</p>
+<p>Good reasons are about <strong>how you will read and write the data</strong>, not about fashion. So first list your <strong>access patterns</strong>: "get a chat's latest 50 messages", "find a user by email", "total sales per day".</p>
+<h2 id="sql-and-nosql-side-by-side">SQL and NoSQL side by side</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Relational (SQL)</th>
+<th>Non-relational (NoSQL)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Structure</td>
+<td>Fixed schema, checked by the database</td>
+<td>Flexible, checked by your code</td>
+</tr>
+<tr>
+<td>Relationships</td>
+<td>Joins</td>
+<td>Usually copied into one record</td>
+</tr>
+<tr>
+<td>Transactions</td>
+<td>Across any rows and tables</td>
+<td>Often one record, sometimes more</td>
+</tr>
+<tr>
+<td>New questions later</td>
+<td>Easy: write a new query</td>
+<td>May need a new table and a copy of the data</td>
+</tr>
+<tr>
+<td>Growing beyond one machine</td>
+<td>Hard, or needs a distributed SQL product</td>
+<td>Built in for most</td>
+</tr>
+<tr>
+<td>Typical consistency</td>
+<td>Strong</td>
+<td>Often a choice, sometimes eventual</td>
+</tr>
+</tbody>
+</table>
+<h2 id="choose-relational-when">Choose relational when</h2>
+<ul>
+<li>the data has clear relationships: users, orders, payments</li>
+<li>correctness matters: money, stock, bookings</li>
+<li>you do not know all the questions yet</li>
+<li>the data fits on one large machine plus read copies, which is true for most products</li>
+</ul>
+<h2 id="choose-non-relational-when">Choose non-relational when</h2>
+<ul>
+<li>there are far more writes than one machine can take</li>
+<li>you know the queries, and they are simple lookups by key</li>
+<li>records vary a lot in shape</li>
+<li>the data has a special shape: a graph, a time series, text to search</li>
+</ul>
+<h2 id="decision-table">Decision table</h2>
+<table>
+<thead>
+<tr>
+<th>You need to store</th>
+<th>Use</th>
+<th>Because</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Users, orders, payments</td>
+<td>PostgreSQL, MySQL</td>
+<td>Transactions and relationships</td>
+</tr>
+<tr>
+<td>Login sessions, carts</td>
+<td>Redis, DynamoDB</td>
+<td>Quick lookup by key, can expire</td>
+</tr>
+<tr>
+<td>Popular results</td>
+<td>Redis, Memcached</td>
+<td>In memory</td>
+</tr>
+<tr>
+<td>Chat messages, activity events</td>
+<td>Cassandra, ScyllaDB, DynamoDB</td>
+<td>Heavy writes, read by one key in time order</td>
+</tr>
+<tr>
+<td>Products with varied fields</td>
+<td>MongoDB, or PostgreSQL with JSON</td>
+<td>Flexible shape</td>
+</tr>
+<tr>
+<td>Text search</td>
+<td>Elasticsearch, OpenSearch</td>
+<td>Ranking, spelling</td>
+</tr>
+<tr>
+<td>Photos, video, backups</td>
+<td>S3 or similar, with a CDN</td>
+<td>Cheap large files</td>
+</tr>
+<tr>
+<td>Metrics</td>
+<td>Prometheus, InfluxDB</td>
+<td>Time ranges, summaries</td>
+</tr>
+<tr>
+<td>Friends of friends, fraud links</td>
+<td>Neo4j, or SQL for one or two steps</td>
+<td>Walking connections</td>
+</tr>
+<tr>
+<td>Business reports</td>
+<td>BigQuery, Snowflake, ClickHouse</td>
+<td>Column storage</td>
+</tr>
+<tr>
+<td>Top 100 players</td>
+<td>Redis sorted set</td>
+<td>Keeps order as scores change</td>
+</tr>
+<tr>
+<td>Search by meaning</td>
+<td>pgvector, Milvus, Pinecone</td>
+<td>Nearest vectors</td>
+</tr>
+<tr>
+<td>Worldwide data needing SQL and strong consistency</td>
+<td>Spanner, CockroachDB</td>
+<td>Distributed SQL</td>
+</tr>
+</tbody>
+</table>
+<h2 id="using-several-at-once">Using several at once</h2>
+<p>Large systems use more than one: <strong>polyglot persistence</strong>. An online shop might use PostgreSQL for orders, Redis for sessions, Elasticsearch for the search box, S3 for pictures and a warehouse for reports.</p>
+<p>Pick one as the <strong>source of truth</strong> and copy to the others from it. <strong>Change data capture (CDC)</strong> does this by reading the database's log and publishing every change. Do not write to two databases from your code and hope: if the second write fails, they disagree for ever.</p>
+<p>Each extra system must be run, backed up and understood. Do not add one that you cannot justify.</p>
+<h2 id="common-mistakes">Common mistakes</h2>
+<ul>
+<li><strong>"NoSQL because it scales."</strong> Say how much traffic. A few thousand requests a second is fine for one relational database.</li>
+<li><strong>"NoSQL is faster."</strong> For a lookup by an indexed key, both are fast.</li>
+<li><strong>"Relational databases cannot scale."</strong> With read copies, caching and sharding they serve some of the largest sites in the world.</li>
+<li><strong>Picking the product before the queries.</strong> Always list the access patterns first.</li>
+</ul>
+<h2 id="how-to-say-it-in-an-interview">How to say it in an interview</h2>
+<blockquote>
+<p>"Orders and payments need transactions, so PostgreSQL. Chat messages are written constantly and always read by conversation, newest first, so Cassandra with the conversation as partition key and time as clustering key. The cost is that searching inside messages needs a separate search index."</p>
+</blockquote></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/system-design/09-choosing-a-database.html">Mark as read</button></div>
+<nav class="band pn"><a href="08-nosql-databases.html"><span>Previous</span>8. Non-relational (NoSQL) databases</a><a href="10-replication.html"><span>Next</span>10. Replication: keeping copies</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ML design 8: fraud detection</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 5 · Other rounds: machine learning design</p><h1>ML design 8: fraud detection</h1></header>
+<main class="band doc"><blockquote>
+<p>Decide for each card payment in 100 ms: allow, check further, or refuse.</p>
+</blockquote>
+<h2 id="the-goal">The goal</h2>
+<p>Lose as little money as possible, <strong>in total</strong>: fraud that passes, plus honest customers sent away, plus the cost of people who check. A missed fraud of 500 costs 500. A refused honest customer may never return.</p>
+<h2 id="as-an-ml-problem">As an ML problem</h2>
+<ul>
+<li><strong>Input:</strong> a payment, at the moment it happens.</li>
+<li><strong>Output:</strong> the chance of fraud.</li>
+<li><strong>The decision</strong> also uses the amount:</li>
+</ul>
+<pre><code>risk = P(fraud) * amount
+
+small  -&gt; allow
+medium -&gt; ask for a code by phone
+large  -&gt; refuse, or a person looks
+</code></pre>
+<p>The middle way is worth a lot: an honest customer types a code and goes on.</p>
+<h2 id="data">Data</h2>
+<ul>
+<li><strong>Label:</strong> the card holder complains, often after weeks. So train on payments older than, say, 60 days, and use cases checked by people for the newest patterns.</li>
+<li><strong>Few frauds:</strong> 1 in 1,000. Give them more weight, or leave out part of the honest ones.</li>
+<li><strong>You do not see what you refused:</strong> would it have been fraud? Let a very small, random share of refusals pass for small amounts, to learn.</li>
+</ul>
+<h2 id="features">Features</h2>
+<p>The most useful are <strong>counts over time</strong>:</p>
+<ul>
+<li>payments with this card in the last 10 minutes, hour, day,</li>
+<li>different cards used on this device today,</li>
+<li>the amount compared with the customer's average,</li>
+<li>distance from the last payment, divided by the time: 800 km in ten minutes?</li>
+<li>age of the account, and whether the delivery address is new.</li>
+</ul>
+<p>And <strong>connections</strong>: does this device belong to accounts that committed fraud? A graph of cards, devices and addresses finds whole gangs.</p>
+<h2 id="the-design">The design</h2>
+<pre><code>Payment -&gt; Fraud service --&gt; features (Redis)
+              |                  ^
+              |                  | counts
+              v                  |
+          rules + model      stream job
+              |                  ^
+              v                  |
+       allow / code / refuse  all events
+              |
+              v
+          log -&gt; people check -&gt; labels
+                                  |
+                              training
+</code></pre>
+<ul>
+<li><strong>Rules</strong> first: known stolen cards, blocked countries. Quick, clear, and changed within a minute when a new attack begins.</li>
+<li><strong>Model:</strong> boosted trees. Tables of numbers are their strength, they answer in a few milliseconds, and one can say which facts decided.</li>
+</ul>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>Freshness:</strong> a thief makes 20 payments in five minutes. If the counts are an hour old, all pass. So calculate them from the stream, within a second.</li>
+<li><strong>They adapt:</strong> the patterns change in weeks. Train weekly, watch the quality of each, and let people report new tricks.</li>
+<li><strong>Say why:</strong> the customer service and the law may demand a reason. Store the main reasons with every decision.</li>
+<li><strong>The service is down:</strong> let small payments pass with simple rules, and hold large ones. Decide this before it happens.</li>
+</ul>
+<h2 id="measuring">Measuring</h2>
+<ul>
+<li><strong>Offline:</strong> precision and recall at the chosen threshold, better still <strong>in money</strong>: how much of the fraud sum was stopped, for how many disturbed customers. No accuracy, please.</li>
+<li><strong>Online:</strong> fraud loss in % of turnover, refusals of honest customers, work for the checkers. The truth arrives after weeks, so be patient with A/B tests.</li>
+</ul>
+<h2 id="fairness">Fairness</h2>
+<p>If one country or age group is refused far more often without more fraud, the model learned something wrong. Compare the share of honest customers refused in each group.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/ml-design/08-fraud-detection.html">Mark as read</button></div>
+<nav class="band pn"><a href="07-search-ranking.html"><span>Previous</span>ML design 7: search ranking</a><a href="09-harmful-content.html"><span>Next</span>ML design 9: finding harmful content</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

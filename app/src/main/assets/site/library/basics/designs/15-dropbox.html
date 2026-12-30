@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>15. Design Dropbox or Google Drive</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: medium</p><h1>15. Design Dropbox or Google Drive</h1></header>
+<main class="band doc"><blockquote>
+<p>A folder that is the same on all your devices, and can be shared.</p>
+</blockquote>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>Upload, download and sync files up to 50 GB. Share with others. Keep old versions.</li>
+<li>Works offline, and syncs on return.</li>
+<li>Never lose a file. Use little bandwidth.</li>
+</ul>
+<h2 id="estimate">Estimate</h2>
+<p>100 million users with 10 GB each is 1 EB (a million TB) before copies. 50 million daily users changing 2 files each is 100 million changes a day: 1,000 per second.</p>
+<p><strong>What it tells you:</strong> the file bytes are enormous and the details about files are small. Handle them separately.</p>
+<h2 id="api-and-data">API and data</h2>
+<pre><code>POST /files/{id}/versions
+     {base_version, chunk_hashes}
+     -&gt; {missing: [...upload URLs]}
+POST /files/{id}/versions/commit
+GET  /changes?after=1042
+
+files(id, owner, folder, name, version)
+versions(file_id, version, chunk_hashes)
+changes(user_id, seq, file_id, kind)
+</code></pre>
+<h2 id="the-design">The design</h2>
+<pre><code>Device ---- chunks ----&gt; object storage
+  |                          (+ CDN)
+  | details
+  v
+Sync service -&gt; database
+  |
+  v
+&quot;something changed&quot; -&gt; other devices
+                       (WebSocket)
+</code></pre>
+<ol>
+<li>The device cuts the file into <strong>chunks</strong> of about 4 MB, and computes the <strong>hash</strong> of each. The hash is the chunk's name.</li>
+<li>It sends the list of hashes. The server answers which ones it does not have.</li>
+<li>The device uploads only those, straight to object storage with presigned URLs.</li>
+<li>It commits. In one transaction the server writes the new version and one line in the list of changes.</li>
+<li>Other devices are told, ask for changes after their last number, and download the chunks they lack.</li>
+</ol>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>A small change in a big file:</strong> only the changed chunks travel. If you insert one byte at the start, fixed chunks all shift and every hash changes. <strong>Content-defined chunking</strong> cuts where the data itself has a certain pattern, so cuts stay in place.</li>
+<li><strong>A broken upload:</strong> ask again which chunks are missing and go on from there.</li>
+<li><strong>Two people edit offline:</strong> each commit names the version it started from. If that is no longer the newest, the server refuses, and the device saves a "conflicted copy". Never overwrite silently.</li>
+<li><strong>Same file, many users:</strong> equal chunks can be stored once (<strong>deduplication</strong>). Across users it has a danger: telling a stranger "we already have it" reveals that the file exists. Deduplicating within one account is safer.</li>
+<li><strong>Missed messages:</strong> the notification only says "look now". The numbered list of changes is the truth, so a device that was off for a week misses nothing.</li>
+<li><strong>Deleting chunks:</strong> a chunk may belong to many versions. Count its users, wait some days, and only then delete.</li>
+</ul>
+<h2 id="what-you-give-up">What you give up</h2>
+<p>Small chunks save bandwidth but make more requests and longer lists. 4 MB is a common middle.</p>
+<h2 id="if-they-ask-for-more">If they ask for more</h2>
+<ul>
+<li><strong>Sharing:</strong> a table of (file, user, right). Check it before giving out any download link, and let links expire within minutes.</li>
+<li><strong>Saving money:</strong> move old versions to cheaper, slower storage.</li>
+<li><strong>Encryption:</strong> if users hold their own keys, the server cannot deduplicate across users or show previews.</li>
+</ul>
+<p>Go deeper: <a href="../../notes/15/index.html">chapter 15</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/15-dropbox.html">Mark as read</button></div>
+<nav class="band pn"><a href="14-tinder.html"><span>Previous</span>14. Design Tinder</a><a href="16-youtube.html"><span>Next</span>16. Design YouTube or Netflix</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Small problem 8: who is online?</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 2 · Small problems</p><h1>Small problem 8: who is online?</h1></header>
+<main class="band doc"><blockquote>
+<p>Show a green dot next to friends who are using the app now. 10 million users are online.</p>
+</blockquote>
+<p><strong>You combine:</strong> heartbeats, expiry, an in-memory store.</p>
+<h2 id="first-try">First try</h2>
+<p>Set <code>online = true</code> at sign-in, and <code>false</code> at sign-out.</p>
+<p>Phones lose their signal, batteries die, apps get closed. Nobody says goodbye. After a week, everybody is "online" for ever.</p>
+<h2 id="the-solution-silence-means-gone">The solution: silence means gone</h2>
+<p>The app sends a small sign of life every 30 seconds. The server writes an entry that <strong>deletes itself</strong>:</p>
+<pre><code>SET online:7 1 EX 70
+</code></pre>
+<ul>
+<li>Entry exists: online.</li>
+<li>No sign for 70 seconds: Redis removes it, and the user is offline. No clean-up job.</li>
+</ul>
+<p>70 seconds is a little over two heartbeats, so one lost message does not make the dot flicker.</p>
+<p><strong>Reading:</strong> for a screen with 20 friends, one request fetches 20 keys (<code>MGET</code>).</p>
+<p><strong>How much is it?</strong> 10 million users every 30 seconds are 330,000 writes per second, which is several Redis machines. If the app already holds a WebSocket, use that: the server that has the connection reports for all its users in groups.</p>
+<h2 id="not-in-the-main-database">Not in the main database</h2>
+<p>Each entry lives for a minute, and losing them all costs nothing: 30 seconds later they are back. Writing 330,000 lasting rows per second for this would be a waste. Only "last seen at 14:05" goes to the database, when the user leaves.</p>
+<h2 id="telling-friends">Telling friends</h2>
+<p>Do not tell 500 friends each time someone enters a tunnel. Ask only for the friends <strong>visible on the screen</strong>, when it opens and then once a minute. The dot may be a minute wrong, and that is acceptable.</p>
+<h2 id="what-it-teaches">What it teaches</h2>
+<ul>
+<li>In a network, you can never see that something is gone. You only notice that it has been <strong>silent</strong> for a time. Every health check in every system works this way.</li>
+<li>The length is a trade: short finds failures quickly and makes false alarms; long does the opposite.</li>
+</ul>
+<h2 id="your-turn">Your turn</h2>
+<p>The same method decides whether a <strong>worker</strong> still holds a job. A worker pauses for 90 seconds and then continues. What can go wrong that does not matter for a green dot?</p>
+<details>
+<summary>Answer</summary>
+<p>After 70 seconds the job was given to a second worker. The first wakes up, does not know about it, and also finishes. Now two of them write results. A wrong dot is harmless; two payments are not. Give each holder a number that grows, and let the storage refuse writes with an older number (a <strong>fencing token</strong>). Or make the job safe to do twice.</p>
+</details></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/small-problems/09-who-is-online.html">Mark as read</button></div>
+<nav class="band pn"><a href="08-endless-list.html"><span>Previous</span>Small problem 7: an endless list</a><a href="10-search-box.html"><span>Next</span>Small problem 9: a search box</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

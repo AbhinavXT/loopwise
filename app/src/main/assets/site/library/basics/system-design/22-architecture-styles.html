@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>22. Architecture styles and cloud patterns</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 4 · Going deeper</p><h1>22. Architecture styles and cloud patterns</h1></header>
+<main class="band doc"><h2 id="layers">Layers</h2>
+<p>Most applications have three:</p>
+<ul>
+<li><strong>Presentation:</strong> what the user sees, and the API.</li>
+<li><strong>Business logic:</strong> the rules.</li>
+<li><strong>Data:</strong> storage.</li>
+</ul>
+<p>Each talks only to the next, so you can change one without rewriting the others. Running them on separate machines is called <strong>three-tier</strong> or <strong>N-tier</strong> architecture.</p>
+<h2 id="the-main-styles">The main styles</h2>
+<ul>
+<li><strong>Monolith:</strong> one program (<a href="04-scaling.html">lesson 4</a>).</li>
+<li><strong>Modular monolith:</strong> one program with strict borders inside. A very good place to start.</li>
+<li><strong>Microservices:</strong> many programs, each with its own data.</li>
+<li><strong>Service-oriented architecture (SOA):</strong> the older idea of large shared services, usually connected by a central bus.</li>
+<li><strong>Serverless:</strong> functions run by the cloud on demand.</li>
+<li><strong>Event-driven:</strong> parts announce what happened, and others react.</li>
+<li><strong>Peer-to-peer:</strong> no central server; every machine is both client and server, as in BitTorrent.</li>
+</ul>
+<p>A <strong>distributed monolith</strong> is the trap: many services that must still be released together. You pay for both and gain from neither.</p>
+<h2 id="event-driven-architecture">Event-driven architecture</h2>
+<p>"Order placed" is announced, and stock, email and analytics each do their part. Services know the event, not each other.</p>
+<p><strong>Gain:</strong> easy to add another listener; one slow part does not block the rest. <strong>Cost:</strong> harder to follow what happened, and everything is eventually consistent.</p>
+<h2 id="cqrs-separate-reading-from-writing">CQRS: separate reading from writing</h2>
+<p><strong>Command Query Responsibility Segregation</strong> uses one model for changing data and another for reading it. Orders are written to PostgreSQL, and events update a read copy in Elasticsearch, shaped for the search page.</p>
+<p><strong>Use it when</strong> reads and writes need very different shapes or scale. <strong>Cost:</strong> two models, and the read copy is a little behind. Too much for a simple app.</p>
+<h2 id="event-sourcing">Event sourcing</h2>
+<p>Do not store the current state; store <strong>every change</strong>. A bank account is a list: +100, −30, +50. The balance is calculated by adding them up.</p>
+<p><strong>Gain:</strong> complete history, and you can rebuild the state at any past moment. <strong>Cost:</strong> more complex, old events stay in their old shape, and long lists need <strong>snapshots</strong> to be quick. Suits accounting and auditing. Often used with CQRS, but neither needs the other.</p>
+<h2 id="patterns-around-services">Patterns around services</h2>
+<ul>
+<li><strong>API gateway:</strong> one front door for all clients.</li>
+<li><strong>Backend for frontend (BFF):</strong> a small backend for each kind of client, so the phone app gets small answers and the website large ones.</li>
+<li><strong>Gateway aggregation:</strong> the gateway makes several calls and returns one answer.</li>
+<li><strong>Sidecar:</strong> a helper program beside each service that handles logging, encryption or retries, so the service does not have to.</li>
+<li><strong>Service mesh:</strong> sidecars next to every service, managed together. Istio and Linkerd are examples. Useful with very many services, heavy for few.</li>
+<li><strong>Valet key:</strong> a temporary, limited permission to use storage directly. A presigned URL is one.</li>
+<li><strong>Claim check:</strong> put a large message in storage, and send only its address through the queue.</li>
+</ul>
+<h2 id="replacing-an-old-system">Replacing an old system</h2>
+<ul>
+<li><strong>Strangler fig:</strong> put a proxy in front of the old system and move features to the new one, one at a time, until nothing is left. Far safer than rewriting everything at once.</li>
+<li><strong>Anti-corruption layer:</strong> a translator between old and new, so the old system's odd ideas do not leak into your new code.</li>
+</ul>
+<h2 id="common-performance-mistakes">Common performance mistakes</h2>
+<ul>
+<li><strong>Chatty I/O:</strong> a hundred tiny calls where one would do. Batch them.</li>
+<li><strong>Extraneous fetching:</strong> <code>SELECT *</code> when you need two columns.</li>
+<li><strong>No caching:</strong> calculating the same answer again and again.</li>
+<li><strong>Busy database:</strong> heavy logic inside the database, the part that is hardest to scale.</li>
+<li><strong>Synchronous I/O:</strong> blocking a thread while waiting.</li>
+<li><strong>Retry storm:</strong> everyone retrying at once, at several layers. Three layers with three tries each make 27 calls.</li>
+<li><strong>One database for everything:</strong> logs, sessions and orders fighting for the same disk.</li>
+<li><strong>Improper instantiation:</strong> creating a new connection or client for each request instead of sharing one.</li>
+</ul>
+<h2 id="how-to-choose">How to choose</h2>
+<p>Ask three questions. How many teams? How different are the parts' needs for scale? How much can you run and watch? A small team with a modular monolith, a queue and a cache can go a very long way.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/system-design/22-architecture-styles.html">Mark as read</button></div>
+<nav class="band pn"><a href="21-classic-designs.html"><span>Previous</span>21. Recap: the key idea in 36 classic designs</a><a href="23-special-data-structures.html"><span>Next</span>23. Clever data structures behind big systems</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

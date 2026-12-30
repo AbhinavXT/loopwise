@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3. Arrays, strings and linked lists</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA course / Stage 1 · The basics</p><h1>3. Arrays, strings and linked lists</h1></header>
+<main class="band doc"><h2 id="arrays">Arrays</h2>
+<p>Items side by side in memory, numbered from 0. In C++ use <code>vector</code>, an array that can grow.</p>
+<pre><code>index   0    1    2    3
+      +----+----+----+----+
+value | 10 | 20 | 30 | 40 |
+      +----+----+----+----+
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Cost</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Read or write <code>a[i]</code></td>
+<td>O(1)</td>
+<td>The address is calculated</td>
+</tr>
+<tr>
+<td>Add at the end</td>
+<td>O(1) amortized</td>
+<td>Usually there is spare room</td>
+</tr>
+<tr>
+<td>Insert or remove in the middle</td>
+<td>O(n)</td>
+<td>Everything after it must shift</td>
+</tr>
+<tr>
+<td>Find a value, unsorted</td>
+<td>O(n)</td>
+<td>You must look at each</td>
+</tr>
+<tr>
+<td>Find a value, sorted</td>
+<td>O(log n)</td>
+<td>Binary search</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-cpp">void vectorBasics() {
+    vector&lt;int&gt; a = {10, 20, 30};
+    a.push_back(40);          // add at end
+    a.pop_back();             // remove last
+    int first = a[0];
+    int last = a.back();
+    int count = a.size();
+    cout &lt;&lt; first &lt;&lt; last &lt;&lt; count;
+}
+</code></pre>
+<p><strong>The usual mistake</strong> is going one too far. With n items, the last index is <code>n - 1</code>. Always test an empty array and an array of one.</p>
+<p>A <strong>2D array</strong> is an array of arrays, for grids: <code>vector&lt;vector&lt;int&gt;&gt; g(rows, vector&lt;int&gt;(cols, 0))</code>, read with <code>g[r][c]</code>.</p>
+<h2 id="prefix-sums-a-first-trick">Prefix sums: a first trick</h2>
+<p>To answer "what is the sum from i to j?" many times, first store running totals. Then every answer is one subtraction.</p>
+<pre><code class="language-cpp">vector&lt;int&gt; prefix(const vector&lt;int&gt;&amp; a) {
+    vector&lt;int&gt; p(a.size() + 1, 0);
+    for (size_t i = 0; i &lt; a.size(); i++)
+        p[i + 1] = p[i] + a[i];
+    return p;  // sum of a[i..j] = p[j+1] - p[i]
+}
+</code></pre>
+<h2 id="strings">Strings</h2>
+<p>A string is an array of characters, with the same costs.</p>
+<ul>
+<li>Characters are numbers inside: <code>'a'</code> is 97. So <code>c - 'a'</code> turns a letter into 0–25, handy for counting letters in a small array.</li>
+<li>Comparing two strings costs O(length), not O(1).</li>
+<li>In C++, <code>s += c</code> is cheap, but <code>s = s + c</code> copies the whole string each time.</li>
+<li>A <strong>substring</strong> is a continuous piece ("cat" in "concatenate"). A <strong>subsequence</strong> may skip letters but keeps the order. Problems use both words, so read carefully.</li>
+</ul>
+<h2 id="linked-lists">Linked lists</h2>
+<p>Each item is a <strong>node</strong> with a value and a pointer to the next node. The nodes can be anywhere in memory.</p>
+<pre><code>head
+ |
+[10|*]--&gt;[20|*]--&gt;[30|null]
+</code></pre>
+<pre><code class="language-cpp">struct Node {
+    int val;
+    Node* next;
+};
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Add or remove at the front</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>Insert after a node you already have</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>Reach the i-th item</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Find a value</td>
+<td>O(n)</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Singly linked:</strong> each node knows the next one only.</li>
+<li><strong>Doubly linked:</strong> also the previous one, so a node you hold can be removed in O(1).</li>
+</ul>
+<h2 id="reversing-a-linked-list">Reversing a linked list</h2>
+<p>The most famous linked list question. Turn each arrow around, one at a time, remembering the rest before you cut it off.</p>
+<pre><code class="language-cpp">Node* reverseList(Node* head) {
+    Node* prev = nullptr;
+    while (head) {
+        Node* next = head-&gt;next;  // remember
+        head-&gt;next = prev;        // turn
+        prev = head;              // step
+        head = next;
+    }
+    return prev;
+}
+</code></pre>
+<p>Draw it on paper with three nodes. Pointer problems are hard in your head and easy on paper.</p>
+<h2 id="fast-and-slow-pointers">Fast and slow pointers</h2>
+<p>Move one pointer one step and another two steps at a time. When the fast one reaches the end, the slow one is in the <strong>middle</strong>. If the list loops back on itself, the fast one eventually catches the slow one, which proves there is a <strong>cycle</strong>.</p>
+<h2 id="array-or-linked-list">Array or linked list?</h2>
+<p><strong>Use an array nearly always.</strong> It is quicker to read, uses less memory and suits the processor. Choose a linked list when you must add and remove in the middle often <strong>and already hold the position</strong>, as in an LRU cache, which pairs a hash map with a doubly linked list.</p>
+<p>Practise: <a href="../../dsa/arrays_and_strings/part1.html">arrays and strings</a> and <a href="../../dsa/linked_list/part1.html">linked lists</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/dsa/03-arrays-strings-linked-lists.html">Mark as read</button></div>
+<nav class="band pn"><a href="02-big-o.html"><span>Previous</span>2. Big O: how fast is it?</a><a href="04-stacks-queues-hashing.html"><span>Next</span>4. Stacks, queues and hash tables</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

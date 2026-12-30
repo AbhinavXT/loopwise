@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Small problem 2: counting likes</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 2 · Small problems</p><h1>Small problem 2: counting likes</h1></header>
+<main class="band doc"><blockquote>
+<p>Show the number of likes on a post. Some posts get 5,000 likes a second.</p>
+</blockquote>
+<p><strong>You combine:</strong> atomic updates, unique keys, batching.</p>
+<h2 id="first-try">First try</h2>
+<pre><code>n = SELECT likes FROM posts WHERE id = 9
+UPDATE posts SET likes = n + 1 WHERE id = 9
+</code></pre>
+<p>Two servers both read 100, and both write 101. One like is lost. This is a <strong>lost update</strong>.</p>
+<h2 id="better">Better</h2>
+<p>Let the database do both steps in one:</p>
+<pre><code>UPDATE posts SET likes = likes + 1
+WHERE id = 9
+</code></pre>
+<p>Correct. But one person can like twice, and all 5,000 per second wait for the lock on the same row.</p>
+<h2 id="the-solution">The solution</h2>
+<p><strong>1. Who liked what</strong> is the truth:</p>
+<pre><code>likes(post_id, user_id, at)
+  PRIMARY KEY (post_id, user_id)
+</code></pre>
+<p>A second like from the same person breaks the key and is ignored. A double tap does no harm.</p>
+<p><strong>2. The number</strong> is a copy, made quickly:</p>
+<pre><code>like -&gt; likes table -&gt; event on a queue
+                          |
+               worker: add up 1 second
+                          |
+              UPDATE ... likes = likes + 4,870
+</code></pre>
+<p>One update per second instead of 5,000. The number on the screen is a second old, and nobody notices.</p>
+<p><strong>3. The user's own like</strong> must show at once. The app colours the heart and adds one itself.</p>
+<h2 id="when-is-this-too-much">When is this too much?</h2>
+<p>For most sites, a unique key and <code>likes = likes + 1</code> in the same transaction are enough. Add the queue only when a single row gets many hundreds of changes per second.</p>
+<p>An alternative is a <strong>sharded counter</strong>: keep 20 rows for the same post, add to a random one, and sum them when reading.</p>
+<h2 id="what-it-teaches">What it teaches</h2>
+<ul>
+<li>Separate the <strong>truth</strong> (who liked) from the <strong>number for show</strong>. If the number goes wrong, count again.</li>
+<li>"How exact, and how fresh?" decides the design.</li>
+</ul>
+<h2 id="your-turn">Your turn</h2>
+<p>The worker crashes after updating the number, but before telling the queue that it is done. What happens, and how do you prevent it?</p>
+<details>
+<summary>Answer</summary>
+<p>The queue gives the same events to another worker, and they are added twice. Remedy: in the same transaction as the update, store the number of the last batch handled, and skip a batch you have already seen. Or do not add at all: write the total counted from the likes table. Setting a value twice is harmless; adding twice is not.</p>
+</details></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/small-problems/03-counting-likes.html">Mark as read</button></div>
+<nav class="band pn"><a href="02-slow-page.html"><span>Previous</span>Small problem 1: a slow page</a><a href="04-uploading-a-photo.html"><span>Next</span>Small problem 3: uploading a photo</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

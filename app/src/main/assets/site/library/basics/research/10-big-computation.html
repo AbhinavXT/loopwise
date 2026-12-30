@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research 10: one program on a thousand machines</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 4 · Going deeper: research</p><h1>Research 10: one program on a thousand machines</h1></header>
+<main class="band doc"><h2 id="the-problem">The problem</h2>
+<p>You want to count all words of the internet. One machine would need years. With a thousand machines, you have new worries: who does what, and what if number 412 stops? You do not want to solve this again in every program.</p>
+<h2 id="mapreduce-2004">MapReduce (2004)</h2>
+<p>You write two small functions, and the system does the rest.</p>
+<pre><code>map:    page         -&gt; (word, 1), ...
+shuffle: group by word (the system)
+reduce: word, [1,1,1] -&gt; (word, 3)
+</code></pre>
+<ul>
+<li><strong>Restrictive on purpose.</strong> The functions depend on nothing but their input. So if a machine fails, <strong>do its part again</strong> elsewhere. That is the whole plan for failures.</li>
+<li><strong>The slow ones (stragglers):</strong> near the end, start the last few parts a second time, and take whichever finishes first.</li>
+<li><strong>Bring the work to the data:</strong> run the map step where the piece of the file is stored.</li>
+</ul>
+<p><strong>Weakness:</strong> every step writes to disk. A calculation with 20 rounds, as in machine learning, reads and writes everything 20 times.</p>
+<h2 id="spark-2012-keep-it-in-memory">Spark (2012): keep it in memory</h2>
+<p>Spark's <strong>resilient distributed dataset</strong> (RDD) lies in memory across many machines. If a part is lost, how do you get it back without copies? Spark remembers <strong>how it was made</strong> (its <strong>lineage</strong>): "file X, filtered, then grouped". It calculates only the lost part again.</p>
+<p>Rounds are many times quicker, because nothing goes to disk in between. After long chains, save a <strong>checkpoint</strong>, or a repair would take too long.</p>
+<h2 id="streams-the-data-never-ends">Streams: the data never ends</h2>
+<p>A stream job, as in <strong>Flink</strong>, has a state, such as counts per minute, and no end. Doing it all again is not possible. So it saves its state regularly together with the position in the input, using the marker method from <a href="02-time-and-order.html">time and order</a>. After a crash it goes back to the last picture and reads on from there. The state is then right <strong>exactly once</strong>, although some input was handled twice.</p>
+<h2 id="ray-2018-onwards-any-function-anywhere">Ray (2018 onwards): any function, anywhere</h2>
+<p>Learning by playing, tuning models and serving them needs many <strong>small, different</strong> tasks, often a few milliseconds long, with results feeding into others. MapReduce's stiff scheme does not fit.</p>
+<p>In Ray, you call a normal function and get a <strong>promise of the result</strong> at once (a <strong>future</strong>):</p>
+<pre><code>a = f.remote()     # returns at once
+b = g.remote()
+c = add.remote(a, b)   # waits for both
+</code></pre>
+<p><code>a</code> is only a reference. The value stays on the machine where it was made, and goes straight to where <code>add</code> runs, without a detour through the caller.</p>
+<p><strong>Who keeps the books?</strong> With a million small tasks per second, a central list would be the bottleneck. The paper of 2021 introduces <strong>ownership</strong>: whoever <strong>called</strong> the function is responsible for its result: where it is, whether it is still needed, and how to make it again. The books are spread out all by themselves. The price: if the owner dies, its results are lost too, and must be made again by the owner's caller.</p>
+<p><strong>Actors</strong> are the counterpart with a memory: an object that lives on one machine and handles calls one after another, for example a model on a GPU.</p>
+<h2 id="the-thread-through-all-of-them">The thread through all of them</h2>
+<table>
+<thead>
+<tr>
+<th>System</th>
+<th>Unit</th>
+<th>After a failure</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MapReduce</td>
+<td>Map and reduce on files</td>
+<td>Do the part again</td>
+</tr>
+<tr>
+<td>Spark</td>
+<td>Data sets in memory</td>
+<td>Follow the lineage</td>
+</tr>
+<tr>
+<td>Flink</td>
+<td>Endless stream with state</td>
+<td>Back to the last checkpoint</td>
+</tr>
+<tr>
+<td>Ray</td>
+<td>Any small function</td>
+<td>The owner starts it again</td>
+</tr>
+</tbody>
+</table>
+<p>All rest on one thought: <strong>if a step has no side effects, repeating it is harmless.</strong> So make your own jobs like that too.</p>
+<h2 id="in-an-interview">In an interview</h2>
+<p>"Count something over 100 TB" is a batch job: name Spark, explain the shuffle, and think about <strong>uneven keys</strong>. If one word makes up 20% of the data, one machine gets 20% of the work. Remedy: add up beforehand on each machine, or split the key into several (<code>the#1</code>, <code>the#2</code>) and join them at the end.</p>
+<h2 id="sources">Sources</h2>
+<ul>
+<li><a href="https://pdos.csail.mit.edu/6.824/papers/mapreduce.pdf">Dean and Ghemawat: MapReduce (2004)</a></li>
+<li><a href="https://www.usenix.org/conference/nsdi12/technical-sessions/presentation/zaharia">Zaharia and others: Resilient Distributed Datasets (2012)</a></li>
+<li><a href="https://pdos.csail.mit.edu/6.824/papers/ray.pdf">Wang and others: Ownership, a distributed futures system (2021)</a></li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/research/10-big-computation.html">Mark as read</button></div>
+<nav class="band pn"><a href="09-proving-correctness.html"><span>Previous</span>Research 9: proving that it is right</a><a href="11-failures-at-scale.html"><span>Next</span>Research 11: slow tails, and failures that feed themselves</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

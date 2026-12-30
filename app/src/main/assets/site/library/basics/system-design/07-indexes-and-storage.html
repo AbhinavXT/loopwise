@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>7. Indexes: how databases find things fast</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 1 · The basics</p><h1>7. Indexes: how databases find things fast</h1></header>
+<main class="band doc"><h2 id="the-problem">The problem</h2>
+<p>To find one user by email in ten million rows, the database would have to read every row: a <strong>full table scan</strong>. A book has the same problem, and solves it with an index at the back: words in order, each with its page numbers.</p>
+<p>A database <strong>index</strong> is the same: a separate, sorted structure that maps a value to the rows that hold it.</p>
+<pre><code class="language-sql">CREATE INDEX idx_users_email ON users (email);
+</code></pre>
+<p>Finding the row now takes a handful of steps instead of ten million.</p>
+<h2 id="the-b-tree">The B-tree</h2>
+<p>Most indexes are <strong>B-trees</strong> (usually the B+ tree kind). Picture a tree where each node is one disk page holding hundreds of sorted keys. The top node says "A–F left, G–M middle", and so on down to the leaves.</p>
+<p>Because each node has hundreds of children, three or four levels cover millions or billions of rows. And because keys are sorted, it serves:</p>
+<ul>
+<li>exact matches: <code>email = 'a@b.c'</code></li>
+<li>ranges: <code>created_at &gt; '2026-01-01'</code></li>
+<li>sorting: <code>ORDER BY created_at</code></li>
+<li>beginnings of text: <code>name LIKE 'Ash%'</code> (but not <code>'%sha'</code>)</li>
+</ul>
+<h2 id="what-indexes-cost">What indexes cost</h2>
+<ul>
+<li><strong>Slower writes:</strong> every insert must also update every index on the table.</li>
+<li><strong>More space:</strong> indexes can be as large as the data.</li>
+</ul>
+<p>So index the columns you filter, join or sort by often, not every column. An index on a column with few different values, such as true/false, usually helps little.</p>
+<h2 id="kinds-of-index">Kinds of index</h2>
+<ul>
+<li><strong>Primary index:</strong> on the primary key. In some databases (MySQL's InnoDB) the rows themselves are stored in this order, which is called a <strong>clustered index</strong>.</li>
+<li><strong>Secondary index:</strong> on any other column.</li>
+<li><strong>Composite index:</strong> on several columns, such as <code>(user_id, created_at)</code>. Order matters: it helps with <code>user_id</code> alone or both together, but not with <code>created_at</code> alone, just as a phone book sorted by surname does not help you find a first name.</li>
+<li><strong>Covering index:</strong> holds every column the query needs, so the table is not read at all.</li>
+<li><strong>Hash index:</strong> very fast for exact matches, no use for ranges.</li>
+<li><strong>Inverted index:</strong> maps each word to the documents containing it. This is how text search works.</li>
+<li><strong>Geospatial index:</strong> finds things near a point, using ideas such as geohash or R-trees.</li>
+</ul>
+<h2 id="finding-a-slow-query">Finding a slow query</h2>
+<p>Put <code>EXPLAIN</code> before a query and the database shows its plan. If a large table shows a full scan (PostgreSQL calls it "Seq Scan") where you expected few rows, an index is probably missing.</p>
+<p>The other classic problem is the <strong>N+1 query</strong>: load 50 posts, then run one more query per post for its author, 51 in all. Use a join, or fetch all the authors in one query.</p>
+<h2 id="b-trees-and-lsm-trees">B-trees and LSM trees</h2>
+<p>There are two main ways to arrange data on disk.</p>
+<ul>
+<li><strong>B-tree storage:</strong> finds the right page and changes it in place. Reads are fast and steady. Used by PostgreSQL, MySQL and most relational databases.</li>
+<li><strong>LSM-tree storage:</strong> collects writes in memory, then writes them out as sorted files that never change, and merges files in the background (<strong>compaction</strong>). Writes are very fast; a read may check several files. Used by Cassandra and RocksDB.</li>
+</ul>
+<p><strong>When to use what:</strong> B-tree for general work and many reads. LSM for very heavy writing, such as logs, messages and sensor data.</p>
+<h2 id="write-ahead-log">Write-ahead log</h2>
+<p>How can a database promise durability if the power fails mid-write? Before changing the data it appends the change to a <strong>write-ahead log</strong> on disk. After a crash it replays the log. Copying this log to other machines is also how many databases do replication.</p>
+<h2 id="rows-and-columns-on-disk">Rows and columns on disk</h2>
+<ul>
+<li><strong>Row storage:</strong> keeps each row together. Good for "show me order 11". Used for everyday app work, called <strong>OLTP</strong> (online transaction processing).</li>
+<li><strong>Column storage:</strong> keeps each column together. Good for "average total over a billion orders", because it reads only that column, and similar values compress well. Used for analysis, called <strong>OLAP</strong> (online analytical processing), in systems such as BigQuery, Snowflake and ClickHouse.</li>
+</ul>
+<p>Run heavy reports on a separate analytics database, not on the one serving your users.</p>
+<p>Go deeper: <a href="../../reading/03-1-storage-engines.html">storage engines</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/system-design/07-indexes-and-storage.html">Mark as read</button></div>
+<nav class="band pn"><a href="06-relational-databases.html"><span>Previous</span>6. Relational databases and SQL</a><a href="08-nosql-databases.html"><span>Next</span>8. Non-relational (NoSQL) databases</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

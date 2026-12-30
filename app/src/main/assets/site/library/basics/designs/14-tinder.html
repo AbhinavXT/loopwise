@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>14. Design Tinder</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: medium</p><h1>14. Design Tinder</h1></header>
+<main class="band doc"><blockquote>
+<p>Show people nearby, let users swipe yes or no, and tell both when they like each other.</p>
+</blockquote>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>A profile with preferences: age, distance, who they want to meet.</li>
+<li>A stack of people nearby who fit, without anyone already swiped.</li>
+<li>If both say yes, tell both at once. A match must <strong>never</strong> be missed.</li>
+</ul>
+<h2 id="estimate">Estimate</h2>
+<p>20 million daily users × 100 swipes is 2 billion a day: 20,000 per second, and 60,000 at peak. At 50 bytes each, 100 GB a day.</p>
+<p><strong>What it tells you:</strong> swipes are the write load. Profiles are small.</p>
+<h2 id="api-and-data">API and data</h2>
+<pre><code>GET  /stack
+POST /swipes  {target_id, yes: true}
+
+profiles(user_id, age, bio, photos, prefs)
+swipes(pair, from_user, yes, at)
+matches(pair, created_at)
+</code></pre>
+<p><code>pair</code> is both ids joined, <strong>smaller first</strong>. So Asha's swipe on Omar and Omar's on Asha have the same key and live in the same partition. That is the trick of this question.</p>
+<h2 id="the-design">The design</h2>
+<pre><code>App -&gt; Swipe service -&gt; swipes store
+                |  both yes?
+                v
+             matches -&gt; notification
+
+App -&gt; Stack service -&gt; geo index
+                |
+                v
+         ready-made stack (Redis)
+</code></pre>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>Both like at the same moment:</strong> the danger is that each request looks for the other's yes before that one is visible (it is not committed yet, or the read goes to a replica that lags), and no match is made. Do "save mine, then read the other's" as <strong>one atomic step</strong>. With both under one key, this can be a script in Redis or a transaction on one partition. Whichever comes second always sees the first.</li>
+<li><strong>Creating the match once:</strong> <code>pair</code> is the primary key of <code>matches</code>, so a second insert changes nothing.</li>
+<li><strong>Finding people nearby:</strong> a geo index (geohash, or Elasticsearch with a geo filter) with age and preferences as filters. Location changes slowly here, so update it when the app opens.</li>
+<li><strong>Both must fit:</strong> Omar must match Asha's wishes, and she must match his. Filter on both.</li>
+<li><strong>Not showing people twice:</strong> removing thousands of swiped people from each search is slow. Keep a <strong>Bloom filter</strong> per user. It may wrongly hide a few new people, but it never shows one already swiped. That error is on the harmless side.</li>
+<li><strong>Speed:</strong> prepare a stack of 100–200 while the user is swiping, and refill it when 20 are left. Drop it when they travel or change preferences.</li>
+</ul>
+<h2 id="what-you-give-up">What you give up</h2>
+<p>A prepared stack can be out of date: somebody may have deleted their account an hour ago. Check just before showing, and skip them.</p>
+<h2 id="if-they-ask-for-more">If they ask for more</h2>
+<ul>
+<li><strong>Order of the stack:</strong> people who already liked you come early, because that leads to a match. Mix in active people, so that popular users are not shown to everyone.</li>
+<li><strong>Undo a swipe:</strong> delete it by its key, unless a match already exists.</li>
+<li><strong>Lost Redis data:</strong> keep swipes in a lasting store as well. A nightly job looks for pairs with two yeses and no match, and repairs them.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/14-tinder.html">Mark as read</button></div>
+<nav class="band pn"><a href="13-live-comments.html"><span>Previous</span>13. Design live comments</a><a href="15-dropbox.html"><span>Next</span>15. Design Dropbox or Google Drive</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

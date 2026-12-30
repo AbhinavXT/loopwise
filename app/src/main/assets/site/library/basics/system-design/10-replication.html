@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10. Replication: keeping copies</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 1 · The basics</p><h1>10. Replication: keeping copies</h1></header>
+<main class="band doc"><p><strong>Replication</strong> means keeping the same data on several machines. Do not confuse it with sharding, the next lesson: replication makes <strong>copies of everything</strong>, sharding <strong>splits</strong> the data into parts.</p>
+<h2 id="why-copy">Why copy</h2>
+<ul>
+<li><strong>Survive failures:</strong> if one machine dies, another has the data.</li>
+<li><strong>Serve more reads:</strong> spread them over the copies.</li>
+<li><strong>Be closer to users:</strong> a copy in Europe answers Europeans faster.</li>
+</ul>
+<p>Replication does <strong>not</strong> help with writes, because every copy must apply every write. It is also not a backup: delete a table by mistake and the copies delete it too.</p>
+<h2 id="leader-and-followers">Leader and followers</h2>
+<p>The most common setup. One machine, the <strong>leader</strong> (or primary), takes all writes. It sends each change to <strong>followers</strong> (replicas), which serve reads.</p>
+<pre><code>   writes          reads
+     |            /     \
+     v           v       v
+  Leader --&gt; Follower  Follower
+     |                    ^
+     +--------------------+
+</code></pre>
+<p>It suits most products, because most have far more reads than writes.</p>
+<h2 id="synchronous-and-asynchronous">Synchronous and asynchronous</h2>
+<p>When does the leader tell the client "saved"?</p>
+<ul>
+<li><strong>Synchronous:</strong> after a follower has it too. Nothing is lost if the leader dies, but writes are slower, and stop if that follower is stuck.</li>
+<li><strong>Asynchronous:</strong> at once, and followers catch up. Fast, but if the leader dies, the last few changes may be lost.</li>
+<li><strong>Semi-synchronous:</strong> wait for one follower, let the others catch up. A common middle way.</li>
+</ul>
+<h2 id="replication-lag">Replication lag</h2>
+<p>With asynchronous copies, followers are usually milliseconds behind, but sometimes seconds. You change your name, the page reloads from a follower, and the old name is back.</p>
+<p>Fixes, by the promise they give:</p>
+<ul>
+<li><strong>Read your own writes:</strong> after a user changes something, read their data from the leader for a short time.</li>
+<li><strong>Monotonic reads:</strong> keep one user on one follower, so time never seems to go backwards.</li>
+<li><strong>Read from the leader:</strong> for anything that must be right, such as a bank balance.</li>
+</ul>
+<h2 id="failover">Failover</h2>
+<p>When the leader dies, a follower is <strong>promoted</strong>. The steps: notice the leader is gone, choose the follower with the newest data, and send writes there.</p>
+<p>What can go wrong:</p>
+<ul>
+<li><strong>Lost writes:</strong> changes that had not been copied yet.</li>
+<li><strong>Split brain:</strong> the old leader was only slow, comes back, and now two machines accept writes. Prevent it by requiring a majority vote to be leader, and by blocking the old one (<strong>fencing</strong>).</li>
+<li><strong>False alarms:</strong> too short a timeout causes needless failovers; too long means a longer outage.</li>
+</ul>
+<h2 id="several-leaders">Several leaders</h2>
+<p>In <strong>multi-leader</strong> replication each region has its own leader. Writes are fast everywhere and a whole region can fail. The price is <strong>conflicts</strong>: two people change the same thing in two places. You can keep the last write (and lose the other), merge them, or ask the user. Avoid it unless you really need writes in several regions.</p>
+<h2 id="no-leader">No leader</h2>
+<p>In <strong>leaderless</strong> systems such as Cassandra, the client writes to several copies and reads from several.</p>
+<p>With <strong>N</strong> copies, wait for <strong>W</strong> to confirm a write and ask <strong>R</strong> when reading. If <strong>W + R &gt; N</strong>, the two groups overlap, so at least one of the copies you read has the newest write.</p>
+<ul>
+<li>N=3, W=2, R=2: balanced, and works with one machine down.</li>
+<li>N=3, W=1, R=1: fastest, but may read old data.</li>
+<li>N=3, W=3, R=1: quick reads, but one dead machine stops writes.</li>
+</ul>
+<p>This is a <strong>quorum</strong>.</p>
+<h2 id="when-to-use-what">When to use what</h2>
+<table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Choose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Normal app, more reads than writes</td>
+<td>One leader, asynchronous followers</td>
+</tr>
+<tr>
+<td>Must not lose a write</td>
+<td>At least one synchronous follower</td>
+</tr>
+<tr>
+<td>Must accept writes even with machines down</td>
+<td>Leaderless</td>
+</tr>
+<tr>
+<td>Writes in several regions</td>
+<td>Multi-leader, with a plan for conflicts</td>
+</tr>
+</tbody>
+</table>
+<p>Go deeper: <a href="../../reading/03-2-replication.html">replication notes</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/system-design/10-replication.html">Mark as read</button></div>
+<nav class="band pn"><a href="09-choosing-a-database.html"><span>Previous</span>9. Which database, and when</a><a href="11-sharding.html"><span>Next</span>11. Sharding: splitting the data</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

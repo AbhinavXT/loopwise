@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2. Design Pastebin</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: easier</p><h1>2. Design Pastebin</h1></header>
+<main class="band doc"><blockquote>
+<p>Users paste text and get a link. Anyone with the link can read it. Pastes can expire.</p>
+</blockquote>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>Create a paste of up to 1 MB and get a short link. Read it by link.</li>
+<li>Optional expiry (an hour, a day, never) and optional privacy.</li>
+<li>A paste never changes after it is made. That one fact makes everything easier.</li>
+<li>Reads must be quick. A paste must not be lost once we return its link.</li>
+</ul>
+<h2 id="estimate">Estimate</h2>
+<p>1 million new pastes a day is about 10 per second. With 10 reads each, 100 reads per second. At 10 KB on average, that is 10 GB a day, about 3.6 TB a year.</p>
+<p><strong>What it tells you:</strong> the traffic is small and the text is the bulk. Keep the text out of the database.</p>
+<h2 id="api-and-data">API and data</h2>
+<pre><code>POST /pastes      {text, expires_in}
+                  -&gt; {id: &quot;x7Kp2Qa&quot;}
+GET  /pastes/{id} -&gt; text
+
+pastes(id PK, owner_id, object_key,
+       size, created_at, expires_at)
+</code></pre>
+<h2 id="the-design">The design</h2>
+<pre><code>Client -&gt; CDN -&gt; Load balancer -&gt; App
+                                  | |
+             details: database &lt;--+ |
+             text: object storage &lt;-+
+</code></pre>
+<ol>
+<li><strong>Write:</strong> the app makes a random id, saves the text to object storage, then inserts the row. Only then does it return the link.</li>
+<li><strong>Read:</strong> the app checks the row (does it exist, has it expired?), then returns the text, from the cache if it can.</li>
+</ol>
+<p>The order of the write matters. If it fails half way, you have a text without a row, which is harmless rubbish to clean up later. The other order leaves a link to nothing.</p>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>Making ids:</strong> 7 random characters from 62 give 3.5 trillion codes. Insert with a unique constraint and try again on the rare clash. Random ids also cannot be guessed one after another, unlike a counter.</li>
+<li><strong>Expiry:</strong> check <code>expires_at</code> on every read, so an expired paste disappears on time. A nightly job deletes the old rows and objects; it can be late without anyone noticing.</li>
+<li><strong>Caching:</strong> the text never changes, so a CDN may keep it for long. Never cache past the expiry time, and do not put private pastes on the CDN.</li>
+<li><strong>Large pastes:</strong> let the client upload straight to object storage with a presigned URL.</li>
+<li><strong>Abuse:</strong> limit pastes per user and address, scan for malware and leaked passwords, and serve the text as plain text so a paste cannot run as a web page.</li>
+</ul>
+<h2 id="what-you-give-up">What you give up</h2>
+<p>Two stores instead of one, so a clean-up job is needed. A deleted paste may live on the CDN for a few minutes, unless you purge it.</p>
+<h2 id="if-they-ask-for-more">If they ask for more</h2>
+<ul>
+<li><strong>Editing:</strong> save each version as a new object, and point the row to the newest.</li>
+<li><strong>View counts:</strong> do not update the row on each read. Send events to a queue and add them up in batches.</li>
+<li><strong>Burn after reading:</strong> delete the row in one atomic step and return the text only to the request that deleted it.</li>
+</ul>
+<p>Go deeper: <a href="../../primer/solutions/pastebin/index.html">the primer's Pastebin solution</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/02-pastebin.html">Mark as read</button></div>
+<nav class="band pn"><a href="01-how-to-use-these-designs.html"><span>Previous</span>Whole systems: how to use the 36 designs</a><a href="03-rate-limiter.html"><span>Next</span>3. Design a rate limiter</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

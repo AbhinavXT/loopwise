@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>8. Design hotel booking (Booking.com)</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: easier</p><h1>8. Design hotel booking (Booking.com)</h1></header>
+<main class="band doc"><blockquote>
+<p>Search hotels for certain nights, and book a room without overselling.</p>
+</blockquote>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>Search by city, dates and guests. See rooms and prices. Book, pay, cancel.</li>
+<li>Never sell more rooms than allowed, and never book twice because of a double click.</li>
+<li>Hotels may want to <strong>overbook</strong> by some per cent, since people cancel.</li>
+</ul>
+<h2 id="estimate">Estimate</h2>
+<p>5,000 hotels with 200 rooms each is 1 million rooms. At 70% full and 3 nights per stay, about 230,000 bookings a day: only <strong>3 per second</strong>. Searches may be 1,000 times that.</p>
+<p><strong>What it tells you:</strong> bookings fit on one relational database. Do not shard it. Think about being correct.</p>
+<h2 id="api-and-data">API and data</h2>
+<pre><code>GET  /search?city=..&amp;from=..&amp;to=..
+POST /bookings {booking_id, room_type,
+                from, to, count}
+
+room_nights(hotel_id, room_type, date,
+            total, booked)
+  PK (hotel_id, room_type, date)
+bookings(booking_id PK, hotel_id, type,
+         from, to, count, status)
+</code></pre>
+<p><strong>The main idea:</strong> guests book a <strong>type</strong> of room, not number 305. So keep one row per type <strong>and night</strong>. The room number is given at the desk.</p>
+<p>Size of that table: 5,000 hotels × 20 types × 730 nights is 73 million rows. Fine.</p>
+<h2 id="the-design">The design</h2>
+<pre><code>Client -&gt; Search service -&gt; search index
+   |                          ^ (seconds
+   v                          |  behind)
+Booking service -&gt; database --+
+   |
+   v
+Payment service
+</code></pre>
+<p>Booking three nights is one transaction:</p>
+<pre><code>UPDATE room_nights
+SET booked = booked + 1
+WHERE hotel_id=:h AND room_type=:t
+  AND date &gt;= :from AND date &lt; :to
+  AND booked + 1 &lt;= total * 1.1
+
+if rows changed &lt;&gt; 3: ROLLBACK
+INSERT INTO bookings ...
+</code></pre>
+<p>The last day is not a night: arriving on the 1st and leaving on the 4th is three nights.</p>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>Two people, the last room:</strong> the condition is checked inside the update, while the row is locked. The second person's update changes too few rows and rolls back. No separate "is there space?" question first, because its answer may be old a moment later.</li>
+<li><strong>All nights or none:</strong> the transaction gives you this. Two free nights of three is no booking.</li>
+<li><strong>Double click:</strong> the client gets a <code>booking_id</code> when the form opens. The primary key refuses the second insert.</li>
+<li><strong>Payment:</strong> book as <code>pending</code> with an expiry of 15 minutes, take the payment, then confirm. A job returns the rooms of expired bookings, in one transaction with setting them to <code>expired</code>, so rooms are not returned twice.</li>
+<li><strong>Search is slightly behind:</strong> it may show a room that has just gone. Check when the user opens the hotel, and for real when booking.</li>
+<li><strong>Cancelling:</strong> set the status only if it is still <code>confirmed</code>, and lower <code>booked</code> in the same transaction. A second click then does nothing.</li>
+</ul>
+<h2 id="what-you-give-up">What you give up</h2>
+<p>If bookings and rooms were two services with two databases, this simple transaction would become a saga. Keep them together: that is a good reason not to split.</p>
+<h2 id="if-they-ask-for-more">If they ask for more</h2>
+<ul>
+<li><strong>Prices per night:</strong> another table by type and date. Save the agreed price in the booking.</li>
+<li><strong>Growth:</strong> shard by <code>hotel_id</code>. A booking always concerns one hotel, so the transaction stays on one machine.</li>
+<li><strong>Other sites sell the same rooms:</strong> give each a part of the rooms, or accept rare overselling and pay for a move to another hotel.</li>
+</ul>
+<p>Go deeper: <a href="../../notes/22/index.html">chapter 22</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/08-hotel-booking.html">Mark as read</button></div>
+<nav class="band pn"><a href="07-autocomplete.html"><span>Previous</span>7. Design search autocomplete</a><a href="09-notifications.html"><span>Next</span>9. Design a notification system</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

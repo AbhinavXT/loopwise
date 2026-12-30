@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>26. Design a distributed key-value store</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: harder</p><h1>26. Design a distributed key-value store</h1></header>
+<main class="band doc"><blockquote>
+<p>Build something like DynamoDB or Cassandra: <code>put(key, value)</code> and <code>get(key)</code> over many machines.</p>
+</blockquote>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>Values up to 1 MB, and more data than one machine can hold.</li>
+<li>Always accepts writes, even when machines fail.</li>
+<li>Machines can be added without stopping.</li>
+<li>The caller chooses between fresher reads and faster ones.</li>
+</ul>
+<h2 id="estimate">Estimate</h2>
+<p>100 TB with 3 copies is 300 TB. At 4 TB per machine, about 75 machines. With so many, something is always broken, so failure is normal and not an exception.</p>
+<h2 id="the-design">The design</h2>
+<pre><code>Client -&gt; any node (coordinator)
+             |      |      |
+             v      v      v
+          node B  node C  node D
+          (the 3 owners of the key)
+</code></pre>
+<ul>
+<li><strong>Spreading keys:</strong> consistent hashing. Each machine takes many small places on the ring (<strong>virtual nodes</strong>), so load is even, and a new machine takes a little from everyone.</li>
+<li><strong>Copies:</strong> the next 3 different machines on the ring hold the key, chosen in different racks or zones.</li>
+<li><strong>Quorum:</strong> with N copies, write to W and read from R. If <strong>W + R &gt; N</strong>, the read group and the write group share at least one machine. N=3, W=2, R=2 is usual.</li>
+<li><strong>Who is alive:</strong> machines tell each other what they know every second (<strong>gossip</strong>), so there is no central list to lose.</li>
+</ul>
+<h2 id="one-machine-inside">One machine inside</h2>
+<p>A write goes to a log on disk, then into a sorted table in memory. When that is full, it is written out as a sorted file (<strong>SSTable</strong>). A read looks in memory first, then in the files, newest first. A Bloom filter says which files cannot have the key. Compaction merges the files in the background.</p>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>Two people write at once:</strong> in "last write wins", the later clock time wins and the other write is lost. <strong>Version vectors</strong> notice that neither saw the other and keep both, for the application to merge. Say which one your data can live with.</li>
+<li><strong>An owner is down for a minute:</strong> another machine takes the write with a note, and passes it on when the owner returns (<strong>hinted handoff</strong>).</li>
+<li><strong>An owner missed many writes:</strong> machines compare <strong>Merkle trees</strong>, so only the parts that differ are copied. A read that sees an old copy also repairs it.</li>
+<li><strong>Deletes:</strong> write a marker, a <strong>tombstone</strong>. If you just removed the value, a machine that missed the delete would bring it back.</li>
+<li><strong>Hot key:</strong> one very popular key burdens the same 3 machines. Put a cache in front, or split it into several keys.</li>
+</ul>
+<h2 id="what-you-give-up">What you give up</h2>
+<p>W + R &gt; N is <strong>not</strong> a full promise of linearizability: a failed write may be on one machine, and hinted writes may sit elsewhere. If the caller needs "exactly once" or "only if unchanged", use a consensus group (such as Raft) per shard, and accept that writes stop when a majority is gone.</p>
+<h2 id="if-they-ask-for-more">If they ask for more</h2>
+<ul>
+<li><strong>Range queries:</strong> split by key range instead of by hash. Then you must split ranges that become hot.</li>
+<li><strong>Expiry:</strong> store a time with each value, hide it on read, and drop it during compaction.</li>
+<li><strong>Several data centres:</strong> a quorum inside the local one, and copying to the others in the background.</li>
+</ul>
+<p>Go deeper: <a href="../../notes/06/index.html">chapter 6</a> and <a href="../../reading/03-4-dynamo.html">the Dynamo notes</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/26-key-value-store.html">Mark as read</button></div>
+<nav class="band pn"><a href="25-online-judge.html"><span>Previous</span>25. Design an online judge (LeetCode)</a><a href="27-uber.html"><span>Next</span>27. Design Uber</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

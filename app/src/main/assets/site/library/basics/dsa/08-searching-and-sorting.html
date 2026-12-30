@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>8. Searching and sorting</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA course / Stage 1 · The basics</p><h1>8. Searching and sorting</h1></header>
+<main class="band doc"><h2 id="linear-search">Linear search</h2>
+<p>Look at each item until you find it. O(n). Works on anything, and is fine for small lists or a single search.</p>
+<h2 id="binary-search">Binary search</h2>
+<p>If the data is <strong>sorted</strong>, look in the middle. Too big? Forget the right half. Too small? Forget the left half. Repeat. A million items take about 20 looks.</p>
+<pre><code class="language-cpp">int binarySearch(const vector&lt;int&gt;&amp; a, int x) {
+    int lo = 0, hi = (int)a.size() - 1;
+    while (lo &lt;= hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (a[mid] == x) return mid;
+        if (a[mid] &lt; x) lo = mid + 1;
+        else hi = mid - 1;
+    }
+    return -1; // not found
+}
+</code></pre>
+<p>Three classic mistakes:</p>
+<ul>
+<li>writing <code>lo &lt; hi</code> here, which misses the last item</li>
+<li>writing <code>lo = mid</code> here, which can loop for ever</li>
+<li><code>(lo + hi) / 2</code>, which can overflow for very large numbers</li>
+</ul>
+<p>Binary search is not only for lists. It works whenever the answer to a yes/no question changes once, from no to yes. "What is the slowest speed that still arrives in time?" Try a speed in the middle, and drop half of the speeds.</p>
+<h2 id="why-sort">Why sort?</h2>
+<p>Sorted data makes other things easy: binary search, finding duplicates (they are neighbours), merging overlapping meetings, finding pairs from both ends. "Would sorting help?" is always a good question, and it costs only O(n log n).</p>
+<h2 id="the-simple-sorts-on2">The simple sorts: O(n²)</h2>
+<ul>
+<li><strong>Bubble sort:</strong> swap neighbours that are in the wrong order, again and again. Only for teaching.</li>
+<li><strong>Selection sort:</strong> find the smallest, put it first, repeat with the rest.</li>
+<li><strong>Insertion sort:</strong> take each item and slide it back into place, as you sort playing cards in your hand. Very good for small or nearly sorted lists.</li>
+</ul>
+<h2 id="merge-sort-on-log-n">Merge sort: O(n log n)</h2>
+<p>Split in half, sort each half the same way, and merge two sorted halves by repeatedly taking the smaller front item.</p>
+<pre><code class="language-cpp">void mergeSort(vector&lt;int&gt;&amp; a, int l, int r) {
+    // sorts a[l], ..., a[r - 1]
+    if (r - l &lt; 2) return;
+    int m = l + (r - l) / 2;
+    mergeSort(a, l, m);
+    mergeSort(a, m, r);
+    vector&lt;int&gt; out;
+    int i = l, j = m;
+    while (i &lt; m || j &lt; r) {
+        if (j == r || (i &lt; m &amp;&amp; a[i] &lt;= a[j]))
+            out.push_back(a[i++]);
+        else
+            out.push_back(a[j++]);
+    }
+    copy(out.begin(), out.end(), a.begin() + l);
+}
+</code></pre>
+<p>There are log n levels of splitting, and each level handles all n items once: O(n log n), always. It needs O(n) extra memory.</p>
+<h2 id="quicksort">Quicksort</h2>
+<p>Pick an item, the <strong>pivot</strong>. Put smaller items on its left and larger ones on its right, then do the same to each side. O(n log n) on average and very quick in practice, but O(n²) if the pivots are always bad. Choosing the pivot at random makes that very unlikely.</p>
+<h2 id="comparing-them">Comparing them</h2>
+<table>
+<thead>
+<tr>
+<th>Sort</th>
+<th>Average</th>
+<th>Worst</th>
+<th>Extra memory</th>
+<th>Stable</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Insertion</td>
+<td>O(n²)</td>
+<td>O(n²)</td>
+<td>O(1)</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Merge</td>
+<td>O(n log n)</td>
+<td>O(n log n)</td>
+<td>O(n)</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Quick</td>
+<td>O(n log n)</td>
+<td>O(n²)</td>
+<td>O(log n)</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Heap</td>
+<td>O(n log n)</td>
+<td>O(n log n)</td>
+<td>O(1)</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Counting</td>
+<td>O(n + k)</td>
+<td>O(n + k)</td>
+<td>O(n + k)</td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Stable</strong> means equal items keep their order. Sort by name, then stably by city, and each city's people are still in name order.</p>
+<p>Sorting by comparing items cannot beat O(n log n). <strong>Counting sort</strong> avoids comparing: when the values are small whole numbers up to k, it just counts each one.</p>
+<h2 id="in-real-code">In real code</h2>
+<p>Use the library.</p>
+<pre><code class="language-cpp">struct Person { string name; int age; };
+
+void sorting(vector&lt;int&gt;&amp; a, vector&lt;Person&gt;&amp; p) {
+    sort(a.begin(), a.end());            // rising
+    sort(a.begin(), a.end(), greater&lt;int&gt;());
+    sort(p.begin(), p.end(),
+         [](const Person&amp; x, const Person&amp; y) {
+             return x.age &lt; y.age;
+         });
+}
+</code></pre>
+<p>The comparison must use <code>&lt;</code>, never <code>&lt;=</code>: for equal items it must say "false", or the sort can crash. Use <code>stable_sort</code> when equal items must keep their order.</p>
+<p>Practise: <a href="../../dsa/binary_search/part1.html">binary search</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/dsa/08-searching-and-sorting.html">Mark as read</button></div>
+<nav class="band pn"><a href="07-graphs.html"><span>Previous</span>7. Graphs</a><a href="09-techniques.html"><span>Next</span>9. The main problem-solving techniques</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>17. Inside a computer: CPU, memory, threads, containers</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 1 · The basics</p><h1>17. Inside a computer: CPU, memory, threads, containers</h1></header>
+<main class="band doc"><p>A server is an ordinary computer. Knowing its parts tells you which one will run out first.</p>
+<h2 id="the-four-parts">The four parts</h2>
+<ul>
+<li><strong>CPU:</strong> does the calculating. It has several <strong>cores</strong>, and each core does one thing at a time, very fast.</li>
+<li><strong>Memory (RAM):</strong> where running programs keep their data. Fast, but emptied when the power goes. Often tens to hundreds of GB on a server.</li>
+<li><strong>Disk:</strong> keeps data without power. <strong>SSDs</strong> have no moving parts. <strong>Hard disks (HDDs)</strong> spin, so jumping around is slow, but they are cheap for large, rarely used data.</li>
+<li><strong>Network card:</strong> connects to other machines. Its <strong>bandwidth</strong> is the most data it can move per second.</li>
+</ul>
+<p>The CPU also has small built-in caches (L1, L2, L3) that are faster than memory. The same idea as a cache in front of a database, at a tiny scale.</p>
+<h2 id="bits-bytes-and-bandwidth">Bits, bytes and bandwidth</h2>
+<p>A <strong>byte</strong> is 8 <strong>bits</strong>. Storage is counted in bytes, networks in bits per second. So a 1 gigabit link moves at most about 125 megabytes a second: divide by 8.</p>
+<ul>
+<li><strong>Bandwidth:</strong> the most that could flow.</li>
+<li><strong>Throughput:</strong> what really flows.</li>
+<li><strong>Latency:</strong> how long one piece takes to arrive.</li>
+</ul>
+<p><strong>Example:</strong> 1,000 people each watch video at 5 megabits a second. That is 5 gigabits a second, more than a 1 gigabit card can send. Video needs a CDN because of bandwidth, not CPU.</p>
+<h2 id="processes-and-threads">Processes and threads</h2>
+<ul>
+<li><strong>Process:</strong> a running program with its own memory. One crashing does not hurt another.</li>
+<li><strong>Thread:</strong> a line of work inside a process. Threads share memory, which is quick but risky: two may change the same thing at once.</li>
+<li><strong>Context switch:</strong> the CPU changing from one thread to another. It costs a little, so ten thousand busy threads waste a lot of time.</li>
+</ul>
+<h2 id="concurrency-and-parallelism">Concurrency and parallelism</h2>
+<ul>
+<li><strong>Concurrency:</strong> one cook with several pots, switching between them.</li>
+<li><strong>Parallelism:</strong> several cooks, each with a pot, at the same instant.</li>
+</ul>
+<p>One core can be concurrent. Parallel work needs several cores.</p>
+<h2 id="waiting-is-most-of-the-work">Waiting is most of the work</h2>
+<p>A typical web request spends most of its time waiting for a database or another service.</p>
+<ul>
+<li><strong>CPU-bound work:</strong> limited by calculating, such as encoding video. Add cores or machines.</li>
+<li><strong>I/O-bound work:</strong> limited by waiting. Handle many requests at once while they wait.</li>
+<li><strong>One thread per request:</strong> simple, but each waiting thread uses memory.</li>
+<li><strong>Event loop (asynchronous I/O):</strong> a few threads look after thousands of waiting connections. Used by Node.js and Nginx. A long calculation on that thread blocks everybody.</li>
+</ul>
+<p>This is how one chat server can hold a very large number of mostly quiet connections.</p>
+<h2 id="locks-inside-one-program">Locks inside one program</h2>
+<ul>
+<li><strong>Mutex:</strong> only one thread may enter at a time.</li>
+<li><strong>Semaphore:</strong> at most N may enter.</li>
+<li><strong>Atomic operation:</strong> a tiny change that cannot be interrupted, such as "add one".</li>
+</ul>
+<p>They only work inside one machine. Between machines, use the database or a distributed lock (<a href="14-consistency.html">lesson 14</a>).</p>
+<h2 id="connection-pools">Connection pools</h2>
+<p>Opening a database connection takes several network round trips, and each one uses memory in the database. A <strong>connection pool</strong> keeps a few open and lends them out.</p>
+<p>A classic failure: 100 app servers × 50 connections is 5,000, more than the database accepts. Use smaller pools, or a pooler such as PgBouncer in between.</p>
+<h2 id="virtual-machines-containers-serverless">Virtual machines, containers, serverless</h2>
+<ul>
+<li><strong>Virtual machine (VM):</strong> a whole pretend computer with its own operating system. Strong separation, but heavy and slow to start.</li>
+<li><strong>Container:</strong> a program and what it needs, sharing the host's operating system. Light, and usually starts in about a second.</li>
+<li><strong>Serverless functions (such as AWS Lambda):</strong> you upload a function, and the cloud runs it when something calls. No servers to look after, and you pay per use.</li>
+</ul>
+<p>Serverless has costs. The first call after a quiet time is slower (a <strong>cold start</strong>), running time is limited, and steady heavy traffic can cost more than a server.</p>
+<p><strong>When to use what:</strong> containers for most services. Serverless for small, occasional or very uneven work, such as making a thumbnail after an upload. VMs when you need full control or strong separation.</p>
+<p><strong>Infrastructure as code</strong> (such as Terraform) describes servers and networks in files, so they can be reviewed and rebuilt exactly.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/system-design/17-inside-a-computer.html">Mark as read</button></div>
+<nav class="band pn"><a href="16-security.html"><span>Previous</span>16. Security basics</a><a href="18-data-modelling.html"><span>Next</span>18. Data modelling, and changing data safely</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

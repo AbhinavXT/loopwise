@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>24. Design a job scheduler</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: medium</p><h1>24. Design a job scheduler</h1></header>
+<main class="band doc"><blockquote>
+<p>Run tasks at a certain time or on a schedule: "send this at 9:00", "every night at 2".</p>
+</blockquote>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>One-time and repeated jobs. See their state, cancel them.</li>
+<li>Start within 2 seconds of the planned time.</li>
+<li><strong>At least once:</strong> a job is never forgotten, though it might rarely run twice.</li>
+<li>10,000 jobs per second.</li>
+</ul>
+<h2 id="estimate">Estimate</h2>
+<p>10,000 per second is about 1 billion runs a day. At 200 bytes each, 200 GB a day. Delete old runs after some weeks.</p>
+<h2 id="api-and-data">API and data</h2>
+<pre><code>POST /jobs {task, args, at | cron, id}
+GET  /jobs/{id}/runs
+DELETE /jobs/{id}
+
+jobs(id, owner, task, args, cron)
+runs(time_bucket, run_at, job_id,
+     status, tries)
+  partition key: time_bucket + shard
+</code></pre>
+<p><strong>The main idea:</strong> separate the <strong>job</strong> (the recipe) from its <strong>runs</strong> (each date). A nightly job is one job with a new run each day. When one run ends, create the next.</p>
+<h2 id="finding-what-is-due">Finding what is due</h2>
+<p>Asking the whole table each second "what is due?" gets slow. So put the time in the key: a <code>time_bucket</code> is one hour. A look then reads only this hour (and the last, for leftovers). All runs of one hour in one partition would be too hot, so add a shard number: <code>2026-12-31T09#07</code>.</p>
+<h2 id="the-design">The design</h2>
+<pre><code>Client -&gt; Job service -&gt; runs table
+                            |
+              Watcher: due in the next
+              5 minutes? (every minute)
+                            |
+                            v
+                 queue with delays (SQS,
+                 or a Redis sorted set)
+                            |  at the time
+                            v
+                         Workers
+                            |
+                            v
+              status, retry, next run
+</code></pre>
+<p>Two steps give both safety and accuracy. The database is the lasting truth. The queue holds the next few minutes and releases each run at the exact second. A new job that is due very soon goes straight to the queue as well.</p>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>A worker dies in the middle:</strong> it holds the run only for a limited time (<strong>lease</strong>, or visibility timeout). If it does not extend it by a heartbeat, the run becomes visible again, and another worker takes it.</li>
+<li><strong>It may run twice:</strong> the first worker was only slow, not dead. So tasks must be <strong>safe to repeat</strong>: give them the run id, and let them check "did I already do this one?". Exactly once is not possible in general, because the crash can come between doing and noting.</li>
+<li><strong>The watcher dies:</strong> run several, each for some shards, by leases. The status changes from <code>planned</code> to <code>queued</code> with a check of the old one, so a run is not queued twice.</li>
+<li><strong>Midnight:</strong> everybody plans jobs for 00:00. Spread them over some minutes, if the owner agrees, and add workers before.</li>
+<li><strong>Failures:</strong> try again after 1, 2, 4… minutes. After five times, set it aside and inform the owner.</li>
+<li><strong>One customer with a million jobs:</strong> separate limits per customer, or fair turns, so that others still get through.</li>
+</ul>
+<h2 id="what-you-give-up">What you give up</h2>
+<p>Accuracy costs money. A minute's accuracy needs only the database. Ask what is really needed.</p>
+<h2 id="if-they-ask-for-more">If they ask for more</h2>
+<ul>
+<li><strong>Cancelling:</strong> mark it in the database, and check again just before running.</li>
+<li><strong>Summer time:</strong> "every day at 2:30" may come twice or not at all. Store the owner's time zone, and define a rule.</li>
+<li><strong>Jobs that depend on each other:</strong> that is a workflow engine, such as Airflow or Temporal.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/24-job-scheduler.html">Mark as read</button></div>
+<nav class="band pn"><a href="23-top-k.html"><span>Previous</span>23. Design top K (trending videos)</a><a href="25-online-judge.html"><span>Next</span>25. Design an online judge (LeetCode)</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

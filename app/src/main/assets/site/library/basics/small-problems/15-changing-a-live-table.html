@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Small problem 14: changing a live table</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 2 · Small problems</p><h1>Small problem 14: changing a live table</h1></header>
+<main class="band doc"><blockquote>
+<p>Split <code>name</code> into <code>first_name</code> and <code>last_name</code>, in a table with 50 million rows. Nobody may notice.</p>
+</blockquote>
+<p><strong>You combine:</strong> deploys, transactions, background jobs.</p>
+<h2 id="first-try">First try</h2>
+<p>Stop the site, change the table, install the new program, start again. For 50 million rows that may take hours.</p>
+<p>Or without stopping: change the table and install the program at the same time. But the program is installed on 20 servers one after another. For ten minutes, <strong>old and new run together</strong>. The old one looks for <code>name</code>, and it is gone.</p>
+<h2 id="the-rule">The rule</h2>
+<p>At every moment, the table must suit both the present program and the one before or after it. So go in small steps, each of which can be undone: <strong>expand, then contract</strong>.</p>
+<p><strong>1. Add</strong> the new columns, allowed to be empty. The old program does not care.</p>
+<p><strong>2. Write both.</strong> The new program fills <code>name</code> and the two new columns. It still reads <code>name</code>.</p>
+<p><strong>3. Fill the old rows.</strong> A job goes through the table in groups of 1,000, with short pauses:</p>
+<pre><code>UPDATE users SET first_name=..., last_name=...
+WHERE id BETWEEN 1000 AND 1999
+  AND first_name IS NULL
+</code></pre>
+<p>One update over 50 million rows would lock them for hours, and the replicas would fall behind. <code>IS NULL</code> keeps the job from overwriting something newer, and lets it start again after a crash.</p>
+<p><strong>4. Compare.</strong> Count the rows where old and new do not agree. Go on at zero.</p>
+<p><strong>5. Read the new columns.</strong> Turn it on for 1% of users first, using a <strong>feature flag</strong>. If something is wrong, turn it off.</p>
+<p><strong>6. Stop writing</strong> the old column.</p>
+<p><strong>7. Remove</strong> it, some weeks later.</p>
+<p>Seven steps instead of one. Each is boring, and that is the intention.</p>
+<h2 id="the-same-plan-for-bigger-things">The same plan for bigger things</h2>
+<p>Moving to another database works the same way: write to both, copy the old data, compare, switch reading, switch off the old one. So does moving to a new service.</p>
+<h2 id="what-it-teaches">What it teaches</h2>
+<ul>
+<li>During an update, two versions always run side by side. This is true for tables, APIs and messages in queues.</li>
+<li>Never combine "add" and "remove" in one step.</li>
+</ul>
+<h2 id="your-turn">Your turn</h2>
+<p>You are at step 5 and find a mistake in how names were split. Why is it good that step 6 has not happened, and what do you do?</p>
+<details>
+<summary>Answer</summary>
+<p>The old column is still kept up to date, so nothing is lost. Turn the flag off: everyone reads <code>name</code> again, within seconds and without installing anything. Correct the program and the job, fill again, compare again. After step 6, going back would need repairing the data written since then.</p>
+</details></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/small-problems/15-changing-a-live-table.html">Mark as read</button></div>
+<nav class="band pn"><a href="14-busy-database.html"><span>Previous</span>Small problem 13: a database that is too busy</a><a href="16-one-shop-seven-steps.html"><span>Next</span>One shop, seven steps</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

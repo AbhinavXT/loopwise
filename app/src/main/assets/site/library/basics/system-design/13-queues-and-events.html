@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>13. Queues, events and background work</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 1 · The basics</p><h1>13. Queues, events and background work</h1></header>
+<main class="band doc"><h2 id="the-problem">The problem</h2>
+<p>A user uploads a video. Converting it takes three minutes. Should they stare at a spinner? No: say "got it, processing" at once, and do the work afterwards.</p>
+<ul>
+<li><strong>Synchronous:</strong> the caller waits for the answer, like a phone call.</li>
+<li><strong>Asynchronous:</strong> the caller leaves a message and carries on, like an email.</li>
+</ul>
+<h2 id="message-queues">Message queues</h2>
+<p>A <strong>queue</strong> holds messages until somebody handles them. <strong>Producers</strong> put messages in, <strong>consumers</strong> (or <strong>workers</strong>) take them out.</p>
+<pre><code> App --&gt; [ job | job | job ] --&gt; Worker
+                             \-&gt; Worker
+</code></pre>
+<p>What you gain:</p>
+<ul>
+<li><strong>Quick answers:</strong> the user does not wait for slow work.</li>
+<li><strong>Smoothing peaks:</strong> a burst waits in line instead of knocking the system over.</li>
+<li><strong>Decoupling:</strong> the producer does not need to know who does the work, or whether they are up right now.</li>
+<li><strong>Retries:</strong> if a worker dies, the message is given to another.</li>
+<li><strong>Easy scaling:</strong> line too long? Add workers.</li>
+</ul>
+<p>What it costs: the result arrives later, errors are harder to show the user, and there is another system to run.</p>
+<p><strong>Use it for</strong> emails, image and video work, reports, updating search indexes, calls to slow outside services. <strong>Not</strong> when the user needs the answer to continue, such as checking a password.</p>
+<h2 id="queue-or-stream">Queue or stream?</h2>
+<ul>
+<li><strong>Message queue (RabbitMQ, Amazon SQS):</strong> a list of jobs. Each message goes to one worker and is removed when done.</li>
+<li><strong>Event stream or log (Kafka, Kinesis):</strong> a record of what happened, kept for days or longer. Many different readers each go through it at their own speed, and can read it again.</li>
+</ul>
+<p><strong>When to use what:</strong> a queue for "do this job". A stream for "this happened", when several systems care, order matters or you want to replay.</p>
+<h2 id="publish-and-subscribe">Publish and subscribe</h2>
+<p>In <strong>pub/sub</strong>, a message goes to every subscriber, not just one. "Order placed" is published once; the email, stock and analytics services each receive it. Adding a fourth service needs no change to the order service.</p>
+<h2 id="kafka-in-brief">Kafka in brief</h2>
+<ul>
+<li><strong>Topic:</strong> a named stream, such as <code>orders</code>.</li>
+<li><strong>Partition:</strong> a topic is split into partitions, on different machines, so it can grow. Order is kept <strong>within</strong> a partition only.</li>
+<li><strong>Key:</strong> messages with the same key go to the same partition. Use <code>order_id</code> as key and one order's events stay in order.</li>
+<li><strong>Consumer group:</strong> workers that share a topic. Each partition is read by one worker in the group, so partitions limit how many can work at once.</li>
+<li><strong>Offset:</strong> the reader's bookmark: how far it has read.</li>
+</ul>
+<h2 id="delivery-guarantees">Delivery guarantees</h2>
+<ul>
+<li><strong>At most once:</strong> may be lost, never repeated. Fine for some metrics.</li>
+<li><strong>At least once:</strong> never lost, may be repeated. The normal choice.</li>
+<li><strong>Exactly once:</strong> hard across different systems. In practice: at least once, plus consumers that can handle repeats.</li>
+</ul>
+<p>So make consumers <strong>idempotent</strong>: handling the same message twice does no harm. Usually this means saving the ids already handled and skipping them.</p>
+<h2 id="when-things-go-wrong">When things go wrong</h2>
+<ul>
+<li><strong>Poison message:</strong> one that always fails. After several tries, move it to a <strong>dead-letter queue</strong> for a person to look at.</li>
+<li><strong>Growing backlog:</strong> work arrives faster than it is done. Watch the queue length and the age of the oldest message.</li>
+<li><strong>Back pressure:</strong> when the line is too long, tell producers to slow down, or refuse new work, rather than run out of memory.</li>
+</ul>
+<h2 id="the-outbox-pattern">The outbox pattern</h2>
+<p>You save an order and must also publish "order placed". If the program crashes between the two, the order exists but nobody is told.</p>
+<p>Instead, save the order and the message in <strong>one database transaction</strong>, with the message in an <code>outbox</code> table. A separate process reads that table and publishes. The message may be sent twice, but never lost.</p>
+<h2 id="batch-and-stream-processing">Batch and stream processing</h2>
+<ul>
+<li><strong>Batch:</strong> process a large pile at set times, such as last night's sales report. Simple and efficient, but results are hours old. Example: Spark.</li>
+<li><strong>Stream:</strong> process each event as it arrives, such as spotting fraud. Fresh, but more complex. Example: Flink.</li>
+</ul>
+<p>A <strong>cron job</strong> is the simplest batch: a program that runs on a schedule.</p>
+<p>Go deeper: <a href="../../reading/09-1-kafka.html">Kafka notes</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/system-design/13-queues-and-events.html">Mark as read</button></div>
+<nav class="band pn"><a href="12-caching-and-cdns.html"><span>Previous</span>12. Caching and CDNs</a><a href="14-consistency.html"><span>Next</span>14. Consistency, CAP and agreement</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

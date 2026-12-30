@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research 11: slow tails, and failures that feed themselves</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 4 · Going deeper: research</p><h1>Research 11: slow tails, and failures that feed themselves</h1></header>
+<main class="band doc"><p>Two short papers that help in nearly every interview.</p>
+<h2 id="the-tail-at-scale-2013">The Tail at Scale (2013)</h2>
+<p>Jeff Dean and Luiz Barroso of Google asked: a server is quick in 99% of cases, and needs over a second in 1%. Is that good?</p>
+<p>For a search that asks <strong>100 servers</strong> and must wait for all of them: the chance that all are quick is 0.99^100 = 37%. So <strong>63%</strong> of the users wait over a second. A rare slowness on one machine is the normal case for the whole.</p>
+<p>And you cannot get rid of it: a neighbour on the same machine, memory cleaning, a full queue. So live with it, as with failures.</p>
+<p><strong>What helps:</strong></p>
+<ul>
+<li><strong>Hedged request:</strong> ask one server. If there is no answer after the time that suffices in 95% of cases, ask a second one, and take the quicker answer. In one Google test, reading 1,000 values from 100 servers, the time for the slowest 0.1% fell from 1,800 ms to 74 ms, for 2% more requests.</li>
+<li><strong>Tied requests:</strong> ask two at once, and tell each about the other. Whoever begins first cancels the other.</li>
+<li><strong>Many small parts:</strong> 20 small pieces on each machine instead of a large one. An overloaded machine can then give away a few.</li>
+<li><strong>Good enough:</strong> answer without the last 1% of the servers, and say so if it matters.</li>
+</ul>
+<p><strong>Watch for:</strong> repeat only what is safe to repeat. And if everything is slow because of <strong>overload</strong>, second requests make it worse. Limit them to a small share of the traffic.</p>
+<h2 id="metastable-failures-2021-2022">Metastable failures (2021, 2022)</h2>
+<p>A site gets a short burst of traffic. The burst passes. <strong>The site stays down.</strong> Why?</p>
+<pre><code>burst -&gt; answers too slow -&gt; clients repeat
+             ^                     |
+             +---- more load &lt;-----+
+</code></pre>
+<p>The trigger is gone, but the repeats now keep the overload alive by themselves. The system has <strong>two stable states</strong>: healthy, and broken. Under the same normal load it can be in either.</p>
+<ul>
+<li><strong>Trigger:</strong> a burst, a bad release, a lost cache.</li>
+<li><strong>Sustaining effect:</strong> what keeps it down. Mostly retries. Another is an empty cache: all requests go to the database, which is too slow to fill the cache again.</li>
+</ul>
+<p>Huang and others looked at 22 such failures at 11 organisations. In more than half of them, <strong>retries</strong> kept the failure going. They also count at least 4 of 15 large AWS outages of a decade among them.</p>
+<p><strong>Getting out:</strong> more machines often do not help. You must break the circle: turn away most of the traffic, let the system recover, and let users back in slowly.</p>
+<p><strong>Preventing it:</strong></p>
+<ul>
+<li><strong>Limit repeats:</strong> a budget, such as "at most 10% of requests may be repeats". Growing pauses, with chance.</li>
+<li><strong>Refuse early</strong> instead of queueing without end. A request whose client has given up should not be worked on at all.</li>
+<li><strong>Newest first</strong> under overload: the oldest in the queue have probably been given up already.</li>
+<li><strong>Test the way back:</strong> empty the cache on purpose. Does the system recover at normal load? If not, you live next to a cliff.</li>
+</ul>
+<h2 id="correlated-failures">Correlated failures</h2>
+<p>Three copies fail together if they share something: the same rack, the same zone, the same release, the same expired certificate. The usual calculation "0.01 × 0.01 × 0.01" is then wrong.</p>
+<ul>
+<li>Spread copies over zones.</li>
+<li>Release step by step: one machine, one zone, one region, with breaks in between.</li>
+<li>Do not let everything depend on <strong>one</strong> configuration that changes everywhere at once. Many of the largest outages began with such a change.</li>
+</ul>
+<h2 id="in-an-interview">In an interview</h2>
+<ul>
+<li>"This page asks 30 services. I set a time limit for each, and show the page without the missing parts."</li>
+<li>"If the cache is lost, the database gets ten times the load. So I limit the requests that pass, and fill the cache slowly."</li>
+<li>"Retries only at one level, with a budget."</li>
+</ul>
+<p>These three sentences show more experience than any product name.</p>
+<h2 id="sources">Sources</h2>
+<ul>
+<li><a href="https://research.google/pubs/the-tail-at-scale/">Dean and Barroso: The Tail at Scale (2013)</a></li>
+<li><a href="https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf">Bronson and others: Metastable Failures in Distributed Systems (2021)</a></li>
+<li><a href="https://www.usenix.org/conference/osdi22/presentation/huang-lexiang">Huang and others: Metastable Failures in the Wild (2022)</a></li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/research/11-failures-at-scale.html">Mark as read</button></div>
+<nav class="band pn"><a href="10-big-computation.html"><span>Previous</span>Research 10: one program on a thousand machines</a><a href="../ml-design/01-the-ml-design-round.html"><span>Next</span>ML design 1: how the round works</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

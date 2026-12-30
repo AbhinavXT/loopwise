@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>21. Design a web crawler</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: medium</p><h1>21. Design a web crawler</h1></header>
+<main class="band doc"><blockquote>
+<p>Start from some pages, follow the links, and download a billion pages for a search engine.</p>
+</blockquote>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>1 billion pages in a month. Save the text for later steps.</li>
+<li><strong>Polite:</strong> follow each site's <code>robots.txt</code>, and never burden a site.</li>
+<li>Survives crashes without starting again. Comes back to pages that change.</li>
+</ul>
+<h2 id="estimate">Estimate</h2>
+<p>1 billion ÷ 30 days ÷ 86,400 is about 400 pages per second. At 500 KB each, that is 200 MB per second (1.6 Gbit/s) and 500 TB in total. One machine with many open connections can fetch some hundreds a second, so 5 to 10 machines are enough.</p>
+<p><strong>What it tells you:</strong> fetching is not hard. Being polite, avoiding repeats and surviving bad pages are.</p>
+<h2 id="the-design">The design</h2>
+<pre><code>Seeds -&gt; Frontier (addresses to visit)
+             |   ^
+             v   |  new addresses
+          Fetchers
+             |          |
+             v          v
+        robots, DNS   raw page
+         (cached)   (object storage)
+                        |
+                        v
+              Parser: text + links
+                        |
+              seen before? (Bloom filter,
+                            then database)
+</code></pre>
+<ol>
+<li>A fetcher takes an address, checks the rules of the site, and downloads.</li>
+<li>It stores the page in object storage, and puts a small message on a queue.</li>
+<li>A parser takes out the text and links.</li>
+<li>New addresses go back to the <strong>frontier</strong>.</li>
+</ol>
+<p>Fetching and parsing are separate, because fetching waits for the network and parsing uses the processor. If the parser has a bug, run it again without downloading.</p>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>Politeness:</strong> one queue <strong>per site</strong>, and one worker at a time for it, with a pause, such as one second, between requests. Keep "site → next allowed time" in a sorted list, and take only the sites whose time has come.</li>
+<li><strong>What first:</strong> important pages first (many links to them, often changed). So the frontier has two parts: one chooses by importance, the other keeps the pace for each site.</li>
+<li><strong>The same address again:</strong> clean it first (small letters in the host, no <code>#part</code>, sorted parameters). Then ask a <strong>Bloom filter</strong>. 10 billion addresses at 10 bits each need about 12 GB. It is sometimes wrong and skips about 1% of new pages, which is acceptable here.</li>
+<li><strong>The same content at two addresses:</strong> compare a hash of the text. For nearly equal pages, use a <strong>similarity hash</strong> (SimHash).</li>
+<li><strong>Traps:</strong> a calendar with "next month" goes on forever. Limit the depth and the number of pages per site, and the length of addresses.</li>
+<li><strong>Slow and broken sites:</strong> a timeout and a maximum size. After some failures, wait longer, then give up for a week.</li>
+<li><strong>A crash:</strong> an address is removed from the queue only after its page is stored. Fetching one twice is harmless.</li>
+</ul>
+<h2 id="what-you-give-up">What you give up</h2>
+<p>One second between requests means that a site with a million pages takes 12 days. Do not "solve" this by being rude.</p>
+<h2 id="if-they-ask-for-more">If they ask for more</h2>
+<ul>
+<li><strong>Pages built by JavaScript:</strong> run a real browser. That costs perhaps 10 to 100 times as much, so only for pages that need it.</li>
+<li><strong>How often to return:</strong> estimate how often each page changes, from the earlier visits.</li>
+<li><strong>Splitting over machines:</strong> by site, using consistent hashing. Then one machine keeps the pace of a site by itself.</li>
+</ul>
+<p>Go deeper: <a href="../../notes/09/index.html">chapter 9</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/21-web-crawler.html">Mark as read</button></div>
+<nav class="band pn"><a href="20-payments.html"><span>Previous</span>20. Design a payment system</a><a href="22-post-search.html"><span>Next</span>22. Design post search</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

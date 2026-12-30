@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>6. Design Yelp (nearby places)</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: easier</p><h1>6. Design Yelp (nearby places)</h1></header>
+<main class="band doc"><blockquote>
+<p>Find restaurants near me, with ratings, open now, within 2 km.</p>
+</blockquote>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>Search by place and distance, with filters. See details and reviews. Write a review.</li>
+<li>Results in under 200 ms.</li>
+<li>A new restaurant may take minutes to appear. Reads far outnumber writes.</li>
+</ul>
+<h2 id="estimate">Estimate</h2>
+<p>100 million daily users × 5 searches is 500 million a day: 5,000 per second, perhaps 15,000 at peak. 200 million places at 1 KB each is 200 GB. The index with only id and position is about 5 GB.</p>
+<p><strong>What it tells you:</strong> the index fits in the memory of one machine. You need replicas for the reads, and no sharding at first.</p>
+<h2 id="api-and-data">API and data</h2>
+<pre><code>GET  /search?lat=..&amp;lng=..&amp;radius=2000
+     &amp;open_now=true&amp;cursor=..
+GET  /places/{id}
+POST /places/{id}/reviews {stars, text}
+
+places(id, name, lat, lng, geohash,
+       category, avg_stars, n_reviews)
+reviews(id, place_id, user_id, stars,
+        text)  unique(place_id, user_id)
+</code></pre>
+<h2 id="the-core-problem">The core problem</h2>
+<p>An ordinary index sorts by one thing. With an index on latitude alone, you get a belt around the whole earth. You need places that are near each other to be near each other <strong>in the index</strong>.</p>
+<ul>
+<li><strong>Geohash:</strong> cut the map into squares, and each into 32 smaller ones. Each square has a name, and longer names mean smaller squares: 6 letters is about 1.2 km × 0.6 km. Nearby places usually share a beginning, so an ordinary index works.</li>
+<li><strong>Quadtree:</strong> split a square into four when it holds more than, say, 100 places. Small squares in cities and large ones in the desert. Lives in memory and must be rebuilt at start.</li>
+<li><strong>R-tree:</strong> groups places into boxes that may overlap. This is what PostGIS uses.</li>
+</ul>
+<p>In practice, use PostGIS or Elasticsearch, and explain what they do inside.</p>
+<h2 id="the-design">The design</h2>
+<pre><code>Client -&gt; Search service -&gt; geo index
+              |              (replicas)
+              v
+           cache -&gt; places database
+                       ^      |
+Client -&gt; Review service      | changes
+                              v
+                        index updater
+</code></pre>
+<ol>
+<li>Pick the size of squares for the radius.</li>
+<li>Take the user's square <strong>and its 8 neighbours</strong>, because the nearest café may be just over the border.</li>
+<li>Get the candidates, compute the real distance, and drop those outside the circle.</li>
+<li>Apply the filters, sort, and return the first 20.</li>
+</ol>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>Average rating:</strong> computing it from all reviews on each read is slow. Store the sum and the count with the place, and update them in the same transaction as the review. One review per user, by the unique key.</li>
+<li><strong>Empty countryside:</strong> too few results? Use bigger squares and search again.</li>
+<li><strong>Text plus place:</strong> "sushi near me" needs both. A search engine keeps an inverted index for words and a geo index, and combines them.</li>
+<li><strong>Keeping the index fresh:</strong> take changes from the database (CDC) and update the index some seconds later.</li>
+<li><strong>Open now:</strong> store the hours in the place's own time zone, and mind places open past midnight.</li>
+</ul>
+<h2 id="what-you-give-up">What you give up</h2>
+<p>The index is slightly behind the database. For restaurants that is fine. For cars that move every second it would not be: see <a href="27-uber.html">Uber</a>.</p>
+<h2 id="if-they-ask-for-more">If they ask for more</h2>
+<ul>
+<li><strong>Outgrowing one machine:</strong> shard by region. Watch out: at noon, one region is much busier than the rest.</li>
+<li><strong>Caching:</strong> round the position to its square, so neighbours share a cached answer.</li>
+</ul>
+<p>Go deeper: <a href="../../notes/16/index.html">chapter 16</a> and <a href="../../reading/08-1-geospatial-indexes.html">geo index notes</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/06-nearby-places.html">Mark as read</button></div>
+<nav class="band pn"><a href="05-leaderboard.html"><span>Previous</span>5. Design a game leaderboard</a><a href="07-autocomplete.html"><span>Next</span>7. Design search autocomplete</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>6. Relational databases and SQL</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 1 · The basics</p><h1>6. Relational databases and SQL</h1></header>
+<main class="band doc"><h2 id="what-a-database-is-for">What a database is for</h2>
+<p>You could save data in a file. Then two people write at the same moment, the power fails halfway, or you need "all orders over 50 from last week" out of ten million. A <strong>database</strong> is a program that stores data safely, lets many users change it at once, and finds things quickly.</p>
+<h2 id="tables-rows-and-columns">Tables, rows and columns</h2>
+<p>A <strong>relational database</strong> keeps data in tables. Each row is one thing; each column is one fact about it. The structure, called the <strong>schema</strong>, is decided in advance, and the database refuses data that does not fit.</p>
+<pre><code>users
+ id | name  | city
+----+-------+-------
+  1 | Asha  | Pune
+  2 | Omar  | Cairo
+
+orders
+ id | user_id | total
+----+---------+------
+ 10 |    1    |  40
+ 11 |    1    |  25
+ 12 |    2    |  90
+</code></pre>
+<ul>
+<li><strong>Primary key:</strong> the column that identifies a row, such as <code>users.id</code>. Always unique.</li>
+<li><strong>Foreign key:</strong> a column pointing at another table's primary key. <code>orders.user_id</code> says whose order it is, and the database can refuse an order for a user who does not exist.</li>
+<li><strong>Constraint:</strong> a rule the database enforces, such as "email must be unique" or "total cannot be negative".</li>
+</ul>
+<p>Well-known ones: PostgreSQL, MySQL, SQLite, Oracle, SQL Server.</p>
+<h2 id="relationships">Relationships</h2>
+<ul>
+<li><strong>One to many:</strong> one user has many orders. Put <code>user_id</code> in the orders table.</li>
+<li><strong>Many to many:</strong> students take many courses, and courses have many students. Use a third table, <code>enrolments</code>, with a <code>student_id</code> and a <code>course_id</code>.</li>
+<li><strong>One to one:</strong> a user and their settings. One table points at the other, with a unique constraint.</li>
+</ul>
+<h2 id="sql-in-five-minutes">SQL in five minutes</h2>
+<p>SQL is the language for asking questions. You say <strong>what</strong> you want, and the database works out <strong>how</strong>.</p>
+<pre><code class="language-sql">-- Read
+SELECT name FROM users WHERE city = 'Pune';
+
+-- Combine two tables
+SELECT users.name, orders.total
+FROM orders
+JOIN users ON users.id = orders.user_id
+WHERE orders.total &gt; 30;
+
+-- Summarise
+SELECT user_id, SUM(total) AS spent
+FROM orders
+GROUP BY user_id
+ORDER BY spent DESC
+LIMIT 10;
+
+-- Change
+INSERT INTO users (id, name, city)
+VALUES (3, 'Lena', 'Berlin');
+UPDATE users SET city = 'Delhi' WHERE id = 1;
+DELETE FROM orders WHERE id = 12;
+</code></pre>
+<p>An <strong>inner join</strong> keeps only rows that match on both sides. A <strong>left join</strong> keeps every row from the left table, even with no match, so it can list users who have never ordered.</p>
+<h2 id="normalisation-and-denormalisation">Normalisation and denormalisation</h2>
+<ul>
+<li><strong>Normalisation:</strong> store each fact once. The city lives only in <code>users</code>, so changing it is one update and it can never disagree with itself. Reading may need joins.</li>
+<li><strong>Denormalisation:</strong> store copies on purpose to make reads faster, for example keeping a <code>like_count</code> on the post instead of counting likes each time. Now you must keep the copies in step.</li>
+</ul>
+<p><strong>When to use what:</strong> normalise first. Denormalise a specific slow, frequent read, and say how the copy stays correct.</p>
+<h2 id="transactions-and-acid">Transactions and ACID</h2>
+<p>Moving 100 from Asha to Omar takes two updates. If the power fails between them, money disappears. A <strong>transaction</strong> groups steps so that all happen or none do.</p>
+<pre><code class="language-sql">BEGIN;
+UPDATE accounts SET balance = balance - 100
+  WHERE id = 1;
+UPDATE accounts SET balance = balance + 100
+  WHERE id = 2;
+COMMIT;   -- or ROLLBACK to undo it all
+</code></pre>
+<p>ACID is the promise:</p>
+<ul>
+<li><strong>Atomicity:</strong> all of it or none of it.</li>
+<li><strong>Consistency:</strong> the rules (constraints) hold before and after.</li>
+<li><strong>Isolation:</strong> transactions running at the same time do not trip over each other.</li>
+<li><strong>Durability:</strong> once it says "committed", it survives a crash.</li>
+</ul>
+<h2 id="isolation-levels">Isolation levels</h2>
+<p>Full isolation is slower, so databases let you choose how much you want.</p>
+<ul>
+<li><strong>Read uncommitted:</strong> you may see others' unfinished changes (a <strong>dirty read</strong>). Rarely used.</li>
+<li><strong>Read committed:</strong> you only see finished changes. The default in PostgreSQL.</li>
+<li><strong>Repeatable read:</strong> rows you have read look the same for your whole transaction. The default in MySQL's InnoDB.</li>
+<li><strong>Serializable:</strong> the result is as if transactions ran one after another. Safest; some will be refused and must be retried.</li>
+</ul>
+<h2 id="two-people-one-last-ticket">Two people, one last ticket</h2>
+<p>Both read "1 left", and both buy. This is a <strong>race condition</strong>. Three fixes:</p>
+<ul>
+<li><strong>Pessimistic locking:</strong> lock the row while you work (<code>SELECT ... FOR UPDATE</code>); others wait. Good when clashes are common.</li>
+<li><strong>Optimistic locking:</strong> keep a version number. Save only if the version is unchanged; if not, try again. Good when clashes are rare.</li>
+<li><strong>Atomic update:</strong> one statement does check and change together: <code>UPDATE seats SET left = left - 1 WHERE id = 5 AND left &gt; 0</code>. The simplest when it fits.</li>
+</ul>
+<p>A <strong>deadlock</strong> is two transactions each waiting for a lock the other holds. The database cancels one. Taking locks in the same order every time prevents most of them.</p>
+<h2 id="strengths-and-limits">Strengths and limits</h2>
+<p>Relational databases are flexible to query, keep data correct, and are well understood. One good machine can hold terabytes and serve thousands, often tens of thousands, of simple queries per second. The weak spot is <strong>writes beyond one machine</strong>: splitting the data makes joins and transactions hard (<a href="11-sharding.html">lesson 11</a>).</p>
+<p>Go deeper: <a href="../../reading/04-1-transactions-isolation.html">transactions and isolation</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/system-design/06-relational-databases.html">Mark as read</button></div>
+<nav class="band pn"><a href="05-load-balancers.html"><span>Previous</span>5. Load balancers and proxies</a><a href="07-indexes-and-storage.html"><span>Next</span>7. Indexes: how databases find things fast</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

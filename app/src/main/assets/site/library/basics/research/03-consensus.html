@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research 3: consensus, from Paxos to Raft</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 4 · Going deeper: research</p><h1>Research 3: consensus, from Paxos to Raft</h1></header>
+<main class="band doc"><p><strong>Consensus</strong> means that several machines agree on one value, although some may fail, and never change their minds afterwards. With it you can build a leader election, a lock, or a database that survives crashes.</p>
+<h2 id="why-a-majority">Why a majority</h2>
+<p>With 5 machines, any two groups of 3 share at least one member. So whatever one majority decided, somebody in the next majority knows it. All of these methods rest on this small fact.</p>
+<p>To survive <strong>f</strong> failures, you need <strong>2f + 1</strong> machines: 3 for one, 5 for two.</p>
+<h2 id="paxos-one-decision">Paxos, one decision</h2>
+<p>Lamport's method for agreeing on <strong>one</strong> value. A proposer needs two rounds:</p>
+<p><strong>Round 1, prepare.</strong> "I use number 7. Promise to ignore everything below 7. And tell me if you have already accepted something."</p>
+<p><strong>Round 2, accept.</strong> With promises from a majority: "Accept value X under number 7." The catch: if somebody reported an accepted value, the proposer must take <strong>that one</strong> (the one with the highest number), and not its own.</p>
+<p>This rule is the whole trick. If a value may already have been chosen, somebody in every majority knows it, and every later proposer is forced to repeat it. So it can never change.</p>
+<p><strong>Example.</strong> P1 got X accepted by machines 1, 2 and 3, and dies. P2 asks 3, 4 and 5 with number 8. Machine 3 answers "I have X from 7". P2 wanted Y, but must propose X.</p>
+<p><strong>It can go on for ever:</strong> two proposers keep outbidding each other. So choose one leader. That is FLP from the <a href="02-time-and-order.html">last page</a>, in practice.</p>
+<h2 id="from-one-decision-to-a-log">From one decision to a log</h2>
+<p>A database needs a <strong>sequence</strong> of decisions. <strong>Multi-Paxos</strong> runs one Paxos for each place in a log. A lasting leader does round 1 once for all places, and then needs only one round trip for each entry.</p>
+<p>The papers leave much open: gaps in the log, new members, deleting old entries. Every team filled this in differently, and made mistakes.</p>
+<h2 id="raft-the-same-made-to-be-understood">Raft: the same, made to be understood</h2>
+<ul>
+<li><strong>A strong leader:</strong> entries flow only from the leader to the others.</li>
+<li><strong>No gaps:</strong> the log grows in order.</li>
+<li><strong>Voting rule:</strong> nobody votes for a candidate with an older log. So the new leader already has everything that was decided. In Paxos a new leader has to collect it first.</li>
+</ul>
+<p>Details are in the <a href="../../reading/04-3-raft.html">Raft notes</a>.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Multi-Paxos</th>
+<th>Raft</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Who may lead</td>
+<td>Anyone, then catches up</td>
+<td>Only one with a complete log</td>
+</tr>
+<tr>
+<td>Gaps in the log</td>
+<td>Allowed</td>
+<td>Not allowed</td>
+</tr>
+<tr>
+<td>Easy to build</td>
+<td>No</td>
+<td>Easier</td>
+</tr>
+<tr>
+<td>Speed</td>
+<td>About the same</td>
+<td>About the same</td>
+</tr>
+</tbody>
+</table>
+<h2 id="reading-without-mistakes">Reading without mistakes</h2>
+<p>May the leader simply answer a read? No: perhaps it was replaced, and has not noticed. Two ways:</p>
+<ul>
+<li><strong>Ask first:</strong> send a round of heartbeats, and answer after a majority confirms. Safe, and costs a round trip.</li>
+<li><strong>Lease:</strong> the others promise to elect nobody else for the next few seconds. Then the leader may answer alone. Quick, but depends on clocks running at nearly the same speed.</li>
+</ul>
+<h2 id="changing-the-members">Changing the members</h2>
+<p>From 3 to 5 machines, in one careless step: for a moment, 2 of the old 3 and 3 of the new 5 could each believe that they are a majority. Raft either changes <strong>one machine at a time</strong>, or uses a middle phase in which <strong>both</strong> majorities must agree.</p>
+<h2 id="without-a-leader">Without a leader</h2>
+<p><strong>EPaxos</strong> (2013) lets any machine lead an entry. If two entries do not touch the same data, one round trip is enough, and it goes to the nearest machines. Good across continents, but very complicated, and rarely used.</p>
+<p><strong>Flexible Paxos</strong> (2016) noticed that the majorities in round 1 and round 2 need not be equal. They only have to <strong>overlap</strong>. Of 10 machines, 3 may be enough for each entry if a new leader asks 8.</p>
+<h2 id="remember">Remember</h2>
+<ul>
+<li>Consensus is dear: at least one trip to a majority for each decision. Use it for the small and important: who is the leader, who owns which shard.</li>
+<li>Much data goes through many groups side by side, one for each shard.</li>
+</ul>
+<h2 id="sources">Sources</h2>
+<ul>
+<li><a href="https://pdos.csail.mit.edu/6.824/papers/paxos-simple.pdf">Lamport: Paxos Made Simple (2001)</a></li>
+<li><a href="https://raft.github.io/raft.pdf">Ongaro and Ousterhout: Raft (2014)</a></li>
+<li><a href="https://arxiv.org/abs/1608.06696">Howard and others: Flexible Paxos (2016)</a></li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/research/03-consensus.html">Mark as read</button></div>
+<nav class="band pn"><a href="02-time-and-order.html"><span>Previous</span>Research 2: time, order, and what is impossible</a><a href="04-chain-replication.html"><span>Next</span>Research 4: chain replication</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

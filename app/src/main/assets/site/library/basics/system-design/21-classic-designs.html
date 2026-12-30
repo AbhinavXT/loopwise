@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>21. Recap: the key idea in 36 classic designs</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: recap</p><h1>21. Recap: the key idea in 36 classic designs</h1></header>
+<main class="band doc"><p>Each question has one or two ideas that matter most. Use this page to test yourself: read only the name, say the idea aloud, then look. If you cannot, open the design again. The patterns are from <a href="19-patterns.html">lesson 19</a>.</p>
+<h2 id="start-with-these">Start with these</h2>
+<ul>
+<li><strong>URL shortener:</strong> unique short codes without clashes, and a cache for reads. <a href="20-putting-it-together.html">Worked example</a>.</li>
+<li><strong>Pastebin:</strong> text in object storage, details in a database, and expiry. <a href="../designs/02-pastebin.html">Design</a>.</li>
+<li><strong>Rate limiter:</strong> a token bucket per user in Redis, changed atomically; decide what happens if Redis is down. <a href="../designs/03-rate-limiter.html">Design</a>.</li>
+<li><strong>Unique id generator:</strong> time, machine number and counter in one number; think about clocks that jump back. <a href="../designs/04-unique-id-generator.html">Design</a>.</li>
+<li><strong>Key-value store:</strong> consistent hashing, copies, quorum. <a href="../designs/26-key-value-store.html">Design</a>.</li>
+<li><strong>Distributed cache:</strong> the same spreading of keys, with LRU eviction and a plan for hot keys. <a href="../designs/10-distributed-cache.html">Design</a>.</li>
+</ul>
+<h2 id="social-and-messaging">Social and messaging</h2>
+<ul>
+<li><strong>News feed, Twitter, Instagram:</strong> hybrid fan-out: push for most people, pull for celebrities. <a href="../designs/11-news-feed.html">Design</a>.</li>
+<li><strong>Chat, WhatsApp:</strong> WebSockets, knowing which server holds each user, and storing messages for people who are offline. <a href="../designs/12-chat.html">Design</a>.</li>
+<li><strong>Live comments:</strong> one comment to a million viewers. Send it once to each server, which passes it to its own viewers; show only a sample when there are too many. <a href="../designs/13-live-comments.html">Design</a>.</li>
+<li><strong>Notifications:</strong> a queue for each channel (push, SMS, email), retries, user preferences and no duplicates. <a href="../designs/09-notifications.html">Design</a>.</li>
+<li><strong>Tinder:</strong> nearby people from a geo index, skipping those already seen, and noticing a match when both like at the same moment. <a href="../designs/14-tinder.html">Design</a>.</li>
+</ul>
+<h2 id="files-and-video">Files and video</h2>
+<ul>
+<li><strong>Dropbox, Google Drive:</strong> chunks named by their hash, sending only what changed, and handling two edits at once. <a href="../designs/15-dropbox.html">Design</a>.</li>
+<li><strong>YouTube, Netflix:</strong> convert each video to many qualities in a job pipeline, cut it into short segments, let the player choose by connection speed (<strong>adaptive bitrate</strong>), and serve from a CDN. <a href="../designs/16-youtube.html">Design</a>.</li>
+<li><strong>Google Docs:</strong> OT or CRDT over WebSockets; everyone in one document connects to the same server. <a href="../designs/29-google-docs.html">Design</a>.</li>
+<li><strong>Zoom:</strong> UDP for media. Each person sends one stream to a server, which forwards it to the others. <a href="../designs/30-zoom.html">Design</a>.</li>
+</ul>
+<h2 id="location">Location</h2>
+<ul>
+<li><strong>Yelp, nearby places:</strong> geohash or quadtree, with many reads and few changes. <a href="../designs/06-nearby-places.html">Design</a>.</li>
+<li><strong>Uber:</strong> driver positions every few seconds, kept in memory and not in the main database; a short lock so that one driver gets one offer. <a href="../designs/27-uber.html">Design</a>.</li>
+<li><strong>Google Maps:</strong> the map as ready-made image or vector tiles on a CDN; the road graph split into tiles for finding routes. <a href="../designs/31-google-maps.html">Design</a>.</li>
+<li><strong>Food delivery:</strong> three sides (customer, restaurant, courier), an order that moves through fixed states, and matching like Uber's. <a href="../designs/28-food-delivery.html">Design</a>.</li>
+</ul>
+<h2 id="money-and-limited-stock">Money and limited stock</h2>
+<ul>
+<li><strong>Ticketmaster:</strong> hold a seat with an expiry, and use a waiting room for big events. <a href="../designs/17-ticketmaster.html">Design</a>.</li>
+<li><strong>Hotel booking:</strong> count rooms per type and date rather than single rooms, and allow no double booking. <a href="../designs/08-hotel-booking.html">Design</a>.</li>
+<li><strong>Flash sale:</strong> refuse most requests early; an atomic counter in Redis lets through only as many as there are items; orders go to a queue. <a href="../designs/18-flash-sale.html">Design</a>.</li>
+<li><strong>Online auction:</strong> accept a bid only if it is higher than the current one, atomically; send the new price to all watchers. <a href="../designs/19-online-auction.html">Design</a>.</li>
+<li><strong>Payments:</strong> idempotency keys, a ledger that is only ever added to, and a nightly comparison with the bank. <a href="../designs/20-payments.html">Design</a>.</li>
+<li><strong>Stock exchange:</strong> one very fast program per stock handles orders strictly in sequence, in memory, with a log to rebuild it. <a href="../designs/35-stock-exchange.html">Design</a>.</li>
+</ul>
+<h2 id="search-and-counting">Search and counting</h2>
+<ul>
+<li><strong>Web crawler:</strong> a queue of addresses, a Bloom filter for those already seen, and politeness: few requests per site. <a href="../designs/21-web-crawler.html">Design</a>.</li>
+<li><strong>Autocomplete:</strong> a trie with the top suggestions stored ready, rebuilt from logs. <a href="../designs/07-autocomplete.html">Design</a>.</li>
+<li><strong>Post search:</strong> an inverted index, sharded, fed by CDC from the main database. <a href="../designs/22-post-search.html">Design</a>.</li>
+<li><strong>Top K videos, trending:</strong> count in windows with a stream processor; a count-min sketch and heap if an estimate is enough. <a href="../designs/23-top-k.html">Design</a>.</li>
+<li><strong>Leaderboard:</strong> a Redis sorted set; split it by score range when it is too large. <a href="../designs/05-leaderboard.html">Design</a>.</li>
+</ul>
+<h2 id="infrastructure">Infrastructure</h2>
+<ul>
+<li><strong>Job scheduler:</strong> find the jobs that are due now, with time as part of the key; each worker takes a job with a time limit; jobs must be safe to repeat. <a href="../designs/24-job-scheduler.html">Design</a>.</li>
+<li><strong>Online judge (LeetCode):</strong> run strangers' code in locked-down containers without network and with limits on time and memory, behind a queue. <a href="../designs/25-online-judge.html">Design</a>.</li>
+<li><strong>Metrics monitoring:</strong> a time-series database that stores only differences, few label values, and alarms that watch themselves. <a href="../designs/32-metrics-monitoring.html">Design</a>.</li>
+<li><strong>Message queue (Kafka):</strong> a log that is only added to, split into partitions; each reader remembers its own place. <a href="../designs/33-message-queue.html">Design</a>.</li>
+<li><strong>Object storage (S3):</strong> names apart from bytes, erasure coding, and constant checking and repair. <a href="../designs/34-object-storage.html">Design</a>.</li>
+<li><strong>ChatGPT:</strong> GPUs are the limit: batching, a queue by priority, prefix cache, streaming. <a href="../designs/36-chatgpt.html">Design</a>.</li>
+</ul>
+<h2 id="four-more-to-try">Four more to try</h2>
+<p>The chapter notes in the Android app also have <a href="../../notes/17/index.html">nearby friends</a>, <a href="../../notes/21/index.html">counting ad clicks</a>, <a href="../../notes/23/index.html">an email service</a> and <a href="../../notes/27/index.html">a digital wallet</a>. Try these <strong>without</strong> help: they reuse ideas you now know.</p>
+<h2 id="other-rounds-with-similar-names">Other rounds with similar names</h2>
+<ul>
+<li><strong>Low-level or object-oriented design:</strong> the classes of one program, such as a parking lot. <a href="../low-level-design/01-the-low-level-round.html">Stage 5</a>.</li>
+<li><strong>Machine learning design:</strong> recommendations, ranking, fraud. <a href="../ml-design/01-the-ml-design-round.html">Stage 5</a>.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/system-design/21-classic-designs.html">Mark as read</button></div>
+<nav class="band pn"><a href="../designs/36-chatgpt.html"><span>Previous</span>36. Design ChatGPT</a><a href="22-architecture-styles.html"><span>Next</span>22. Architecture styles and cloud patterns</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

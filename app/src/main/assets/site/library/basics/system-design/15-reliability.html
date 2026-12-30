@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>15. Reliability: staying up when things break</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 1 · The basics</p><h1>15. Reliability: staying up when things break</h1></header>
+<main class="band doc"><p>With a thousand machines, something is always broken. Reliable systems expect it.</p>
+<h2 id="measuring-availability">Measuring availability</h2>
+<p><strong>Availability</strong> is the share of time the system works, counted in "nines".</p>
+<table>
+<thead>
+<tr>
+<th>Availability</th>
+<th>Downtime per year</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>99%</td>
+<td>3.65 days</td>
+</tr>
+<tr>
+<td>99.9%</td>
+<td>8.8 hours</td>
+</tr>
+<tr>
+<td>99.99%</td>
+<td>53 minutes</td>
+</tr>
+<tr>
+<td>99.999%</td>
+<td>5.3 minutes</td>
+</tr>
+</tbody>
+</table>
+<p>Parts <strong>in a chain</strong> multiply: two parts at 99.9% that are both needed give about 99.8%. Parts <strong>side by side</strong>, where either is enough, are far better: two at 99% give 99.99%, if they fail independently.</p>
+<ul>
+<li><strong>SLI:</strong> what you measure, such as "share of requests that succeed".</li>
+<li><strong>SLO:</strong> your own target, such as 99.9%.</li>
+<li><strong>SLA:</strong> a promise to customers, with a penalty.</li>
+<li><strong>Error budget:</strong> what the SLO allows. 99.9% leaves 0.1% for failures, and for the risk of releasing new things.</li>
+</ul>
+<h2 id="remove-single-points-of-failure">Remove single points of failure</h2>
+<p>Go through the diagram and ask of every box: "what if this dies?" Then have spares.</p>
+<ul>
+<li><strong>Active-passive:</strong> a spare waits and takes over. Simple, but the spare is idle, and switching takes time.</li>
+<li><strong>Active-active:</strong> all of them work. No waste and quick recovery, but the rest must be able to carry the full load.</li>
+<li><strong>Availability zones:</strong> separate buildings in one region. Spread servers over at least two or three.</li>
+<li><strong>Regions:</strong> separate parts of the world. Survives a disaster, but copying data between them is slow and expensive.</li>
+</ul>
+<h2 id="timeouts-retries-circuit-breakers">Timeouts, retries, circuit breakers</h2>
+<p>These protect you from <strong>other</strong> services.</p>
+<ul>
+<li><strong>Timeout:</strong> never wait for ever. A slow service can hold all your threads and take you down as well.</li>
+<li><strong>Retry:</strong> many failures pass quickly, so try again, but only for actions that are safe to repeat.</li>
+<li><strong>Exponential backoff:</strong> wait longer each time: 1 s, 2 s, 4 s. Hammering a struggling service keeps it down.</li>
+<li><strong>Jitter:</strong> add randomness to the wait, so a thousand clients do not all come back at the same instant.</li>
+<li><strong>Circuit breaker:</strong> after many failures, stop calling for a while and fail at once. Then let one request test whether it has recovered.</li>
+<li><strong>Bulkhead:</strong> give each dependency its own limited pool of connections, so one bad one cannot use them all.</li>
+<li><strong>Graceful degradation:</strong> serve less instead of nothing. If recommendations are down, show a list of popular items.</li>
+</ul>
+<p>A <strong>cascading failure</strong> is what these prevent: one part slows down, others pile up behind it, and everything falls like dominoes.</p>
+<h2 id="rate-limiting">Rate limiting</h2>
+<p>A limit on how many requests one user may make, such as 100 a minute. It protects against abuse, bugs and unfair use. Refused requests get status 429.</p>
+<ul>
+<li><strong>Token bucket:</strong> a bucket gains tokens at a steady rate, and each request spends one. Allows short bursts. The usual choice.</li>
+<li><strong>Leaky bucket:</strong> requests queue and leave at a steady rate. Gives smooth output.</li>
+<li><strong>Fixed window:</strong> count per clock minute. Easiest, but lets through double at the edge between two minutes.</li>
+<li><strong>Sliding window:</strong> counts the last 60 seconds. Fairer, and a little more work.</li>
+</ul>
+<p>With many servers, keep the counters in a shared place such as Redis.</p>
+<h2 id="backups">Backups</h2>
+<p>Replicas copy your mistakes; backups let you go back in time.</p>
+<ul>
+<li><strong>RPO (recovery point objective):</strong> how much data you may lose. Hourly backups mean up to an hour.</li>
+<li><strong>RTO (recovery time objective):</strong> how long you may be down while restoring.</li>
+</ul>
+<p>A backup you have never restored is only a hope. Practise.</p>
+<h2 id="disaster-recovery">Disaster recovery</h2>
+<p>If a whole region is lost, how do you continue? From cheap and slow to expensive and quick:</p>
+<ul>
+<li><strong>Backup and restore:</strong> copies in another region; build everything again when needed. Hours.</li>
+<li><strong>Pilot light:</strong> the database is copied all the time, the servers are off. Tens of minutes.</li>
+<li><strong>Warm standby:</strong> a small working copy that you enlarge. Minutes.</li>
+<li><strong>Active-active:</strong> both regions serve users all the time. Almost no break, but you must solve conflicts between them.</li>
+</ul>
+<p>Choose by RPO and RTO: what does an hour of downtime cost you, compared with the second region?</p>
+<h2 id="seeing-what-is-happening">Seeing what is happening</h2>
+<ul>
+<li><strong>Logs:</strong> a record of individual events. "What exactly happened to this request?"</li>
+<li><strong>Metrics:</strong> numbers over time. "Is the error rate rising?"</li>
+<li><strong>Traces:</strong> one request's path through all the services, with timings. "Where did the time go?"</li>
+</ul>
+<p>Watch four things on every service, Google's <strong>golden signals</strong>: latency, traffic, errors and saturation (how full it is). Send alerts for what users feel, not for every busy CPU.</p>
+<h2 id="releasing-safely">Releasing safely</h2>
+<p>Most outages come from changes.</p>
+<ul>
+<li><strong>Rolling release:</strong> update a few servers at a time.</li>
+<li><strong>Blue-green:</strong> run old and new side by side and switch all traffic. Going back is instant, but you need double the machines.</li>
+<li><strong>Canary:</strong> send 1% of users to the new version, watch, then increase.</li>
+<li><strong>Feature flag:</strong> ship the code turned off, and turn it on without a release.</li>
+</ul>
+<p><strong>Containers</strong> (Docker) package a program with everything it needs so it runs the same everywhere. <strong>Kubernetes</strong> runs many containers over many machines, restarts dead ones and handles rolling releases.</p>
+<p>Go deeper: <a href="../../reading/10-2-retries-backoff-jitter.html">retries and backoff</a>, <a href="../../reading/02-3-rate-limiters.html">rate limiters</a>, <a href="../../reading/12-1-slos-overload-cascades.html">overload and cascades</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/system-design/15-reliability.html">Mark as read</button></div>
+<nav class="band pn"><a href="14-consistency.html"><span>Previous</span>14. Consistency, CAP and agreement</a><a href="16-security.html"><span>Next</span>16. Security basics</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2. How computers talk: IP, DNS, TCP, HTTP</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 1 · The basics</p><h1>2. How computers talk: IP, DNS, TCP, HTTP</h1></header>
+<main class="band doc"><h2 id="client-and-server">Client and server</h2>
+<p>A <strong>client</strong> asks for something; a <strong>server</strong> answers. Your phone is a client. A server is just a computer running a program that waits for requests. The question is the <strong>request</strong>, the answer is the <strong>response</strong>.</p>
+<p>A server can also be a client: your app server asks the database server for data.</p>
+<h2 id="the-layers-of-a-network">The layers of a network</h2>
+<p>Networking is built in layers, each using the one below. The textbook version, the <strong>OSI model</strong>, has seven:</p>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Job</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>7 Application</td>
+<td>What programs say</td>
+<td>HTTP, DNS</td>
+</tr>
+<tr>
+<td>6 Presentation</td>
+<td>Format, encryption</td>
+<td>TLS (roughly)</td>
+</tr>
+<tr>
+<td>5 Session</td>
+<td>Keeping a conversation</td>
+<td></td>
+</tr>
+<tr>
+<td>4 Transport</td>
+<td>Program to program</td>
+<td>TCP, UDP</td>
+</tr>
+<tr>
+<td>3 Network</td>
+<td>Machine to machine</td>
+<td>IP</td>
+</tr>
+<tr>
+<td>2 Data link</td>
+<td>Within one network</td>
+<td>Ethernet, Wi-Fi</td>
+</tr>
+<tr>
+<td>1 Physical</td>
+<td>Signals</td>
+<td>Cable, radio</td>
+</tr>
+</tbody>
+</table>
+<p>In system design you will mostly hear "layer 4" and "layer 7".</p>
+<h2 id="ip-addresses-and-ports">IP addresses and ports</h2>
+<ul>
+<li><strong>IP address:</strong> the number that identifies a machine on a network, like a street address. IPv4 looks like <code>142.250.72.14</code>; IPv6 is longer because IPv4 addresses ran out.</li>
+<li><strong>Port:</strong> a number that picks one program on that machine, like a flat number in a building. Web traffic uses 443 (HTTPS) or 80 (HTTP); PostgreSQL uses 5432.</li>
+<li><strong>Public and private addresses:</strong> a public address can be reached from the internet, a private one (such as <code>10.0.0.5</code>) only from inside your own network. Databases should be on private addresses.</li>
+</ul>
+<h2 id="dns-from-names-to-addresses">DNS: from names to addresses</h2>
+<p>People remember <code>example.com</code>; machines need an IP address. <strong>DNS</strong> (Domain Name System) is the internet's phone book.</p>
+<p>When you open a site, your device checks its own memory, then asks a <strong>resolver</strong> (usually run by your internet provider). If the resolver does not know, it asks the root servers, then the servers for <code>.com</code>, then the servers for <code>example.com</code>, and remembers the answer.</p>
+<ul>
+<li><strong>A record:</strong> maps a name to an IPv4 address (AAAA for IPv6).</li>
+<li><strong>CNAME record:</strong> maps a name to another name.</li>
+<li><strong>TTL (time to live):</strong> how long an answer may be remembered. A short TTL lets you move servers quickly but causes more lookups.</li>
+</ul>
+<p>The cost: after you change a DNS record, some clients keep using the old address until the TTL ends, or longer. So DNS alone is a slow way to route around a dead server.</p>
+<h2 id="tcp-and-udp">TCP and UDP</h2>
+<p>Data travels in small pieces called <strong>packets</strong>, which can be lost or arrive out of order.</p>
+<ul>
+<li><strong>TCP:</strong> sets up a connection first (a three-step handshake), numbers the packets, resends lost ones and delivers them in order. Used for web pages, APIs, databases, email.</li>
+<li><strong>UDP:</strong> just sends packets, with no connection and no guarantee. Faster to start and never waits for a lost packet. Used for live calls, games and DNS lookups.</li>
+</ul>
+<p><strong>When to use what:</strong> if a missing piece makes the result wrong, use TCP. If late data is useless (a video call frame from two seconds ago), use UDP.</p>
+<h2 id="http-the-language-of-the-web">HTTP: the language of the web</h2>
+<p>HTTP is the format of requests and responses.</p>
+<pre><code>GET /photos/42 HTTP/1.1
+Host: example.com
+Accept: application/json
+
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{&quot;id&quot;: 42, &quot;title&quot;: &quot;Beach&quot;}
+</code></pre>
+<p>A request has a <strong>method</strong>, a <strong>path</strong>, <strong>headers</strong> (extra information) and sometimes a <strong>body</strong> (the data).</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Means</th>
+<th>Safe to repeat?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GET</td>
+<td>Read something</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>POST</td>
+<td>Create something, or do an action</td>
+<td>No</td>
+</tr>
+<tr>
+<td>PUT</td>
+<td>Replace something completely</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>PATCH</td>
+<td>Change part of something</td>
+<td>Not always</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td>Remove something</td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table>
+<p>"Safe to repeat" is called <strong>idempotent</strong>: doing it twice leaves the same result as doing it once. It matters because networks fail and clients retry.</p>
+<h2 id="status-codes">Status codes</h2>
+<ul>
+<li><strong>2xx, it worked:</strong> 200 OK, 201 created, 202 accepted (will be done later), 204 no content.</li>
+<li><strong>3xx, look elsewhere:</strong> 301 moved permanently, 302 moved for now, 304 not modified (use your cached copy).</li>
+<li><strong>4xx, the client's mistake:</strong> 400 bad request, 401 not logged in, 403 not allowed, 404 not found, 409 conflict, 429 too many requests.</li>
+<li><strong>5xx, the server's problem:</strong> 500 error, 502 bad gateway, 503 unavailable, 504 the server behind timed out.</li>
+</ul>
+<h2 id="http-is-stateless">HTTP is stateless</h2>
+<p>Each request stands alone: the server does not remember the last one. So the client sends proof of who it is each time, usually a <strong>cookie</strong> or a <strong>token</strong>. This is good news for scaling, because any server can answer any request.</p>
+<h2 id="https-and-tls">HTTPS and TLS</h2>
+<p><strong>TLS</strong> encrypts the connection, so nobody in between can read or change it, and it proves you are talking to the real site through a <strong>certificate</strong>. HTTPS is HTTP over TLS. Use it everywhere.</p>
+<h2 id="http-versions">HTTP versions</h2>
+<ul>
+<li><strong>HTTP/1.1:</strong> one request at a time per connection, so browsers open several connections.</li>
+<li><strong>HTTP/2:</strong> many requests at once over one connection.</li>
+<li><strong>HTTP/3:</strong> runs on QUIC, which is built on UDP, so one lost packet does not hold up the other requests. Helps on poor mobile networks.</li>
+</ul>
+<h2 id="what-happens-when-you-open-a-page">What happens when you open a page</h2>
+<p>This is a classic interview question. The short answer:</p>
+<ol>
+<li>The browser finds the IP address with DNS.</li>
+<li>It opens a TCP connection and sets up TLS.</li>
+<li>It sends an HTTP GET request.</li>
+<li>A load balancer passes the request to an app server.</li>
+<li>The app server checks the cache, and the database if needed, and builds a response.</li>
+<li>The browser reads the HTML, then fetches styles, scripts and images, often from a CDN, and draws the page.</li>
+</ol></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/system-design/02-how-the-web-works.html">Mark as read</button></div>
+<nav class="band pn"><a href="01-start-here.html"><span>Previous</span>1. Start here: what system design is</a><a href="03-apis.html"><span>Next</span>3. APIs: how programs ask each other for things</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

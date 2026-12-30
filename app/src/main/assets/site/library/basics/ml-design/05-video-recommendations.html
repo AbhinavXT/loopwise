@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ML design 5: video recommendations</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 5 · Other rounds: machine learning design</p><h1>ML design 5: video recommendations</h1></header>
+<main class="band doc"><blockquote>
+<p>Fill the start page of a video site. 100 million videos, 500 million users.</p>
+</blockquote>
+<h2 id="the-goal">The goal</h2>
+<p>The business wants people to return because they enjoyed it, and not only a long session today. Limits: 200 ms, new videos within an hour, nothing harmful.</p>
+<h2 id="as-an-ml-problem">As an ML problem</h2>
+<ul>
+<li><strong>Input:</strong> a user, a moment, a video.</li>
+<li><strong>Output:</strong> several chances: clicks, watches more than half, likes, presses "not interested".</li>
+<li><strong>The order</strong> follows from one score:</li>
+</ul>
+<pre><code>score = 1.0 * P(watched more than half)
+      + 2.0 * P(like)
+      - 5.0 * P(not interested)
+</code></pre>
+<p>People choose the weights and test them with A/B tests. Clicks alone would reward misleading titles.</p>
+<h2 id="data">Data</h2>
+<p>One example per video <strong>shown</strong>: who, what, position, when, and what followed. A video that was shown and ignored is a negative example. One that was never shown is not.</p>
+<p>For the first stage, also use random other videos as negatives, since it must tell good ones from the whole mass.</p>
+<h2 id="features">Features</h2>
+<ul>
+<li><strong>User:</strong> the last 50 videos watched, topics, language, country.</li>
+<li><strong>Video:</strong> its embedding, topic, length, age, share watched to the end.</li>
+<li><strong>Both:</strong> times this user watched this channel, time since the last one.</li>
+<li><strong>Situation:</strong> hour, phone or TV.</li>
+</ul>
+<h2 id="the-design">The design</h2>
+<pre><code>Request
+  |
+  +--&gt; two-tower + vector index: 500
+  +--&gt; channels you follow:      200
+  +--&gt; popular in your country:  100
+  +--&gt; new videos (exploration):  50
+  v
+ranking model (several outputs)
+  v
+rules: not seen, not three from the same
+       channel, allowed for this age
+  v
+20 videos
+</code></pre>
+<ul>
+<li><strong>Candidates:</strong> several sources, because each has blind spots. The two-tower model finds what is similar, and the others bring news.</li>
+<li><strong>Ranking:</strong> a neural network with one common part and several outputs (<strong>multi-task</strong>). About 800 videos in one batch.</li>
+</ul>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>New video, no clicks:</strong> its embedding comes from the title, the picture and the sound, so it can be found at once. Give it a few hundred showings, then let the numbers decide.</li>
+<li><strong>New user:</strong> begin with popular videos in the country and language. After three videos, the list of last watched already helps: that is why this feature must be fresh within seconds.</li>
+<li><strong>Always the same:</strong> someone watches one football video and gets only football. Limit each topic, and mix in others.</li>
+<li><strong>Clicks at the top:</strong> put the position into the training, as described in <a href="02-data-and-features.html">data and features</a>.</li>
+</ul>
+<h2 id="measuring">Measuring</h2>
+<ul>
+<li><strong>Offline:</strong> is the video that was really watched among the 500 candidates (recall at 500)? NDCG for the ranking.</li>
+<li><strong>Online:</strong> main number: users who return within 7 days. Guards: "not interested", reports, speed, share of small channels.</li>
+</ul>
+<h2 id="serving">Serving</h2>
+<p>Video embeddings are calculated when a video is uploaded, and renewed daily. The user's is calculated on request. Train the ranking daily, and the towers weekly. Note: user and video numbers must come from the <strong>same version</strong> of the model, or their distance means nothing. So switch the model and the index together.</p>
+<h2 id="plan-b">Plan B</h2>
+<p>Ranking too slow: the order of the candidates. Everything down: a stored list of popular videos per country.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/ml-design/05-video-recommendations.html">Mark as read</button></div>
+<nav class="band pn"><a href="04-serving-and-watching.html"><span>Previous</span>ML design 4: serving, and noticing when it gets worse</a><a href="06-feed-and-ad-ranking.html"><span>Next</span>ML design 6: ranking a feed, and ads</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

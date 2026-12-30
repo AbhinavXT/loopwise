@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ML design 1: how the round works</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 5 · Other rounds: machine learning design</p><h1>ML design 1: how the round works</h1></header>
+<main class="band doc"><p>In this round you design a product that <strong>learns from data</strong>: "recommend videos", "find fraud", "rank the feed". The interviewer wants to see whether you can turn a wish of the business into a model that works, and keep it working.</p>
+<p>You need it for machine learning roles. For general software roles it is rare, but the first four pages also help with ordinary designs, since most big systems contain such a model.</p>
+<h2 id="the-words-you-need">The words you need</h2>
+<ul>
+<li><strong>Model:</strong> a program whose rules were not written by hand but <strong>learned</strong> from examples.</li>
+<li><strong>Feature:</strong> one fact the model looks at, such as "age of the account".</li>
+<li><strong>Label:</strong> the right answer in an example: "this was fraud".</li>
+<li><strong>Training:</strong> showing the model many examples with labels, so it adjusts itself.</li>
+<li><strong>Prediction (inference):</strong> the model's answer for a new case.</li>
+</ul>
+<h2 id="how-it-differs-from-system-design">How it differs from system design</h2>
+<table>
+<thead>
+<tr>
+<th>System design</th>
+<th>ML design</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Requests, storage, failures</td>
+<td>Goal, data, model, measuring</td>
+</tr>
+<tr>
+<td>Right or wrong</td>
+<td>Better or worse</td>
+</tr>
+<tr>
+<td>Breaks loudly</td>
+<td>Gets worse <strong>silently</strong></td>
+</tr>
+</tbody>
+</table>
+<p>The architecture matters less here. If you spend 30 minutes on load balancers, you have missed the round.</p>
+<h2 id="seven-steps">Seven steps</h2>
+<ol>
+<li><strong>The goal (5 min).</strong> What does the business want? What does the system do with the prediction? How many, how fast?</li>
+<li><strong>Turn it into an ML problem (5 min).</strong> What exactly goes in, what comes out, and what is the label?</li>
+<li><strong>Data (5–8 min).</strong> Where do examples come from? What is wrong with them?</li>
+<li><strong>Features (5 min).</strong> Which facts help, and are they known at the moment of prediction?</li>
+<li><strong>Model (8–10 min).</strong> A simple baseline first, then the real one, and why.</li>
+<li><strong>Measuring (5–8 min).</strong> Offline on old data, then online with real users.</li>
+<li><strong>Serving and watching (5–8 min).</strong> Speed, cost, retraining, and noticing when it gets worse.</li>
+</ol>
+<h2 id="step-2-is-where-rounds-are-won">Step 2 is where rounds are won</h2>
+<p>"Recommend good videos" is no ML problem yet. Compare:</p>
+<ul>
+<li><strong>Will the user click?</strong> Easy to measure, and you will get misleading titles.</li>
+<li><strong>How long will they watch?</strong> Better, but favours long videos.</li>
+<li><strong>Several:</strong> the chance of watching to the end, of a like, of "not interested", combined with weights.</li>
+</ul>
+<p>What you choose as the label is what you will get. Say this aloud, with an example of how it can go wrong.</p>
+<h2 id="start-simple">Start simple</h2>
+<p>First name a <strong>baseline without ML</strong>: "the most popular videos in your country". It is the bar to beat, and the plan B when the model is down. Someone who begins with a giant neural network has not shown why it is needed.</p>
+<h2 id="good-signs-and-bad-signs">Good signs and bad signs</h2>
+<ul>
+<li><strong>Good:</strong> "Before choosing a model, let me check which labels we have, and how late they arrive."</li>
+<li><strong>Good:</strong> "This feature is not known yet when we predict, so we cannot use it."</li>
+<li><strong>Bad:</strong> naming five models without a reason.</li>
+<li><strong>Bad:</strong> "Accuracy is 99%", when only 1% of cases are fraud. Always saying "no fraud" has the same accuracy.</li>
+</ul>
+<p>The next three pages explain the steps. Then come six worked designs.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/ml-design/01-the-ml-design-round.html">Mark as read</button></div>
+<nav class="band pn"><a href="../research/11-failures-at-scale.html"><span>Previous</span>Research 11: slow tails, and failures that feed themselves</a><a href="02-data-and-features.html"><span>Next</span>ML design 2: data and features</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

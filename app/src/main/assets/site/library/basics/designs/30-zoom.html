@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>30. Design Zoom (video calls)</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: harder</p><h1>30. Design Zoom (video calls)</h1></header>
+<main class="band doc"><blockquote>
+<p>People talk with video and sound, from two people to a thousand, with hardly any delay.</p>
+</blockquote>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>Delay from mouth to ear under about 150 ms feels natural. Above 400 ms, people talk over each other.</li>
+<li>Calls of up to 100 with video on; larger ones mostly listen.</li>
+<li>Works on poor connections. Recording and screen sharing.</li>
+</ul>
+<h2 id="estimate">Estimate</h2>
+<p>One video stream is about 1.5 Mbit/s. In a call of 10 where everyone sends directly to everyone, each person uploads 9 streams: 13.5 Mbit/s. Most homes cannot. Through a server, each uploads one.</p>
+<h2 id="why-udp">Why UDP</h2>
+<p>TCP sends lost data again and holds back all that follows. In a live call, sound from half a second ago is worthless. <strong>UDP</strong> just goes on. The player hides a small gap. Video calls use <strong>RTP</strong> over UDP; in browsers this is <strong>WebRTC</strong>.</p>
+<h2 id="three-ways-to-connect">Three ways to connect</h2>
+<ul>
+<li><strong>Peer to peer (mesh):</strong> everyone sends to everyone. No server cost, and the shortest path. Fine for two people, and breaks at about four or five.</li>
+<li><strong>SFU (selective forwarding unit):</strong> each sends one stream to a server, which <strong>forwards</strong> it to the others without opening it. Little processing. The usual choice.</li>
+<li><strong>MCU (mixing):</strong> the server decodes all, mixes them into one picture, and encodes again. Easy for the viewer, but very heavy for the server. Useful for phone lines or old devices.</li>
+</ul>
+<h2 id="the-design">The design</h2>
+<pre><code>Asha --- join ---&gt; Signalling service
+  |   (WebSocket)      | picks a media
+  |                    | server
+  |  media (UDP)       v
+  +-------------&gt; Media server (SFU)
+Omar &lt;------------     |
+                       +--&gt; other SFU
+                       +--&gt; recorder
+</code></pre>
+<ol>
+<li><strong>Signalling:</strong> Asha joins over a WebSocket. The service checks her right to enter and picks a media server near the participants.</li>
+<li>The two sides agree on formats and addresses. <strong>STUN</strong> finds her public address. If a firewall blocks UDP, <strong>TURN</strong> passes the media on, over TCP if it must.</li>
+<li>Media flows over UDP to the media server and on to the others.</li>
+</ol>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>Different connections:</strong> Asha sends the same video in two or three qualities (<strong>simulcast</strong>). The server gives each viewer the one that fits, and small pictures get the small version.</li>
+<li><strong>Lost packets:</strong> for sound, add a little spare data so small gaps can be rebuilt. For video, ask again only if there is time. Drop the video before the sound: people forgive a frozen picture, not broken speech.</li>
+<li><strong>Uneven arrival:</strong> a <strong>jitter buffer</strong> holds packets for some 50 ms and plays them evenly. A bigger buffer is smoother and slower.</li>
+<li><strong>Large meetings:</strong> show only the active speakers, so each person receives 5 to 9 videos and not 100.</li>
+<li><strong>People on two continents:</strong> each connects to a nearby SFU, and the servers send one copy between them over a good private line.</li>
+<li><strong>A media server dies:</strong> clients notice within seconds, ask signalling for another, and join again. Nothing needs restoring, because old media has no value.</li>
+</ul>
+<h2 id="what-you-give-up">What you give up</h2>
+<p>An SFU keeps processing low but uses much outgoing bandwidth: 10 people each watching 9 others is 90 streams. That is the main cost.</p>
+<h2 id="if-they-ask-for-more">If they ask for more</h2>
+<ul>
+<li><strong>Recording:</strong> a hidden participant saves the streams to object storage, and a job mixes them later.</li>
+<li><strong>End-to-end encryption:</strong> an SFU can still forward what it cannot read, but recording and live captions on the server stop working.</li>
+<li><strong>100,000 viewers:</strong> do not use calls for that. Send them a live stream through a CDN, with some seconds of delay.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/30-zoom.html">Mark as read</button></div>
+<nav class="band pn"><a href="29-google-docs.html"><span>Previous</span>29. Design Google Docs</a><a href="31-google-maps.html"><span>Next</span>31. Design Google Maps</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

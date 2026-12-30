@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>17. Design Ticketmaster</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: medium</p><h1>17. Design Ticketmaster</h1></header>
+<main class="band doc"><blockquote>
+<p>Sell concert seats. Millions come at the same second, and no seat may be sold twice.</p>
+</blockquote>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>Browse events, see the seat map, hold seats, pay.</li>
+<li><strong>Never sell a seat twice.</strong> This is stronger than everything else.</li>
+<li>A held seat is free again if payment does not come within 10 minutes.</li>
+<li>Browsing must work even while a big sale is on.</li>
+</ul>
+<h2 id="estimate">Estimate</h2>
+<p>A normal day: 1 million tickets, about 10 per second. A star's concert: 5 million people for 50,000 seats, in the first minutes: 100,000 requests per second for <strong>one</strong> event.</p>
+<p><strong>What it tells you:</strong> averages say nothing here. The design is for one hot event.</p>
+<h2 id="api-and-data">API and data</h2>
+<pre><code>GET  /events/{id}/seats
+POST /holds   {event_id, seat_ids}
+POST /orders  {hold_id, payment}
+
+seats(event_id, seat_id, status, hold_id,
+      held_until)  PK (event_id, seat_id)
+orders(id, user, hold_id unique, status)
+</code></pre>
+<h2 id="the-design">The design</h2>
+<pre><code>Client -&gt; CDN (event pages, seat map)
+   |
+   v
+Waiting room -&gt; Booking -&gt; database
+                service     (seats)
+                   |
+                   v
+             payment company
+</code></pre>
+<ol>
+<li><strong>Hold:</strong> one statement takes the seat, only if it is free or its hold has run out:</li>
+</ol>
+<pre><code>UPDATE seats
+SET status='held', hold_id=:h,
+    held_until = now() + 10 min
+WHERE event_id=:e AND seat_id IN (:s)
+  AND (status='free' OR
+      (status='held' AND held_until&lt;now()))
+</code></pre>
+<p>If it changed fewer rows than the user asked for, roll back: someone was faster.</p>
+<ol start="2">
+<li><strong>Pay:</strong> the user pays with the hold's id as idempotency key.</li>
+<li><strong>Confirm:</strong> set the seats to <code>sold</code>, <strong>only where the hold is still this one</strong>.</li>
+</ol>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>Payment arrives late:</strong> the hold ended, and another person has the seat. Then step 3 changes no rows, and you refund. To make it rare, let the hold last a little longer than the payment page, and first <strong>reserve</strong> the money, taking it only after the seat is sold.</li>
+<li><strong>Expired holds:</strong> no clean-up job is needed for correctness, because the statement itself treats them as free. A job may still tidy up, so that the seat map looks right.</li>
+<li><strong>5 million people at once:</strong> a <strong>waiting room</strong> in front gives each a place in line, and lets in, say, 2,000 a minute with a signed pass. The booking service checks the pass. Everyone else sees a light page from the CDN.</li>
+<li><strong>Seat map:</strong> everybody reloads it. Serve it from memory, up to a few seconds old, and send changes by SSE. If a seat turns out to be taken, the hold fails and the user picks another.</li>
+<li><strong>Deadlock:</strong> two people want seats 5 and 6. If one locks 5 and then 6, and the other 6 and then 5, both wait forever. Always lock in the same order.</li>
+<li><strong>Bots:</strong> an account needed, a limit per person, checks in the waiting room, and names on the tickets.</li>
+</ul>
+<h2 id="redis-lock-or-database">Redis lock or database?</h2>
+<p>Many answers hold the seat with a Redis lock that expires. It is quick and takes load off the database. But the database must still refuse the second sale, because Redis can lose a lock when it fails over. Start with the database alone. One good machine does thousands of holds per second, and the waiting room keeps you under that.</p>
+<h2 id="what-you-give-up">What you give up</h2>
+<p>The waiting room makes people wait openly. The alternative is that everyone waits because the site is down.</p>
+<h2 id="if-they-ask-for-more">If they ask for more</h2>
+<ul>
+<li><strong>No fixed seats (standing):</strong> count instead. Split the 10,000 into 20 groups of 500, so that not everyone changes one row.</li>
+<li><strong>Best seats together:</strong> search for free neighbours in memory, then hold them with the same statement.</li>
+</ul>
+<p>Go deeper: <a href="../../reading/08-2-ticketing-contention.html">ticketing notes</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/17-ticketmaster.html">Mark as read</button></div>
+<nav class="band pn"><a href="16-youtube.html"><span>Previous</span>16. Design YouTube or Netflix</a><a href="18-flash-sale.html"><span>Next</span>18. Design a flash sale</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

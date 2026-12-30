@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>35. Design a stock exchange</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: harder</p><h1>35. Design a stock exchange</h1></header>
+<main class="band doc"><blockquote>
+<p>Traders send orders to buy and sell. Match them fairly, in microseconds, and never lose one.</p>
+</blockquote>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>Limit orders ("buy 100 at 50.10 or less") and cancelling.</li>
+<li><strong>Fair:</strong> best price first; at the same price, who came first.</li>
+<li>Matching well under a millisecond, and steady: no sudden pauses.</li>
+<li>Everything can be replayed exactly, for the authorities.</li>
+</ul>
+<h2 id="estimate">Estimate</h2>
+<p>1 billion orders in a trading day of 6.5 hours is about 43,000 per second, and at the opening five times that: 215,000. Spread over 100 or more shares, each has a few thousand per second. One processor core can match a million simple orders per second.</p>
+<p><strong>What it tells you:</strong> one thread per share is enough, and a single thread needs no locks.</p>
+<h2 id="the-order-book">The order book</h2>
+<p>For each share, two sides: buyers with the highest price first, and sellers with the lowest first. Each price has a queue in order of arrival.</p>
+<pre><code> SELL  50.12   300
+       50.11   100, 200
+ -----------------------
+ BUY   50.10   500, 100
+       50.09   400
+</code></pre>
+<p>A new order "buy 250 at 50.11" takes the 100, then 150 of the 200. The other 50 stay.</p>
+<ul>
+<li>A sorted structure for the prices, and a linked list for each price.</li>
+<li>A hash map from order id to its place in the list, so cancelling takes one step. Most orders are cancelled, so this matters.</li>
+</ul>
+<h2 id="the-design">The design</h2>
+<pre><code>Trader -&gt; Gateway -&gt; Risk check
+                        |
+                        v
+                    Sequencer --&gt; log
+                        |
+          +-------------+----------+
+          v                        v
+     Matching engine         Matching engine
+      (main)                  (copy)
+          |
+          v
+     events -&gt; traders, prices, reports
+</code></pre>
+<ol>
+<li>The gateway checks the login and format; the risk check asks whether the trader has the money.</li>
+<li>The <strong>sequencer</strong> gives each order the next number and writes it to a log. This number decides who was first.</li>
+<li>The matching engine reads the orders <strong>in this sequence</strong>, entirely in memory.</li>
+<li>Its results also get numbers and go out to everyone.</li>
+</ol>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>Safe without a database:</strong> a database would be too slow. The log is the truth. The matching program is <strong>deterministic</strong>: the same orders in the same sequence give the same trades. To recover, load a snapshot and replay the log.</li>
+<li><strong>A second machine:</strong> it reads the same sequence and has the same book, but stays silent. If the main one dies, it takes over in moments. A growing number (<strong>epoch</strong>) makes sure that the old one's results are refused if it returns.</li>
+<li><strong>The log must not be lost either:</strong> copy it to other machines before the results go out. That copy is the main part of the waiting time.</li>
+<li><strong>Steady speed:</strong> no memory cleaning pauses, no locks, no disk reads in the path. Reserve all memory at the start, and pin the program to one core.</li>
+<li><strong>Deterministic also means:</strong> never read the clock or a random number inside the engine. Time comes with the order, from the sequencer.</li>
+<li><strong>Fair news:</strong> all traders should get prices at the same moment, so send them by multicast instead of one after the other.</li>
+</ul>
+<h2 id="what-you-give-up">What you give up</h2>
+<p>One share cannot be split over two machines, so the speed of one core is the ceiling. In exchange there are no locks, exact fairness, and simple replay.</p>
+<h2 id="if-they-ask-for-more">If they ask for more</h2>
+<ul>
+<li><strong>Price charts:</strong> a separate service reads the trades and builds one-minute bars.</li>
+<li><strong>Payment and delivery of the shares:</strong> happens later, a day or two after, in other systems.</li>
+<li><strong>A robot gone mad:</strong> limits per trader, and an automatic pause when the price moves too far.</li>
+</ul>
+<p>Go deeper: <a href="../../notes/28/index.html">chapter 28</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/35-stock-exchange.html">Mark as read</button></div>
+<nav class="band pn"><a href="34-object-storage.html"><span>Previous</span>34. Design object storage (S3)</a><a href="36-chatgpt.html"><span>Next</span>36. Design ChatGPT</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

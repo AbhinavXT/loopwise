@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>18. Design a flash sale</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: medium</p><h1>18. Design a flash sale</h1></header>
+<main class="band doc"><blockquote>
+<p>10,000 phones at half price, on sale at 12:00:00. A million people press "buy" in the same second.</p>
+</blockquote>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>Never sell more than there are. One per person.</li>
+<li>The rest of the shop keeps working.</li>
+<li>People learn within seconds whether they got one.</li>
+</ul>
+<h2 id="estimate">Estimate</h2>
+<p>1 million requests in about the first 5 seconds is 200,000 per second. Only 10,000 can succeed: <strong>99% must hear "no"</strong>, as cheaply as possible.</p>
+<p><strong>What it tells you:</strong> the design is a funnel. Each layer throws most requests away, so the last one has little to do.</p>
+<h2 id="api-and-data">API and data</h2>
+<pre><code>POST /sales/{id}/buy  -&gt; 202 {ticket}
+                         or 410 sold out
+GET  /tickets/{t}     -&gt; waiting | won |
+                         lost
+Redis:  stock:{sale} = 10000
+        buyers:{sale} = set of user ids
+orders(id, sale_id, user_id, status)
+  unique(sale_id, user_id)
+</code></pre>
+<h2 id="the-design">The design</h2>
+<pre><code>1,000,000  CDN: page, countdown
+           gateway: signed in? too fast?
+  200,000  waiting line / sold-out flag
+           Redis: atomic counter
+   10,000  queue
+           workers -&gt; orders database
+</code></pre>
+<ol>
+<li>The sale page is static, on the CDN. The buy button works only from 12:00, by the <strong>server's</strong> clock.</li>
+<li>The gateway refuses people who are not signed in, bots, and repeated clicks.</li>
+<li>A small script in Redis does this in one step:</li>
+</ol>
+<pre><code>if user already in buyers: &quot;already&quot;
+if stock &lt;= 0:             &quot;sold out&quot;
+stock = stock - 1; add user to buyers
+&quot;won&quot;
+</code></pre>
+<ol start="4">
+<li>A winner goes on a queue, and workers write the orders at the speed the database likes.</li>
+<li>The user's page asks for the result, then has 10 minutes to pay.</li>
+</ol>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>One key gets everything:</strong> Redis does about 100,000 simple steps per second on one key. When it reaches 0, set a "sold out" flag in every gateway's memory, so further requests never reach Redis. For more, split the stock over several keys, for example 10 with 1,000 each.</li>
+<li><strong>Crash between Redis and the queue:</strong> the stock went down but no order exists. Put the winner on a Redis stream in the <strong>same script</strong>, so both happen or neither. Compare stock and orders afterwards.</li>
+<li><strong>Redis loses its last writes at failover:</strong> it might then let in too many. The database is the final guard: an update <code>WHERE left &gt; 0</code>, and the unique key per user. A few winners may then have to be told no; that is rare, and better than overselling.</li>
+<li><strong>Not paid:</strong> after 10 minutes, cancel the order and add 1 to the stock. The state change happens only once, so stock is not returned twice.</li>
+<li><strong>The rest of the shop:</strong> give the sale its own servers, Redis and queue. If it breaks, it breaks alone (<strong>bulkhead</strong>).</li>
+</ul>
+<h2 id="what-you-give-up">What you give up</h2>
+<p>The answer comes some seconds later instead of at once. And "first come" is only roughly true. A <strong>lottery</strong> among everyone who signed up in the first minute is fairer, and removes the rush altogether. Offer it.</p>
+<h2 id="if-they-ask-for-more">If they ask for more</h2>
+<ul>
+<li><strong>Why not just the database?</strong> One row changed 200,000 times a second means everybody waits for one lock. It would work for a hundred buyers a second.</li>
+<li><strong>Testing:</strong> try it with false traffic at twice the expected load, before the day.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/18-flash-sale.html">Mark as read</button></div>
+<nav class="band pn"><a href="17-ticketmaster.html"><span>Previous</span>17. Design Ticketmaster</a><a href="19-online-auction.html"><span>Next</span>19. Design an online auction (eBay)</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

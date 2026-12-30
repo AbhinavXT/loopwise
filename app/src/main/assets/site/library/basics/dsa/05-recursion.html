@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>5. Recursion</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA course / Stage 1 · The basics</p><h1>5. Recursion</h1></header>
+<main class="band doc"><p>A function that calls itself is <strong>recursive</strong>. It solves a problem by solving a smaller version of the same problem.</p>
+<p>You are in a cinema and want to know your row number. Ask the person in front: "what is yours?" They ask the person in front of them, until the first row says "1". Then the answers come back, each adding one.</p>
+<h2 id="the-two-parts">The two parts</h2>
+<ul>
+<li><strong>Base case:</strong> the smallest problem, answered directly. The first row says "1".</li>
+<li><strong>Recursive case:</strong> make the problem smaller, ask again, and use the answer.</li>
+</ul>
+<pre><code class="language-cpp">int factorial(int n) {
+    if (n &lt;= 1) return 1;          // base case
+    return n * factorial(n - 1);   // smaller
+}
+</code></pre>
+<p><code>factorial(4)</code> becomes <code>4 * factorial(3)</code>, then <code>4 * 3 * factorial(2)</code>, then <code>4 * 3 * 2 * 1 = 24</code>.</p>
+<p>If the base case is missing or never reached, the calls go on until memory runs out: a <strong>stack overflow</strong>.</p>
+<h2 id="the-call-stack">The call stack</h2>
+<p>Each call waits, with its own variables, until the call it made returns. The waiting calls form a stack.</p>
+<pre><code>factorial(1)  -&gt; returns 1
+factorial(2)  waiting
+factorial(3)  waiting
+factorial(4)  waiting
+</code></pre>
+<p>So a recursion n deep uses O(n) memory, even without any arrays. Depths of tens of thousands are usually fine in C++; a million may crash.</p>
+<h2 id="how-to-think-about-it-trust">How to think about it: trust</h2>
+<p>Do not follow every call in your head. Instead:</p>
+<ol>
+<li>Say in one sentence what the function returns. "Returns the sum of the list from this node on."</li>
+<li><strong>Assume it already works</strong> for smaller input.</li>
+<li>Use that to answer for this input.</li>
+<li>Add the base case.</li>
+</ol>
+<pre><code class="language-cpp">struct Item { int val; Item* next; };
+
+int sumList(Item* node) {
+    if (!node) return 0;
+    return node-&gt;val + sumList(node-&gt;next);
+}
+</code></pre>
+<h2 id="branching-and-repeated-work">Branching, and repeated work</h2>
+<p>Fibonacci numbers: each is the sum of the two before.</p>
+<pre><code class="language-cpp">int slowFib(int n) {
+    if (n &lt; 2) return n;
+    return slowFib(n - 1) + slowFib(n - 2);
+}
+</code></pre>
+<p>Each call makes two more, so the work explodes: <code>slowFib(50)</code> makes tens of billions of calls. Yet there are only 51 different questions; they are asked again and again.</p>
+<pre><code>           f(5)
+         /      \
+      f(4)      f(3)   &lt;- again
+      /  \      /  \
+   f(3)  f(2) f(2) f(1)
+</code></pre>
+<p>Store each answer the first time. This is <strong>memoization</strong>, and it makes the work O(n).</p>
+<pre><code class="language-cpp">long long fib(int n, vector&lt;long long&gt;&amp; memo) {
+    if (n &lt; 2) return n;
+    if (memo[n] != -1) return memo[n];
+    return memo[n] = fib(n - 1, memo)
+                   + fib(n - 2, memo);
+}
+// call: vector&lt;long long&gt; memo(n + 1, -1);
+</code></pre>
+<p>You have just met <strong>dynamic programming</strong>: recursion plus remembering.</p>
+<h2 id="the-cost-of-a-recursion">The cost of a recursion</h2>
+<p>Multiply the <strong>number of calls</strong> by the <strong>work in each</strong>.</p>
+<ul>
+<li>One call, smaller by 1: O(n). Factorial.</li>
+<li>One call, half the size: O(log n). Binary search.</li>
+<li>Two calls, half the size each, plus O(n) work: O(n log n). Merge sort.</li>
+<li>Two calls, smaller by 1: O(2ⁿ). All subsets.</li>
+</ul>
+<h2 id="recursion-or-a-loop">Recursion or a loop?</h2>
+<p>Any recursion can be written as a loop, sometimes with your own stack. Use a loop for simple counting. Use recursion when the data itself is nested, such as trees, folders and graphs, or when you explore choices.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/dsa/05-recursion.html">Mark as read</button></div>
+<nav class="band pn"><a href="04-stacks-queues-hashing.html"><span>Previous</span>4. Stacks, queues and hash tables</a><a href="06-trees-heaps-tries.html"><span>Next</span>6. Trees, heaps and tries</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

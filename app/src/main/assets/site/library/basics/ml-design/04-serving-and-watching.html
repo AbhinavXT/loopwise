@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ML design 4: serving, and noticing when it gets worse</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 5 · Other rounds: machine learning design</p><h1>ML design 4: serving, and noticing when it gets worse</h1></header>
+<main class="band doc"><h2 id="when-to-predict">When to predict</h2>
+<ul>
+<li><strong>Beforehand (batch):</strong> every night for all users, stored in a table. Cheap and simple, but a day old, and useless for new users. Good for emails.</li>
+<li><strong>On request (online):</strong> fresh, sees the present moment, but must be quick.</li>
+<li><strong>On events (stream):</strong> each payment is judged as it passes.</li>
+<li><strong>Mixed:</strong> heavy parts beforehand (the item's numbers), light parts on request. Very common.</li>
+</ul>
+<h2 id="the-funnel">The funnel</h2>
+<p>You cannot run a large model on 100 million items for each request. So go in stages:</p>
+<pre><code>100,000,000 items
+      | candidates: quick and rough
+      v
+    1,000
+      | ranking: careful model
+      v
+      100
+      | rules: variety, blocked, seen
+      v
+       20 shown
+</code></pre>
+<p>Each stage is slower per item and sees fewer items. Recommendations, search, ads and feeds all look like this. The first stage should <strong>miss nothing good</strong> (recall), and the second should put the best on top (precision).</p>
+<h2 id="a-time-budget">A time budget</h2>
+<p>For 200 ms in total: features 30, candidates 40, ranking 80, rules 10, and the rest for the network and bad luck. If the ranking is late, show the order of the first stage. If everything fails, show the popular ones. <strong>Always have a plan B without a model.</strong></p>
+<h2 id="making-it-quicker">Making it quicker</h2>
+<ul>
+<li>A <strong>smaller model</strong> taught by the large one (<strong>distillation</strong>).</li>
+<li>Less exact numbers (<strong>quantisation</strong>).</li>
+<li>Judging all candidates of a request together, in one batch.</li>
+<li>Caching results for some minutes.</li>
+</ul>
+<h2 id="why-models-get-worse-by-themselves">Why models get worse by themselves</h2>
+<p>An ordinary program does the same next year. A model learned a world that has since changed.</p>
+<ul>
+<li><strong>The inputs change (data drift):</strong> a new country, a new phone, a holiday.</li>
+<li><strong>The rule changes (concept drift):</strong> what was a sign of fraud in spring is normal in autumn.</li>
+<li><strong>Something broke:</strong> a team renamed a field, and a feature has been 0 since Tuesday. <strong>The most frequent case.</strong> No error appears, just worse answers.</li>
+</ul>
+<h2 id="what-to-watch">What to watch</h2>
+<ol>
+<li><strong>The system:</strong> speed, errors, as always.</li>
+<li><strong>The inputs:</strong> share of empty values, average and spread of each feature, compared with training.</li>
+<li><strong>The outputs:</strong> did the average prediction jump? This shows at once, long before the labels arrive.</li>
+<li><strong>The quality:</strong> when the labels come, calculate the same measure as offline.</li>
+<li><strong>The business number:</strong> sales, watch time, complaints.</li>
+</ol>
+<h2 id="training-again">Training again</h2>
+<pre><code>new data -&gt; checks -&gt; train -&gt; compare with
+   the present model on fresh data
+        -&gt; better? -&gt; shadow -&gt; 1% -&gt; all
+        -&gt; worse?  -&gt; stop, tell somebody
+</code></pre>
+<ul>
+<li><strong>How often?</strong> As quickly as the world changes: ads several times a day, fraud daily or weekly, arrival times weekly, pictures of cats rarely.</li>
+<li>Keep every version of the model together with its data and its program, so you can go back within a minute.</li>
+</ul>
+<h2 id="the-circle">The circle</h2>
+<p>The model decides what people see. What they see becomes the next training data. So a small error can feed itself: a video never shown never gets a click, and is never shown. Break the circle with a little exploration, and measure with a group that gets random or simple results.</p>
+<h2 id="to-say-at-the-end">To say at the end</h2>
+<p>"I would first release the baseline with full logging. Then we have clean data, a number to beat, and a plan B."</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/ml-design/04-serving-and-watching.html">Mark as read</button></div>
+<nav class="band pn"><a href="03-models-and-measuring.html"><span>Previous</span>ML design 3: choosing and measuring a model</a><a href="05-video-recommendations.html"><span>Next</span>ML design 5: video recommendations</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>36. Design ChatGPT</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: harder</p><h1>36. Design ChatGPT</h1></header>
+<main class="band doc"><blockquote>
+<p>A chat with a language model: streamed answers, saved conversations, millions of users.</p>
+</blockquote>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>Send a message, see the answer as it is written, stop it, continue old chats.</li>
+<li>First words within a second or so.</li>
+<li>Free and paid users. Harmful content is filtered.</li>
+<li>Take the model as given. The question is the system around it.</li>
+</ul>
+<h2 id="estimate">Estimate</h2>
+<p>50 million daily users × 10 messages is 500 million a day: 5,000 per second, 15,000 at peak. At 500 tokens per answer, the peak is 7.5 million tokens per second. If one GPU server gives 10,000 tokens per second over all its users, you need <strong>750 servers</strong>.</p>
+<p>This number depends on the model and the hardware, so say it is an assumption. Text storage is small: 500 million × 2 KB is 1 TB a day.</p>
+<p><strong>What it tells you:</strong> the GPUs are the cost and the limit. Everything else is an ordinary chat app.</p>
+<h2 id="api-and-data">API and data</h2>
+<pre><code>POST /chats/{id}/messages {text}
+     -&gt; SSE: token, token, ..., done
+POST /messages/{id}/stop
+
+chats(id, user_id, title, updated_at)
+messages(chat_id, seq, role, text,
+         tokens, status)
+</code></pre>
+<h2 id="the-design">The design</h2>
+<pre><code>Client &lt;=SSE=&gt; Chat service
+                | save message
+                | check limits, safety
+                | build the prompt
+                v
+            Inference router
+            (queues: paid, free)
+              |      |      |
+              v      v      v
+            GPU servers (batching)
+</code></pre>
+<ol>
+<li>Save the user's message, and check the token limit and safety.</li>
+<li>Build the prompt: instructions, earlier messages, the new one.</li>
+<li>The router picks a GPU server with space.</li>
+<li>Tokens come back one by one and go straight to the user. The full answer is saved at the end, and now and then in between.</li>
+</ol>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>Using the GPU well:</strong> <strong>continuous batching</strong> answers many users together, and new ones join at any step. More users per GPU is cheaper, and slower for each of them. Set the limit by the time to the first token.</li>
+<li><strong>Which server?</strong> The model remembers nothing, so the whole chat is read again for each message. If the next message goes to the <strong>same server</strong>, the earlier calculation may still be there (<strong>prefix cache</strong>). So prefer that server, unless it is too full.</li>
+<li><strong>Long chats:</strong> they outgrow the context window and cost more with every message. Keep the last messages word for word, and a summary of the older ones.</li>
+<li><strong>Too much demand:</strong> GPUs cannot be added in seconds. Paid users go first. For the rest: a line, then a smaller model, then "please try later". Refuse early instead of letting all wait until they give up.</li>
+<li><strong>The user closes the page:</strong> stop the calculation, or you pay for text nobody reads. If the connection only broke, let it finish, and show the saved answer when they return.</li>
+<li><strong>A GPU server dies in the middle:</strong> start again on another one, giving it the text written so far to continue.</li>
+<li><strong>Limits by tokens:</strong> reserve the largest possible answer beforehand, and correct it afterwards.</li>
+<li><strong>Safety:</strong> check the question before, and the answer in small pieces while it streams. If a piece is bad, stop and replace it.</li>
+</ul>
+<h2 id="what-you-give-up">What you give up</h2>
+<p>Streaming before the whole answer is checked means a bad sentence may be visible for a moment. Waiting for the full check would feel slow. Most choose to stream.</p>
+<h2 id="if-they-ask-for-more">If they ask for more</h2>
+<ul>
+<li><strong>Answers from documents:</strong> RAG, see <a href="../system-design/25-ai-systems.html">AI systems</a>.</li>
+<li><strong>Is the new model better?</strong> A fixed set of test questions, then a test with a small share of the users.</li>
+<li><strong>Several regions:</strong> chats live in the user's region, but a request may use GPUs elsewhere. An extra 100 ms hardly shows in an answer that takes ten seconds.</li>
+</ul>
+<p>Read next: <a href="../../reading/11-2-continuous-batching.html">continuous batching</a> and <a href="../../reading/11-5-token-rate-limiting.html">limits by tokens</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/36-chatgpt.html">Mark as read</button></div>
+<nav class="band pn"><a href="35-stock-exchange.html"><span>Previous</span>35. Design a stock exchange</a><a href="../system-design/21-classic-designs.html"><span>Next</span>21. Recap: the key idea in 36 classic designs</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

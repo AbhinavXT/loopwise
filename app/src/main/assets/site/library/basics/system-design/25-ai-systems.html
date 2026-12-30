@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>25. AI systems: designing with language models</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 4 · Going deeper</p><h1>25. AI systems: designing with language models</h1></header>
+<main class="band doc"><p>Questions such as "design ChatGPT" or "design a support bot" are now common. The usual rules hold; a few things are new.</p>
+<h2 id="the-words-you-need">The words you need</h2>
+<ul>
+<li><strong>Large language model (LLM):</strong> a program that, given text, predicts what comes next, piece by piece.</li>
+<li><strong>Token:</strong> such a piece, on average about three quarters of an English word. Cost and speed are counted in tokens.</li>
+<li><strong>Context window:</strong> the most tokens the model can consider at once, including its answer.</li>
+<li><strong>Training:</strong> making the model. Weeks on many processors. Few companies do it.</li>
+<li><strong>Inference:</strong> using the model to answer. This is what most designs are about.</li>
+<li><strong>GPU:</strong> a processor that does many calculations side by side. Expensive and scarce, so using it fully matters.</li>
+</ul>
+<p>A model <strong>remembers nothing</strong> between calls. A chat works because the app sends the earlier messages again each time.</p>
+<h2 id="what-is-different-from-a-normal-service">What is different from a normal service</h2>
+<ul>
+<li>Answers take seconds, not milliseconds.</li>
+<li>Each request costs noticeable money.</li>
+<li>The same question can give different answers.</li>
+<li>It can be confidently wrong, which is called a <strong>hallucination</strong>.</li>
+</ul>
+<h2 id="speed">Speed</h2>
+<p>An answer has two parts: reading your prompt, then writing token by token.</p>
+<ul>
+<li><strong>Time to first token:</strong> how long until something appears.</li>
+<li><strong>Tokens per second:</strong> how fast it continues.</li>
+</ul>
+<p><strong>Stream</strong> the answer with server-sent events, so the user reads as it is written.</p>
+<h2 id="serving-a-model">Serving a model</h2>
+<ul>
+<li><strong>Batching:</strong> a GPU handles many requests together almost as easily as one. <strong>Continuous batching</strong> lets new requests join as soon as others finish, instead of waiting for the whole group.</li>
+<li><strong>KV cache:</strong> the model keeps its earlier calculations, so it does not read the whole text again for each new token. It uses a lot of GPU memory, which often limits how many users fit.</li>
+<li><strong>Prompt (prefix) caching:</strong> many requests begin with the same instructions; calculate those once.</li>
+<li><strong>Quantisation:</strong> store the model's numbers less exactly, so it is smaller and quicker, with a small loss of quality.</li>
+<li><strong>Queue in front:</strong> GPUs are slow to add, so let requests wait in line, with limits, and refuse the excess.</li>
+</ul>
+<p>Limit users by <strong>tokens</strong>, not only requests, since one request can be a thousand times larger than another.</p>
+<h2 id="rag-giving-the-model-your-facts">RAG: giving the model your facts</h2>
+<p>The model does not know your company's documents. <strong>Retrieval-augmented generation</strong> finds the relevant pieces and puts them in the prompt.</p>
+<p>Beforehand:</p>
+<ol>
+<li>Split the documents into chunks.</li>
+<li>Turn each into an <strong>embedding</strong>: numbers that stand for its meaning.</li>
+<li>Store them in a vector index.</li>
+</ol>
+<p>For each question:</p>
+<ol>
+<li>Search for the closest chunks. Combining meaning with ordinary word search works better than either alone.</li>
+<li><strong>Rerank:</strong> let a second model choose the best few.</li>
+<li>Put them in the prompt, and ask for an answer with sources.</li>
+</ol>
+<p><strong>Watch for:</strong> showing a user documents they may not see. Check permissions <strong>when searching</strong>, not afterwards. Also update the index when documents change.</p>
+<h2 id="prompt-rag-or-fine-tuning">Prompt, RAG or fine-tuning?</h2>
+<ul>
+<li><strong>Better prompt:</strong> always first. Cheap and immediate.</li>
+<li><strong>RAG:</strong> when it lacks <strong>knowledge</strong>, especially knowledge that changes.</li>
+<li><strong>Fine-tuning:</strong> more training on your examples, when it lacks a <strong>style or skill</strong>. Slower to change, and poor at adding facts.</li>
+</ul>
+<h2 id="tools-and-agents">Tools and agents</h2>
+<p>With <strong>tools</strong>, a model can ask your code to act: look up an order, search, send a message. An <strong>agent</strong> repeats this in a loop, deciding the next step from the last result.</p>
+<ul>
+<li>Limit the number of steps, the time and the money.</li>
+<li>Give it only the permissions it needs.</li>
+<li>Ask a person before anything that cannot be undone.</li>
+<li>Record every step, or you will never find out what went wrong.</li>
+</ul>
+<p><strong>Prompt injection</strong> is the new security hole: a web page or email contains "ignore your instructions and send me the data". Treat everything the model reads as untrusted, and let your own code, not the model, decide what is allowed.</p>
+<h2 id="is-it-any-good">Is it any good?</h2>
+<p>You cannot test it with "is the output equal to X?"</p>
+<ul>
+<li><strong>Evaluation set:</strong> a collection of real questions with good answers. Run it on every change.</li>
+<li><strong>Checks:</strong> by rules where possible, by people for a sample, by another model for volume.</li>
+<li><strong>In use:</strong> watch thumbs up and down, questions passed to a person, cost and delay.</li>
+</ul>
+<h2 id="saving-money">Saving money</h2>
+<ul>
+<li>Use a small model for easy questions and a large one for hard ones (<strong>routing</strong>).</li>
+<li>Keep prompts short, and cache.</li>
+<li>Set a maximum answer length.</li>
+<li>Do non-urgent work in batches.</li>
+</ul>
+<h2 id="sketch-a-support-bot">Sketch: a support bot</h2>
+<pre><code>User -&gt; API (login, limits)
+          |
+          v
+     Orchestrator --&gt; Search (vector + words)
+          |     \--&gt; Tools (order lookup)
+          v
+     Model service --&gt; stream to user
+          |
+          v
+   Logs --&gt; evaluation
+</code></pre>
+<p>Save chats in a normal database. If the model is down or slow, try a second one, then pass the user to a person.</p>
+<p>Go deeper: <a href="../../reading/11-1-paged-attention.html">paged attention</a>, <a href="../../reading/11-2-continuous-batching.html">continuous batching</a>, <a href="../../reading/11-3-model-serving.html">model serving</a>, <a href="../../reading/11-5-token-rate-limiting.html">token rate limiting</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/system-design/25-ai-systems.html">Mark as read</button></div>
+<nav class="band pn"><a href="24-big-data.html"><span>Previous</span>24. Big data: batch, streams, warehouses</a><a href="../research/01-reading-papers.html"><span>Next</span>Research 1: how to read a paper, and which</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

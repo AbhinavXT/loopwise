@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Low-level design 7: a vending machine</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 5 · Other rounds: low-level design</p><h1>Low-level design 7: a vending machine</h1></header>
+<main class="band doc"><blockquote>
+<p>Insert coins, choose a product, get it and the change. Cancel at any time before that.</p>
+</blockquote>
+<h2 id="questions-first">Questions first</h2>
+<ul>
+<li>Which coins? 10, 20, 50, 100, 200 cents.</li>
+<li>May the customer add coins several times? Yes.</li>
+<li>No change possible? Then refuse the sale and keep the money inserted, so the customer can cancel.</li>
+</ul>
+<h2 id="states">States</h2>
+<pre><code>          coin                choose, paid
+  IDLE ---------&gt; HAS_MONEY ---------------&gt; IDLE
+                    |    ^                 (product
+           cancel   |    | coin             + change)
+   IDLE &lt;-----------+    +--+
+</code></pre>
+<p>The same button does different things in each state. That is the clue for the <strong>state</strong> pattern. But there are only two states here, and they follow from the amount: 0 or more than 0. So a separate field would be one more thing that could be wrong. <strong>Say that you considered the pattern, and why you leave it out.</strong> With ten states, such as card payment, maintenance or a jam, a class for each would pay.</p>
+<h2 id="the-code">The code</h2>
+<pre><code class="language-cpp">using Coins = map&lt;int, int, greater&lt;int&gt;&gt;;
+                    // value -&gt; how many
+
+class VendingMachine {
+    struct Slot { int price; int count; };
+    map&lt;string, Slot&gt; slots;
+    Coins box;          // the machine's coins
+    Coins inserted;     // of this customer
+
+    static int sum(const Coins&amp; c) {
+        int s = 0;
+        for (auto [v, n] : c) s += v * n;
+        return s;
+    }
+
+    // Try all counts for the largest coin first.
+    static bool pick(Coins::const_iterator it,
+                     Coins::const_iterator end,
+                     int rest, Coins&amp; out) {
+        if (rest == 0) return true;
+        if (it == end) return false;
+        auto [value, have] = *it;
+        int most = min(have, rest / value);
+        for (int n = most; n &gt;= 0; n--) {
+            if (n) out[value] = n;
+            else out.erase(value);
+            if (pick(next(it), end,
+                     rest - n * value, out))
+                return true;
+        }
+        return false;
+    }
+public:
+    enum class Result { Ok, SoldOut, TooLittle,
+                        NoChange };
+
+    void fill(const string&amp; name, int price, int n) {
+        slots[name].price = price;
+        slots[name].count += n;
+    }
+    void addCoins(int value, int n) {
+        box[value] += n;
+    }
+
+    void insert(int value) {
+        static const set&lt;int&gt; ok{10, 20, 50,
+                                 100, 200};
+        if (!ok.count(value))
+            throw invalid_argument(&quot;coin refused&quot;);
+        inserted[value]++;
+    }
+    int credit() const { return sum(inserted); }
+
+    Coins cancel() {
+        return exchange(inserted, Coins{});
+    }
+
+    pair&lt;Result, Coins&gt; choose(const string&amp; name) {
+        auto it = slots.find(name);
+        if (it == slots.end() ||
+            it-&gt;second.count == 0)
+            return {Result::SoldOut, {}};
+        int rest = credit() - it-&gt;second.price;
+        if (rest &lt; 0) return {Result::TooLittle, {}};
+
+        // inserted coins may be used as change
+        Coins all = box;
+        for (auto [v, n] : inserted) all[v] += n;
+        Coins change;
+        if (!pick(all.begin(), all.end(), rest,
+                  change))
+            return {Result::NoChange, {}};
+
+        // from here nothing can go wrong
+        for (auto [v, n] : change) all[v] -= n;
+        box = std::move(all);
+        inserted.clear();
+        it-&gt;second.count--;
+        return {Result::Ok, change};
+    }
+};
+</code></pre>
+<h2 id="the-trap-change">The trap: change</h2>
+<p>"Always the largest coin first" is not enough when coins run out. 60 cents are due, and there is one 50 and three 20s. Largest first takes the 50, then needs a 10, which is missing. But three 20s would do. So <code>pick</code> goes <strong>back</strong> and tries fewer of the large coins.</p>
+<h2 id="why-like-this">Why like this</h2>
+<ul>
+<li><strong>First check everything, then change.</strong> If the machine changed something and then found no coins for the change, it would stand there half done.</li>
+<li><strong>Money in whole cents.</strong></li>
+<li><strong>Results as an <code>enum</code>:</strong> "sold out" is a normal event and no error in the program.</li>
+</ul>
+<h2 id="if-they-change-something">If they change something</h2>
+<ul>
+<li><strong>Card payment:</strong> an interface <code>Payment</code> with <code>authorise</code> and <code>capture</code>. Take the money only after the product has fallen out.</li>
+<li><strong>Product stuck:</strong> a sensor reports it. Then return the money, and mark the slot as broken.</li>
+<li><strong>Reports:</strong> an event for each sale (observer), without the machine knowing who listens.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/low-level-design/07-vending-machine.html">Mark as read</button></div>
+<nav class="band pn"><a href="06-lru-cache.html"><span>Previous</span>Low-level design 6: an LRU cache</a><a href="08-elevator.html"><span>Next</span>Low-level design 8: an elevator</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

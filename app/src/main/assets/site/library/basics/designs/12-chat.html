@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>12. Design a chat app (WhatsApp)</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: medium</p><h1>12. Design a chat app (WhatsApp)</h1></header>
+<main class="band doc"><blockquote>
+<p>People send messages one to one and in groups, and see them instantly on every device.</p>
+</blockquote>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>One-to-one chats and groups of up to a few hundred.</li>
+<li>Delivered in under a second when online; kept and delivered later when not.</li>
+<li>Sent, delivered and read ticks. Several devices per person.</li>
+<li><strong>No message may be lost</strong>, and the order inside a chat must be the same for everyone.</li>
+</ul>
+<h2 id="estimate">Estimate</h2>
+<p>500 million daily users × 40 messages is 20 billion a day: 200,000 per second, more at peak. At 100 bytes each, 2 TB a day. If 10% are connected at once, that is 50 million open connections. At 500,000 per server, 100 connection servers.</p>
+<p><strong>What it tells you:</strong> open connections and writes are the problem. Choose a store made for writing.</p>
+<h2 id="api-and-data">API and data</h2>
+<pre><code>WebSocket messages:
+  send    {chat_id, client_id, text}
+  ack     {client_id, message_id}
+  deliver {chat_id, message_id, text}
+  read    {chat_id, up_to}
+
+messages(chat_id, message_id, sender,
+         text)  partition key: chat_id
+members(chat_id, user_id, last_read)
+</code></pre>
+<p>A wide-column store such as Cassandra suits this: many writes, and one main question, "the newest messages of this chat".</p>
+<h2 id="the-design">The design</h2>
+<pre><code>Asha =ws= Server 3      Server 8 =ws= Omar
+              |            ^
+              v            |
+          Chat service -&gt; route
+           |       |
+           v       v
+       messages  who is where (Redis)
+                   |
+          offline? push notification
+</code></pre>
+<ol>
+<li>Asha's phone sends the message with its own <code>client_id</code>.</li>
+<li>The chat service gives it a <code>message_id</code> that grows within the chat, and <strong>saves it</strong>.</li>
+<li>Only now does Asha get her "sent" tick.</li>
+<li>It looks up which server holds each of Omar's devices and sends it there.</li>
+<li>If Omar is offline, it sends a push notification. When he connects, his phone asks for everything after the last id it has.</li>
+</ol>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>Nothing lost:</strong> the live delivery is only a shortcut. The saved messages are the truth, and each device catches up from its last id. A lost connection then costs only time.</li>
+<li><strong>Nothing twice:</strong> Asha's phone resends if it gets no answer. The <code>client_id</code> tells the server it already has this message.</li>
+<li><strong>Order:</strong> clocks on phones are wrong. Let one place per chat give out the numbers, for example the partition that owns the chat.</li>
+<li><strong>Groups:</strong> for a small group, send to each member. For huge channels, store once and let members read it, as with celebrities in a feed.</li>
+<li><strong>Online status:</strong> a heartbeat every 30 seconds with an expiry in Redis. Show it only for the open chat; telling all friends of every change costs more than the messages.</li>
+<li><strong>A server dies:</strong> its 500,000 phones reconnect at once. They must wait a random time first, or they will bring down the next server.</li>
+</ul>
+<h2 id="what-you-give-up">What you give up</h2>
+<p>Numbers from one place per chat give order, at the cost of a short pause when that partition moves to another machine.</p>
+<h2 id="if-they-ask-for-more">If they ask for more</h2>
+<ul>
+<li><strong>End-to-end encryption:</strong> phones hold the keys and the server stores only unreadable text. Then the server cannot search messages, and moving to a new phone needs care.</li>
+<li><strong>Photos:</strong> upload to object storage, and send only the link and the key to open it.</li>
+</ul>
+<p>Go deeper: <a href="../../notes/12/index.html">chapter 12</a> and <a href="../../reading/06-2-discord-messages.html">how Discord stores messages</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/12-chat.html">Mark as read</button></div>
+<nav class="band pn"><a href="11-news-feed.html"><span>Previous</span>11. Design a news feed (Twitter, Instagram)</a><a href="13-live-comments.html"><span>Next</span>13. Design live comments</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

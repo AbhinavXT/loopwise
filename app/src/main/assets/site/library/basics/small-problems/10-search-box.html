@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Small problem 9: a search box</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 2 · Small problems</p><h1>Small problem 9: a search box</h1></header>
+<main class="band doc"><blockquote>
+<p>Add search to a shop with 2 million products.</p>
+</blockquote>
+<p><strong>You combine:</strong> indexes, a second copy of the data, a change stream.</p>
+<h2 id="first-try">First try</h2>
+<pre><code>SELECT * FROM products
+WHERE name LIKE '%shoe%'
+</code></pre>
+<p>An ordinary index is sorted by the <strong>beginning</strong> of the text, so it does not help with something in the middle. The database reads all 2 million rows. And "shoes" does not find "running shoe".</p>
+<h2 id="step-1-what-you-already-have">Step 1: what you already have</h2>
+<p>PostgreSQL and MySQL have a <strong>full-text index</strong>. It splits text into words, reduces them ("shoes" becomes "shoe"), and stores for each word the rows that contain it: an <strong>inverted index</strong>. For 2 million products this may be all you need. No new system, never out of date.</p>
+<h2 id="step-2-a-search-engine">Step 2: a search engine</h2>
+<p>Go on when you need tolerance for mistakes ("sheos"), good ranking, filters with counts ("Red (120)"), or many more searches. Elasticsearch and OpenSearch do this. Now you have the data <strong>twice</strong>, and must keep the copies equal.</p>
+<pre><code>App -&gt; products DB (the truth)
+            |  changes (CDC)
+            v
+          queue -&gt; indexer -&gt; search engine
+                                   ^
+Customer --------------------------+
+</code></pre>
+<p><strong>Why not write to both from the app?</strong> If the second write fails, the two differ for ever, and nobody notices. So take the changes from the database itself (<strong>change data capture</strong>), which misses none. If the search engine is down, the changes wait.</p>
+<h2 id="showing-results">Showing results</h2>
+<p>Search returns ids. Load price and stock from the database or cache, because in the index they may be some seconds old. A customer forgives a missing new product, but not a wrong price.</p>
+<h2 id="what-it-teaches">What it teaches</h2>
+<ul>
+<li>Different questions need differently shaped copies of the same data.</li>
+<li><strong>One</strong> copy is the truth. The others follow it, and can be thrown away and built again.</li>
+</ul>
+<h2 id="your-turn">Your turn</h2>
+<p>You want to change how words are split, which means building the whole index again. It takes three hours. How do you do it without closing search?</p>
+<details>
+<summary>Answer</summary>
+<p>Build a second index next to the first. Fill it from the database, while the change stream feeds both. Compare some searches. Then switch a name (an alias) from the old index to the new one, in one moment. Keep the old one for a day in case you must go back.</p>
+</details></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/small-problems/10-search-box.html">Mark as read</button></div>
+<nav class="band pn"><a href="09-who-is-online.html"><span>Previous</span>Small problem 8: who is online?</a><a href="11-slow-report.html"><span>Next</span>Small problem 10: a report that takes ten minutes</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

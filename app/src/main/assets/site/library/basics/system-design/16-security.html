@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>16. Security basics</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 1 · The basics</p><h1>16. Security basics</h1></header>
+<main class="band doc"><p>You do not need to be a specialist, but leaving security out of a design is noticed.</p>
+<h2 id="who-are-you-and-what-may-you-do">Who are you, and what may you do?</h2>
+<ul>
+<li><strong>Authentication:</strong> proving who you are, such as a password or a fingerprint. Failure is status 401.</li>
+<li><strong>Authorization:</strong> checking what you may do. "You are Asha, but this is not your order." Failure is status 403.</li>
+</ul>
+<p>Check authorization on the <strong>server</strong>, for every request. Hiding a button in the app protects nothing. Forgetting to check that <code>/orders/12</code> belongs to the person asking is one of the most common real security holes.</p>
+<h2 id="staying-logged-in">Staying logged in</h2>
+<ul>
+<li><strong>Session:</strong> the server stores "session 8f3a is Asha" and the browser keeps the id in a cookie. Easy to cancel, but needs a lookup on each request, usually in Redis.</li>
+<li><strong>JWT (JSON Web Token):</strong> the server signs a small piece of data, "this is Asha, until 3 pm", and the client sends it each time. Any server can check the signature without a lookup, but you cannot easily cancel it before it expires.</li>
+</ul>
+<p>A common combination: a token that lasts minutes, plus a <strong>refresh token</strong> that is stored on the server and can be cancelled. Note that a JWT is signed, not encrypted: anyone holding it can read it.</p>
+<p><strong>OAuth 2.0</strong> lets an app act for you without your password: "allow this app to read your calendar". <strong>OpenID Connect</strong> adds login to it: "Sign in with Google". <strong>Single sign-on (SSO)</strong> is one login for many apps.</p>
+<h2 id="storing-passwords">Storing passwords</h2>
+<p>Never store the password itself. Store a <strong>hash</strong>: a one-way scramble that cannot be turned back.</p>
+<p>Use a hash made to be slow, such as <strong>Argon2</strong> or <strong>bcrypt</strong>, so guessing billions is expensive. Add a <strong>salt</strong>, random data for each user, so two people with the same password have different hashes. Fast hashes such as SHA-256 on their own are wrong for passwords.</p>
+<h2 id="encryption">Encryption</h2>
+<ul>
+<li><strong>In transit:</strong> TLS, on the public side and between your own services.</li>
+<li><strong>Mutual TLS (mTLS):</strong> both sides show a certificate, so services know who is calling.</li>
+<li><strong>At rest:</strong> on disks and backups, in case they are stolen.</li>
+<li><strong>Symmetric:</strong> one key locks and unlocks. Fast, used for the data itself (AES).</li>
+<li><strong>Asymmetric:</strong> a public key locks and only the private key unlocks. Slow, used to agree on a symmetric key and for signatures.</li>
+<li><strong>End to end:</strong> only the people talking can read it, not even your servers. Then you also cannot search or moderate it.</li>
+</ul>
+<p>Hashing is one-way; encryption can be undone with the key.</p>
+<h2 id="common-attacks">Common attacks</h2>
+<ul>
+<li><strong>SQL injection:</strong> a user types SQL into a form and your code runs it. Use parameterised queries, never glue strings together.</li>
+<li><strong>Cross-site scripting (XSS):</strong> a user's text contains a script that runs in other people's browsers. Escape everything you display.</li>
+<li><strong>Cross-site request forgery (CSRF):</strong> another site makes your browser send a request with your cookies. Use SameSite cookies and CSRF tokens.</li>
+<li><strong>CORS:</strong> not an attack but a browser rule: a page may read answers from another site only if that site allows it. It protects users' browsers, not your API.</li>
+<li><strong>DDoS:</strong> a flood of traffic from many machines. Use a CDN, rate limits and your cloud's protection.</li>
+<li><strong>Stolen secrets:</strong> keys in source code get found. Keep them in a secrets manager.</li>
+</ul>
+<h2 id="principles">Principles</h2>
+<ul>
+<li><strong>Least privilege:</strong> give each person and program only the access they need.</li>
+<li><strong>Defence in depth:</strong> several layers, so one mistake is not fatal.</li>
+<li><strong>Never trust input:</strong> check size, type and range on the server.</li>
+<li><strong>Keep less:</strong> data you never stored cannot leak. Leave card numbers to a payment provider.</li>
+<li><strong>Audit log:</strong> record who did what and when, for sensitive actions.</li>
+</ul></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/system-design/16-security.html">Mark as read</button></div>
+<nav class="band pn"><a href="15-reliability.html"><span>Previous</span>15. Reliability: staying up when things break</a><a href="17-inside-a-computer.html"><span>Next</span>17. Inside a computer: CPU, memory, threads, containers</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>31. Design Google Maps</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 3 · Whole systems: harder</p><h1>31. Design Google Maps</h1></header>
+<main class="band doc"><blockquote>
+<p>Show the map, find the best route, and tell how long it takes with today's traffic.</p>
+</blockquote>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>Draw the map at any zoom. Find routes by car. Estimate arrival, and react to traffic.</li>
+<li>Routes in under a second. The map must move smoothly on a phone.</li>
+</ul>
+<h2 id="estimate">Estimate</h2>
+<ul>
+<li><strong>Map:</strong> 1 billion users × 5 minutes a day × 20 pieces a minute is 100 billion pieces a day: 1 million per second.</li>
+<li><strong>Roads:</strong> hundreds of millions of crossings and road pieces: some hundreds of GB with details.</li>
+<li><strong>Positions:</strong> 50 million drivers at once, sent in groups every 15 seconds: 3 million messages per second.</li>
+</ul>
+<h2 id="part-1-drawing-the-map">Part 1: drawing the map</h2>
+<p>Cut the world into square <strong>tiles</strong> at each zoom level. Zoom 0 is one tile. Each level has four times as many. The phone works out which tiles it needs from its position and zoom, and fetches them by name:</p>
+<pre><code>GET /tiles/{zoom}/{x}/{y}
+</code></pre>
+<p>The files are made beforehand and rarely change, so a <strong>CDN</strong> serves nearly all of them. <strong>Vector tiles</strong> hold shapes instead of pictures: smaller, sharp at every size, and they can be turned.</p>
+<h2 id="part-2-finding-a-route">Part 2: finding a route</h2>
+<p>Roads are a graph: crossings are nodes, roads are edges, and the weight is the <strong>driving time</strong>. Dijkstra works but would visit millions of nodes for a long trip.</p>
+<ul>
+<li><strong>A*:</strong> Dijkstra with a sense of direction: it tries first what lies towards the goal.</li>
+<li><strong>Routing tiles:</strong> split the graph into squares, and load only the ones you need.</li>
+<li><strong>Levels:</strong> nobody drives 500 km on village roads. Use small roads near both ends, and only motorways between.</li>
+<li><strong>Prepared shortcuts:</strong> compute "from this motorway entrance to that one: 42 minutes" beforehand. This is the big gain. <strong>Contraction hierarchies</strong> are the well-known method.</li>
+</ul>
+<h2 id="part-3-traffic">Part 3: traffic</h2>
+<pre><code>Phones -&gt; Location service -&gt; Kafka
+                               |
+                               v
+                 match to a road, average
+                 speed per road and minute
+                               |
+                               v
+Route service &lt;--------- live speeds
+     ^                         |
+     |                     history (same
+   Client                  hour, last weeks)
+</code></pre>
+<ol>
+<li>Phones send positions in groups, without names attached.</li>
+<li>A stream job decides which road each phone is on, and works out the speed of each road.</li>
+<li>The route service uses these speeds as weights, and past patterns for the later part of a long trip.</li>
+</ol>
+<h2 id="the-hard-parts">The hard parts</h2>
+<ul>
+<li><strong>Shortcuts and traffic clash:</strong> prepared shortcuts assume fixed times, but traffic changes each minute. Keep the shape of the shortcuts, and refresh only their times, only for areas with changes.</li>
+<li><strong>Which road is it?</strong> GPS is wrong by 5 to 20 metres, and two roads may run side by side. Look at the last several positions and take the path that makes sense as a whole.</li>
+<li><strong>Telling drivers of a new jam:</strong> do not check every trip for every change. Store which tiles each trip passes, and look only at the trips through the affected tile.</li>
+<li><strong>Arrival time:</strong> the sum of road times, plus a model that corrects it: see <a href="../ml-design/10-arrival-time.html">arrival-time prediction</a>.</li>
+<li><strong>Weak connection:</strong> download the area beforehand, with its routing tiles, and find routes on the phone.</li>
+</ul>
+<h2 id="what-you-give-up">What you give up</h2>
+<p>The route found this way may be a little worse than the perfect one. Nobody notices one lost minute, but everyone notices a five-second wait.</p>
+<p>Go deeper: <a href="../../notes/18/index.html">chapter 18</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/designs/31-google-maps.html">Mark as read</button></div>
+<nav class="band pn"><a href="30-zoom.html"><span>Previous</span>30. Design Zoom (video calls)</a><a href="32-metrics-monitoring.html"><span>Next</span>32. Design metrics monitoring (Datadog, Prometheus)</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

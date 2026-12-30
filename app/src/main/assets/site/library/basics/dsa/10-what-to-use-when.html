@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10. What to use when, and how to solve a problem</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / DSA course / Stage 2 · Putting them together</p><h1>10. What to use when, and how to solve a problem</h1></header>
+<main class="band doc"><h2 id="which-data-structure">Which data structure?</h2>
+<table>
+<thead>
+<tr>
+<th>You need to</th>
+<th>Use</th>
+<th>C++</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Keep a list and read by position</td>
+<td>Array</td>
+<td><code>vector</code></td>
+</tr>
+<tr>
+<td>Look something up by key</td>
+<td>Hash map</td>
+<td><code>unordered_map</code></td>
+</tr>
+<tr>
+<td>Know if you have seen it</td>
+<td>Hash set</td>
+<td><code>unordered_set</code></td>
+</tr>
+<tr>
+<td>Handle the latest first</td>
+<td>Stack</td>
+<td><code>stack</code></td>
+</tr>
+<tr>
+<td>Handle the oldest first</td>
+<td>Queue</td>
+<td><code>queue</code></td>
+</tr>
+<tr>
+<td>Add and remove at both ends</td>
+<td>Deque</td>
+<td><code>deque</code></td>
+</tr>
+<tr>
+<td>Always get the smallest or largest</td>
+<td>Heap</td>
+<td><code>priority_queue</code></td>
+</tr>
+<tr>
+<td>Keep things sorted while they change</td>
+<td>Balanced tree</td>
+<td><code>set</code>, <code>map</code></td>
+</tr>
+<tr>
+<td>Find words by their beginning</td>
+<td>Trie</td>
+<td>write your own</td>
+</tr>
+<tr>
+<td>Show connections</td>
+<td>Graph</td>
+<td><code>vector&lt;vector&lt;int&gt;&gt;</code></td>
+</tr>
+<tr>
+<td>Merge groups</td>
+<td>Union-find</td>
+<td>write your own</td>
+</tr>
+</tbody>
+</table>
+<h2 id="what-each-costs">What each costs</h2>
+<table>
+<thead>
+<tr>
+<th>Structure</th>
+<th>Find</th>
+<th>Add</th>
+<th>Remove</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Array, unsorted</td>
+<td>O(n)</td>
+<td>O(1) at the end</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Array, sorted</td>
+<td>O(log n)</td>
+<td>O(n)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Linked list</td>
+<td>O(n)</td>
+<td>O(1) at the front</td>
+<td>O(1) at the front</td>
+</tr>
+<tr>
+<td>Hash table (average)</td>
+<td>O(1)</td>
+<td>O(1)</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>Balanced tree</td>
+<td>O(log n)</td>
+<td>O(log n)</td>
+<td>O(log n)</td>
+</tr>
+<tr>
+<td>Heap</td>
+<td>O(1) for the top only</td>
+<td>O(log n)</td>
+<td>O(log n) for the top</td>
+</tr>
+<tr>
+<td>Trie, word length L</td>
+<td>O(L)</td>
+<td>O(L)</td>
+<td>O(L)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="clues-in-the-question">Clues in the question</h2>
+<table>
+<thead>
+<tr>
+<th>The question says</th>
+<th>Think of</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sorted array</td>
+<td>Binary search, two pointers</td>
+</tr>
+<tr>
+<td>Longest or shortest substring or subarray</td>
+<td>Sliding window</td>
+</tr>
+<tr>
+<td>Sum of a range, many times</td>
+<td>Prefix sums</td>
+</tr>
+<tr>
+<td>Top k, k-th largest</td>
+<td>Heap</td>
+</tr>
+<tr>
+<td>Pairs, duplicates, counting</td>
+<td>Hash map</td>
+</tr>
+<tr>
+<td>Next greater element, matching brackets</td>
+<td>Stack</td>
+</tr>
+<tr>
+<td>Fewest steps</td>
+<td>BFS</td>
+</tr>
+<tr>
+<td>Islands, groups, reachable</td>
+<td>DFS or union-find</td>
+</tr>
+<tr>
+<td>Prerequisites, order of tasks</td>
+<td>Topological sort</td>
+</tr>
+<tr>
+<td>All combinations</td>
+<td>Backtracking</td>
+</tr>
+<tr>
+<td>How many ways, least cost</td>
+<td>Dynamic programming</td>
+</tr>
+<tr>
+<td>Overlapping meetings</td>
+<td>Sort by start or end</td>
+</tr>
+<tr>
+<td>Words that start with</td>
+<td>Trie</td>
+</tr>
+</tbody>
+</table>
+<h2 id="how-to-solve-a-problem-you-have-never-seen">How to solve a problem you have never seen</h2>
+<ol>
+<li><strong>Repeat it</strong> in your own words. Ask about size, empty input, negative numbers, duplicates.</li>
+<li><strong>Work an example by hand</strong>, and notice what your brain does.</li>
+<li><strong>Say the brute force</strong> and its Big O.</li>
+<li><strong>Find the waste.</strong> Repeated searching? Hash map. Repeated sums? Prefix sums. Repeated subproblems? DP. Would sorting help?</li>
+<li><strong>Explain the plan</strong> before writing code.</li>
+<li><strong>Write it</strong> in clear, small steps.</li>
+<li><strong>Test it by hand:</strong> the example, an empty input, one item, all the same.</li>
+<li><strong>Give the time and space cost.</strong></li>
+</ol>
+<p>If you are stuck, try a smaller input, or solve an easier version first.</p>
+<h2 id="mistakes-everybody-makes">Mistakes everybody makes</h2>
+<ul>
+<li><strong>Off by one:</strong> <code>&lt;</code> or <code>&lt;=</code>? Check the first and the last item.</li>
+<li><strong>Empty input:</strong> <code>a[0]</code> or <code>a.back()</code> on an empty vector crashes.</li>
+<li><strong>Overflow:</strong> an <code>int</code> holds up to about 2.1 billion. Use <code>long long</code> for large sums and products.</li>
+<li><strong>Unsigned size:</strong> <code>a.size() - 1</code> on an empty vector is a gigantic number. Write <code>(int)a.size() - 1</code>.</li>
+<li><strong>Changing while looping:</strong> adding to or erasing from a container during a loop over it breaks the loop.</li>
+<li><strong>No visited list:</strong> graph searches that never end.</li>
+</ul>
+<h2 id="how-to-practise">How to practise</h2>
+<ul>
+<li>Learn one topic at a time: read, then solve 5 easy problems, then some medium ones.</li>
+<li>Give yourself 25–30 minutes. If you are still stuck, read the solution, close it, and <strong>write it yourself from memory</strong>.</li>
+<li>Solve it again after a few days, and after a few weeks. The problem log in Practice schedules this for you.</li>
+<li>Understanding 100 problems well beats rushing through 500.</li>
+</ul>
+<p>A good first order: arrays, hash maps, two pointers, sliding window, stacks, binary search, linked lists, trees, heaps, graphs, backtracking, dynamic programming.</p>
+<p>Next: <a href="11-putting-it-together-small.html">ten small problems that combine the basics</a>.</p></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/dsa/10-what-to-use-when.html">Mark as read</button></div>
+<nav class="band pn"><a href="09-techniques.html"><span>Previous</span>9. The main problem-solving techniques</a><a href="11-putting-it-together-small.html"><span>Next</span>11. How the basics come together: ten small problems</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>

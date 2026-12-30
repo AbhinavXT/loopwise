@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>24. Big data: batch, streams, warehouses</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="../../lib.css"></head>
+<body>
+<div class="site-top"><a href="../../../">Interview prep</a><a href="../../../system-design/">System design</a><a href="../../../dsa/">DSA</a><a href="../../../behavioural/">Behavioural</a><a href="../../" aria-current="page">Library</a><a href="../../../practice/">Practice</a><a href="../../../search/">Search</a></div>
+<header class="band"><p class="crumb"><a href="../../">Library</a> / System design course / Stage 4 · Going deeper</p><h1>24. Big data: batch, streams, warehouses</h1></header>
+<main class="band doc"><p>Your app's database answers "show Asha's order". Companies also ask "what sold best in each city last year?" That reads everything, and needs other tools.</p>
+<h2 id="bring-the-work-to-the-data">Bring the work to the data</h2>
+<p>A hundred terabytes will not fit on one machine, and moving it is slow. So split it over many machines and send each the <strong>program</strong>.</p>
+<p>A <strong>distributed file system</strong> (such as HDFS) or object storage holds the files in large blocks, with copies.</p>
+<h2 id="mapreduce">MapReduce</h2>
+<p>Count every word in a million books:</p>
+<ol>
+<li><strong>Map:</strong> each machine reads some books and writes "cat 1", "dog 1", "cat 1".</li>
+<li><strong>Shuffle:</strong> send all the same words to the same machine.</li>
+<li><strong>Reduce:</strong> each machine adds up its words: "cat 2".</li>
+</ol>
+<pre><code> books -&gt; map -&gt;\        /-&gt; reduce -&gt; cat 2
+ books -&gt; map ---&gt; shuffle
+ books -&gt; map -&gt;/        \-&gt; reduce -&gt; dog 1
+</code></pre>
+<p>If a machine dies, only its part is done again. The shuffle is the expensive part, because it moves data over the network.</p>
+<p>If one word is far more common than the rest, its machine finishes last. That is <strong>skew</strong>, the same hot spot problem as in sharding.</p>
+<p><strong>Spark</strong> follows the same ideas but keeps more in memory between steps, and is much quicker for work with many steps. Few people write MapReduce directly now, but the idea is everywhere.</p>
+<h2 id="stream-processing">Stream processing</h2>
+<p>Batch waits for all the data. A stream never ends, so you calculate over <strong>windows</strong> of time:</p>
+<ul>
+<li><strong>Tumbling:</strong> separate blocks: 10:00–10:05, 10:05–10:10.</li>
+<li><strong>Sliding:</strong> overlapping: the last 5 minutes, updated each minute.</li>
+<li><strong>Session:</strong> ends when a user has been quiet for a while.</li>
+</ul>
+<p><strong>Event time</strong> is when it happened; <strong>processing time</strong> is when you received it. A phone in a tunnel sends its click ten minutes late. A <strong>watermark</strong> says "I think everything up to 10:05 has arrived", so the window can close. Later arrivals are dropped, or correct the result.</p>
+<p>To survive crashes, tools such as <strong>Flink</strong> save <strong>checkpoints</strong>: their state and their place in the stream.</p>
+<h2 id="lambda-and-kappa">Lambda and kappa</h2>
+<ul>
+<li><strong>Lambda architecture:</strong> a stream for quick, rough numbers and a nightly batch for exact ones. Two programs that must agree.</li>
+<li><strong>Kappa architecture:</strong> only the stream. To correct something, replay the log. Simpler, if your stream can replay enough.</li>
+</ul>
+<h2 id="warehouse-lake-lakehouse">Warehouse, lake, lakehouse</h2>
+<ul>
+<li><strong>Data warehouse:</strong> cleaned, structured data for SQL reports, stored by column. BigQuery, Snowflake, Redshift.</li>
+<li><strong>Data lake:</strong> all raw files in cheap object storage. Flexible, but without care it becomes a swamp nobody understands.</li>
+<li><strong>Lakehouse:</strong> tables with transactions on top of lake files, using formats such as Iceberg or Delta Lake.</li>
+</ul>
+<h2 id="moving-the-data">Moving the data</h2>
+<ul>
+<li><strong>ETL:</strong> extract, transform, load. Clean it before storing.</li>
+<li><strong>ELT:</strong> load it raw, and transform it inside the warehouse. Common now that storage is cheap.</li>
+<li><strong>CDC:</strong> follow the database's log and copy each change as it happens.</li>
+<li><strong>Pipeline scheduler (such as Airflow):</strong> runs the steps in order and retries the ones that fail.</li>
+</ul>
+<h2 id="example-counting-ad-clicks">Example: counting ad clicks</h2>
+<ol>
+<li>Clicks go into Kafka.</li>
+<li>Flink counts per ad per minute, removing repeats by click id.</li>
+<li>Results go to a column database for the dashboard.</li>
+<li>Raw clicks also go to object storage.</li>
+<li>A nightly batch counts again and corrects differences (<strong>reconciliation</strong>), because money depends on it.</li>
+</ol>
+<p>Go deeper: <a href="../../notes/21/index.html">chapter 21, Ad Click Event Aggregation</a> and <a href="../../reading/07-1-gfs.html">Google File System</a>.</p>
+<h2 id="when-to-use-what">When to use what</h2>
+<table>
+<thead>
+<tr>
+<th>Need</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Everyday app data</td>
+<td>Your normal database</td>
+</tr>
+<tr>
+<td>Reports on a few GB</td>
+<td>A read replica</td>
+</tr>
+<tr>
+<td>Reports on very much data</td>
+<td>A warehouse</td>
+</tr>
+<tr>
+<td>Keep everything, decide later</td>
+<td>A lake</td>
+</tr>
+<tr>
+<td>Results tomorrow are fine</td>
+<td>Batch</td>
+</tr>
+<tr>
+<td>Results within seconds</td>
+<td>Streaming</td>
+</tr>
+</tbody>
+</table></main>
+<div class="band readbar"><button type="button" class="readbtn" id="readbtn" data-page="basics/system-design/24-big-data.html">Mark as read</button></div>
+<nav class="band pn"><a href="23-special-data-structures.html"><span>Previous</span>23. Clever data structures behind big systems</a><a href="25-ai-systems.html"><span>Next</span>25. AI systems: designing with language models</a></nav>
+<script src="../../../app/platform.js"></script>
+<script src="../../../common/lw.js"></script>
+<script src="../../../common/ai.js"></script>
+<script src="../../lib.js"></script>
+<script src="../../learn.js"></script>
+<script src="../../../app/extras.js" defer></script>
+</body></html>
